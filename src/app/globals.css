@@ -498,6 +498,9 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
   background: rgba(255, 250, 244, 0.94); border-radius: 22px; padding: 8px;
 }
 .home-dock button { border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 0.75rem; }
+.home-dock button { flex: 1; padding: 2px 0; border-radius: 15px; white-space: nowrap; }
+.home-dock button[aria-pressed="true"] { background: #fce3d4; color: #913523; font-weight: 700; }
+.home-sheet.dock-sheet { bottom: 94px; max-height: min(62%, calc(100% - 112px)); border-radius: 24px; }
 .home-dock img { width: 36px; height: 36px; }
 .sheet-close { position: absolute; right: 12px; top: 12px; border: 0; background: transparent; }
 .arrival-row, .today-row, .report-row { display: flex; gap: 8px; align-items: center; width: 100%; }

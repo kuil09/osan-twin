@@ -108,6 +108,18 @@ type OwnerPost = {
   created_at: string;
 };
 
+const sections = [
+  { id: "today", label: "지금 주변", image: "notice" },
+  { id: "news", label: "행사·공지", image: "class" },
+  { id: "apply", label: "모집·지원", image: "lib" },
+  { id: "changes", label: "동네 변화", image: "dev" },
+] as const;
+type Section = typeof sections[number]["id"];
+
+function isApplication(item: LifeItem) {
+  return Boolean(item.deadline) || /모집|채용|신청|접수|강좌|수강/.test([item.category, item.title].join(" "));
+}
+
 const HOME_KEY = "osan-home";
 const WEEK = ["월", "화", "수", "목", "금", "토", "일"];
 
@@ -241,7 +253,7 @@ export function HomeApp({
   const [water, setWater] = useState<{ stale: boolean; level: string; name: string; observedAt: string; source: string } | null>(null);
   const [reports, setReports] = useState<Report[]>([]);
   const [posts, setPosts] = useState<OwnerPost[]>([]);
-  const [sheet, setSheet] = useState<"today" | "place" | "bus" | "life" | null>(null);
+  const [sheet, setSheet] = useState<Section | "place" | "bus" | "life" | null>(null);
   const [place, setPlace] = useState<NearbyPlace | null>(null);
   const [life, setLife] = useState<LifeItem | null>(null);
   const [pendingPosts, setPendingPosts] = useState<OwnerPost[]>([]);
@@ -579,6 +591,24 @@ export function HomeApp({
       image: clayIcon("bus_stop"),
     }] : []),
   ];
+  const feeds = {
+    news: {
+      title: "행사·공지", icon: "news",
+      description: "지역 행사와 학교 일정, 공공기관 안내를 모았어요.",
+      items: (nearby?.local_events ?? []).filter(item => !isApplication(item)),
+    },
+    apply: {
+      title: "모집·지원", icon: "recruitment",
+      description: "강좌와 참여자 모집, 생활 지원 사업의 신청 방법을 확인하세요.",
+      items: [...(nearby?.local_events ?? []).filter(isApplication), ...(nearby?.life?.programs ?? [])],
+    },
+    changes: {
+      title: "동네 변화", icon: "development",
+      description: "도로 공사와 개발 계획, 가게 개업·폐업 소식이에요.",
+      items: [...(nearby?.changes ?? []), ...(nearby?.life?.roads ?? []), ...(nearby?.life?.businesses ?? [])],
+    },
+  } as const;
+  const feed = sheet === "news" || sheet === "apply" || sheet === "changes" ? feeds[sheet] : null;
   const siblings = place ? (nearby?.places ?? []).filter((item) => item.kind === place.kind && item.id !== place.id).slice(0, 4) : [];
   const todayWeekday = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Seoul", weekday: "short" }).format(new Date());
   const todayIndex = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(todayWeekday);
@@ -608,15 +638,16 @@ export function HomeApp({
         markers={markers}
         onMarker={onMarker}
       />
-      <nav className="home-dock" aria-label="오늘">
-        <button type="button" onClick={() => setSheet("today")}><img src="/home/icon_notice.png" alt="" />오늘</button>
-        {(nearby?.local_events.length ?? 0) > 0 ? <button type="button" onClick={() => setSheet("today")}><img src="/home/icon_class.png" alt="" />소식</button> : null}
-        {(nearby?.local_events.some((event) => event.deadline) || nearby?.life?.programs.length) ? <button type="button" onClick={() => setSheet("today")}><img src="/home/icon_lib.png" alt="" />모집</button> : null}
-        {(nearby?.changes.length ?? 0) > 0 ? <button type="button" onClick={() => setSheet("today")}><img src="/home/icon_dev.png" alt="" />변화</button> : null}
+      <nav className="home-dock" aria-label="동네 정보">
+        {sections.map(({ id, label, image }) => (
+          <button key={id} type="button" aria-pressed={sheet === id} onClick={() => setSheet(sheet === id ? null : id)}>
+            <img src={`/home/icon_${image}.png`} alt="" />{label}
+          </button>
+        ))}
       </nav>
 
       {sheet ? (
-        <section className="home-sheet detail-sheet">
+        <section key={sheet} className={`home-sheet detail-sheet${sections.some(({ id }) => id === sheet) ? " dock-sheet" : ""}`}>
           <div className="sheet-handle" />
           <button className="sheet-close" type="button" onClick={() => setSheet(null)}>닫기</button>
           {sheet === "bus" && nearby?.stop ? (
@@ -729,9 +760,29 @@ export function HomeApp({
               {life.url ? <p className="small muted">{life.source}</p> : null}
             </>
           ) : null}
+          {feed ? (
+            <>
+              <h2><SheetIcon name={feed.icon} />{feed.title}</h2>
+              <p className="small muted">{feed.description}</p>
+              {!nearby ? <p>동네 정보를 불러오는 중이에요.</p> : !feed.items.length && !(sheet === "news" && nearby.events.length) ? <p>현재 표시할 항목이 없어요.</p> : null}
+              {feed.items.map(item => (
+                <button key={item.id} className="today-row" type="button" onClick={() => { setLife(item); setSheet("life"); }}>
+                  <span><SheetIcon name={lifeIcon(item)} />{item.title}</span>
+                  <span className="small muted">{joinBits([
+                    item.kind === "change" ? joinBits([item.affected, item.deadline && `의견 마감 ${dayText(item.deadline)}`]) : lifeWhen(item),
+                    item.kind === "program" ? "오산시 지원" : item.place || item.dong,
+                    item.source,
+                  ])}</span>
+                </button>
+              ))}
+              {sheet === "news" && (nearby?.events ?? []).slice(0, 4).map((event) => (
+                <p key={event.title} className="today-row"><span><SheetIcon name="news" />{event.title}</span><span className="small muted">{joinBits([event.source, eventWhen(event.published_at)])}</span></p>
+              ))}
+            </>
+          ) : null}
           {sheet === "today" ? (
             <>
-              <h2><SheetIcon name="today" />오늘 우리 집 주변</h2>
+              <h2><SheetIcon name="today" />지금 주변</h2>
               <p className="small muted">{weather.label} · {formatClock(weather.observed_at)} · {weather.source === "kma" ? "기상청" : "Open-Meteo"}</p>
               {nearby?.stop ? <button className="today-row" type="button" onClick={() => setSheet("bus")}>{nearby.stop.name} · {nearby.stop.dist_m}m</button> : null}
               {raining && water ? <p className="today-row">{water.name} · {water.level}m<span className="small muted"> · {water.source} · {water.stale ? "오래된 값 · " : ""}{formatDateTime(water.observedAt)} 관측</span></p> : null}
@@ -748,48 +799,15 @@ export function HomeApp({
                   {joinBits([item.name, item.dist_m != null ? `${item.dist_m}m` : "", item.closes_at ? `${item.closes_at}까지` : "영업 중"])}
                 </button>
               ))}
-              {(nearby?.local_events ?? []).map((event) => (
-                <button key={event.id} className="today-row" type="button" onClick={() => { setLife(event); setSheet("life"); }}>
-                  <span><SheetIcon name={lifeIcon(event)} />{event.title}</span>
-                  <span className="small muted">{joinBits([lifeWhen(event), event.place, event.source, event.lat == null ? "위치 미확인" : ""])}</span>
-                </button>
-              ))}
               {[...(nearby?.life_places ?? []).filter((item) => item.lat == null), ...(nearby?.life_places ?? []).filter((item) => item.lat != null)].slice(0, 8).map((item) => (
                 <button key={item.id} className="today-row" type="button" onClick={() => openPlace(item)}>
                   {joinBits([item.name, item.dist_m != null ? `${item.dist_m}m` : "위치 미확인", item.hours_text])}
-                </button>
-              ))}
-              {(nearby?.life?.programs ?? []).slice(0, 4).map((item) => (
-                <button key={item.id} className="today-row" type="button" onClick={() => { setLife(item); setSheet("life"); }}>
-                  <span><SheetIcon name={lifeIcon(item)} />{item.title}</span>
-                  <span className="small muted">{joinBits(["오산시 지원", item.source])}</span>
                 </button>
               ))}
               {(nearby?.life?.waste ?? []).slice(0, 3).map((item) => (
                 <button key={item.id} className="today-row" type="button" onClick={() => { setLife(item); setSheet("life"); }}>
                   <span><SheetIcon name={lifeIcon(item)} />{item.title}</span>
                 </button>
-              ))}
-              {(nearby?.life?.roads ?? []).map((item) => (
-                <button key={item.id} className="today-row" type="button" onClick={() => { setLife(item); setSheet("life"); }}>
-                  <span><SheetIcon name={lifeIcon(item)} />{item.title}</span>
-                  <span className="small muted">{item.source}</span>
-                </button>
-              ))}
-              {(nearby?.life?.businesses ?? []).slice(0, 6).map((item) => (
-                <button key={item.id} className="today-row" type="button" onClick={() => { setLife(item); setSheet("life"); }}>
-                  <span><SheetIcon name={lifeIcon(item)} />{item.title}</span>
-                  <span className="small muted">{joinBits([lifeWhen(item), item.dong])}</span>
-                </button>
-              ))}
-              {(nearby?.changes ?? []).map((item) => (
-                <button key={item.id} className="today-row" type="button" onClick={() => { setLife(item); setSheet("life"); }}>
-                  <span><SheetIcon name={lifeIcon(item)} />{item.title}</span>
-                  <span className="small muted">{joinBits([item.affected, item.deadline ? `의견 마감 ${dayText(item.deadline)}` : "", item.source])}</span>
-                </button>
-              ))}
-              {(nearby?.events ?? []).slice(0, 4).map((event) => (
-                <p key={event.title} className="today-row"><span><SheetIcon name="news" />{event.title}</span><span className="small muted">{joinBits([event.source, eventWhen(event.published_at)])}</span></p>
               ))}
               {pendingPosts.length ? <p className="small muted">검토할 사장님 소식</p> : null}
               {pendingPosts.map((post) => (
