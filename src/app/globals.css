@@ -615,3 +615,20 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
   border-radius: 50%;
 }
 .map-sign.civic { background: #9a4831; }
+
+.life-content { line-height: 1.65; overflow-wrap: anywhere; }
+.life-content p { margin: 12px 0; }
+.life-content strong { display: block; font-size: .83rem; color: #83402b; }
+.life-content :is(button,a) {
+  display: inline-block; padding: 9px 13px; margin: 0 8px 8px 0;
+  background: #f5e4d4; color: #74391e; border-radius: 15px;
+  font-size: .9rem; font-weight: 700; border: none;
+}
+.home-clay-marker.open span, .map-life.open-now span { background: #15664f; color: white; }
+.home-clay-marker.closing-soon span, .map-life.closing-soon span { background: #a6361b; color: white; }
+.home-clay-marker.open img { filter: drop-shadow(0 2px 3px #11533a60); }
+.week-hours .week-row { grid-template-columns: repeat(auto-fit,minmax(78px,1fr)); }
+.week-hours .week-row small { display: block; font-size: .68rem; }
+.arrival-row { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.arrival-row .arrival-dest { flex: 1; font-size: .83rem; overflow-wrap: anywhere; }
+.arrival-row em { font-size: .78rem; color: var(--muted); }

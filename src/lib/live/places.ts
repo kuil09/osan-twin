@@ -1,10 +1,12 @@
+import schedules from "./restaurant-hours.json";
+import { loadNeighborhood } from "@/lib/local-data";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fetchGatewayText, sanitizeError } from "@/lib/live/sanitize";
 import { dataGoKrKey } from "@/lib/live/keys";
 import { dataProxyBase, proxyUrl } from "@/lib/live/proxy";
 import { dataGoKrUrl, gatewayCode } from "@/lib/live/service-key";
-import { libraryOpenState, openState, type HoursMap } from "@/lib/live/hours";
+import { libraryOpenState, openState, restaurantState, type HoursMap } from "@/lib/live/hours";
 
 const DATA = path.join(process.cwd(), "data");
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -214,6 +216,18 @@ export async function getOpenPlaces() {
   const events = JSON.parse(await readFile(path.join(DATA, "events.json"), "utf8")) as {
     verified_services: { libraries: Library[] };
   };
+  const { places } = await loadNeighborhood();
+  const restaurants = schedules.flatMap(schedule => {
+    const item = places.find(place => place.id === schedule.id);
+    if (item?.lat == null || item.lon == null) return [];
+    const state = restaurantState(schedule, holidays);
+    if (!state.open) return [];
+    return [{
+      id: item.id, kind: "restaurant", category: "음식점", name: item.title,
+      addr: item.address, tel: item.phone, lat: item.lat, lon: item.lon,
+      open: true, closing_soon: state.closingSoon, closes_at: state.closesAt,
+    }];
+  });
   const pharmacyRows = (pharmacies?.items ?? []).map((item) => decorate(item, holidays, "pharmacy"));
   const clinicRows = (clinics?.items ?? []).map((item) => decorate(item, holidays, "clinic"));
   const libraryRows = events.verified_services.libraries
@@ -236,6 +250,7 @@ export async function getOpenPlaces() {
     });
   return {
     generated_at: new Date().toISOString(),
+    restaurants,
     pharmacies: pharmacyRows.filter((item) => item.open),
     clinics: clinicRows.filter((item) => item.open),
     libraries: libraryRows.filter((item) => item.open),

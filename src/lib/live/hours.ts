@@ -85,6 +85,17 @@ export function openState(hours: HoursMap, holidays: Set<string>, at = new Date(
   };
 }
 
+export function restaurantState(schedule: { hours: HoursMap; breaks?: HoursMap }, holidays: Set<string>, at = new Date()): OpenState {
+  const today = seoulParts(at, holidays);
+  const unknown = { open: null, closingSoon: false, closesAt: null };
+  if (schedule.hours[today.day] === undefined) return unknown;
+  const state = openState(schedule.hours, holidays, at);
+  const pause = parseSpan(schedule.breaks?.[today.day]);
+  if (!state.open || !pause || today.minute >= pause.end) return state;
+  if (today.minute >= pause.start) return { open: false, closingSoon: false, closesAt: null };
+  return { open: true, closingSoon: pause.start - today.minute <= 30, closesAt: clock(pause.start) };
+}
+
 function nthWeekday(dayOfMonth: number) {
   return Math.ceil(dayOfMonth / 7);
 }

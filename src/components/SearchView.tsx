@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import type { SearchData } from "@/lib/search-data";
+import { LifeContent } from "@/components/LifeContent";
 import { EVENT_CATEGORIES, FACILITY_TYPES, facilityDate, labelOf } from "@/lib/labels";
 import { safeHttpUrl } from "@/lib/format";
 
@@ -22,25 +24,8 @@ export function SearchView({
   welfare,
   events,
   local,
-}: {
-  facilities: Array<Record<string, string>>;
-  stores: Array<[string, string, number, number, string]>;
-  apts: Array<{ name: string; address: string; haengjeong_dong: string }>;
-  welfare: Array<{ id: string; title: string; ministry: string; summary: string }>;
-  events: Array<{ title: string; category: string; url: string; dongs: string[] }>;
-  local: Array<{
-    id: string;
-    kind: string;
-    title: string;
-    summary: string;
-    source: string;
-    url: string | null;
-    deadline: string | null;
-    lat: number | null;
-    text: string;
-    positions: Array<{ stance: string; who: string; reason: string; url: string | null }>;
-  }>;
-}) {
+  embedded = false,
+}: SearchData & { embedded?: boolean }) {
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const q = query.trim();
@@ -59,10 +44,10 @@ export function SearchView({
   }, [q, facilities, stores, apts, events, welfare, local]);
 
   return (
-    <main className="page">
+    <section className="page">
       <h1>검색</h1>
       <p className="lede">동네 생활, 시설, 상가, 아파트, 소식, 복지</p>
-      <input className="search-input" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="예: 도서관, 세교, 약국" />
+      <input autoFocus={embedded} type="search" aria-label="동네 검색" className="search-input" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="예: 도서관, 세교, 약국" />
       {!results ? <p className="muted" style={{ marginTop: 16 }}>검색어를 입력하면 결과가 나타납니다.</p> : null}
       {results ? (
         <div className="grid" style={{ marginTop: 16 }}>
@@ -79,7 +64,7 @@ export function SearchView({
                 </span>
                 {openId === item.id ? (
                   <>
-                    {item.summary ? <p className="small">{item.summary}</p> : null}
+                    <LifeContent item={item} />
                     {item.positions.map((position, index) => (
                       <p className="small" key={index}>
                         {[position.who, position.stance, position.reason].filter(Boolean).join(" · ")}
@@ -137,7 +122,7 @@ export function SearchView({
           </ResultCard>
         </div>
       ) : null}
-    </main>
+    </section>
   );
 }
 

@@ -1,9 +1,10 @@
+import schedules from "@/lib/live/restaurant-hours.json";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { readDataJson } from "@/lib/data";
 import { haversineM } from "@/lib/format";
 import { articleTime, loadNeighborhood, type LifeRecord } from "@/lib/local-data";
-import { libraryOpenState, openState, type HoursMap } from "@/lib/live/hours";
+import { libraryOpenState, openState, restaurantState, type HoursMap } from "@/lib/live/hours";
 import { kickLocalRefresh, refreshedCheckedAt } from "@/lib/live/local-refresh";
 import { loadRelayStops } from "@/lib/osan-stops";
 
@@ -38,6 +39,7 @@ export type NearbyPlace = {
   closing_soon: boolean;
   closes_at: string | null;
   hours?: HoursMap;
+  breaks?: HoursMap;
   hours_text?: string | null;
   traits?: string[];
   child_ok?: boolean | null;
@@ -140,9 +142,12 @@ export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong
     });
   }
 
+  const holidays = holidaysOf(pharmacies);
   const lifePlaces: NearbyPlace[] = neighborhood.places.map((shop) => {
     const dist =
       shop.lat != null && shop.lon != null ? Math.round(haversineM(lat, lon, shop.lat, shop.lon)) : null;
+    const schedule = schedules.find(item => item.id === shop.id);
+    const state = schedule && restaurantState(schedule, holidays, now);
     return {
       id: shop.id,
       kind: "shop" as const,
@@ -152,9 +157,11 @@ export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong
       lat: shop.lat,
       lon: shop.lon,
       dist_m: dist,
-      open: null,
-      closing_soon: false,
-      closes_at: null,
+      open: state?.open ?? null,
+      closing_soon: state?.closingSoon ?? false,
+      closes_at: state?.closesAt ?? null,
+      hours: schedule?.hours,
+      breaks: schedule?.breaks,
       hours_text: shop.hours_text,
       traits: shop.traits,
       child_ok: shop.child_ok,
@@ -222,6 +229,12 @@ export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong
     if (closest && !listed.some((place) => place.id === closest.id)) listed.push(closest);
   }
 
+  const openPlaces = places.filter(place => place.open);
+  const highlights = openPlaces.slice(0, 12);
+  for (const kind of ["pharmacy", "shop"] as const) {
+    const closest = openPlaces.find(place => place.kind === kind);
+    if (closest && !highlights.includes(closest)) highlights.push(closest);
+  }
   const localEvents = withRefresh(neighborhood.events);
   const lifePlacesOut = lifePlaces.filter((place) => place.lat == null || place.lon == null || (place.dist_m ?? Infinity) <= Math.max(radius, 1500) || nearPilot);
 
@@ -229,7 +242,7 @@ export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong
     pilot,
     places: listed,
     life_places: lifePlacesOut,
-    open_places: places.filter((place) => place.open).slice(0, 12),
+    open_places: highlights,
     stop: nearest,
     routes: nearbyRoutes,
     events: cityEvents,

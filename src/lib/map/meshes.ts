@@ -288,7 +288,7 @@ function orientLonLat(ring: Ring, projector: Projector, wantPositive: boolean) {
   return clean.slice().reverse();
 }
 
-type RibbonStyle = "express" | "avenue" | "rail" | "stream" | "boundary" | "plain";
+type RibbonStyle = "motorway" | "express" | "avenue" | "rail" | "stream" | "boundary" | "plain";
 type RibbonPoint = [number, number, number];
 
 function addRibbon(
@@ -352,7 +352,21 @@ function addRibbon(
         strip(radius, -radius, 0.22, 0.22, paint, Math.max(0, x / len), Math.min(1, (x + size) / len));
       }
     }
-    if (style === "express" || style === "avenue") {
+    if (style === "motorway") {
+      // Paint each dash into the deck. An overlapping decal 22 cm above the
+      // asphalt loses depth precision at city-scale camera distances.
+      for (const sign of [-1, 1]) {
+        strip(sign * 0.08, sign * 0.82, 0, 0, color);
+        strip(sign * 0.82, sign * 0.94, 0, 0.25, [1, 0.74, 0.23]);
+        strip(sign * 0.94, sign, 0.25, -lift - 1, [0.67, 0.25, 0.13]);
+      }
+      let start = 0;
+      for (let tick = Math.floor(distance / 17); start < len; tick++) {
+        const end = Math.min(len, (tick + 1) * 17 - distance);
+        strip(0.08, -0.08, 0, 0, tick % 2 ? color : [1, 0.96, 0.8], start / len, end / len);
+        start = end;
+      }
+    } else if (style === "express" || style === "avenue") {
       const express = style === "express";
       strip(0.78, -0.78, 0, 0, color);
       for (const sign of [-1, 1]) {
@@ -540,6 +554,43 @@ export function buildWater(
   return builder.geometry();
 }
 
+// Directed motorway features split at ramp connections. Join only matching
+// endpoints of the same route so miters and lane markings cross tile seams.
+function motorwayRuns(lines: LonLat[][]) {
+  const pending = lines.slice();
+  const runs: LonLat[][] = [];
+  const same = (a: LonLat, b: LonLat) => a[0] === b[0] && a[1] === b[1];
+  while (pending.length) {
+    const run = pending.pop()!.slice();
+    for (;;) {
+      const after = pending.findIndex(line => same(run[run.length - 1], line[0]));
+      if (after !== -1) {
+        run.push(...pending.splice(after, 1)[0].slice(1));
+        continue;
+      }
+      const before = pending.findIndex(line => same(line[line.length - 1], run[0]));
+      if (before === -1) break;
+      run.unshift(...pending.splice(before, 1)[0].slice(0, -1));
+    }
+    runs.push(run);
+  }
+  return runs;
+}
+
+function drapeMotorway(line: LonLat[], projector: Projector) {
+  const result = [line[0]];
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1], b = line[i];
+    const from = projector.xz(...a), to = projector.xz(...b);
+    const steps = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / 20);
+    for (let n = 1; n < steps; n++) {
+      result.push([a[0] + (b[0] - a[0]) * n / steps, a[1] + (b[1] - a[1]) * n / steps]);
+    }
+    if (steps) result.push(b);
+  }
+  return result;
+}
+
 export function buildRoads(
   collection: FeatureCollection,
   terrain: TerrainGrid,
@@ -547,13 +598,21 @@ export function buildRoads(
 ) {
   const roads = new Builder();
   const rails = new Builder();
+  const motorways = new Map<string, LonLat[][]>();
   const fallback = terrain.elevation_stats_m.min;
   const roadColor: [number, number, number] = [0.93, 0.88, 0.78];
   const railColor: [number, number, number] = [0.45, 0.34, 0.28];
   for (const feature of collection.features) {
     const props = feature.properties ?? {};
     const rail = props.st === "rail";
-    const express = props.c === "motorway" || props.c === "trunk";
+    if (!rail && props.c === "motorway") {
+      const route = String(props.n ?? "");
+      const lines = motorways.get(route) ?? [];
+      lines.push(...asLines(feature.geometry).filter(line => line.length > 1));
+      motorways.set(route, lines);
+      continue;
+    }
+    const express = props.c === "trunk";
     const primary = props.c === "primary";
     const avenue = primary || props.c === "secondary";
     const style = rail ? "rail" : express ? "express" : avenue ? "avenue" : "plain";
@@ -568,7 +627,54 @@ export function buildRoads(
       }
     }
   }
+  // These are carriageway centerlines, not the centerline of both directions.
+  // The two Gyeongbu lines are only ~16 m apart. Keep slip roads underneath.
+  for (const [name, lines] of motorways) {
+    for (const line of name ? motorwayRuns(lines) : lines) {
+      for (const part of clipLine(line, terrain.bounds)) {
+        addRibbon(roads, drapeMotorway(part, projector), name ? 14 : 8, name ? 6 : 3.5,
+          [0.055, 0.14, 0.23], projector, terrain, fallback, name ? "motorway" : "plain");
+      }
+    }
+  }
   return { roads: roads.geometry(), rails: rails.geometry() };
+}
+
+type ClayTone = [number, number, number];
+const towerTones: ClayTone[] = [
+  [0.13, 0.48, 0.48], [0.87, 0.31, 0.20], [0.24, 0.44, 0.74],
+  [0.87, 0.54, 0.14], [0.51, 0.33, 0.64], [0.32, 0.57, 0.28],
+];
+
+// Fit the lift room inside a roof triangle's incircle. This also works on
+// L-shaped towers where the footprint centroid can be outside the building.
+function liftRoom(points: XZ[], faces: number[][]) {
+  let radius = 1.3;
+  let center: XZ | null = null;
+  for (const [i, j, k] of faces) {
+    const a = points[i], b = points[j], c = points[k];
+    const u = Math.hypot(b.x - c.x, b.z - c.z);
+    const v = Math.hypot(a.x - c.x, a.z - c.z);
+    const w = Math.hypot(a.x - b.x, a.z - b.z);
+    const perimeter = u + v + w;
+    const r = Math.abs((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x)) / perimeter;
+    if (!(r > radius)) continue;
+    radius = r;
+    center = {
+      x: (u * a.x + v * b.x + w * c.x) / perimeter,
+      z: (u * a.z + v * b.z + w * c.z) / perimeter,
+    };
+  }
+  if (!center) return null;
+  const angle = Math.atan2(points[1].z - points[0].z, points[1].x - points[0].x);
+  const span = Math.min(4.6, radius);
+  const dx = Math.cos(angle) * span, dz = Math.sin(angle) * span;
+  const { x, z } = center;
+  return {
+    height: Math.min(3.1, span * 0.95),
+    ring: (y: number, scale: number) => [[-0.8,-0.54], [0.8,-0.54], [0.8,0.54], [-0.8,0.54]]
+      .map(([u,v]): [number, number, number] => [x + scale * (u * dx - v * dz), y, z + scale * (v * dx + u * dz)]),
+  };
 }
 
 export function buildBuildings(
@@ -599,7 +705,12 @@ export function buildBuildings(
       rg_use: props.rg_use ? String(props.rg_use) : "",
       rg_year: rgYear != null && Number.isFinite(rgYear) ? rgYear : null,
     });
-    const roof = BUILDING_COLORS[records[id].c] ?? [0.79, 0.27, 0.15];
+    const tower = records[id].c === "apartments";
+    const [lon, lat] = feature.geometry.type === "Polygon" ? feature.geometry.coordinates[0][0] : [0, 0];
+    // Neighbouring blocks share a colour family, independent of data ordering.
+    const district = Math.abs(Math.floor(lon * 320) * 7 + Math.floor(lat * 400) * 5);
+    const roof: ClayTone = tower ? towerTones[district % towerTones.length] :
+      BUILDING_COLORS[records[id].c] ?? [0.79, 0.27, 0.15];
     const color: [number, number, number] = [
       0.58 + roof[0] * 0.40,
       0.46 + roof[1] * 0.40,
@@ -609,20 +720,40 @@ export function buildBuildings(
       const outerLon = ringWithoutClose(poly.outer);
       if (outerLon.length < 3) continue;
       const base = footprintBase(terrain, poly.outer, Number.isFinite(ground) ? ground : terrain.elevation_stats_m.min);
-      const top = base + (Number.isFinite(height) ? height : 6);
+      const summit = base + (Number.isFinite(height) ? height : 6);
       const outer = orient(projectRing(poly.outer, projector), true);
       const holes = poly.holes.map((hole) => orient(projectRing(hole, projector), false));
-      const chamfer = Math.min(2.1, Math.max(0.7, (top - base) * 0.13));
+      const chamfer = Math.min(tower ? 1.35 : 2.1, Math.max(0.7, (summit - base) * 0.13));
       const inset = holes.length === 0 ? insetRing(outer, chamfer) : null;
+      const roofRing = inset ?? outer;
+      const faces = triangulate(roofRing, inset ? [] : holes);
+      const pts = flatPoints(roofRing, inset ? [] : holes);
+      const room = tower && height >= 12 ? liftRoom(pts, faces) : null;
+      const top = summit - (room?.height ?? 0);
       const wallTop = inset ? top - chamfer : top;
+      if (room) {
+        const foot = room.ring(top, 1);
+        const lip = room.ring(summit - room.height * 0.32, 0.94);
+        const cap = room.ring(summit, 0.67);
+        for (let i = 0; i < 4; i++) {
+          const j = (i + 1) % 4;
+          builder.addTri(foot[i], foot[j], lip[j], color, id);
+          builder.addTri(foot[i], lip[j], lip[i], color, id);
+          builder.addTri(lip[i], lip[j], cap[j], roof, id);
+          builder.addTri(lip[i], cap[j], cap[i], roof, id);
+        }
+        builder.addTri(cap[0], cap[1], cap[2], roof, id);
+        builder.addTri(cap[0], cap[2], cap[3], roof, id);
+      }
 
       const addWalls = (ring: XZ[], y0: number, y1: number) => {
         for (let i = 0; i < ring.length; i += 1) {
           const a = ring[i];
           const b = ring[(i + 1) % ring.length];
+          const paint = tower && Math.hypot(a.x - b.x, a.z - b.z) < 8 ? roof : color;
           wallStarts.push(builder.tri.length * 3);
-          builder.addTri([a.x, y0, a.z], [b.x, y0, b.z], [b.x, y1, b.z], color, id);
-          builder.addTri([a.x, y0, a.z], [b.x, y1, b.z], [a.x, y1, a.z], color, id);
+          builder.addTri([a.x, y0, a.z], [b.x, y0, b.z], [b.x, y1, b.z], paint, id);
+          builder.addTri([a.x, y0, a.z], [b.x, y1, b.z], [a.x, y1, a.z], paint, id);
         }
       };
       addWalls(outer, base, wallTop);
@@ -639,9 +770,6 @@ export function buildBuildings(
         }
       }
 
-      const roofRing = inset ?? outer;
-      const faces = triangulate(roofRing, inset ? [] : holes);
-      const pts = flatPoints(roofRing, inset ? [] : holes);
       for (const [ia, ib, ic] of faces) {
         const a = pts[ia];
         const b = pts[ib];
@@ -660,13 +788,19 @@ export function buildBuildings(
   for (const i of wallStarts) {
     const width = Math.hypot(positions.getX(i + 1) - positions.getX(i), positions.getZ(i + 1) - positions.getZ(i));
     const height = positions.getY(i + 2) - positions.getY(i);
-    const cols = Math.min(255, Math.round(width / 4.8));
-    const rows = Math.min(255, Math.round(height / 4));
+    const record = records[builder.tri[i / 3]];
+    const tower = record.c === "apartments";
+    const cols = Math.min(127, Math.round(width / (tower ? 3.8 : 4.8)));
+    const rows = Math.min(255, Math.round(tower ? record.rg_fl || record.fl || height / 3.2 : height / 4));
     if (cols && rows) {
-      uv.setXY(i + 1, cols, 0);
-      uv.setXY(i + 2, cols, rows);
-      uv.setXY(i + 4, cols, rows);
-      uv.setXY(i + 5, 0, rows);
+      // Reserve the high bit of U for towers without another vertex buffer.
+      const start = tower ? 128 : 0;
+      uv.setXY(i, start, 0);
+      uv.setXY(i + 1, start + cols, 0);
+      uv.setXY(i + 2, start + cols, rows);
+      uv.setXY(i + 3, start, 0);
+      uv.setXY(i + 4, start + cols, rows);
+      uv.setXY(i + 5, start, rows);
     }
     // Baked contact shading at street level, also on phones without shadows.
     const r = colors.getX(i) * 0.69;
@@ -689,7 +823,7 @@ export function buildBuildings(
 export function buildingClay(material: THREE.MeshPhysicalMaterial) {
   const compile = material.onBeforeCompile;
   const key = material.customProgramCacheKey();
-  material.customProgramCacheKey = () => key + "-facade";
+  material.customProgramCacheKey = () => key + "-tower";
   material.onBeforeCompile = function (shader, renderer) {
     compile.call(this, shader, renderer);
     shader.vertexShader = "varying vec2 vFacade;\n" + shader.vertexShader.replace(
@@ -699,10 +833,18 @@ export function buildingClay(material: THREE.MeshPhysicalMaterial) {
       "#include <color_fragment>", `#include <color_fragment>
       vec2 pixel = fwidth(vFacade);
       float footprint = max(pixel.x, pixel.y);
-      float detailFade = 1.0 - smoothstep(0.13, 0.42, footprint);
+      bool tower = vFacade.x > 127.5;
+      float detailFade = 1.0 - smoothstep(0.17, 0.56, footprint);
+      // Group adjacent floors into broader glazed bands at neighbourhood scale.
+      if (tower && footprint > 0.16) {
+        float weight = smoothstep(0.16, 0.45, footprint) * (1.0 - smoothstep(0.78, 1.55, footprint));
+        float band = smoothstep(0.22, 0.76, 0.5 + 0.5 * cos(vFacade.y * 1.57));
+        diffuseColor.rgb *= mix(vec3(1.0), vec3(0.45,0.65,0.76), weight * band);
+      }
       if (footprint > 0.0 && detailFade > 0.0) {
         vec2 cell = fract(vFacade) - vec2(0.5, 0.53);
-        vec2 corner = max(abs(cell) - vec2(0.175, 0.16), 0.0);
+
+        vec2 corner = max(abs(cell) - (tower ? vec2(0.25, 0.20) : vec2(0.175, 0.16)), 0.0);
         float radius = length(corner);
         float aa = max(0.006, footprint * 0.5);
         float rim = 1.0 - smoothstep(0.128 - aa, 0.128 + aa, radius);
@@ -710,7 +852,20 @@ export function buildingClay(material: THREE.MeshPhysicalMaterial) {
         vec3 frame = mix(vec3(1.0, 0.92, 0.75), vec3(0.52, 0.34, 0.22), smoothstep(0.0, 0.24, cell.y));
         vec3 pane = mix(vec3(0.29, 0.57, 0.65), vec3(0.055, 0.16, 0.24), cell.y + 0.5);
         pane += 0.32 * (1.0 - smoothstep(0.025, 0.075 + aa, length(cell - vec2(-0.12, 0.10))));
+        if (tower) {
+          float bay = mod(floor(vFacade.x), 3.0);
+          float stripe = 1.0 - smoothstep(0.38 - aa, 0.38 + aa, abs(cell.x));
+          if (bay < 1.0) diffuseColor.rgb *= 1.0 - 0.24 * stripe * detailFade;
+          float mullion = 1.0 - smoothstep(0.018 - aa, 0.018 + aa, abs(cell.x));
+          pane = mix(pane, vec3(0.95, 0.85, 0.68), mullion);
+        }
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(frame, pane, glass), rim * detailFade);
+        if (tower) {
+          vec2 edge = max(abs(cell - vec2(0.0, -0.24)) - vec2(0.33, 0.036), 0.0);
+          float balcony = 1.0 - smoothstep(0.07 - aa, 0.07 + aa, length(edge));
+          vec3 glaze = mix(vec3(0.24, 0.38, 0.42), vec3(1.0, 0.91, 0.74), smoothstep(-0.30, -0.18, cell.y));
+          diffuseColor.rgb = mix(diffuseColor.rgb, glaze, balcony * detailFade);
+        }
       }`,
     );
   };

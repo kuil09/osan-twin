@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { clayIcon, lifeIcon, placeIcon, type ClayIcon } from "@/lib/clay-icons";
 import dynamic from "next/dynamic";
 import { formatClock, formatDateTime, haversineM } from "@/lib/format";
+import { civicPlaces } from "@/lib/map/civic-places";
+import { LifeContent } from "./LifeContent";
 import type { HoursMap } from "@/lib/live/hours";
 import type { WeatherView } from "@/lib/live/openmeteo";
 import type { HomeMarker } from "@/components/CityMap";
@@ -42,6 +44,7 @@ type NearbyPlace = {
   closing_soon: boolean;
   closes_at: string | null;
   hours?: HoursMap;
+  breaks?: HoursMap;
   hours_text?: string | null;
   traits?: string[];
   child_ok?: boolean | null;
@@ -53,6 +56,9 @@ type NearbyPlace = {
 
 type LifeItem = {
   category?: string;
+  audience?: string;
+  benefit?: string;
+  contact?: string;
   id: string;
   kind: string;
   title: string;
@@ -117,7 +123,7 @@ const sections = [
 type Section = typeof sections[number]["id"];
 
 function isApplication(item: LifeItem) {
-  return Boolean(item.deadline) || /모집|채용|신청|접수|강좌|수강/.test([item.category, item.title].join(" "));
+  return item.category !== "문화재단 공연" && (Boolean(item.deadline) || /모집|채용|신청|접수|강좌|수강/.test([item.category, item.title].join(" ")));
 }
 
 const HOME_KEY = "osan-home";
@@ -148,6 +154,7 @@ function kindLabel(kind: string) {
 }
 
 function markerImage(place: NearbyPlace) {
+  if (place.id.startsWith("civic:")) return clayIcon(place.id.startsWith("civic:school:") ? "school" : "community_center");
   return clayIcon(place.kind === "shop" ? placeIcon(place.name, place.traits?.[0]) : place.kind);
 }
 
@@ -157,7 +164,7 @@ function SheetIcon({ name }: { name: ClayIcon }) {
 
 function placeLabel(place: NearbyPlace) {
   if (place.closing_soon && place.closes_at) return `${place.closes_at} 마감`;
-  if (place.closes_at) return `${place.closes_at}까지`;
+  if (place.open && place.closes_at) return `${place.closes_at}까지`;
   if (place.open) return "영업 중";
   return place.name;
 }
@@ -191,12 +198,15 @@ function mapPlaces(payload: NearbyPayload | null) {
   const picked: NearbyPlace[] = [];
   const seen = new Set<string>();
   const take = (item: NearbyPlace | undefined) => {
-    if (!item || item.lat == null || item.lon == null || seen.has(item.id) || picked.length >= 8) return;
+    if (!item || item.open === false || item.lat == null || item.lon == null || seen.has(item.id) || picked.length >= 8) return;
     if (picked.some(other => other.name.replace(/\s/g, "") === item.name.replace(/\s/g, "") &&
       haversineM(other.lat!, other.lon!, item.lat!, item.lon!) < 120)) return;
     seen.add(item.id);
     picked.push(item);
   };
+  for (const kind of ["pharmacy", "shop"] as const) {
+    take(payload.open_places.find(item => item.kind === kind));
+  }
   for (const item of payload.open_places) take(item);
   for (const kind of ["pharmacy", "clinic", "library"] as const) {
     take(payload.places.find((item) => item.kind === kind));
@@ -210,7 +220,7 @@ function mapPlaces(payload: NearbyPayload | null) {
 
 function hourText(value: string | null | undefined) {
   if (!value || value.length < 9) return "휴무";
-  return `${value.slice(0, 2)}-${value.slice(5, 7)}`;
+  return `${value.slice(0, 2)}:${value.slice(2, 4)}–${value.slice(5, 7)}:${value.slice(7, 9)}`;
 }
 
 function airLabel(pm10: unknown) {
@@ -243,7 +253,7 @@ export function HomeApp({
   const [air, setAir] = useState("");
   const [nearby, setNearby] = useState<NearbyPayload | null>(null);
   const [registerNearby, setRegisterNearby] = useState<NearbyPayload | null>(null);
-  const [arrivals, setArrivals] = useState<Array<{ route_name: string | null; predict_min: string | null; remain_stops: string | null }>>([]);
+  const [arrivals, setArrivals] = useState<Array<{ route_name: string | null; destination?: string | null; predict_min: string | null; remain_stops: string | null }>>([]);
   const [arrivalStatus, setArrivalStatus] = useState("");
   const [arrivalAt, setArrivalAt] = useState<string | null>(null);
   const [traffic, setTraffic] = useState<Array<{ road: string; speed: number }>>([]);
@@ -291,15 +301,22 @@ export function HomeApp({
   useEffect(() => {
     if (home) return;
     let stop = false;
-    const timer = window.setTimeout(() => {
+    const refresh = () => {
+      if (document.hidden) return;
       void fetch(`/api/nearby?lat=${pin.lat}&lon=${pin.lon}`).then(async (response) => {
         if (!response.ok || stop) return;
-        setRegisterNearby(await response.json() as NearbyPayload);
-      });
-    }, 280);
+        const next = await response.json() as NearbyPayload;
+        if (!stop) setRegisterNearby(next);
+      }).catch(() => {});
+    };
+    const timer = window.setTimeout(refresh, 280);
+    const interval = window.setInterval(refresh, 60_000);
+    document.addEventListener("visibilitychange", refresh);
     return () => {
       stop = true;
       window.clearTimeout(timer);
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refresh);
     };
   }, [home, pin.lat, pin.lon]);
 
@@ -318,8 +335,18 @@ export function HomeApp({
       const payload = await response.json();
       return stop ? null : payload;
     };
-    void read(`/api/nearby?lat=${home.lat}&lon=${home.lon}&dong=${encodeURIComponent(home.dong)}`)
-      .then(payload => { if (payload) setNearby(payload); }).catch(() => {});
+    const refresh = () => {
+      if (document.hidden) return;
+      void read(`/api/nearby?lat=${home.lat}&lon=${home.lon}&dong=${encodeURIComponent(home.dong)}`)
+        .then((payload: NearbyPayload | null) => {
+          if (!payload) return;
+          setNearby(payload);
+          setPlace(previous => previous && ([...payload.places, ...payload.open_places, ...payload.life_places].find(item => item.id === previous.id) ?? previous));
+        }).catch(() => {});
+    };
+    refresh();
+    const refreshTimer = window.setInterval(refresh, 60_000);
+    document.addEventListener("visibilitychange", refresh);
     void read("/api/live").then(payload => {
       if (!payload) return;
       setWeather(payload.weather);
@@ -329,19 +356,22 @@ export function HomeApp({
     if (localReview) void read("/api/posts?review=1").then(payload => { if (payload) setPendingPosts(payload.posts); }).catch(() => {});
     return () => {
       stop = true;
+      window.clearInterval(refreshTimer);
+      document.removeEventListener("visibilitychange", refresh);
       controller.abort();
     };
   }, [home, communityEnabled, localReview]);
 
+  const stationId = nearby?.stop?.station_id;
   useEffect(() => {
-    if (!home || !nearby?.stop) return;
+    if (!home || !stationId) return;
     let stop = false;
     setArrivalAt(null);
     setArrivals([]);
-    setArrivalStatus("");
+    setArrivalStatus("loading");
     const loadArrivals = async () => {
       if (document.visibilityState !== "visible") return;
-      const response = await fetch(`/api/arrivals?stationId=${nearby.stop!.station_id}`).catch(() => null);
+      const response = await fetch(`/api/arrivals?stationId=${encodeURIComponent(stationId)}`).catch(() => null);
       if (stop) return;
       if (!response?.ok) {
         setArrivals([]);
@@ -358,7 +388,7 @@ export function HomeApp({
     let timer = 0;
     const startPolling = () => {
       window.clearInterval(timer);
-      timer = window.setInterval(() => void loadArrivals(), 120_000);
+      timer = window.setInterval(() => void loadArrivals(), 30_000);
     };
     const onVisibility = () => {
       if (document.visibilityState === "visible") {
@@ -378,7 +408,7 @@ export function HomeApp({
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [home, nearby?.stop]);
+  }, [home, stationId]);
 
   useEffect(() => {
     if (!home) return;
@@ -479,11 +509,18 @@ export function HomeApp({
     ...(nearby?.changes ?? []),
   ];
   const onMarker = (marker: HomeMarker) => {
+    if (marker.id.startsWith("civic:")) {
+      const [name,addr,note] = marker.lines ?? [];
+      openPlace({ id: marker.id, name, addr, summary: note, kind: "shop", lat: marker.lat, lon: marker.lon,
+        dist_m: home ? Math.round(haversineM(home.lat,home.lon,marker.lat,marker.lon)) : null,
+        open: null, closes_at: null, closing_soon: false, source: "", checked_at: "", traits: [] });
+      return;
+    }
     if (marker.kind === "stop" || marker.kind === "bus") {
       setSheet("bus");
       return;
     }
-    const found = [...(nearby?.places ?? []), ...(nearby?.life_places ?? [])].find((item) => item.id === marker.id);
+    const found = [...(nearby?.open_places ?? []), ...(nearby?.places ?? []), ...(nearby?.life_places ?? [])].find((item) => item.id === marker.id);
     if (found) {
       openPlace(found);
       return;
@@ -509,6 +546,8 @@ export function HomeApp({
         lon: item.lon,
         label: placeLabel(item),
         image: markerImage(item),
+        open: Boolean(item.open),
+        closingSoon: item.closing_soon,
       }]),
       ...(registerNearby?.stop ? [{
         id: "stop",
@@ -573,6 +612,7 @@ export function HomeApp({
       label: placeLabel(item),
       image: markerImage(item),
       open: Boolean(item.open),
+      closingSoon: item.closing_soon,
     }]),
     ...lifeItems.flatMap((item) => item.lat == null || item.lon == null ? [] : [{
       id: item.id,
@@ -591,6 +631,11 @@ export function HomeApp({
       image: clayIcon("bus_stop"),
     }] : []),
   ];
+  for (const [kind,name,addr,lon,lat,note] of civicPlaces) {
+    const image = clayIcon(kind);
+    if (markers.some(marker => marker.image === image && haversineM(marker.lat,marker.lon,lat,lon) < 100)) continue;
+    markers.push({ id: `civic:${kind}:${name}`, kind: "life", image, lat, lon, label: name, lines: [name,addr,note] });
+  }
   const feeds = {
     news: {
       title: "행사·공지", icon: "news",
@@ -609,7 +654,7 @@ export function HomeApp({
     },
   } as const;
   const feed = sheet === "news" || sheet === "apply" || sheet === "changes" ? feeds[sheet] : null;
-  const siblings = place ? (nearby?.places ?? []).filter((item) => item.kind === place.kind && item.id !== place.id).slice(0, 4) : [];
+  const siblings = place && !place.id.startsWith("civic:") ? (nearby?.places ?? []).filter((item) => item.kind === place.kind && item.id !== place.id).slice(0, 4) : [];
   const todayWeekday = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Seoul", weekday: "short" }).format(new Date());
   const todayIndex = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(todayWeekday);
 
@@ -657,13 +702,15 @@ export function HomeApp({
               {arrivals.length ? arrivals.map((item, index) => (
                 <p key={`${item.route_name}-${index}`} className="arrival-row">
                   <b>{item.route_name}</b>
-                  <span>{item.predict_min ? `${item.predict_min}분` : ""}</span>
-                  <em>{item.remain_stops ? `${item.remain_stops}정류장` : ""}</em>
+                  <span className="arrival-dest">{item.destination ? `${item.destination} 방면` : ""}</span>
+                  <span>{Number(item.predict_min) <= 1 ? "곧 도착" : `${item.predict_min}분`}</span>
+                  <em>{Number(item.remain_stops) > 0 ? `${item.remain_stops}정류장 전` : ""}</em>
                 </p>
-              )) : <p className="small muted">{arrivalStatus === "limited" ? "버스정보 조회 한도로 실시간 예측이 일시 중단됐습니다." :
+              )) : <p className="small muted">{arrivalStatus === "loading" ? "도착 예정 시간을 조회하고 있습니다." : arrivalStatus === "limited" ? "버스정보 조회 한도로 실시간 예측이 일시 중단됐습니다." :
                 arrivalStatus === "stale" ? "이전 도착정보입니다. 실시간 예측을 기다리고 있습니다." :
-                arrivalStatus === "unavailable" ? "현재 도착정보를 받을 수 없습니다." : "도착정보 없음"}</p>}
-              {arrivalAt ? <p className="small muted">{formatClock(arrivalAt)}</p> : null}
+                arrivalStatus === "unavailable" ? "현재 도착정보를 받을 수 없습니다." : "지금은 도착 예정인 버스가 없습니다."}</p>}
+              {!arrivals.length && nearby.stop.routes.length > 0 && <p className="small">경유 노선 · {Array.from(new Set(nearby.stop.routes.map(route => route.route_no))).join(", ")}</p>}
+              {arrivalAt ? <p className="small muted">{formatClock(arrivalAt)} 기준 · 도로 상황에 따라 달라질 수 있습니다.</p> : null}
             </>
           ) : null}
           {sheet === "place" && place ? (
@@ -672,7 +719,7 @@ export function HomeApp({
                 <img src={markerImage(place)} alt="" />
                 <div>
                   <h2>{place.name}</h2>
-                  <p>{joinBits([place.open ? "영업 중" : place.open === false ? "영업 종료" : "", place.closes_at ? `오늘 ${place.closes_at}까지` : "", place.dist_m != null ? `${place.dist_m}m` : "위치 미확인"])}</p>
+                  <p>{joinBits([place.open ? "영업 중" : place.open === false ? "지금은 영업시간이 아닙니다" : place.hours ? "오늘 운영 여부는 매장에 문의하세요" : "", place.closes_at ? `${place.closes_at}까지` : "", place.dist_m != null ? `${place.dist_m}m` : "위치 미확인"])}</p>
                 </div>
               </div>
               {place.hours ? (
@@ -683,11 +730,14 @@ export function HomeApp({
                       <span key={day} className={index === todayIndex ? "on" : ""}>
                         <b>{day}</b>
                         {hourText(place.hours?.[String(index + 1)])}
+                        {place.breaks?.[String(index+1)] && <small>휴게 {hourText(place.breaks[String(index+1)])}</small>}
                       </span>
                     ))}
                   </div>
                 </div>
               ) : place.hours_text ? <p className="small">{place.hours_text}</p> : null}
+              {place.id === "pl-025" && <p>음식 제공은 오후 8시 30분에 끝납니다.</p>}
+              {["pl-019","pl-020"].includes(place.id) && <p>장날에는 휴무일이 달라질 수 있어요.</p>}
               {place.summary ? <p className="small">{place.summary}</p> : null}
               {place.traits?.length ? <p className="small">{place.traits.join(" · ")}</p> : null}
               {place.child_ok ? <p className="small">아이 동반</p> : null}
@@ -742,8 +792,8 @@ export function HomeApp({
           {sheet === "life" && life ? (
             <>
               <h2><SheetIcon name={lifeIcon(life)} />{life.title}</h2>
-              <p className="small muted">{joinBits([lifeWhen(life), life.place, life.dong, life.lat == null ? "위치 미확인" : ""])}</p>
-              {life.summary ? <p className="small">{life.summary}</p> : null}
+              <p className="small muted">{joinBits([lifeWhen(life), life.place, !life.place && life.dong])}</p>
+              <LifeContent item={life} />
               {life.address ? <p className="small muted">{life.address}</p> : null}
               {life.affected ? <p className="small">영향: {life.affected}</p> : null}
               {life.comment_how ? <p className="small">{life.comment_how}</p> : null}

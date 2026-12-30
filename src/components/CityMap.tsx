@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { FeatureCollection } from "geojson";
+import { civicPlaces } from "@/lib/map/civic-places";
 import { clayIcon, type ClayIcon } from "@/lib/clay-icons";
 import * as THREE from "three";
 import { busGeometry, pinGeometry } from "@/lib/map/miniatures";
@@ -64,7 +65,7 @@ type LiveBus = {
 
 type OpenPlace = {
   id: string;
-  kind: "pharmacy" | "clinic" | "library";
+  kind: "restaurant" | "pharmacy" | "clinic" | "library";
   name: string;
   addr: string;
   tel: string;
@@ -110,33 +111,43 @@ function scheduleLines(route: RouteShape) {
 
 export type HomeMarker = {
   id: string;
-  kind: "home" | "pharmacy" | "clinic" | "library" | "shop" | "bus" | "stop" | "event" | "life";
+  kind: "home" | "restaurant" | "pharmacy" | "clinic" | "library" | "shop" | "bus" | "stop" | "event" | "life";
   lat: number;
   lon: number;
   label: string;
   image: string;
   open?: boolean;
+  closingSoon?: boolean;
   lines?: string[];
   href?: string;
 };
+const placeIcons = {
+  pharmacies: "pharmacy",
+  restaurants: "restaurant",
+  clinics: "clinic",
+  libraries: "library",
+} as const;
+type PlaceLayer = keyof typeof placeIcons;
+const placeLayers = Object.keys(placeIcons) as PlaceLayer[];
+
 type LayerKey =
+  | PlaceLayer
   | "buildings"
   | "roads"
   | "water"
   | "landuse"
   | "dong"
+  | "civic"
   | "facilities"
   | "stores"
   | "accidents"
   | "flood"
-  | "buses"
-  | "pharmacies"
-  | "clinics"
-  | "libraries";
+  | "buses";
 
 const LAYER_LABELS: Array<[LayerKey, string]> = [
   ["buses", "버스"],
-  ["pharmacies", "약국"],
+  ["pharmacies", "영업 중 약국"],
+  ["restaurants", "영업 중 음식점"],
   ["clinics", "병의원"],
   ["libraries", "도서관"],
   ["buildings", "건물"],
@@ -144,8 +155,9 @@ const LAYER_LABELS: Array<[LayerKey, string]> = [
   ["water", "하천·수면"],
   ["landuse", "토지이용"],
   ["dong", "행정동 경계"],
-  ["facilities", "시설"],
-  ["stores", "상가"],
+  ["civic", "학교·주민센터"],
+  ["facilities", "기타 시설"],
+  ["stores", "전체 상가"],
   ["accidents", "사고다발지역"],
   ["flood", "침수 참고"],
 ];
@@ -256,12 +268,14 @@ export function CityMap({
     water: true,
     landuse: true,
     dong: true,
+    civic: true,
     facilities: false,
     stores: false,
     accidents: false,
     flood: false,
     buses: true,
     pharmacies: true,
+    restaurants: true,
     clinics: false,
     libraries: false,
   });
@@ -374,12 +388,14 @@ export function CityMap({
     let buildingPick = new Uint32Array();
     let buildingRecords: BuildingRecord[] = [];
     let dongRecords: DongRecord[] = [];
+    let civicRecords: MarkerRecord[] = [];
     let facilityRecords: MarkerRecord[] = [];
     let accidentRecords: MarkerRecord[] = [];
     let storeRecords: MarkerRecord[] = [];
     let busRecords: MarkerRecord[] = [];
-    const placeRecords: Record<"pharmacies" | "clinics" | "libraries", MarkerRecord[]> = {
+    const placeRecords: Record<PlaceLayer, MarkerRecord[]> = {
       pharmacies: [],
+      restaurants: [],
       clinics: [],
       libraries: [],
     };
@@ -561,9 +577,9 @@ export function CityMap({
         return;
       }
       drawnPlaces = pendingLive.places;
-      const placeColor = { pharmacies: mobile ? 0xe0a03a : 0xd7a15a, clinics: 0xa34a38, libraries: 0x4f8eaa } as const;
-      (["pharmacies", "clinics", "libraries"] as const).forEach((kind) => {
-        const source = pendingLive!.places.filter((place) => place.kind === (kind === "pharmacies" ? "pharmacy" : kind === "clinics" ? "clinic" : "library"));
+      const placeColor = { restaurants: 0xf08845, pharmacies: mobile ? 0xe0a03a : 0xd7a15a, clinics: 0xa34a38, libraries: 0x4f8eaa } as const;
+      placeLayers.forEach((kind) => {
+        const source = pendingLive!.places.filter((place) => place.kind === placeIcons[kind]);
         const records = markersFromPoints(
           source.map((place) => ({
             lon: place.lon,
@@ -802,7 +818,7 @@ export function CityMap({
             if (!button) {
               button = document.createElement("button");
               button.type = "button";
-              button.className = `home-clay-marker ${marker.kind}${marker.open ? " open" : ""}`;
+              button.className = `home-clay-marker ${marker.kind}${marker.open ? " open" : ""}${marker.closingSoon ? " closing-soon" : ""}`;
               button.setAttribute("aria-label", marker.label || "우리 집");
               button.style.zIndex = marker.open || marker.kind === "stop" || marker.kind === "bus" ? "3" : "2";
               const image = document.createElement("img");
@@ -905,18 +921,34 @@ export function CityMap({
         if (layersRef.current.buses) {
           for (const record of busRecords) addLife(record, record.props.village === 1 ? "village_bus" : "bus");
         }
-        for (const [kind, icon] of [["pharmacies", "pharmacy"], ["clinics", "clinic"], ["libraries", "library"]] as const) {
-          if (layersRef.current[kind]) for (const record of placeRecords[kind]) addLife(record, icon);
+        for (const kind of placeLayers) {
+          if (layersRef.current[kind]) for (const record of placeRecords[kind]) addLife(record, placeIcons[kind]);
+        }
+        if (layersRef.current.civic) {
+          for (const record of civicRecords) {
+            addLife(record, record.props.kind === "school" ? "school" : "community_center");
+          }
         }
         life.sort((a, b) => Number(b.selected) - Number(a.selected) || a.dist - b.dist);
-        let count = 0;
+        // Give each visible category a chance before one dense cluster fills the map.
+        const featured = new Set<ClayIcon>();
+        const queue: typeof life = [];
+        const remaining: typeof life = [];
         for (const item of life) {
+          (featured.has(item.icon) ? remaining : queue).push(item);
+          featured.add(item.icon);
+        }
+        let count = 0;
+        for (const item of queue.concat(remaining)) {
           if (count >= (mobile ? 12 : 24)) break;
           if (!item.selected && occupied.some(p => Math.abs(p.x - item.x) < 76 && Math.abs(p.y - item.y) < 58)) continue;
           const { props } = item.record;
           const el = document.createElement("button");
           el.type = "button";
-          el.className = `map-life ${item.icon}${item.selected ? " on" : ""}`;
+          const bus = props.kind === "bus";
+          const civic = item.icon === "school" || item.icon === "community_center";
+          const statusClass = bus || civic ? "" : props.closing === 1 ? " closing-soon" : " open-now";
+          el.className = `map-life ${item.icon}${statusClass}${item.selected ? " on" : ""}`;
           el.style.left = `${item.x}px`;
           el.style.top = `${item.y}px`;
           const image = document.createElement("img");
@@ -924,12 +956,14 @@ export function CityMap({
           image.draggable = false;
           image.alt = "";
           el.append(image);
-          const bus = props.kind === "bus";
           const name = bus ? `${props.route_no} ${props.village === 1 ? "마을버스" : "버스"}` : String(props.name);
-          el.setAttribute("aria-label", name);
+          const status = props.closing === 1 ? "곧 마감" : "영업 중";
+          const closingTime = props.closes_at ? `${props.closes_at}까지` : "";
+          el.setAttribute("aria-label", bus || civic ? name : [name, status, closingTime].filter(Boolean).join(" · "));
           const caption = document.createElement("span");
           caption.textContent = bus ? `${props.village === 1 ? "마을 " : ""}${props.route_no}` :
-            props.closing === 1 ? "곧 마감" : item.icon === "clinic" ? "병원" : item.icon === "pharmacy" ? "약국" : "도서관";
+            item.icon === "school" ? "학교" : item.icon === "community_center" ? "주민센터" :
+            props.closing === 1 ? status : closingTime || status;
           el.append(caption);
           el.onclick = () => showLiveDetail(item.record);
           occupied.push(item);
@@ -953,7 +987,7 @@ export function CityMap({
       const villageMesh = buses.children[1] as THREE.InstancedMesh | undefined;
       if (cityMesh) writeInstances(cityMesh, city, scale.bus);
       if (villageMesh) writeInstances(villageMesh, village, scale.bus);
-      (["pharmacies", "clinics", "libraries"] as const).forEach((kind) => {
+      placeLayers.forEach((kind) => {
         const group = groups[kind];
         if (!group) return;
         const open = placeRecords[kind].filter((record) => record.props.closing !== 1);
@@ -1045,7 +1079,13 @@ export function CityMap({
 
     const showLiveDetail = ({ props }: MarkerRecord) => {
       selectedMark = `${props.kind}:${props.id}`;
-      if (props.kind === "bus") {
+      if (props.kind === "school" || props.kind === "community_center") {
+        setDetail({
+          title: String(props.name),
+          lines: [String(props.addr), String(props.note || "")].filter(Boolean),
+          tag: props.kind === "school" ? "학교" : "주민센터",
+        });
+      } else if (props.kind === "bus") {
         if (props.route_id) setSelectedRoute(String(props.route_id));
         setDetail({
           title: `${props.route_no}${props.village === 1 ? " 마을버스" : ""}`,
@@ -1097,7 +1137,7 @@ export function CityMap({
           }
         }
       }
-      for (const kind of ["pharmacies", "clinics", "libraries"] as const) {
+      for (const kind of placeLayers) {
         if (visible(kind) && groups[kind]) {
           const hits = raycaster.intersectObject(groups[kind], true);
           const hit = hits.find((item) => item.instanceId != null);
@@ -1139,7 +1179,7 @@ export function CityMap({
             }
           }
         }
-        for (const kind of ["pharmacies", "clinics", "libraries"] as const) {
+        for (const kind of placeLayers) {
           if (!visible(kind)) continue;
           for (const record of placeRecords[kind]) {
             const screen = screenOf(record);
@@ -1164,7 +1204,7 @@ export function CityMap({
           const props = storeRecords[hit.instanceId].props;
           setDetail({
             title: String(props.n ?? "상호 없음"),
-            lines: [`업종: ${props.c ?? "정보 없음"}`, `행정동: ${props.d ?? "정보 없음"}`],
+            lines: [`업종: ${props.c ?? "정보 없음"}`, `행정동: ${props.d ?? "정보 없음"}`, "영업시간 미확인"],
           });
           return;
         }
@@ -1522,6 +1562,8 @@ export function CityMap({
               if (feature.geometry.type !== "Point") return [];
               const [lon, lat] = feature.geometry.coordinates;
               const props = feature.properties ?? {};
+              // Schools and open medical sites already have dedicated clay layers.
+              if (["school_official", "hospital_clinic", "pharmacy"].includes(props.t)) return [];
               return [{
                 lon,
                 lat,
@@ -1652,6 +1694,12 @@ export function CityMap({
         if (disposed) return;
         terrainGrid = terrain;
         projector = createProjector(terrain);
+        civicRecords = markersFromPoints(
+          civicPlaces.map(([kind, name, addr, lon, lat, note]) => ({
+            lon, lat, props: { kind, id: name, name, addr, note },
+          })),
+          terrain, projector, 16,
+        );
         target.y = (terrain.elevation_stats_m.min + terrain.elevation_stats_m.max) * 0.28;
         home.y = target.y;
         const northWest = projector.xz(terrain.bounds.west, terrain.bounds.north);
@@ -1699,7 +1747,7 @@ export function CityMap({
         buildings = new THREE.Mesh(built.geometry, buildingClay(clayMat(0xffffff, { detail: 0.95, scale: 0.32, mobile, shine: 0.38 })));
         buildings.castShadow = true;
         buildings.receiveShadow = true;
-        buildings.add(...scenery.civic);
+        buildings.add(...scenery.civic, ...scenery.models);
         root.add(buildings);
         groups.buildings = buildings;
 
@@ -1775,6 +1823,12 @@ export function CityMap({
         gaugeMesh = null;
       }
       if (scenery) {
+        for (const mesh of scenery.models) {
+          mesh.geometry.dispose();
+          const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+          materials.forEach(material => material.dispose());
+          if (mesh instanceof THREE.InstancedMesh) mesh.dispose();
+        }
         for (const mesh of [...scenery.props, ...scenery.civic, scenery.groves]) {
           mesh.geometry.dispose();
           mesh.material.dispose();
@@ -1812,34 +1866,31 @@ export function CityMap({
 
   useEffect(() => {
     let stop = false;
-    const load = async () => {
-      if (document.visibilityState !== "visible") return;
-      if (busModeRef.current === "off") {
-        const placeResponse = await fetch("/api/places");
-        if (!placeResponse.ok || stop) return;
-        const places = await placeResponse.json() as { pharmacies: OpenPlace[]; clinics: OpenPlace[]; libraries: OpenPlace[] };
-        if (stop) return;
-        const payload = {
-          buses: [] as LiveBus[],
-          places: [...places.pharmacies, ...places.clinics, ...places.libraries],
-          snapshot: true,
-        };
-        livePayloadRef.current = payload;
-        apiRef.current?.setLive(payload);
-        return;
-      }
+    // Each endpoint updates only its part of the scene, even if the other is offline.
+    const publish = (update: { places: OpenPlace[] } | { buses: LiveBus[]; snapshot: boolean }) => {
+      if (stop) return;
+      const previous = livePayloadRef.current ?? { buses: [], places: [], snapshot: true };
+      const payload = { ...previous, ...update };
+      livePayloadRef.current = payload;
+      apiRef.current?.setLive(payload);
+    };
+    const loadPlaces = async () => {
+      const response = await fetch("/api/places");
+      if (!response.ok) return publish({ places: [] });
+      const places = await response.json() as Partial<Record<PlaceLayer, OpenPlace[]>>;
+      publish({ places: placeLayers.flatMap(kind => places[kind] ?? []) });
+    };
+    const loadBuses = async () => {
+      if (busModeRef.current === "off") return publish({ buses: [], snapshot: true });
       const params = new URLSearchParams();
       if (selectedRoute) params.set("routeId", selectedRoute);
       else if (villageOnly) params.set("village", "1");
       else if (busModeRef.current === "nearby") {
-        if (!nearbyRoutesRef.current.length) return;
+        if (!nearbyRoutesRef.current.length) return publish({ buses: [], snapshot: true });
         params.set("routes", nearbyRoutesRef.current.slice(0, 3).join(","));
       }
-      const [busResponse, placeResponse] = await Promise.all([
-        fetch(`/api/buses?${params.toString()}`),
-        fetch("/api/places"),
-      ]);
-      if (!busResponse.ok || !placeResponse.ok || stop) return;
+      const busResponse = await fetch(`/api/buses?${params.toString()}`);
+      if (!busResponse.ok || stop) return publish({ buses: [], snapshot: true });
       const busFeed = await busResponse.json() as {
         collected_at: string;
         mode: string;
@@ -1849,7 +1900,6 @@ export function CityMap({
         buses: LiveBus[];
         routes: RouteInfo[];
       };
-      const places = await placeResponse.json() as { pharmacies: OpenPlace[]; clinics: OpenPlace[]; libraries: OpenPlace[] };
       if (stop) return;
       setRoutes(busFeed.routes);
       setFeedTime(busFeed.collected_at);
@@ -1863,13 +1913,15 @@ export function CityMap({
           return { ...current, lines: [...lines, stamp] };
         });
       }
-      const payload = {
+      publish({
         buses: busFeed.hide_positions ? [] : busFeed.buses,
-        places: [...places.pharmacies, ...places.clinics, ...places.libraries],
         snapshot: busFeed.mode === "snapshot" || Boolean(busFeed.stale),
-      };
-      livePayloadRef.current = payload;
-      apiRef.current?.setLive(payload);
+      });
+    };
+    const load = () => {
+      if (document.visibilityState !== "visible") return;
+      void loadPlaces().catch(() => publish({ places: [] }));
+      void loadBuses().catch(() => publish({ buses: [], snapshot: true }));
     };
     const readWater = async () => {
       const response = await fetch("/api/feeds?only=water");

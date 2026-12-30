@@ -1,4 +1,4 @@
-import { cached } from "@/lib/live/cache";
+import { cached, peekCache } from "@/lib/live/cache";
 import { dataProxyBase, proxyUrl } from "@/lib/live/proxy";
 import { fetchGatewayText } from "@/lib/live/sanitize";
 import { gatewayCode } from "@/lib/live/service-key";
@@ -9,6 +9,7 @@ export type ArrivalItem = {
   predict_min: string | null;
   remain_stops: string | null;
   station_name: string | null;
+  destination: string | null;
 };
 
 function localHost(host: string) {
@@ -16,10 +17,16 @@ function localHost(host: string) {
   return !name || name === "localhost" || name === "127.0.0.1" || name === "::1" || name.endsWith(".local");
 }
 
-function liveAllowed(host: string) {
-  if ((process.env.OSAN_DISABLE_LIVE_BUSES ?? "").trim() === "1") return false;
-  if ((process.env.OSAN_LIVE_BUSES ?? "").trim() === "1") return Boolean(dataProxyBase());
-  return !localHost(host) && Boolean(dataProxyBase());
+function arrivalUrl(stationId: string, host: string) {
+  const flag = process.env.OSAN_LIVE_BUSES?.trim();
+  if (process.env.OSAN_DISABLE_LIVE_BUSES?.trim() === "1" || flag === "0") return "";
+  if (localHost(host) && flag !== "1") return "";
+  if (dataProxyBase()) return proxyUrl("/gbis/arrival", { stationId });
+  // The public, allowlisted relay is only a default for this production site.
+  // Explicitly configuring an empty base disables it, even on production.
+  if (process.env.DATA_PROXY_BASE !== undefined || process.env.VERCEL_ENV !== "production") return "";
+  if (host.split(",")[0].trim().toLowerCase().replace(/:443$/, "") !== "osan-twin.vercel.app") return "";
+  return `https://osan-twin-data.under-09.workers.dev/gbis/arrival?stationId=${stationId}`;
 }
 
 function textOrNull(value: unknown) {
@@ -51,23 +58,25 @@ function isLimited(headers: Headers, status: number, code: string, text: string)
   }
 }
 
-async function loadArrivals(stationId: string) {
-  const url = proxyUrl("/gbis/arrival", { stationId });
+async function loadArrivals(url: string) {
   const { headers, ok, status, text } = await fetchGatewayText(url, 10000);
   const code = gatewayCode(text);
-  if (isLimited(headers, status, code, text)) return { status: "limited" as const };
+  if (isLimited(headers, status, code, text)) {
+    const retry = Math.min(600, Math.max(1, Number(headers.get("Retry-After")) || 30));
+    return { status: "limited" as const, expiresAt: Date.now() + retry * 1000 };
+  }
   if (!ok) throw new Error("Arrival request failed");
 
   const now = Date.now();
   const fetched = Date.parse(headers.get("X-Fetched-At") ?? "");
   const age = Number(headers.get("X-Age"));
   const estimated = now - (Number.isFinite(age) && age > 0 ? age * 1000 : 0);
-  const fetchedAt = Number.isFinite(fetched) ? Math.min(fetched, now) : estimated;
+  const fetchedAt = Number.isFinite(fetched) ? Math.min(fetched, estimated) : estimated;
   const refresh = Number(headers.get("X-GBIS-Refresh-Seconds"));
-  const ttl = refresh > 0 ? Math.min(refresh * 1000, ARRIVAL_TTL_MS) : ARRIVAL_TTL_MS;
-  const expiresAt = Math.min(fetchedAt, estimated) + ttl;
+  const ttl = Number.isFinite(refresh) && refresh > 0 ? refresh * 1000 : ARRIVAL_TTL_MS;
+  const expiresAt = fetchedAt + ttl;
   if (headers.get("X-Stale") === "1" || headers.get("X-Cache") === "STALE" || now >= expiresAt) {
-    return { status: "stale" as const };
+    return { status: "stale" as const, expiresAt: now };
   }
   if (!["0", "00", "4", "04"].includes(code)) throw new Error("Invalid arrival response");
   const payload = JSON.parse(text) as {
@@ -76,28 +85,54 @@ async function loadArrivals(stationId: string) {
   const empty = code === "4" || code === "04" || headers.get("X-Empty") === "1";
   const raw = empty ? [] : payload.response?.msgBody?.busArrivalList ?? [];
   const items = Array.isArray(raw) ? raw : [raw];
-  const arrivals = items.slice(0, 8).map((item) => ({
-    route_name: textOrNull(item.routeName),
-    predict_min: textOrNull(item.predictTime1),
-    remain_stops: textOrNull(item.locationNo1),
-    station_name: textOrNull(item.stationNm1 ?? item.stationName),
-  }));
-  return { status: "ok" as const, arrivals, fetchedAt, expiresAt };
+  return { status: "ok" as const, items, fetchedAt, expiresAt };
+}
+
+// Recompute on every read, including local cache hits. If the first bus has
+// already passed, pair the following prediction with its own stop count.
+function predictions(items: Record<string, unknown>[], elapsedMs: number): ArrivalItem[] {
+  const minutes = Math.max(0, Math.floor(elapsedMs / 60_000));
+  const arrivals: ArrivalItem[] = [];
+  for (const item of items) {
+    const route = textOrNull(item?.routeName);
+    if (!route) continue;
+    for (const index of [1, 2]) {
+      const prediction = textOrNull(item[`predictTime${index}`]);
+      if (!prediction || !/^\d+$/.test(prediction)) continue;
+      const eta = Number(prediction) - minutes;
+      if (eta < 0) continue;
+      arrivals.push({
+        route_name: route,
+        predict_min: String(eta),
+        remain_stops: textOrNull(item[`locationNo${index}`]),
+        station_name: textOrNull(item[`stationNm${index}`] ?? item.stationName),
+        destination: textOrNull(item.routeDestName),
+      });
+      break;
+    }
+  }
+  return arrivals.sort((a, b) => Number(a.predict_min) - Number(b.predict_min)).slice(0, 8);
 }
 
 export async function getStationArrivals(stationId: string, host: string) {
-  if (!/^\d{6,12}$/.test(stationId) || !liveAllowed(host) || !(await isRelayOsanStop(stationId))) {
-    return emptyArrivals(stationId);
-  }
-  const result = await cached(`arrival:${stationId}`, ARRIVAL_TTL_MS, () => loadArrivals(stationId)).catch(() => null);
+  if (!/^\d{6,12}$/.test(stationId)) return emptyArrivals(stationId);
+  const url = arrivalUrl(stationId, host);
+  if (!url || !(await isRelayOsanStop(stationId))) return emptyArrivals(stationId);
+  // The relay's age and adaptive interval determine freshness. Use cached
+  // with zero TTL solely to coalesce concurrent refreshes on expiry.
+  const key = `arrival:${url}`;
+  const hit = peekCache<Awaited<ReturnType<typeof loadArrivals>>>(key);
+  const result = hit && hit.expiresAt > Date.now()
+    ? hit
+    : await cached(key, 0, () => loadArrivals(url)).catch(() => null);
   if (!result) return emptyArrivals(stationId);
   if (result.status !== "ok") return emptyArrivals(stationId, result.status);
-  // A local cache hit can outlive the relay's remaining refresh interval.
-  if (Date.now() >= result.expiresAt) return emptyArrivals(stationId, "stale");
+  const now = Date.now();
+  if (now >= result.expiresAt) return emptyArrivals(stationId, "stale");
   return {
     station_id: stationId,
     status: result.status,
-    arrivals: result.arrivals,
+    arrivals: predictions(result.items, now - result.fetchedAt),
     checked_at: new Date(result.fetchedAt).toISOString(),
     live: true,
     source: "경기도 버스정보",

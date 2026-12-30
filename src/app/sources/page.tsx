@@ -1,3 +1,4 @@
+import schedules from "@/lib/live/restaurant-hours.json";
 import { readDataJson } from "@/lib/data";
 import { publicHref } from "@/lib/incoming";
 import { loadNeighborhood, type LifeRecord } from "@/lib/local-data";
@@ -18,6 +19,20 @@ function references(records: LifeRecord[]): Reference[] {
 export default async function SourcesPage() {
   const local = await loadNeighborhood();
   const groups: Array<[string, Reference[]]> = [
+    ["음식점 영업시간", schedules.map(item => ({
+      ...item, title: local.places.find(place => place.id === item.id)?.title ?? item.id,
+    }))],
+    ["지도 속 주요 시설과 문화유산", [
+      {title:"오산종합운동장 시설 규격",url:"https://www.osuc.or.kr/cms/content/view/229"},
+      {title:"오산종합운동장 위치",url:"https://www.kkgin.com/find/gym/오산시종합운동장_ecfe1b04b0/"},
+      {title:"오산오색시장",url:"https://www.osan.go.kr/depart/contents.do?mId=0201020100"},
+      {title:"독산성과 세마대지",url:"https://oscc.or.kr/heritage/1087"},
+      {title:"오산 궐리사",url:"https://dh.aks.ac.kr/Edu/wiki/index.php/오산_궐리사"},
+      {title:"금암리 지석묘군과 고인돌공원",url:"https://access.visitkorea.or.kr/ms/detail.do?cotId=7326c965-c984-480d-bb09-df3282c5cc0b"},
+      {title:"오산소방서",url:"https://119.gg.go.kr/osan/prog/direction/dirct.do?menuId=os_006_007"},
+      {title:"오산경찰서",url:"https://ggpolice.go.kr/os/index.do"},
+      {title:"맑음터공원 캠핑장",url:"https://ffw.purpleo.co.kr/view/24498"},
+    ]],
     ["전철역 위치", [
       {title:"오산역", url:"https://k-raildex.com/stations/stn-osan/"},
       {title:"오산대역", url:"https://ko.wikipedia.org/wiki/오산대역"},
@@ -102,6 +117,7 @@ SOFTWARE.`}</pre>
       <section className="card" style={{ marginTop: 14 }}>
         <h2>자료와 표시 방법</h2>
         <ul>
+          <li>역과 경기장, 문화유산 등 주요 시설 모형은 지도에서 쉽게 찾을 수 있도록 형태와 크기를 조정했습니다. 나무와 차량 장식은 실제 수량이나 위치를 나타내지 않습니다.</li>
           <li>지도의 건물은 공개 자료의 실제 윤곽, 위치, 높이를 올립니다. 높이는 실측, 건축물대장 높이, 건축물대장 층수 계산, 층수 산정, 층수 하한, 용도 기본값이 섞여 있으며, 실측과 건축물대장 높이가 아니면 추정으로 표시합니다.</li>
           <li>층수 하한은 같은 위치의 상가 층정보 또는 실거래 층 중 최댓값에 층고를 곱한 값이라, 실제 높이는 그 이상일 수 있습니다. 층수 산정은 Overture 층수에 3.2m를 곱합니다.</li>
           <li>현재 날씨, 시간별 예보, 오늘·내일 최저·최고 기온과 강수확률은 기상청 격자 값입니다. 기상청 값이 없으면 Open-Meteo 모델 값을 추정으로 표시합니다. 월별 기온·강수 기록은 Open-Meteo 모델 값입니다.</li>

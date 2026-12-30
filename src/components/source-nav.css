@@ -1,22 +1,32 @@
-.shell .bottom-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-@media (min-width: 860px) {
-  .home-shell .bottom-nav {
-    display: flex;
-    justify-content: flex-end;
-    background: transparent;
-    border: 0;
-    left: auto;
-    right: 12px;
-  }
-  .home-shell .bottom-nav a:not([href="/sources"]) { display: none; }
-  .home-shell .bottom-nav a[href="/sources"] {
-    flex-direction: row;
-    gap: 6px;
-    min-height: 44px;
-    padding: 8px 14px;
-    background: var(--card);
-    box-shadow: var(--shadow);
-  }
+.shell { --nav: 0px; }
+.shell .desktop-nav { display: flex; align-items: center; flex-wrap: nowrap; gap: 4px; }
+.shell .topbar { flex: none; gap: 4px; }
+.shell .brand strong, .shell .desktop-nav a { white-space: nowrap; }
+.shell .desktop-nav a, .open-search {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 8px 10px; min-height: 40px; font-size: .9rem;
+}
+.open-search { border: 1px solid var(--line); border-radius: 20px; background: var(--card); color: var(--ink); }
+.open-search svg { width: 17px; height: 17px; }
+.shell .desktop-nav a[href="/sources"] { color: var(--muted); font-size: .82rem; }
+.shell.home-shell { height: 100dvh; display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.home-shell .home-page { flex: 1; min-height: 0; }
+.home-shell .home-page .map-wrap { height: 100%; min-height: 0; }
+.home-shell .home-dock { bottom: calc(10px + env(safe-area-inset-bottom)); }
+.home-shell .dock-sheet { bottom: calc(94px + env(safe-area-inset-bottom)); }
+.home-shell .register-sheet { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+.home-search {
+  width: min(680px, 96vw); height: min(84dvh, 820px); padding: 0 16px 16px;
+  background: var(--card); color: var(--ink); border: 0; border-radius: 22px;
+  box-shadow: var(--shadow); overscroll-behavior: contain;
+}
+.home-search::backdrop { background: rgba(53, 35, 26, .4); }
+.home-search .page { width: 100%; margin: 0; }
+.home-search .item { overflow-wrap: anywhere; }
+.search-actions { position: sticky; top: 0; padding-top: 10px; display: flex; justify-content: flex-end; background: var(--card); }
+.search-actions button { border-radius: 16px; border: 1px solid var(--line); padding: 8px 14px; background: #fff; color: inherit; }
+@media (max-width: 355px) {
+  .shell .desktop-nav a, .open-search { padding-inline: 6px; }
 }
 .source-groups { margin-bottom: 16px; }
 .source-groups details + details { border-top: 1px solid var(--line); }

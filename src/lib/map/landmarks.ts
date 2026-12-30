@@ -1,3 +1,6 @@
+import { stadium } from "./stadium";
+import { heritage } from "./heritage";
+import { services } from "./services";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import type { FeatureCollection } from "geojson";
@@ -64,10 +67,9 @@ export function miniatureScene(
 
   const civicBoxes: Part[] = [],
     civicBeads: Part[] = [];
-  // City hall and fire station coordinates from facilities.geojson.
+  // City hall coordinates from facilities.geojson.
   for (const [name, lon, lat, paint] of [
     ["오산시청", 127.0776653, 37.14903553, 0x149b91],
-    ["오산소방서", 127.0634552, 37.15458731, red],
   ] as const) {
     const p = ground(lon, lat);
     const { x, y, z } = p;
@@ -82,11 +84,7 @@ export function miniatureScene(
     for (const dx of [-48, 0, 48]) {
       civicBoxes.push([x + dx, y + 47, z + 43, 34, 45, 9, navy], [x + dx, y + 45, z + 48, 25, 34, 5, paint]);
     }
-    if (name === "오산소방서") {
-      civicBoxes.push([x, y + 95, z + 45, 33, 10, 8, cream], [x, y + 95, z + 45, 10, 33, 8, cream]);
-    } else {
-      civicBeads.push([x, y + 93, z + 46, 39, 39, 14, gold], [x, y + 93, z + 51, 27, 27, 10, cream]);
-    }
+    civicBeads.push([x, y + 93, z + 46, 39, 39, 14, gold], [x, y + 93, z + 51, 27, 27, 10, cream]);
     pins.push({ name, point: p.clone().add(new THREE.Vector3(0, 155, 0)), kind: "civic" });
   }
   const signs = new Map<string, THREE.Vector3[]>();
@@ -178,5 +176,10 @@ export function miniatureScene(
     batch(civicBoxes, new RoundedBoxGeometry(1, 1, 1, 1, 0.18)),
     batch(civicBeads, new THREE.SphereGeometry(0.5, 10, 7)),
   ];
-  return { pins, props, groves, civic };
+  const sports = stadium(terrain, project);
+  const culture = heritage(terrain, project);
+  const publicSites = services(terrain, project);
+  pins.unshift(sports.pin, ...culture.pins, ...publicSites.pins);
+  const models = [sports.mesh, ...culture.meshes, ...publicSites.meshes];
+  return { pins, props, groves, civic, models };
 }
