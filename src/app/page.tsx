@@ -1,3 +1,4 @@
+import { communityEnabled, localReview } from "@/lib/community-mode";
 import { HomeApp } from "@/components/HomeApp";
 import { readDataJson } from "@/lib/data";
 import { homePoint, loadPilot } from "@/lib/local-data";
@@ -28,6 +29,8 @@ export default async function HomePage() {
 
   return (
     <HomeApp
+      communityEnabled={communityEnabled}
+      localReview={localReview}
       weather={live.weather}
       fallback={fallback}
       apartments={apts.complexes.map((item) => ({

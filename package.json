@@ -14,10 +14,10 @@
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
     "claymation": "^1.7.0",
-    "next": "15.5.9",
+    "next": "15.5.31",
     "pg": "^8.23.1",
-    "react": "19.1.0",
-    "react-dom": "19.1.0",
+    "react": "19.1.10",
+    "react-dom": "19.1.10",
     "three": "^0.181.2"
   },
   "devDependencies": {
@@ -29,7 +29,7 @@
     "@types/react-dom": "^19",
     "@types/three": "^0.181.0",
     "eslint": "^9",
-    "eslint-config-next": "15.5.9",
+    "eslint-config-next": "15.5.31",
     "playwright-core": "^1.66.1",
     "typescript": "^5"
   }

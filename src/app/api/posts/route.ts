@@ -1,3 +1,4 @@
+import { communityEnabled, localReview } from "@/lib/community-mode";
 import { NextResponse } from "next/server";
 import { requireIdentity, withVisitorCookie } from "@/lib/visitor";
 import { sql } from "@/lib/db";
@@ -5,6 +6,10 @@ import { sql } from "@/lib/db";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
+  if (!localReview && new URL(request.url).searchParams.get("review") === "1") {
+    return NextResponse.json({ error: "관리자 인증이 필요합니다." }, { status: 403 });
+  }
+  if (!communityEnabled) return NextResponse.json({ posts: [] });
   const identity = requireIdentity(request);
   const url = new URL(request.url);
   const placeId = url.searchParams.get("placeId") ?? "";
@@ -26,6 +31,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  if (!communityEnabled) return NextResponse.json({ error: "현재 등록할 수 없습니다." }, { status: 503 });
   const identity = requireIdentity(request);
   const body = await request.json() as { place_id?: string; place_name?: string; body?: string };
   const text = (body.body ?? "").trim().slice(0, 200);
@@ -48,6 +54,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
+  if (!localReview) return NextResponse.json({ error: "관리자 인증이 필요합니다." }, { status: 403 });
   const identity = requireIdentity(request);
   const body = await request.json() as { id?: string; status?: string };
   if (!body.id || (body.status !== "published" && body.status !== "rejected")) {

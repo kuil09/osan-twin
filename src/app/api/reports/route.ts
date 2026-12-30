@@ -1,3 +1,4 @@
+import { communityEnabled } from "@/lib/community-mode";
 import { NextResponse } from "next/server";
 import { requireIdentity, withVisitorCookie } from "@/lib/visitor";
 import { sql } from "@/lib/db";
@@ -22,6 +23,7 @@ type ReportRow = {
 };
 
 export async function GET(request: Request) {
+  if (!communityEnabled) return NextResponse.json({ reports: [] });
   const identity = requireIdentity(request);
   const rows = await sql<ReportRow>(
     `select id, kind, target_type, target_id, lat, lon, note, created_at, expires_at, yes_count, no_count
@@ -37,6 +39,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  if (!communityEnabled) return NextResponse.json({ error: "현재 등록할 수 없습니다." }, { status: 503 });
   const identity = requireIdentity(request);
   const body = await request.json() as {
     kind?: string;

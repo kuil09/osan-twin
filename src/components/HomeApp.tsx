@@ -206,10 +206,14 @@ function airLabel(pm10: unknown) {
 }
 
 export function HomeApp({
+  communityEnabled,
+  localReview,
   weather: initialWeather,
   apartments,
   fallback,
 }: {
+  communityEnabled: boolean;
+  localReview: boolean;
   weather: WeatherView;
   apartments: Apartment[];
   fallback: { lat: number; lon: number; name: string; dong: string };
@@ -304,13 +308,13 @@ export function HomeApp({
       setWeather(payload.weather);
       setAir(airLabel(payload.openmeteo?.air_current?.pm10));
     }).catch(() => {});
-    void read("/api/reports").then(payload => { if (payload) setReports(payload.reports); }).catch(() => {});
-    void read("/api/posts?review=1").then(payload => { if (payload) setPendingPosts(payload.posts); }).catch(() => {});
+    if (communityEnabled) void read("/api/reports").then(payload => { if (payload) setReports(payload.reports); }).catch(() => {});
+    if (localReview) void read("/api/posts?review=1").then(payload => { if (payload) setPendingPosts(payload.posts); }).catch(() => {});
     return () => {
       stop = true;
       controller.abort();
     };
-  }, [home]);
+  }, [home, communityEnabled, localReview]);
 
   useEffect(() => {
     if (!home || !nearby?.stop) return;
@@ -653,10 +657,10 @@ export function HomeApp({
               {place.tel ? <p className="small">{place.tel}</p> : null}
               {place.url ? <p className="small"><a href={place.url} target="_blank" rel="noreferrer">출처 보기</a></p> : null}
               <p className="small muted">{place.source}</p>
-              <div className="report-row">
+              {communityEnabled && <div className="report-row">
                 <button type="button" onClick={() => void sendReport("closed", place.id)}>오늘 문 닫음</button>
                 <button type="button" onClick={() => void sendReport("construction", place.id)}>공사 중</button>
-              </div>
+              </div>}
               {siblings.length ? <p className="small muted">근처 {place.kind === "pharmacy" ? "약국" : place.kind === "clinic" ? "병원" : "장소"}</p> : null}
               {siblings.map((item) => (
                 <button key={item.id} className="today-row" type="button" onClick={() => openPlace(item)}>
@@ -677,7 +681,7 @@ export function HomeApp({
               {posts.map((post) => (
                 <p key={post.id} className="small">{post.body} · {formatClock(post.created_at)}</p>
               ))}
-              <div className="owner-post">
+              {communityEnabled && <div className="owner-post">
                 <input value={postText} onChange={(event) => setPostText(event.target.value)} placeholder="가게 소식" />
                 <button
                   type="button"
@@ -687,6 +691,7 @@ export function HomeApp({
                       setPostText("");
                       const list = await fetch(`/api/posts?placeId=${encodeURIComponent(place.id)}`);
                       if (list.ok) setPosts((await list.json() as { posts: OwnerPost[] }).posts);
+                      if (!localReview) return;
                       const review = await fetch("/api/posts?review=1");
                       if (review.ok) setPendingPosts((await review.json() as { posts: OwnerPost[] }).posts);
                     });
@@ -694,7 +699,7 @@ export function HomeApp({
                 >
                   등록
                 </button>
-              </div>
+              </div>}
               <p className="small muted">수수료와 유료 순위 없음</p>
             </>
           ) : null}
@@ -801,10 +806,10 @@ export function HomeApp({
               {reports.filter((report) => !report.target_id).map((report) => (
                 <p key={report.id} className="today-row">{kindLabel(report.kind)} · {formatClock(report.created_at)}</p>
               ))}
-              <div className="report-row">
+              {communityEnabled && <div className="report-row">
                 <button type="button" onClick={() => void sendReport("closed")}>오늘 문 닫음</button>
                 <button type="button" onClick={() => void sendReport("construction")}>공사 중</button>
-              </div>
+              </div>}
               {nearby ? <p className="small muted">영업 여부는 현재 한국 시간 기준 · 국립중앙의료원</p> : null}
             </>
           ) : null}
