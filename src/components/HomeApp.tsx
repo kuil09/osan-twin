@@ -109,10 +109,10 @@ type OwnerPost = {
 };
 
 const sections = [
-  { id: "today", label: "지금 주변", image: "notice" },
-  { id: "news", label: "행사·공지", image: "class" },
-  { id: "apply", label: "모집·지원", image: "lib" },
-  { id: "changes", label: "동네 변화", image: "dev" },
+  { id: "today", label: "지금 주변", icon: "today" },
+  { id: "news", label: "행사·공지", icon: "news" },
+  { id: "apply", label: "모집·지원", icon: "recruitment" },
+  { id: "changes", label: "동네 변화", icon: "development" },
 ] as const;
 type Section = typeof sections[number]["id"];
 
@@ -639,9 +639,9 @@ export function HomeApp({
         onMarker={onMarker}
       />
       <nav className="home-dock" aria-label="동네 정보">
-        {sections.map(({ id, label, image }) => (
+        {sections.map(({ id, label, icon }) => (
           <button key={id} type="button" aria-pressed={sheet === id} onClick={() => setSheet(sheet === id ? null : id)}>
-            <img src={`/home/icon_${image}.png`} alt="" />{label}
+            <img src={clayIcon(icon)} alt="" width={36} height={36} draggable={false} />{label}
           </button>
         ))}
       </nav>
