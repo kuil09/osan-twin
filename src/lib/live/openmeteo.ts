@@ -1,0 +1,220 @@
+import { readDataJson, type LiveFile } from "@/lib/data";
+import { weatherLabel } from "@/lib/labels";
+import { cached } from "@/lib/live/cache";
+import { getKmaWeather, kmaSkyCode, type KmaWeather } from "@/lib/live/kma";
+import { fetchJson } from "@/lib/live/sanitize";
+
+const OSAN_LAT = 37.1498;
+const OSAN_LON = 127.0772;
+
+type WeatherResponse = {
+  current?: Record<string, number | string>;
+  hourly?: {
+    time?: string[];
+    temperature_2m?: Array<number | null>;
+    precipitation_probability?: Array<number | null>;
+    precipitation?: Array<number | null>;
+    weather_code?: Array<number | null>;
+    wind_speed_10m?: Array<number | null>;
+  };
+};
+
+type AirResponse = {
+  current?: Record<string, number | string>;
+};
+
+function kstNow() {
+  return new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Seoul" }));
+}
+
+function withKst(time: string | undefined) {
+  if (!time) return time;
+  return time.includes("+") ? time : `${time}+09:00`;
+}
+
+export type WeatherHour = {
+  time: string;
+  temp_c: number | null;
+  label: string;
+  pop: number | null;
+};
+
+export type WeatherDay = {
+  name: string;
+  tmn: number | null;
+  tmx: number | null;
+  pop: number | null;
+};
+
+export type WeatherView = {
+  source: "kma" | "openmeteo" | "snapshot";
+  estimated: boolean;
+  observed_at: string | null;
+  temp_c: number | null;
+  apparent_c: number | null;
+  humidity: number | null;
+  wind_ms: number | null;
+  wind_kmh: number | null;
+  rain_text: string;
+  label: string;
+  sky_code: number;
+  hourly: WeatherHour[];
+  days: WeatherDay[];
+};
+
+export type LivePayload = {
+  generated_at_kst: string;
+  source_mode: "live" | "snapshot" | "mixed";
+  fallback_reason?: string;
+  weather: WeatherView;
+  openmeteo: LiveFile["active_key_free"]["openmeteo"];
+};
+
+function fromKma(kma: KmaWeather): WeatherView {
+  return {
+    source: "kma",
+    estimated: false,
+    observed_at: kma.observed_at,
+    temp_c: kma.temp_c,
+    apparent_c: null,
+    humidity: kma.humidity,
+    wind_ms: kma.wind_ms,
+    wind_kmh: null,
+    rain_text: kma.rain_text,
+    label: kma.label,
+    sky_code: kmaSkyCode(kma.pty, kma.sky),
+    hourly: kma.hourly,
+    days: kma.days.map((day) => ({ name: day.name, tmn: day.tmn, tmx: day.tmx, pop: day.pop })),
+  };
+}
+
+function fromOpenMeteo(
+  current: Record<string, number | string>,
+  hourly: LivePayload["openmeteo"]["weather_next_12h"],
+  source: "openmeteo" | "snapshot",
+): WeatherView {
+  const code = Number(current.weather_code);
+  return {
+    source,
+    estimated: true,
+    observed_at: typeof current.time === "string" ? current.time : null,
+    temp_c: Number.isFinite(Number(current.temperature_2m)) ? Number(current.temperature_2m) : null,
+    apparent_c: Number.isFinite(Number(current.apparent_temperature)) ? Number(current.apparent_temperature) : null,
+    humidity: Number.isFinite(Number(current.relative_humidity_2m)) ? Number(current.relative_humidity_2m) : null,
+    wind_ms: null,
+    wind_kmh: Number.isFinite(Number(current.wind_speed_10m)) ? Number(current.wind_speed_10m) : null,
+    rain_text: Number.isFinite(Number(current.precipitation)) ? `${Number(current.precipitation)} mm` : "—",
+    label: weatherLabel(Number.isFinite(code) ? code : null),
+    sky_code: Number.isFinite(code) ? code : 0,
+    hourly: hourly.slice(0, 6).map((hour) => ({
+      time: String(hour.time_kst ?? "").slice(11, 16),
+      temp_c: hour.temp_c == null ? null : Number(hour.temp_c),
+      label: weatherLabel(hour.weather_code == null ? null : Number(hour.weather_code)),
+      pop: hour.precip_prob_pct == null ? null : Number(hour.precip_prob_pct),
+    })),
+    days: [],
+  };
+}
+
+async function fetchWeather(): Promise<Pick<LivePayload["openmeteo"], "weather_current" | "weather_next_12h">> {
+  const weatherUrl =
+    `https://api.open-meteo.com/v1/forecast?latitude=${OSAN_LAT}&longitude=${OSAN_LON}` +
+    "&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,wind_direction_10m" +
+    "&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m" +
+    "&timezone=Asia%2FSeoul&forecast_days=2";
+  const weather = await fetchJson<WeatherResponse>(weatherUrl, 15000);
+
+  const now = kstNow();
+  const hour = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}T${String(now.getHours()).padStart(2, "0")}:00`;
+  const times = weather.hourly?.time ?? [];
+  let start = times.findIndex((time) => time >= hour);
+  if (start < 0) start = 0;
+  const next = [];
+  for (let i = start; i < Math.min(start + 12, times.length); i += 1) {
+    next.push({
+      time_kst: `${times[i]}+09:00`,
+      temp_c: weather.hourly?.temperature_2m?.[i] ?? null,
+      precip_prob_pct: weather.hourly?.precipitation_probability?.[i] ?? null,
+      precip_mm: weather.hourly?.precipitation?.[i] ?? null,
+      weather_code: weather.hourly?.weather_code?.[i] ?? null,
+      wind_kmh: weather.hourly?.wind_speed_10m?.[i] ?? null,
+    });
+  }
+
+  const current = { ...(weather.current ?? {}) };
+  if (typeof current.time === "string") current.time = withKst(current.time) ?? current.time;
+  return { weather_current: current, weather_next_12h: next };
+}
+
+async function fetchAir(): Promise<LivePayload["openmeteo"]["air_current"]> {
+  const airUrl =
+    `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${OSAN_LAT}&longitude=${OSAN_LON}` +
+    "&current=pm10,pm2_5,ozone,nitrogen_dioxide,us_aqi&timezone=Asia%2FSeoul";
+  const air = await fetchJson<AirResponse>(airUrl, 15000);
+  const airCurrent = { ...(air.current ?? {}) };
+  if (typeof airCurrent.time === "string") airCurrent.time = withKst(airCurrent.time) ?? airCurrent.time;
+  return airCurrent;
+}
+
+export async function getSnapshotWeather(): Promise<LivePayload> {
+  const snapshot = await readDataJson<LiveFile>("live.json");
+  const base = snapshot.active_key_free.openmeteo;
+  return {
+    generated_at_kst: snapshot.generated_at_kst,
+    source_mode: "snapshot",
+    weather: fromOpenMeteo(base.weather_current, base.weather_next_12h, "snapshot"),
+    openmeteo: base,
+  };
+}
+
+export async function getLiveWeather(): Promise<LivePayload> {
+  const snapshot = await readDataJson<LiveFile>("live.json");
+  const base = snapshot.active_key_free.openmeteo;
+  const notes: string[] = [];
+  let weatherCurrent = base.weather_current;
+  let next = base.weather_next_12h;
+  let airCurrent = base.air_current;
+  let weatherLive = false;
+  let airLive = false;
+  let weatherView: WeatherView | null = null;
+
+  try {
+    weatherView = fromKma(await getKmaWeather());
+    weatherLive = true;
+  } catch (error) {
+    notes.push(error instanceof Error ? `날씨: ${error.message}` : "날씨 갱신 실패");
+  }
+
+  if (!weatherView) {
+    try {
+      const weather = await cached("openmeteo-weather", 15 * 60 * 1000, fetchWeather);
+      weatherCurrent = weather.weather_current;
+      next = weather.weather_next_12h;
+      weatherView = fromOpenMeteo(weatherCurrent, next, "openmeteo");
+      weatherLive = true;
+    } catch (error) {
+      notes.push(error instanceof Error ? `날씨: ${error.message}` : "날씨 갱신 실패");
+    }
+  }
+
+  try {
+    airCurrent = await cached("openmeteo-air", 60 * 60 * 1000, fetchAir);
+    airLive = true;
+  } catch (error) {
+    notes.push(error instanceof Error ? `대기질: ${error.message}` : "대기질 갱신 실패");
+  }
+
+  const source_mode = weatherLive && airLive ? "live" : weatherLive || airLive ? "mixed" : "snapshot";
+  return {
+    generated_at_kst: source_mode === "snapshot" ? snapshot.generated_at_kst : new Date().toISOString(),
+    source_mode,
+    fallback_reason: notes.length ? notes.join(" · ") : undefined,
+    weather: weatherView ?? fromOpenMeteo(weatherCurrent, next, "snapshot"),
+    openmeteo: {
+      ...base,
+      weather_current: weatherCurrent,
+      weather_next_12h: next,
+      air_current: airCurrent,
+    },
+  };
+}

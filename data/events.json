@@ -1,0 +1,2387 @@
+{
+  "generated_at_kst": "2026-12-30T04:30:35+09:00",
+  "freshness_window_days": 30,
+  "summary_counts": {
+    "total_events": 93,
+    "official_board_items": 62,
+    "clustered_news_events": 31,
+    "by_board": {
+      "오산시청 공지사항": 13,
+      "오산시청 고시/공고": 7,
+      "오산시청 보도자료": 10,
+      "오산시청 행사/교육": 1,
+      "오산시청 채용공고": 10,
+      "오산시청 시험/취업": 8,
+      "오산시보건소 공지사항": 5,
+      "오산시의회 공지사항": 0,
+      "오산시의회 언론보도": 2,
+      "오산도시공사 소식알림": 1,
+      "오산도시공사 채용공고": 8
+    }
+  },
+  "refresh_cadence": {
+    "official_boards": "1~3시간 (키 불필요, HTML 직접 수집)",
+    "clustered_news_rss": "1~3시간 (키 불필요, 제목 유사도 클러스터링·30일 필터)",
+    "verified_services": "월 1회 (표준데이터·공식 지정 현황)"
+  },
+  "verified_services": {
+    "emergency_medical": [
+      {
+        "name": "오산한국병원",
+        "category": "emergency_medical",
+        "address": "경기도 오산시 밀머리로1번길 16, (원동)",
+        "address_source": "심평원 병·의원 정보 (datago_hira_pharmacies)",
+        "lat": 37.141271,
+        "lon": 127.075366,
+        "dong": "대원1동",
+        "coord_source": "심평원 병·의원 정보 '오산한국병원' (원 좌표)",
+        "er_beds_hira": "20",
+        "note": "심평원 자료상 종합병원. 응급의료기관 지정 등급과 운영시간은 확인한 출처가 없어 기재하지 않음"
+      }
+    ],
+    "public_night_pharmacy": [
+      {
+        "name": "센느약국 (오산시 공공심야약국)",
+        "category": "public_night_pharmacy",
+        "address": "경기도 오산시 수목원로 466 1층",
+        "address_source": "오산시 누리집 '야간·휴일 진료기관 및 약국 안내'",
+        "lat": 37.175273,
+        "lon": 127.049988,
+        "dong": "신장1동",
+        "coord_source": "심평원 약국 정보 '센느약국'",
+        "hours": "22:00~익일 01:00",
+        "hours_source": "오산시 누리집 '야간·휴일 진료기관 및 약국 안내' (월 1~2회 휴무 가능, 방문 전 전화 문의 권장)",
+        "phone": "031-376-4569"
+      }
+    ],
+    "public_offices": [
+      {
+        "name": "오산시청",
+        "category": "city_hall",
+        "address": "경기도 오산시 성호대로 141",
+        "address_source": "오산시 누리집 기관 및 시설안내 (https://www.osan.go.kr/dong/contents.do?mId=0101030400)",
+        "lat": 37.149856,
+        "lon": 127.077485,
+        "dong": "중앙동",
+        "coord_source": "OpenStreetMap civic_townhall '오산시청'"
+      },
+      {
+        "name": "중앙동 행정복지센터",
+        "category": "dong_office",
+        "address": "경기도 오산시 경기대로 307",
+        "address_source": "행정안전부 읍면동 하부행정기관 현황 기반 목록 (https://work.hospitalk.net/%ec%98%a4%ec%82%b0-%ec%a3%bc%eb%af%bc%ec%84%bc%ed%84%b0-%ed%98%84%ed%99%a9-%eb%8f%99%ec%82%ac%eb%ac%b4%ec%86%8c-%ec%9c%84%ec%b9%98%ec%a3%bc%ec%86%8c%ec%99%8/)",
+        "lat": 37.152339,
+        "lon": 127.073125,
+        "dong": "중앙동",
+        "coord_source": "공공데이터포털 전기차충전소 표준데이터 '오산 중앙동행정복지센터'"
+      },
+      {
+        "name": "대원1동 행정복지센터",
+        "category": "dong_office",
+        "address": "경기도 오산시 오산로132번길 28 (원동)",
+        "address_source": "오산시 대원1동 찾아오시는길 (https://www.osan.go.kr/dong/contents.do?mId=0102050000)",
+        "lat": 37.13862,
+        "lon": 127.071716,
+        "dong": "대원1동",
+        "coord_source": "공공데이터포털 전기차충전소 표준데이터 '대원동행정복지센터'"
+      },
+      {
+        "name": "대원2동 행정복지센터",
+        "category": "dong_office",
+        "address": "경기도 오산시 동부대로 332-13, 더테라스퀘어 가동 1층",
+        "address_source": "뉴시스 2024-01-03 '오산시, 대원2동 행정복지센터 개청' (임시청사)",
+        "lat": 37.132082,
+        "lon": 127.07908,
+        "dong": "대원2동",
+        "coord_source": "심평원 병·의원/약국 정보 '테라스약국' (동부대로 332-13 같은 건물)",
+        "note": "2024-01 개청 당시 임시청사 주소. 이후 이전 여부는 확인하지 못함"
+      },
+      {
+        "name": "남촌동 행정복지센터",
+        "category": "dong_office",
+        "address": "경기도 오산시 청학로 55-5 (청학동)",
+        "address_source": "공공데이터포털 공중화장실 표준데이터 '남촌동주민센터'",
+        "lat": 37.154556,
+        "lon": 127.063441,
+        "dong": "남촌동",
+        "coord_source": "공공데이터포털 공중화장실 표준데이터 '남촌동주민센터'"
+      },
+      {
+        "name": "신장1동 행정복지센터",
+        "category": "dong_office",
+        "address": "경기도 오산시 문헌공로 45 (금암동)",
+        "address_source": "공공데이터포털 전기차충전소 표준데이터 '신장동행정복지센터'",
+        "lat": 37.176643,
+        "lon": 127.054567,
+        "dong": "신장1동",
+        "coord_source": "공공데이터포털 전기차충전소 표준데이터 '신장동행정복지센터'"
+      },
+      {
+        "name": "신장2동 행정복지센터",
+        "category": "dong_office",
+        "address": "경기도 오산시 내삼미로79번길 48, 3~4층",
+        "address_source": "행정안전부 읍면동 하부행정기관 현황 기반 목록 (https://work.hospitalk.net/%ec%98%a4%ec%82%b0-%ec%a3%bc%eb%af%bc%ec%84%bc%ed%84%b0-%ed%98%84%ed%99%a9-%eb%8f%99%ec%82%ac%eb%ac%b4%ec%86%8c-%ec%9c%84%ec%b9%98%ec%a3%bc%ec%86%8c%ec%99%8/)",
+        "lat": 37.169771,
+        "lon": 127.065384,
+        "dong": "신장2동",
+        "coord_source": "소상공인시장진흥공단 상가정보 '지티에스버거' (내삼미로79번길 48 같은 건물)"
+      },
+      {
+        "name": "세마동 행정복지센터",
+        "category": "dong_office",
+        "address": "경기도 오산시 독산성로 419 (세교동)",
+        "address_source": "공공데이터포털 전기차충전소 표준데이터 '세마동행정복지센터'",
+        "lat": 37.1883,
+        "lon": 127.040825,
+        "dong": "세마동",
+        "coord_source": "공공데이터포털 전기차충전소 표준데이터 '세마동행정복지센터'"
+      },
+      {
+        "name": "초평동 행정복지센터",
+        "category": "dong_office",
+        "address": "경기도 오산시 초평중앙로 77",
+        "address_source": "행정안전부 읍면동 하부행정기관 현황 기반 목록 (https://work.hospitalk.net/%ec%98%a4%ec%82%b0-%ec%a3%bc%eb%af%bc%ec%84%bc%ed%84%b0-%ed%98%84%ed%99%a9-%eb%8f%99%ec%82%ac%eb%ac%b4%ec%86%8c-%ec%9c%84%ec%b9%98%ec%a3%bc%ec%86%8c%ec%99%8/); OSM 건물 '초평동 행정복지센터' 주소 초평중앙로 77",
+        "lat": 37.140163,
+        "lon": 127.044002,
+        "dong": "초평동",
+        "coord_source": "OpenStreetMap 건물 '초평동 행정복지센터'"
+      },
+      {
+        "name": "오산시보건소",
+        "category": "health_center",
+        "address": "경기도 오산시 경기동로 59 (오산동)",
+        "address_source": "오산시 누리집 기관 및 시설안내; 심평원 병·의원 정보",
+        "lat": 37.15938,
+        "lon": 127.077822,
+        "dong": "중앙동",
+        "coord_source": "심평원 병·의원 정보 '오산시보건소'"
+      },
+      {
+        "name": "오산경찰서",
+        "category": "police",
+        "address": "경기도 오산시 동부대로 596",
+        "address_source": "공공데이터포털 전기차충전소 표준데이터 '화성동부경찰서(오산경찰서)'",
+        "lat": 37.153602,
+        "lon": 127.082252,
+        "dong": "중앙동",
+        "coord_source": "OpenStreetMap civic_police '오산경찰서'"
+      },
+      {
+        "name": "오산소방서",
+        "category": "fire_station",
+        "address": "경기도 오산시 문헌공로 30",
+        "address_source": "오산소방서 누리집 하단 (https://119.gg.go.kr/osan); 오산시 신장1동 기관 및 시설안내",
+        "lat": null,
+        "lon": null,
+        "dong": null,
+        "coord_note": "좌표를 확인할 수 있는 데이터셋이 없어 좌표를 넣지 않음"
+      },
+      {
+        "name": "오산우체국",
+        "category": "post_office",
+        "address": "경기도 오산시 성호대로 85",
+        "address_source": "오산시 누리집 기관 및 시설안내",
+        "lat": 37.149105,
+        "lon": 127.070874,
+        "dong": "중앙동",
+        "coord_source": "OpenStreetMap civic_post_office '오산우체국'"
+      },
+      {
+        "name": "화성오산교육지원청",
+        "category": "education_office",
+        "address": "경기도 오산시 북삼미로 119",
+        "address_source": "오산시 신장2동 기관 및 시설안내",
+        "lat": 37.185873,
+        "lon": 127.06188,
+        "dong": "신장2동",
+        "coord_source": "공공데이터포털 전기차충전소 표준데이터 '화성오산교육지원청'"
+      }
+    ],
+    "public_offices_note": "주소는 오산시·기관 공식 페이지 또는 명시한 데이터셋에서, 좌표는 명시한 데이터셋의 원 좌표에서 가져왔고, 행정동은 좌표를 오산시 행정동 경계에 대조해 계산했습니다. 좌표를 확인할 수 없는 곳은 좌표를 비워 두었습니다.",
+    "libraries": [
+      {
+        "name": "오산시 햇살마루도서관",
+        "address": "경기도 오산시 오산로 132번길 28-6",
+        "lat": 37.13835719,
+        "lon": 127.071757,
+        "hours_source": "공공데이터포털 도서관 표준데이터",
+        "hours": {
+          "weekday": "09:00~20:00",
+          "saturday": "09:00~18:00",
+          "closed": "첫째 주 월+셋째 주 월+1월 1일+설 연휴+추석 연휴+명절 연휴와 이어지는 토·일+임시 휴관일(특별한 사유)"
+        }
+      },
+      {
+        "name": "오산시 소리울도서관",
+        "address": "경기도 오산시 경기대로 102-25",
+        "lat": 37.13259349,
+        "lon": 127.0749143,
+        "hours_source": "공공데이터포털 도서관 표준데이터",
+        "hours": {
+          "weekday": "09:00~22:00",
+          "saturday": "09:00~18:00",
+          "closed": "둘째 주 월+넷째 주 월+1월 1일+설 연휴+추석 연휴+명절 연휴와 이어지는 토·일+임시 휴관일(특별한 사유)"
+        }
+      },
+      {
+        "name": "오산시 초평도서관",
+        "address": "경기도 오산시 발안로 1353-11(누읍동 561)",
+        "lat": 37.142448,
+        "lon": 127.046558,
+        "hours_source": "공공데이터포털 도서관 표준데이터",
+        "hours": {
+          "weekday": "09:00~22:00",
+          "saturday": "09:00~18:00",
+          "closed": "첫째 주 월+셋째 주 월+1월 1일+설 연휴+추석 연휴+명절 연휴와 이어지는 토·일+임시 휴관일(특별한 사유)"
+        }
+      },
+      {
+        "name": "오산시 청학도서관",
+        "address": "경기도 오산시 청학로 80(궐동)",
+        "lat": 37.152288,
+        "lon": 127.042302,
+        "hours_source": "공공데이터포털 도서관 표준데이터",
+        "hours": {
+          "weekday": "09:00~22:00",
+          "saturday": "09:00~18:00",
+          "closed": "둘째 주 월+넷째 주 월+1월 1일+설 연휴+추석 연휴+명절 연휴와 이어지는 토·일+임시 휴관일(특별한 사유)"
+        }
+      },
+      {
+        "name": "오산시 양산도서관",
+        "address": "경기도 오산시 양산로 410번길 34",
+        "lat": 37.19429611,
+        "lon": 127.0321996,
+        "hours_source": "공공데이터포털 도서관 표준데이터",
+        "hours": {
+          "weekday": "09:00~22:00",
+          "saturday": "09:00~18:00",
+          "closed": "둘째 주 월+넷째 주 월+1월 1일+설 연휴+추석 연휴+명절 연휴와 이어지는 토·일+임시 휴관일(특별한 사유)"
+        }
+      },
+      {
+        "name": "오산시 꿈두레도서관",
+        "address": "경기도 오산시 세마역로 20(세교동 618)",
+        "lat": 37.1815707,
+        "lon": 127.0454507,
+        "hours_source": "공공데이터포털 도서관 표준데이터",
+        "hours": {
+          "weekday": "09:00~22:00",
+          "saturday": "09:00~18:00",
+          "closed": "첫째 주 월+셋째 주 월+1월 1일+설 연휴+추석 연휴+명절 연휴와 이어지는 토·일+임시 휴관일(특별한 사유)"
+        }
+      },
+      {
+        "name": "오산시 중앙도서관",
+        "address": "경기도 오산시 운암로 85",
+        "lat": 37.15387677,
+        "lon": 127.0769305,
+        "hours_source": "공공데이터포털 도서관 표준데이터",
+        "hours": {
+          "weekday": "09:00~22:00",
+          "saturday": "09:00~18:00",
+          "closed": "첫째 주 월+셋째 주 월+1월 1일+설 연휴+추석 연휴+명절 연휴와 이어지는 토·일+임시 휴관일(특별한 사유)"
+        }
+      }
+    ],
+    "welfare_bokjiro_national": {
+      "total_programs_in_db": 461,
+      "file": "welfare.json",
+      "scope": "national",
+      "note": "복지로 중앙부처(전국) 복지서비스 전체 목록은 welfare.json에 있습니다. 오산시 자체 사업 목록이 아닙니다.",
+      "source": "한국사회보장정보원 중앙부처 복지서비스정보(복지로) (data.go.kr/15083323, 2026-08-19)"
+    },
+    "major_designation_notice": {
+      "title": "오산세교3 공공주택지구 지정",
+      "facts": [
+        {
+          "field": "designation_date",
+          "value": "2025-12-31",
+          "sources": [
+            {
+              "label": "국토교통부고시 제2025-951호 고시문 (사본)",
+              "url": "https://tax-park.co.kr/wp-content/uploads/2026/12/gosi-566-%EA%B5%AD%ED%86%A0%EA%B5%90%ED%86%B5%EB%B6%80%EA%B3%A0%EC%8B%9C%EC%A0%9C2025-951%ED%98%B8-%EA%B3%A0%EC%8B%9C%EB%AC%B8-%EB%B6%99%EC%9E%842.pdf"
+            },
+            {
+              "label": "대한민국 정책브리핑 2025-12-31",
+              "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148957377"
+            }
+          ]
+        },
+        {
+          "field": "notice_number",
+          "value": "국토교통부고시 제2025-951호",
+          "sources": [
+            {
+              "label": "국토교통부고시 제2025-951호 고시문 (사본)",
+              "url": "https://tax-park.co.kr/wp-content/uploads/2026/12/gosi-566-%EA%B5%AD%ED%86%A0%EA%B5%90%ED%86%B5%EB%B6%80%EA%B3%A0%EC%8B%9C%EC%A0%9C2025-951%ED%98%B8-%EA%B3%A0%EC%8B%9C%EB%AC%B8-%EB%B6%99%EC%9E%842.pdf"
+            }
+          ]
+        },
+        {
+          "field": "area_m2",
+          "value": 4307144,
+          "sources": [
+            {
+              "label": "국토교통부고시 제2025-951호 고시문 (사본)",
+              "url": "https://tax-park.co.kr/wp-content/uploads/2026/12/gosi-566-%EA%B5%AD%ED%86%A0%EA%B5%90%ED%86%B5%EB%B6%80%EA%B3%A0%EC%8B%9C%EC%A0%9C2025-951%ED%98%B8-%EA%B3%A0%EC%8B%9C%EB%AC%B8-%EB%B6%99%EC%9E%842.pdf"
+            },
+            {
+              "label": "LH 오산세교3 공공주택지구 기본계획 및 기본설계 공모 지침서 (2026.01)",
+              "url": "https://www.lh.or.kr/boardDownload.es?bid=0034&list_no=730289&seq=3"
+            }
+          ]
+        },
+        {
+          "field": "legal_dongs",
+          "value": [
+            "가수동",
+            "가장동",
+            "궐동",
+            "금암동",
+            "누읍동",
+            "두곡동",
+            "벌음동",
+            "서동",
+            "탑동"
+          ],
+          "sources": [
+            {
+              "label": "국토교통부고시 제2025-951호 고시문 (사본)",
+              "url": "https://tax-park.co.kr/wp-content/uploads/2026/12/gosi-566-%EA%B5%AD%ED%86%A0%EA%B5%90%ED%86%B5%EB%B6%80%EA%B3%A0%EC%8B%9C%EC%A0%9C2025-951%ED%98%B8-%EA%B3%A0%EC%8B%9C%EB%AC%B8-%EB%B6%99%EC%9E%842.pdf"
+            }
+          ]
+        },
+        {
+          "field": "developer",
+          "value": "한국토지주택공사",
+          "sources": [
+            {
+              "label": "국토교통부고시 제2025-951호 고시문 (사본) 4. 공공주택사업자",
+              "url": "https://tax-park.co.kr/wp-content/uploads/2026/12/gosi-566-%EA%B5%AD%ED%86%A0%EA%B5%90%ED%86%B5%EB%B6%80%EA%B3%A0%EC%8B%9C%EC%A0%9C2025-951%ED%98%B8-%EA%B3%A0%EC%8B%9C%EB%AC%B8-%EB%B6%99%EC%9E%842.pdf"
+            }
+          ]
+        },
+        {
+          "field": "planned_households",
+          "value": 33000,
+          "sources": [
+            {
+              "label": "LH 공모 지침서 '세대수: 33,000호(75,900인)'",
+              "url": "https://www.lh.or.kr/boardDownload.es?bid=0034&list_no=730289&seq=3"
+            },
+            {
+              "label": "오산시 OSTV '3만 3천 가구'",
+              "url": "https://www.osan.go.kr/ostv/cast/viewer/board.do?key=8811c3c1df0802b4564a72c677998a9aa05c4dcbda16d74ca4db1feaeba73bc588c6b296725c6018"
+            }
+          ]
+        },
+        {
+          "field": "planned_population",
+          "value": 75900,
+          "sources": [
+            {
+              "label": "LH 공모 지침서 '세대수: 33,000호(75,900인)'",
+              "url": "https://www.lh.or.kr/boardDownload.es?bid=0034&list_no=730289&seq=3"
+            },
+            {
+              "label": "오산시 OSTV '약 7만5천900명'",
+              "url": "https://www.osan.go.kr/ostv/cast/viewer/board.do?key=8811c3c1df0802b4564a72c677998a9aa05c4dcbda16d74ca4db1feaeba73bc588c6b296725c6018"
+            }
+          ]
+        },
+        {
+          "field": "district_plan_first_approval_planned",
+          "value": "2028",
+          "sources": [
+            {
+              "label": "대한민국 정책브리핑 2025-12-31",
+              "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148957377"
+            }
+          ]
+        },
+        {
+          "field": "project_period",
+          "value": "2025~2034",
+          "sources": [
+            {
+              "label": "LH 공모 지침서 '사업기간: 2025년 ~ 2034년'",
+              "url": "https://www.lh.or.kr/boardDownload.es?bid=0034&list_no=730289&seq=3"
+            }
+          ]
+        }
+      ],
+      "source_notes": [
+        "정책브리핑(korea.kr) 기사는 2025-12-31 지구 지정과 2028년 지구계획 최초 승인 예정만 확인되며, 고시번호·면적·법정동·세대수·인구는 해당 기사 본문에 없음.",
+        "고시문 PDF는 제3자 사이트에 게시된 사본이며, 토지 소유자 등 개인정보가 포함된 붙임은 사용하지 않음.",
+        "LH 지침서는 위치 표기에 '두공동'으로 적혀 있으나 고시문의 '두곡동'을 따름."
+      ]
+    }
+  },
+  "events": [
+    {
+      "title": "지방보조금으로 취득한 중요재산 현황(2026.12.31.기준)",
+      "category": "notice_policy",
+      "published_at_kst": "2026-12-30T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 고시/공고",
+          "url": "https://www.osan.go.kr/portal/saeol/gosi/view.do?notAncmtMgtNo=53742&mId=0302010000",
+          "title": "지방보조금으로 취득한 중요재산 현황(2026.12.31.기준)"
+        }
+      ],
+      "summary": "오산시청 고시/공고 공식 게시물 (기획예산과)",
+      "department": "기획예산과"
+    },
+    {
+      "title": "오산 외삼미1지구 도시개발사업 구역지정(변경) 및 개발계획(변경) 인가 고시",
+      "category": "urban_development",
+      "published_at_kst": "2026-12-30T00:00:00+09:00",
+      "dongs": [
+        "세마동"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 고시/공고",
+          "url": "https://www.osan.go.kr/portal/saeol/gosi/view.do?notAncmtMgtNo=53750&mId=0302010000",
+          "title": "오산 외삼미1지구 도시개발사업 구역지정(변경) 및 개발계획(변경) 인가 고시"
+        }
+      ],
+      "summary": "오산시청 고시/공고 공식 게시물 (도시개발과)",
+      "department": "도시개발과"
+    },
+    {
+      "title": "오산 독산성서 2027년 새해맞이 행사…안전관리 강화",
+      "category": "safety_health",
+      "published_at_kst": "2026-12-29T23:03:41+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "재경일보",
+          "url": "https://news.google.com/rss/articles/CBMiS0FVX3lxTE53UnVQTXhNTnBxLThvSUkxUWtGYmRBMkNDQWkycU5kUC1IeEh6ZmMzMTR2U1h2ZVAwUXV1dEY5d1p0LVpYMVJGcUd0VQ?oc=5",
+          "title": "오산 독산성서 2027년 새해맞이 행사…안전관리 강화"
+        },
+        {
+          "publisher": "국제뉴스",
+          "url": "https://news.google.com/rss/articles/CBMibkFVX3lxTE9xTWdvbjk0SHJZSFFCS1Q5cG5RY2ZPUVJ3Z3lDT0dSc0RfQTM1d3RMeEhIN21ZUDR5dUt4dWhFdl9GeVdHOGgxQlVWT0VFVlBBaWFXcUxNNTUzbW5ISHRFZkllMDNKM1JaTy1FYUJB?oc=5",
+          "title": "오산시, 독산성서 2027년 새해 해맞이…기상 악화에 행사 축소"
+        },
+        {
+          "publisher": "문화일보",
+          "url": "https://news.google.com/rss/articles/CBMiUEFVX3lxTE5uT3h1MGZ5aGJfaFBXQ29vYTQtaDdZU0lRM2RDU0lUeDJRcml2RGQ0UlBiSDBkeVMwczZGOEZHZWVwVS1qdjk3T3E5cW9fY01C?oc=5",
+          "title": "오산 독산성 해맞이 행사 축소…눈비 예보에 안전관리 강화"
+        },
+        {
+          "publisher": "경기타임스 e",
+          "url": "https://news.google.com/rss/articles/CBMibEFVX3lxTE9IOVFBSkFaaWptQmFIZ1hPczU5Ul9nMnJIM2Z0YUxJUkhweWhIanRabUdnRVEwX2I5cVhTQjhzRk81ZkFaZ3d4LVJlN0JDVFVEazI2LWNRb3RkRUt5dGVrWHBjcVdhajA2dGl2Mg?oc=5",
+          "title": "오산시, 독산성 새해 해맞이, 차량 막고 서문 닫는다…빙판·인파 대비해 행사 축소"
+        },
+        {
+          "publisher": "매일일보",
+          "url": "https://news.google.com/rss/articles/CBMiZEFVX3lxTFBvWnhwV3VWQnFMVGxpX3pBOFdhcUJvSkJDQUtwaG9FR2pmNTdZdm5XVVdiQW9wVnhrWFNzRWczUEJYTkFrZG94bzU0bzl0QXBlRGJIQXE5aWk3R2JEUUlrZDh0QXc?oc=5",
+          "title": "오산시, '2027 정미년 독산성 해맞이' 기상 악화로 규모 축소"
+        },
+        {
+          "publisher": "연합뉴스",
+          "url": "https://news.google.com/rss/articles/CBMiW0FVX3lxTE85V2RlajJsdmZEMDd6VGZOVTRYdU01S2FCRFJ3dEx0aDJNRkY5VlVPR2p1QlN0MVZUSEtZXzM0YV9Ybmg5cFVmbWkzOU9Jc3lOLTczQ2R4MUw1ZWfSAWBBVV95cUxPZEE3SndTbmZCU1FYUG5BdnNRYWE0XzBMcVU5M0dGMERrR2tORWd0T0dPTHVfczJfWF9uakRRcGFRYWkxRlpIZVJ0VUJyX2dBRTVueHRMZno3dU5nVlhjai0?oc=5",
+          "title": "[오산소식] 독산성에서 2027 정미년 새해맞이 행사"
+        },
+        {
+          "publisher": "뉴시스",
+          "url": "https://news.google.com/rss/articles/CBMiYEFVX3lxTE9rQV82NGMxMUhTX3Vkalo3N3JhNjdoVnJ3cjNwRHpOZERmajA1V2dxQnBtYlp2UXlzaTltUUxMWkxpbC0waG1aTjhhT3lGcHk5NVZJaFdGZnU2WkNNX2ZfbNIBeEFVX3lxTE1JWlh6YzRua0t0aVBjQnZxSTJvOGczQ1NsWWFySnlzamNHdWxBU29aWDJVNFBDRzNubTB1TTZibW5DcDJqdW9hNmJlMkM5RDEyRmxNVDJfUFk5d19tUmFib3BZczNWMEVHOUJtZE9UR3RvOGQ3MlFDdQ?oc=5",
+          "title": "오산시, 독산성 해맞이 행사 축소…차량 진입 14시간 통제"
+        },
+        {
+          "publisher": "데일리안",
+          "url": "https://news.google.com/rss/articles/CBMi7AFBVV95cUxNb1lsTURHaVZ1VTdERENHQ3N1cy1SRFNIMG1yc1hWcUNkamRMcW11Z0oxQmMzemVXMWJsbmVhTzIzMG80dElyLWduRV9TYzF2bWZfcUl1dkxQMnBwQXdqTS1Nd3AtZ21WODNsbklGdTVDeFd2STh5Z1ZFWTJLLU5EMklCMU5ZUDJTOXcxSU5GUEVKZFNscmllUjJySnZFWmJGLVQzVWctc0hiZ2liZ3hEUUdLa0dUcFBDd2tYX08wYUNEREFoMldfSWU0ektsbV9iY3ZWRlFHMnZhc2ZoS05UdnF3cmtETHRDc24zSw?oc=5",
+          "title": "오산시, 독산성 일원에서 2027년 해맞이 행사 개최"
+        },
+        {
+          "publisher": "미디어와이",
+          "url": "https://news.google.com/rss/articles/CBMiakFVX3lxTE11UkhlTldhNE9Oc3JZanNQbjZFLWZPcEpQWDVkdkRCM05hQWRPRTRYTFpQUWc2dlZJX0pZbXBjLWtVQzhpMm1aZ1RrNFRfNmdiZ05ZQnp4Ym1aZmxOUjZLNVdlSndRZ0JpdmfSAW5BVV95cUxPeGhJVlBTRHVrVG5xcVQxU24xOEMtQmlJdkJJWXc4bzNRZkZ4cUxSdFpZTkYwT0ZrYWliZ1hfVUVoclhCZmk3Y2s5QzEzQ3I1WFJQdjBETF9mTTAxYmx5MjBOeXphQzZIQ1lDbHJpUQ?oc=5",
+          "title": "신년 오산 독산성 해맞이 행사… 차량 진입·위험 구간 출입 통제"
+        },
+        {
+          "publisher": "중앙이코노미뉴스",
+          "url": "https://news.google.com/rss/articles/CBMickFVX3lxTFBWMUlVSE9WaTBDU0hWWTdsZ216ZkhJMjAzU21Va3d5QWR5cXV5X2NEU2pJOTU2QW15c21vcjVBeU92c0RNR0RGNzEteXpFWXM2UkFIWU5XYTM2Nnc2MWZDUndhTlNacjZScGx5WmhrekZ1QQ?oc=5",
+          "title": "오산시, 2027년 정미년 독산성 해맞이 '시민 안전 최우선' 총력 대응"
+        }
+      ],
+      "summary": "재경일보, 국제뉴스, 문화일보 외 7개 매체 보도"
+    },
+    {
+      "title": "오산시, 청년도전지원사업 2년 연속 우수 등급 이상 달성",
+      "category": "welfare_subsidy",
+      "published_at_kst": "2026-12-29T22:02:11+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "뉴스타운",
+          "url": "https://news.google.com/rss/articles/CBMibkFVX3lxTE04T1JBTWRzUDRPTDBaaXktX3B6UG1NcEk0WVMxMTZBNFFPNkdMR3d4VFhTazE3bmY3b2F2MmxlZWlLcC1ja2RpVGFnYXh1Qkl5ODVWZmREZUVDNHpjQXVfcWN5dGhQUUplVzN6MlJn?oc=5",
+          "title": "오산시, 청년도전지원사업 2년 연속 우수 등급 이상 달성"
+        },
+        {
+          "publisher": "웹이코노미",
+          "url": "https://news.google.com/rss/articles/CBMickFVX3lxTE9xUUxteWJOZ0FNZmFZai1hUWVQV2RQNTBOamVuN3ZiR1BIMWlwMklRNjRHNEwwc0V3R0g1V3hGb0RMb25RTFV5VE5UMXZZNkV2QkVOdTdEaHNxUXNoQXg1MWpvalJpN2IydUl5UDhQQ0FXdw?oc=5",
+          "title": "오산시, 청년도전지원사업 2년 연속 '우수' 이상…구직단념 청년 97명 수료·20명 취업"
+        },
+        {
+          "publisher": "오산인터넷뉴스",
+          "url": "https://news.google.com/rss/articles/CBMiV0FVX3lxTE5HMEFUUTY5NHJJMi1XOHBWcWIySU02ZHdyZElseWlUaXo1V1dqUDJzVEJ4YkRPbnhXVHFtSXN2bF9tTjRBYU5YeVlGUHpjdEdJYkxWS3dmdw?oc=5",
+          "title": "오산시, 청년도전지원사업 2년 연속 ‘우수’"
+        },
+        {
+          "publisher": "대한경제",
+          "url": "https://news.google.com/rss/articles/CBMidEFVX3lxTE8tWGhWbVZvcFpsNjFsU3BvM1dSX2hUdWUycVJxVlhCX0oxdEQtMlU3YUhXU0hZMWtDTWpWMWxOSlU0Q09MZHU5NWJrU19NbFM5NDZmc01VTFJYbGNhYnZKNXU3TktEVl9DZFI1RkVXUVhGcnVk?oc=5",
+          "title": "오산시, 청소년·청년 진로·취업 지원 결실…항공인재 장학 협약·청년도전 ‘우수’"
+        },
+        {
+          "publisher": "공감신문",
+          "url": "https://news.google.com/rss/articles/CBMiaEFVX3lxTE55M1B5SVk1bVpUSVZGMkNkSVB2bDFKTjhBVzg4NnRVUTMwdFhGcmltS2ltbFB2RUJwYThhWjFBNHdVMmdBbmxWT0p0dWRHWGxTcERWeElrVllQWkdhVklVRi1GNE4xSTRo?oc=5",
+          "title": "오산시, 구직단념 청년 97명 재도전 수료·20명 취업…청년도전지원사업 2년 연속 ‘우수’"
+        },
+        {
+          "publisher": "뉴스후",
+          "url": "https://news.google.com/rss/articles/CBMiQ0FVX3lxTE1pLVhZN0Y4T2Z6MFgxM2FXWnZISnhxcWFwUjVybml3UlV4YWY4UHdnTFpBWC15djUxSVIwaTdrcFpnTk0?oc=5",
+          "title": "오산시, 청년도전지원사업 2년 연속 ‘우수’ 등급 획득"
+        },
+        {
+          "publisher": "화성저널",
+          "url": "https://news.google.com/rss/articles/CBMiZkFVX3lxTE1IYWd0QW5Qekt6OGM5TkxjQVp6UDctZGVfR0xsNG5sMlVMR0RNUHJWTDljTldPLU53djlFSks2T0lLWGUyeDhlTW9zMW9BdzBkRFlPVERDZWNkZ1VWbEw1WnJwQUJzdw?oc=5",
+          "title": "오산시 청년도전지원사업 97명 수료·20명 취업… 2년 연속 ‘우수’ 이상"
+        },
+        {
+          "publisher": "비욘드포스트",
+          "url": "https://news.google.com/rss/articles/CBMifEFVX3lxTE43UUJCV2ZQa2lHclVoS2VidDA1ZGRBT3A0SzVOUVpPRFpUZzQxcnNsLUoxX0Q5Ylk2djlwalBRTFgyOFpqdEtLVTB0cGpSd203QVVfemdoQ3d4OW1lUVdla1hJZzh5elh5TjBNbmJzcnhPR0Y2czZpSGVvRzY?oc=5",
+          "title": "조용호 오산시장, 청년의 새로운 도전 응원…청년도전지원사업 2년 연속 우수"
+        },
+        {
+          "publisher": "이로운넷",
+          "url": "https://news.google.com/rss/articles/CBMiZ0FVX3lxTE1xWTJxNEZKdVU2ckwtaFp5X05TdmZnVXB4eHZVTzJSdVJINUJKYU8zMFdrZkMyc2I4eDUyM09aTU9ZdWpyVFlSSjduOEd3bWg4Zm9aTGN6YUlfNkQ3LS1ZSTZ4UDNIaE0?oc=5",
+          "title": "오산시, 청년도전지원사업 2년 연속 '우수' 이상…구직단념 청년 97명 새 출발"
+        },
+        {
+          "publisher": "브릿지경제",
+          "url": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE9DdW1jMkZYVkpNTEZFNFVWSFk3N29YclJ3VThuWlNpeWFvUlBwSkoxSnZzSDJuYTJ2UlN3cExXVEtmTUQ1TjBkUmhGZm1nLTFIMzVKZGJreVdKUQ?oc=5",
+          "title": "오산시 청년도전사업, 2년 연속 우수"
+        },
+        {
+          "publisher": "경기뉴스광장",
+          "url": "https://news.google.com/rss/articles/CBMiYkFVX3lxTFBmajFNdFhLUnBLcjBXWld1d3ZRZDRLQjBXSGEyV2NqbE9OMURsZzF2YWtjeFA5cWpZdHFHdF9RaTZsYTdRdWZ6ckg2MmNXeS1jbzVibk9YMk1JeHVVNi01R3Jn?oc=5",
+          "title": "오산시, 청년도전지원사업 2년 연속 우수 평가…청년 97명 수료·20명 취업 성과"
+        },
+        {
+          "publisher": "위클리오늘",
+          "url": "https://news.google.com/rss/articles/CBMib0FVX3lxTE9FZ0xCVEtmZF9Nd0JsVE5VWUdrV3lnWTZPSVRTdnZ1Y1E4emVXNlRoV0VTUGpOLW50Q3hRN2hRZEdlS0tDZGxFMEZkSEYyWC13ekNTdmVHaUxXd3lsSzNxbHlITmJTdnlXTkczNFpOMA?oc=5",
+          "title": "[위클리오늘] 오산 청년도전지원 수료자 20명 취업"
+        },
+        {
+          "publisher": "중도일보",
+          "url": "https://news.google.com/rss/articles/CBMiZEFVX3lxTE5RZG1jalNreUdVXzZVbVU4b1BuRThhb3NwY3F3b3RvY0F6UkhRejlmVU54cnZmTm5ZRlMwLXpOLWdGVzBYOGV6R0trMzNNU3ZyTGN2QkIwQ09LV2hTMmh0TFBRN1U?oc=5",
+          "title": "오산시 청년 취업지원, 교육 이후가 관건…수료자 5명 중 1명 일자리 확보"
+        },
+        {
+          "publisher": "아시아투데이",
+          "url": "https://news.google.com/rss/articles/CBMibkFVX3lxTE45eHdidGhqY1lrZFhSV05oNV9XYi1SUlhDYkxXVTF5NlZNX280VEFMeVg3TTRSZ0tzeTNMdW5YNllCVnkxNU1yWGxESC1CQjRtSUhLUnlSQ3NVb3Z0dWFpUFNEQm9LMV8wNEF6VVJR?oc=5",
+          "title": "취업 포기했던 청년들 다시 일터로…오산시, 올해 20명 취업 지원"
+        }
+      ],
+      "summary": "뉴스타운, 웹이코노미, 오산인터넷뉴스 외 11개 매체 보도"
+    },
+    {
+      "title": "[인사] 오산시 2026년 12월 31일~2027년 1월 7일 인사발령사항",
+      "category": "notice_policy",
+      "published_at_kst": "2026-12-29T20:51:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "뉴스체인지",
+          "url": "https://news.google.com/rss/articles/CBMiS0FVX3lxTE13MkJQcXljdTE2RVVqajJQSV9hcko5ejV4V2FBcVRZd2dlUktMWU1qVzVHRlFFdGhPRG1MV2dCYUtVZm13N2NVWjFLaw?oc=5",
+          "title": "[인사] 오산시 2026년 12월 31일~2027년 1월 7일 인사발령사항"
+        }
+      ],
+      "summary": "뉴스체인지 (1개 매체)"
+    },
+    {
+      "title": "오산시, 민생경제 정책 우수 평가로 특교세 1억 5000만 원 확보",
+      "category": "notice_policy",
+      "published_at_kst": "2026-12-29T19:08:03+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "한스경제",
+          "url": "https://news.google.com/rss/articles/CBMibEFVX3lxTE9odzJ6R3Y5M3p2NklnQzF0UXhXUl9zWjJ1c09DODdmSUc3MUNTcFEtcWRlVVRnaWoweldDYi1EUHFYbzJBcTR5Q1ViRmctODdHbUQwTzhvZ3gwSW4tUEFKanFoU1ZaREcxaWNRLdIBb0FVX3lxTE5fR1hEX3RnWFQ2emdabGNsazltODhadEtVWS1OT1p1ajJMYjVtVEFNdWhYTnk3d2RrY2pjcGhMMnpEOUNTc2IyMnVkQ0hZbHNjTVFMenpKRHZSUkNQc0U1Q3Znb3hmcEFGaW5Nc0pRcw?oc=5",
+          "title": "오산시, 민생경제 정책 우수 평가로 특교세 1억 5000만 원 확보"
+        },
+        {
+          "publisher": "투데이경제",
+          "url": "https://news.google.com/rss/articles/CBMia0FVX3lxTFB5cG1XVXlQUUZYZ3B2YmFSNElVNmNxT1lOYk1Ea2ZnN0ZQbEgxQ0RZdkltdjZuQzFKSUhjMTNLX2Qxcy0xbVIzRmZMWGEtRzJRWmlpMzJLVTloaVR6TUl0V3otcDFBMHBYN2xB?oc=5",
+          "title": "[오산 ‘현장 행정’ 통했다] 오산시, 고유가 지원금 평가로 특교세 1억5천 확보 경기도 기초 지방정부 유일 ‘가’ 등급"
+        },
+        {
+          "publisher": "인더스트리뉴스",
+          "url": "https://news.google.com/rss/articles/CBMickFVX3lxTE4xRUR5NExhQTdiOTNwaU1FQzVOLTk0em5uWHVNMUZIc3Y2OC1jSEp3QkVFSW9NUXhCVEphU0NUbWFDRjN1Q3prTGhYb3FKczczMWJoTzhRNDlpTDlla1hXNVlGc2NsWXB0TmZZSktsSV9LQQ?oc=5",
+          "title": "오산시, 고유가 민생 대응 빛났다…경기도 유일 최고 등급"
+        }
+      ],
+      "summary": "한스경제, 투데이경제, 인더스트리뉴스 (3개 매체)"
+    },
+    {
+      "title": "오산시, 호반써밋라포레후문 버스정류장에 '스마트쉘터' 신규 설치",
+      "category": "traffic_road",
+      "published_at_kst": "2026-12-29T17:32:07+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "매일일보",
+          "url": "https://news.google.com/rss/articles/CBMiZEFVX3lxTE5ydWFLN3MxYkx0WkZkQjh5UFRreVFHY3NYSnlhakFaNXFORmZzU1puYWN1Sl90M24tbTQ2ZzEtaURIcjJoVDA1UUNtT29VZ25qRmhEVEcxMFlyOGY4VGhfMkg4QXY?oc=5",
+          "title": "오산시, 호반써밋라포레후문 버스정류장에 '스마트쉘터' 신규 설치"
+        }
+      ],
+      "summary": "매일일보 (1개 매체)"
+    },
+    {
+      "title": "한 해의 마지막 페이지를 문학과 예술로 채우다… 오산 청청학당, 송년 문화축제 성료",
+      "category": "event_festival",
+      "published_at_kst": "2026-12-29T16:33:40+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "경기일보",
+          "url": "https://news.google.com/rss/articles/CBMiW0FVX3lxTFBXVC1RWk5ZU1RXRHR2TTUxM0lyQjgxbjZ6c3lqZEJ6aWhORFBScVctcFgwRHNyNDVVZlNhaHVpNkRGdC1hMzVyYU5TTll3LTR0S2ROcEt4RWNSZGc?oc=5",
+          "title": "한 해의 마지막 페이지를 문학과 예술로 채우다… 오산 청청학당, 송년 문화축제 성료"
+        },
+        {
+          "publisher": "경기시사투데이",
+          "url": "https://news.google.com/rss/articles/CBMiakFVX3lxTE1OSVBaeFZDX0tKaEFFVWtwWVdQUVQxdVNBTDNLN0swRDlMOFVqaDZKY0dEX01vcXVjdFByTUdPVGx3b05Nc2RyR25oVlVuMWpibmtsZVp6Q1FKV3UyRV80VE1YMzVPUXhjZXc?oc=5",
+          "title": "오산 청청학당·아트홀 청청·소정장학회, 송년문화축제 성황리에 개최"
+        }
+      ],
+      "summary": "경기일보, 경기시사투데이 (2개 매체)"
+    },
+    {
+      "title": "오산시 초평동, 경로당 19곳 순회 방문…어르신 한파 대비·복지위기가구 집중 발굴",
+      "category": "safety_health",
+      "published_at_kst": "2026-12-29T11:35:00+09:00",
+      "dongs": [
+        "초평동"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "수원화성신문",
+          "url": "https://news.google.com/rss/articles/CBMiQ0FVX3lxTE9aeWZqVFpLWnhjNlVtVGhWYnVKM0c5dVBjeU5xTFVZY1BlOFg2ZTAyQjhlSTh5YjFXelhpeU9kY25vLTg?oc=5",
+          "title": "오산시 초평동, 경로당 19곳 순회 방문…어르신 한파 대비·복지위기가구 집중 발굴"
+        }
+      ],
+      "summary": "수원화성신문 (1개 매체)"
+    },
+    {
+      "title": "오산시 소리울도서관, ‘인생을 노래하는 밤’ 13일부터 신청…오페라부터 가요까지 도서관에서 만난다",
+      "category": "event_festival",
+      "published_at_kst": "2026-12-29T07:39:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "ghumannews.co.kr",
+          "url": "https://news.google.com/rss/articles/CBMickFVX3lxTE95WS1lYXpoanZEUTR5RFZIV3I1U3puQ3BBa21kZ1Azb3UzeXBKLVdyZ3A2djJzSlJxUDFyN2dYbklkZlk5ZVZrQzdYNWlucHpIajdibFRiU0cxbUpDTXJTVEFnYUhiQ3ByY3h2dUtZd0Jldw?oc=5",
+          "title": "오산시 소리울도서관, ‘인생을 노래하는 밤’ 13일부터 신청…오페라부터 가요까지 도서관에서 만난다"
+        }
+      ],
+      "summary": "ghumannews.co.kr (1개 매체)"
+    },
+    {
+      "title": "[찾아가는 복지, 촘촘한 안전망으로 결실] 오산시, 2026년 복지행정 13개 분야 수상… 전국 최고 수준 성과",
+      "category": "safety_health",
+      "published_at_kst": "2026-12-29T07:19:57+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "정도일보",
+          "url": "https://news.google.com/rss/articles/CBMiZEFVX3lxTFBzUDNZb0pCb3VUQjVWMUNBX0wwSW44WklRd0hIUl9VVXR5Tk1TNzZ5TjE4eGRqN0lONm1CZ0kxc1N2SmF5SXZfanpqR3ZQUHZIWXhtTE13bG5nNWFqQS1TLVBGdGs?oc=5",
+          "title": "[찾아가는 복지, 촘촘한 안전망으로 결실] 오산시, 2026년 복지행정 13개 분야 수상… 전국 최고 수준 성과"
+        },
+        {
+          "publisher": "한스경제",
+          "url": "https://news.google.com/rss/articles/CBMia0FVX3lxTFA4dm5abkJzY2w3MkhYajBJY0V2S2xBcmd4RDctUGstZ3VGM1pjb2EycUxZQWlneU50XzZFYlBFY0dLdklXUC1iU3NsNTFMQVQyZDV6MVlQWGs4Vm9pREJEdEY2cjZqUFFXMHdV0gFvQVVfeXFMUGVwTkdnSUlCWjhuZlp5b2c2V2V1SEthVUlCc1hDbVc3SnpndTBYTzFPN1B4ZzBwUG5iYVhPendNWUIzTTdGRWVjelJ5a2thTFRrOTkzR21pQzJqMXEtUTZGNU9lYUdWclNpb0lyd21R?oc=5",
+          "title": "오산시, 복지행정 13개 분야 수상…위기가구 지원 역량 입증"
+        },
+        {
+          "publisher": "경인미래신문",
+          "url": "https://news.google.com/rss/articles/CBMiRkFVX3lxTE94RUtuQlhXR0h5dWVlLVdvWEZIaXgzMlNtZzhrT0ZBcmVvdlhPMk1TcksxMTVWTHdqX0VHeDE5Wk5DbmFfd3c?oc=5",
+          "title": "오산시, 올해 복지행정 13개 분야 수상"
+        },
+        {
+          "publisher": "경기일보",
+          "url": "https://news.google.com/rss/articles/CBMiW0FVX3lxTE83akl1NVhuY0psMDJsbFpsRjJ1TVNVaV83dFgwaUpfN0oweWpYOWRCaDB6b1cteXdvdkVrNF9aMGo0T2dPRlpDQUtzbm5ROFUxY0RGM0IxLTFWTEk?oc=5",
+          "title": "오산시, 2026년 복지행정 13개 분야 수상"
+        },
+        {
+          "publisher": "매일일보",
+          "url": "https://news.google.com/rss/articles/CBMiZEFVX3lxTE91bzE2ZG5XakJWRkpPaW1qWXFMSGhzeGEzLWd5eEc1WWlWNkJ1WDFUZnMxZDEzZ3NxU1lsOGJKR0NaYlNDU0JEQXRfT2ZqMGZGQm5HV3ZJcVJMbU1YS3lzRFFHR2g?oc=5",
+          "title": "오산시, 정부·경기도 복지행정 평가 13개 분야서 수상·선정"
+        },
+        {
+          "publisher": "뉴데일리 경기",
+          "url": "https://news.google.com/rss/articles/CBMiekFVX3lxTE9IdzBWaWhhb1lsN3RjQnJZNWlMejYtLWFFVml0VmpWbDRDUTY0cVNTd0cwRHJsR3YzTzRSOXZCUERtWUlQVVdQQXpHeDZEbjdJMElzVVlqcHNkS0JIZVNvMS1DX09OWl9qVEVhXzVyOURpOHZoTjYwUW5R0gF_QVVfeXFMTmJtMVd3aXJ0X25SZk55NWhMME03WnNCSUxoSjBwQTRxblZCQzhXSTlsOGQySFMyUU1KQ1JqOUdkdGRiZ090ODVtd3NrSFN5ZXhWNlFZV0s4Z21melBvWTlGS3NXUldLUTF5YmQxRnA3bHRqcHB3T2p0Q0Nxcms4dw?oc=5",
+          "title": "오산시, 복지행정 평가 13개 분야 수상…전국·경기도 우수기관 인정"
+        },
+        {
+          "publisher": "화성저널",
+          "url": "https://news.google.com/rss/articles/CBMiZkFVX3lxTE9wb1oxOUVOY0d2M2ZPeHRydzVTTnZTWnZ2SzVqRE1oTzVJVWllTlZtMTZFX3pGZ0g0czM4eE9qYUQydllrazNyUHhHR2pKR0VqSmlpTTZXb2hjVEF1UGdhR3NRa2lPdw?oc=5",
+          "title": "오산시, 2026년 복지행정 13개 분야서 수상·우수기관 선정"
+        },
+        {
+          "publisher": "글로벌뉴스통신GNA",
+          "url": "https://news.google.com/rss/articles/CBMidEFVX3lxTE56UmJSdmJJeXNJS3FrQlZVdXFkZTRwdFdoM20xUEliVUlrNXlhdThhLTI1QzZqV2FxX2NEeDFpZ0pNdDhRdGVQdWdpb3dfRWRXTG9GWFpzam85ZGVNMHd0MzBoYUZncUNEa2paa3BZZUowX2Fs?oc=5",
+          "title": "오산시, 복지행정 평가 13개 분야 수상·우수기관 선정"
+        },
+        {
+          "publisher": "NSP통신",
+          "url": "https://news.google.com/rss/articles/CBMiYEFVX3lxTFBqbTVXZmphMXh5Q1NwaF8yaXkwMHl2aExocGZsREZfYlZULV8xejluLWFaMlVDdUxZbmpid0xKR2U2aTI4d3U4RXZNbFYyeGx5SzRCbWtuVVhBeTZlRXlHdw?oc=5",
+          "title": "오산시, 시민 보살피는 복지정책 2026년 13개분야 석권"
+        }
+      ],
+      "summary": "정도일보, 한스경제, 경인미래신문 외 6개 매체 보도"
+    },
+    {
+      "title": "제 2 회 오산 1 호 마을정원 문화축제 개최",
+      "category": "event_festival",
+      "published_at_kst": "2026-12-29T02:13:57+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "경기도뉴스포털",
+          "url": "https://news.google.com/rss/articles/CBMihAFBVV95cUxNN3F6VlcwSlBKRTE2VWIwTTktLUNJdENHSklCRUZrb1gwTGpOYkN6UTRHUy1zWGlFVWpWa09tVlJVVWdEMjZZU0g3MzVaMmZDYWVXQWt6MlZOQlBac25TUVlFMzZoRVYyTURxLUZaemdFUElhNEN2RFV5YldRMS01YkZQQ1o?oc=5",
+          "title": "제 2 회 오산 1 호 마을정원 문화축제 개최"
+        }
+      ],
+      "summary": "경기도뉴스포털 (1개 매체)"
+    },
+    {
+      "title": "2027년 산업단지 출퇴근버스 운행 안내",
+      "category": "traffic_road",
+      "published_at_kst": "2026-12-29T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 공지사항",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=279370&ptIdx=111&mId=0301010000",
+          "title": "2027년 산업단지 출퇴근버스 운행 안내"
+        }
+      ],
+      "summary": "오산시청 공지사항 공식 게시물 (경제문화국)",
+      "department": "경제문화국"
+    },
+    {
+      "title": "도로관리청이 아닌 자의 도로공사 시행 허가 공고",
+      "category": "traffic_road",
+      "published_at_kst": "2026-12-29T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 고시/공고",
+          "url": "https://www.osan.go.kr/portal/saeol/gosi/view.do?notAncmtMgtNo=53748&mId=0302010000",
+          "title": "도로관리청이 아닌 자의 도로공사 시행 허가 공고"
+        }
+      ],
+      "summary": "오산시청 고시/공고 공식 게시물 (도로과)",
+      "department": "도로과"
+    },
+    {
+      "title": "오산시 노인맞춤돌봄서비스 수행기관 모집 제5차 공고",
+      "category": "job_education",
+      "published_at_kst": "2026-12-29T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 고시/공고",
+          "url": "https://www.osan.go.kr/portal/saeol/gosi/view.do?notAncmtMgtNo=53740&mId=0302010000",
+          "title": "오산시 노인맞춤돌봄서비스 수행기관 모집 제5차 공고"
+        }
+      ],
+      "summary": "오산시청 고시/공고 공식 게시물 (노인장애인과)",
+      "department": "노인장애인과"
+    },
+    {
+      "title": "오산시육아종합지원센터 2027년 예산서 공고",
+      "category": "welfare_subsidy",
+      "published_at_kst": "2026-12-29T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 고시/공고",
+          "url": "https://www.osan.go.kr/portal/saeol/gosi/view.do?notAncmtMgtNo=53747&mId=0302010000",
+          "title": "오산시육아종합지원센터 2027년 예산서 공고"
+        }
+      ],
+      "summary": "오산시청 고시/공고 공식 게시물 (가족보육과)",
+      "department": "가족보육과"
+    },
+    {
+      "title": "2027년 중앙·쌍용예가도서관 겨울독서문화교실 수강생 모집 공고",
+      "category": "job_education",
+      "published_at_kst": "2026-12-29T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 고시/공고",
+          "url": "https://www.osan.go.kr/portal/saeol/gosi/view.do?notAncmtMgtNo=53754&mId=0302010000",
+          "title": "2027년 중앙·쌍용예가도서관 겨울독서문화교실 수강생 모집 공고"
+        }
+      ],
+      "summary": "오산시청 고시/공고 공식 게시물 (중앙도서관)",
+      "department": "중앙도서관"
+    },
+    {
+      "title": "2027년 오산시 건강생활지원센터 기간제근로자 채용 최종합격자 공고",
+      "category": "job_education",
+      "published_at_kst": "2026-12-29T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 채용공고",
+          "url": "https://www.osan.go.kr/portal/saeol/gosi/view.do?notAncmtMgtNo=53749&mId=0302040000",
+          "title": "2027년 오산시 건강생활지원센터 기간제근로자 채용 최종합격자 공고"
+        }
+      ],
+      "summary": "오산시청 채용공고 공식 게시물 (건강증진과)",
+      "department": "건강증진과"
+    },
+    {
+      "title": "2027년 오산 독산성과 세마대지 환경정비기간제근로자 최종합격자 공고",
+      "category": "job_education",
+      "published_at_kst": "2026-12-29T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 채용공고",
+          "url": "https://www.osan.go.kr/portal/saeol/gosi/view.do?notAncmtMgtNo=53736&mId=0302040000",
+          "title": "2027년 오산 독산성과 세마대지 환경정비기간제근로자 최종합격자 공고"
+        }
+      ],
+      "summary": "오산시청 채용공고 공식 게시물 (문화예술과)",
+      "department": "문화예술과"
+    },
+    {
+      "title": "오산시 초평동, 계자람 오산세교직영점 `착한날개 오산` 21호점 지정",
+      "category": "notice_policy",
+      "published_at_kst": "2026-12-28T00:39:01+09:00",
+      "dongs": [
+        "신장2동",
+        "초평동"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "경인통신",
+          "url": "https://news.google.com/rss/articles/CBMiUEFVX3lxTE51dVBucGFEQmxjdGdocnR1X3dSYzBUcElqdTA4Nk5Qb0RqaGhzQ3FQa3RoMEkwMWJPZzR5X3pRWnBRUlB4WFJlYzFRMmtaeWtz?oc=5",
+          "title": "오산시 초평동, 계자람 오산세교직영점 `착한날개 오산` 21호점 지정"
+        }
+      ],
+      "summary": "경인통신 (1개 매체)"
+    },
+    {
+      "title": "오산시 감염병 주간소식지(2026년 51주차)",
+      "category": "safety_health",
+      "published_at_kst": "2026-12-28T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 공지사항",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=279338&ptIdx=111&mId=0301010000",
+          "title": "오산시 감염병 주간소식지(2026년 51주차)"
+        }
+      ],
+      "summary": "오산시청 공지사항 공식 게시물 (보건소)",
+      "department": "보건소"
+    },
+    {
+      "title": "2026년 임업・산림 공익 직접지불금 지급 정보 공개",
+      "category": "notice_policy",
+      "published_at_kst": "2026-12-28T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 공지사항",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=279331&ptIdx=111&mId=0301010000",
+          "title": "2026년 임업・산림 공익 직접지불금 지급 정보 공개"
+        }
+      ],
+      "summary": "오산시청 공지사항 공식 게시물 (오산시 환경사업소)",
+      "department": "오산시 환경사업소"
+    },
+    {
+      "title": "축산관계자 정보 현행화 및 자진등록 안내",
+      "category": "notice_policy",
+      "published_at_kst": "2026-12-28T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 공지사항",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=279329&ptIdx=111&mId=0301010000",
+          "title": "축산관계자 정보 현행화 및 자진등록 안내"
+        }
+      ],
+      "summary": "오산시청 공지사항 공식 게시물 (도시농업과)",
+      "department": "도시농업과"
+    },
+    {
+      "title": "의정부 「의정부역 센트럴 아이파크 2단지」 장애인 특별공급 안내",
+      "category": "welfare_subsidy",
+      "published_at_kst": "2026-12-28T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 고시/공고",
+          "url": "https://www.osan.go.kr/portal/saeol/gosi/view.do?notAncmtMgtNo=53628&mId=0302010000",
+          "title": "의정부 「의정부역 센트럴 아이파크 2단지」 장애인 특별공급 안내"
+        }
+      ],
+      "summary": "오산시청 고시/공고 공식 게시물 (노인장애인과)",
+      "department": "노인장애인과"
+    },
+    {
+      "title": "[오산시] 오산시 중앙도서관, 상주작가 권지영 작가와 ‘일상기록집’발간:내외신문",
+      "category": "event_festival",
+      "published_at_kst": "2026-12-27T22:37:23+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "내외신문",
+          "url": "https://news.google.com/rss/articles/CBMiVEFVX3lxTE1kZi1aeV8xSXhJRkJxcl91NnB6OTVvUWc5Z2QxOFZiOERReFRUXzRIVWRjVzdzbVlvWlFUNF92TTY1VVhOUkRWbkNyaEFNT24zUHdMLdIBZEFVX3lxTFBMVmF4MFRSWVN5Z09MeWhpYy1sT081NU1aUk9vNzE3bTZ0SFg0Z3UzRG9HZHY3NDBkVkZRUG1hWFFOX2RPcFMtdVhmcmZ2dmh0RnpsaTJVZkZhTkR3UmdWQVRkblQ?oc=5",
+          "title": "[오산시] 오산시 중앙도서관, 상주작가 권지영 작가와 ‘일상기록집’발간:내외신문"
+        }
+      ],
+      "summary": "내외신문 (1개 매체)"
+    },
+    {
+      "title": "오산시, ‘제10대 아동의회 제2차 정기회의’ 개최",
+      "category": "notice_policy",
+      "published_at_kst": "2026-12-27T13:43:51+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "전국도민일보",
+          "url": "https://news.google.com/rss/articles/CBMia0FVX3lxTFB5SmZSMlphNTBDUVNmNnF3QTYtQkhKaGYzc3NRak03SDdmT1ZFaFFXNUZmNTZ1OHJiNzFaNjNKRGMxY1l4d2hCWGJfR0RjVUQyNEEtQmNqQ2tZVTVvV09PYWFiX01Nd2hST2xV0gFrQVVfeXFMUHlKZlIyWmE1MENRU2Y2cXdBNi1CSEpoZjNzc1FqTTdIN2ZPVkVoUVc1RmY1NnU4cmI3MVo2M0pEYzFjWXh3aEJYYl9HRGNVRDI0QS1CY2pDa1lVNW9XT09hYWJfTU13aFJPbFU?oc=5",
+          "title": "오산시, ‘제10대 아동의회 제2차 정기회의’ 개최"
+        },
+        {
+          "publisher": "시대일보",
+          "url": "https://news.google.com/rss/articles/CBMiV0FVX3lxTFBFT3Q0ZGV3czZYcms1VVQ0NkUzbk1HQ2JhemJfWThINUFJNXB0b1lIT1BXVnhicWh2NzBydDJZZEhYbEszSTNadXYxendNUnFEMGY1dGFKNNIBZ0FVX3lxTFBTYTZka1JOWllWN0VzNjQzRm5peTcxWjVPY2NXb0pCWXUyQnlvQkl1dnJyeFZmcVRFS1VXQ0xVYTQwdmcxNGZ6cHdrQW5TM0R2Q05zU2c2dllDTldnMjMyNEZfeUdoUTA?oc=5",
+          "title": "오산시 제10대 아동의회, 제2차 정기회의서 직접 발굴한 아동정책 발표:시대일보"
+        },
+        {
+          "publisher": "로컬세계",
+          "url": "https://news.google.com/rss/articles/CBMiYEFVX3lxTFBDeG9xd3pzbXhNdjN5VDJ5Q1pzOFVRR24wY1NpMDNHdUotUlpja3R5UnBlSkxjcGE2VFhQZVh6M2lnMFRxdVJXZUxzX1NKckhNel8zcnhLWG5wOEZGa3NKTtIBW0FVX3lxTE1vbUdCNFJGQy1UTWtrUENKUVNOLU5RUU5TVllDUG4wMmhSZ3Nad0kyYVJVODRMVkNOLXdFdjNyMG5jS0tsSEpwbXVwNXlHcTRNeFE2a1FQbEFaLTQ?oc=5",
+          "title": "오산시 아동의회, 직접 발굴한 아동정책 발표…시정 참여 기회 확대"
+        },
+        {
+          "publisher": "매일일보",
+          "url": "https://news.google.com/rss/articles/CBMiZEFVX3lxTE5uTGU1WDV5YWFhYVRaSGVTMU9QZkRvTDdXd3Nma3Q5dGs1Tk5USThuRzN0Z2p5dU1vbkdDajdsQzhzV0hsNGVac29xV2g0QjMtcTI0c04xejBCalhUVlFwRFhUOHM?oc=5",
+          "title": "오산시 제10대 아동의회, 정기회의서 직접 발굴한 아동정책 제안 구체화"
+        },
+        {
+          "publisher": "프레시안",
+          "url": "https://news.google.com/rss/articles/CBMia0FVX3lxTE9Lc3hSWVRHM2tjbTJVUFk2a3hFZWM5dzBoTldDMlNhM0hpdWJwZVFrclJYYUpmRkl2bVZkWnlPeFZhVjRSV0ttclRydHg4Z0pLMGJVaFF4R1c5VHF4T0hWUVFDOEpLVnlkMkxB?oc=5",
+          "title": "오산시 아동의회, 아동정책 직접 제안 시정 참여 확대"
+        },
+        {
+          "publisher": "경기시사투데이",
+          "url": "https://news.google.com/rss/articles/CBMiakFVX3lxTE1xUk9ld0pydThEbUowckVMZGhFZDItWDlYeWxjMEFUREJKQlVoeVUwZlRqRVpCZnpXZ3JEZ09fMVBKU2U0eVdMX0RIZ1RsUTNGZV9LRlBkVEZnUllRYnlMUFltQVZYZHY0SUE?oc=5",
+          "title": "오산시 제10대 아동의회, 제2차 정기회의서 직접 발굴한 아동정책 발표"
+        },
+        {
+          "publisher": "전국매일신문",
+          "url": "https://news.google.com/rss/articles/CBMibkFVX3lxTE8zc19BSE45RGYtWVVycm9JSGF5SUlsQUNYc3MzTFA5dGxmSXN3WC1tU1U1cTVnUnB0Rkt5R2FKbXYwb1lrQ3RYSF9NLWxsQ08tVndkVkF1MFBIYWxpdkdlamxiLWpIZjVZU21hak93?oc=5",
+          "title": "오산시, 제10대 아동의회 정기회의 개최·정책 참여 확대"
+        },
+        {
+          "publisher": "경기뉴스광장",
+          "url": "https://news.google.com/rss/articles/CBMiYkFVX3lxTE5rUXFVZEdiaHRkNWdGMGVIZFhLSE9ZY19qZHNhSUgybmxDTXFoMmtUbUFlREdWQkJ5ZWxpamNPNzJFRmtjdkVwb1ZSLW9MbEVwSDBER0otYjVPbnVlOGVMRnNn?oc=5",
+          "title": "오산시 제10대 아동의회, 직접 발굴한 아동정책 발표…아동 참여권 강화"
+        },
+        {
+          "publisher": "이뉴스투데이",
+          "url": "https://news.google.com/rss/articles/CBMicEFVX3lxTE9iaTdpeWZUNE90MkRDWWtacHpkc20yVWM5XzNHdW1INXhNV29zU29oeGlRdmpqSXlhOVRPT2JqR1V2MmFLMEcweW96alc0T21Vc3BHNHg3Vkl5M1hhZVE0dkJLUEsxcXE5eTRjb0NndknSAXRBVV95cUxQcG9KSTVTc21XNngxV2tJSzJCWGtoNDU2Y3N5eHpyQUlGRi1lNWpnb1FVVjhCV1YxcGJJTk91RUsxNDBlUl9TVjZsT0dLZWFFcGNaSW1tV2FkM2ZOMmpqZS11Wlp6b1JHVFhIQXh4NHJmRzNhbA?oc=5",
+          "title": "오산시 제10대 아동의회, 제2차 정기회의서 아동정책 제안"
+        }
+      ],
+      "summary": "전국도민일보, 시대일보, 로컬세계 외 6개 매체 보도"
+    },
+    {
+      "title": "오산대역 중심상가서 25일 겨울愛 오산마켓 개최 예정",
+      "category": "event_festival",
+      "published_at_kst": "2026-12-25T08:09:06+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "유스연합",
+          "url": "https://news.google.com/rss/articles/CBMiU0FVX3lxTFB2VXFuSHVJTXFzYTlEYm1kaGZQcnRHZUx0ME1nQ2U3WDJPQW1VNHBTNGFmOXBBRENfOGJBQnZuY1pRbkpIZTUtYUl1YU5KallkUmhR?oc=5",
+          "title": "오산대역 중심상가서 25일 겨울愛 오산마켓 개최 예정"
+        },
+        {
+          "publisher": "연합뉴스",
+          "url": "https://news.google.com/rss/articles/CBMiW0FVX3lxTE1mdXhGWGQxeUp4V01IN0dhWE1yeThjbVFyVHhHVEEtMEhWVjhuZV9IYml3di1COUVac0o5OFNtYU5ZQ3NSQnBfR0NablU0eHVmTTJWMl8tZlpkS2PSAWBBVV95cUxQakNRUXpTTjIwVFJyb29Ybzd4YlBIaWV5Z0JZSXp5eEFYSGlTekNkN0NpSkFCWnppRFVTNmZzNUthY2lXNWlvY0FleTkzbk5KcmRYSUR1a05fSVdEWU5BWEY?oc=5",
+          "title": "[오산소식] 24~25일 오산대역서 '겨울愛 오산마켓'"
+        }
+      ],
+      "summary": "유스연합, 연합뉴스 (2개 매체)"
+    },
+    {
+      "title": "오산시, 시민이 함께 켠 겨울빛…'2026 오산 겨울빛 누리마켓' 성료",
+      "category": "event_festival",
+      "published_at_kst": "2026-12-24T17:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "투데이경제",
+          "url": "https://news.google.com/rss/articles/CBMia0FVX3lxTFAtZkxkLW1VTVRNVGNHbVlhREY1a1AzVWhpNmxlQ2M0QUZTVXVheU42cUUxX0hXMG5aOHo1Z0ZRelcyYWlJR1FFRmQ5X0xFRVRfNTRsOXMwWTJTdnNrR1ozWDNxME9vdURpdEdn?oc=5",
+          "title": "오산시, 시민이 함께 켠 겨울빛…'2026 오산 겨울빛 누리마켓' 성료"
+        }
+      ],
+      "summary": "투데이경제 (1개 매체)"
+    },
+    {
+      "title": "오산세교종합사회복지관·한국B.B.S 오산시지회, 어려운 두 가정에 350만 원 후원",
+      "category": "welfare_subsidy",
+      "published_at_kst": "2026-12-24T11:25:00+09:00",
+      "dongs": [
+        "신장2동"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "미디어투데이",
+          "url": "https://news.google.com/rss/articles/CBMiSkFVX3lxTE14NF84MWpVaUxkbjliNDctMHRfXzV6WjZ5V0tOd1pFdzlGZDFYSl9rYkdoT2hVclVFaDVxTGEtQTRrVE0ybVF3ZS1R?oc=5",
+          "title": "오산세교종합사회복지관·한국B.B.S 오산시지회, 어려운 두 가정에 350만 원 후원"
+        }
+      ],
+      "summary": "미디어투데이 (1개 매체)"
+    },
+    {
+      "title": "2027년 AI 활용·AI 블로거 및 키오스크 교육생 모집",
+      "category": "job_education",
+      "published_at_kst": "2026-12-24T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 공지사항",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=279301&ptIdx=111&mId=0301010000",
+          "title": "2027년 AI 활용·AI 블로거 및 키오스크 교육생 모집"
+        }
+      ],
+      "summary": "오산시청 공지사항 공식 게시물 (오산시 자치행정국)",
+      "department": "오산시 자치행정국"
+    },
+    {
+      "title": "2026년 12월 24일 보도자료",
+      "category": "notice_policy",
+      "published_at_kst": "2026-12-24T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 보도자료",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=279295&ptIdx=588&mId=0301080000",
+          "title": "2026년 12월 24일 보도자료"
+        }
+      ],
+      "summary": "오산시청 보도자료 공식 게시물 (홍보담당관)",
+      "department": "홍보담당관"
+    },
+    {
+      "title": "2026년 12월 23일 보도자료",
+      "category": "notice_policy",
+      "published_at_kst": "2026-12-24T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 보도자료",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=279293&ptIdx=588&mId=0301080000",
+          "title": "2026년 12월 23일 보도자료"
+        }
+      ],
+      "summary": "오산시청 보도자료 공식 게시물 (홍보담당관)",
+      "department": "홍보담당관"
+    },
+    {
+      "title": "2026년 12월 22일 보도자료",
+      "category": "notice_policy",
+      "published_at_kst": "2026-12-24T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 보도자료",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=279291&ptIdx=588&mId=0301080000",
+          "title": "2026년 12월 22일 보도자료"
+        }
+      ],
+      "summary": "오산시청 보도자료 공식 게시물 (홍보담당관)",
+      "department": "홍보담당관"
+    },
+    {
+      "title": "2026년 12월 21일 보도자료",
+      "category": "notice_policy",
+      "published_at_kst": "2026-12-24T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 보도자료",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=279289&ptIdx=588&mId=0301080000",
+          "title": "2026년 12월 21일 보도자료"
+        }
+      ],
+      "summary": "오산시청 보도자료 공식 게시물 (홍보담당관)",
+      "department": "홍보담당관"
+    },
+    {
+      "title": "2026년 12월 18일 보도자료",
+      "category": "notice_policy",
+      "published_at_kst": "2026-12-24T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 보도자료",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=279288&ptIdx=588&mId=0301080000",
+          "title": "2026년 12월 18일 보도자료"
+        }
+      ],
+      "summary": "오산시청 보도자료 공식 게시물 (홍보담당관)",
+      "department": "홍보담당관"
+    },
+    {
+      "title": "2027년도 오산시 환경사업소 구내식당 기간제근로자(조리사, 조리원) 채용 최종 합격자 공고",
+      "category": "job_education",
+      "published_at_kst": "2026-12-24T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 채용공고",
+          "url": "https://www.osan.go.kr/portal/saeol/gosi/view.do?notAncmtMgtNo=53719&mId=0302040000",
+          "title": "2027년도 오산시 환경사업소 구내식당 기간제근로자(조리사, 조리원) 채용 최종 합격자 공고"
+        }
+      ],
+      "summary": "오산시청 채용공고 공식 게시물 (자원순환과)",
+      "department": "자원순환과"
+    },
+    {
+      "title": "2027년도 오산시 환경사업소 구내식당 기간제근로자(영양사) 채용 최종 합격자 공고",
+      "category": "job_education",
+      "published_at_kst": "2026-12-24T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 채용공고",
+          "url": "https://www.osan.go.kr/portal/saeol/gosi/view.do?notAncmtMgtNo=53717&mId=0302040000",
+          "title": "2027년도 오산시 환경사업소 구내식당 기간제근로자(영양사) 채용 최종 합격자 공고"
+        }
+      ],
+      "summary": "오산시청 채용공고 공식 게시물 (자원순환과)",
+      "department": "자원순환과"
+    },
+    {
+      "title": "오산시가족센터 종사자 채용안내",
+      "category": "job_education",
+      "published_at_kst": "2026-12-24T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 시험/취업",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=279300&ptIdx=185&mId=0302030000",
+          "title": "오산시가족센터 종사자 채용안내"
+        }
+      ],
+      "summary": "오산시청 시험/취업 공식 게시물 (가족보육과)",
+      "department": "가족보육과"
+    },
+    {
+      "title": "오산시 아동의원들, 직접 만든 정책 들고 발표대 섰다",
+      "category": "council_news",
+      "published_at_kst": "2026-12-23T14:35:43+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "경기타임스 e",
+          "url": "https://news.google.com/rss/articles/CBMibEFVX3lxTE9IdHRDVEJUdkVCOHJRS0QtcE5hSTdWNG1obENtMlQ1UHlqNlBVVFNQUG50ejdxUEdlN01kcTBPbzMwQjU4dHRZUkR1a1hnX2lRenRMNzB6M1o3cVU5MG9GQnUyeGdVbkJNUFJ4dw?oc=5",
+          "title": "오산시 아동의원들, 직접 만든 정책 들고 발표대 섰다"
+        }
+      ],
+      "summary": "경기타임스 e (1개 매체)"
+    },
+    {
+      "title": "조용호 오산시장, 생활 속 불편을 정책으로...아동의 목소리 시정에 담는다",
+      "category": "notice_policy",
+      "published_at_kst": "2026-12-23T14:21:12+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "아주경제",
+          "url": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE01ZEVRTzZ6WXFyV185R2lsTFNUckw0Rmx2SEt0Tlh6LWMxamxiOFFockhJemgwV3JsbnBxb2txakNMQzV2eFMtSjBVckRINmVnekdncExpUGwzZw?oc=5",
+          "title": "조용호 오산시장, 생활 속 불편을 정책으로...아동의 목소리 시정에 담는다"
+        }
+      ],
+      "summary": "아주경제 (1개 매체)"
+    },
+    {
+      "title": "오산시 초롱꽃 봉사회, 대원동 마을축제 먹거리장터 수익금 기탁",
+      "category": "event_festival",
+      "published_at_kst": "2026-12-23T12:27:38+09:00",
+      "dongs": [
+        "대원1동"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "경기도뉴스포털",
+          "url": "https://news.google.com/rss/articles/CBMihAFBVV95cUxONFZ2NFl3aC1jaklsR0YzZk9TT3UxMHp1Y25fWjZjT2IwQkdXb21HRmRvZ2ExQ3A1aFZrTmkzVTZzM3psWnd4ZmVKX3lhYmN1WnRmRDRJMjdPTnpnWEhmZTJld21XWDRlbGFqRDY1WUtkRWRsUHZyd2JDOFQwZzNMMmlBTkE?oc=5",
+          "title": "오산시 초롱꽃 봉사회, 대원동 마을축제 먹거리장터 수익금 기탁"
+        }
+      ],
+      "summary": "경기도뉴스포털 (1개 매체)"
+    },
+    {
+      "title": "오산시, 제6회 은하수 앙상블 어울림 음악회 개최",
+      "category": "event_festival",
+      "published_at_kst": "2026-12-23T12:09:15+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "한국장애인신문",
+          "url": "https://news.google.com/rss/articles/CBMidkFVX3lxTE5oS1kxa3h3S2YyRWxXTUpYZlJPOVlrNHZZNUdkSjJ5V2o1amEwZnFIVUxfZ1BNWlYwRnBXU3E0dWdNUENaLXlYYmRPTlZETlZVMFJDVUVyeGcyNTJoMTBxb1JqRkNfS3VFb2sxRTd3SWNOV29jb3fSAXhBVV95cUxOSTExalJRLXl2NEowWmhjOS1TSDJnaFJPdmFNb2Q4N2lTYzQxS1o0Ry1TMTV2QVVKRXk5bVc2aENzVktHYjBhZVhfMWlqd3dNb25BTEEybUZWMkVrZ01wdUFKZ3JYSlE1czFXMjZGcG9UMXRyam11cW4?oc=5",
+          "title": "오산시, 제6회 은하수 앙상블 어울림 음악회 개최"
+        }
+      ],
+      "summary": "한국장애인신문 (1개 매체)"
+    },
+    {
+      "title": "오산시 내년 예산 9035억 확정…경부선 횡단도로 등 속도",
+      "category": "traffic_road",
+      "published_at_kst": "2026-12-23T10:25:15+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "문화일보",
+          "url": "https://news.google.com/rss/articles/CBMiUEFVX3lxTE9vbXRvSGdxd3NWSzkzNzJHQUNSN3VheUpkbHFfWlBZdFFSM1dVSXRjNWh0R1lTbk8xLU9nX2RaTkxrRWdxOXJrZGwwNnlfOV9N?oc=5",
+          "title": "오산시 내년 예산 9035억 확정…경부선 횡단도로 등 속도"
+        },
+        {
+          "publisher": "아시아경제",
+          "url": "https://news.google.com/rss/articles/CBMiYEFVX3lxTFBkZ0ZheGgycnJtbnNuRERfN2NTWkFENnoxeVZsRmQ2bjk3YmVJTVdsVHl1MHJQSmt1QU9maXBfRG1neF9jSEJmWWM3S0RGcEdHV3YwQ3ZxUllJZnBSbE1xcw?oc=5",
+          "title": "오산시, 내년 예산 9035억 확정…“경부선 횡단도로 등 SOC·민생에 집중”"
+        },
+        {
+          "publisher": "이로운넷",
+          "url": "https://news.google.com/rss/articles/CBMiZkFVX3lxTFBoaUo4OFA5cWtiXzZ3VFRhcVMtemNOb3o2SldiOG9aNUpraHFPX2ZBdDNNbFVJRU15akVZX09ET0dBeFVpb09uWkJIcGdFLWJtbEdDSFZhaHZ6RTItdDFLbUtiZXhjZw?oc=5",
+          "title": "오산시 내년 예산 9035억원 확정…민생·교통 인프라에 방점"
+        },
+        {
+          "publisher": "서울경제TV",
+          "url": "https://news.google.com/rss/articles/CBMiZEFVX3lxTE0yZVRkVDBzcHNlUXMzOEI5U1NRbExLSGdvTUpEb3FESWkzMk9HVUpRMkVQSFBEalc2WGRRNTNtQWt5MlNzSGdmVEdpR2ltdXlBdU5ZM1JnbFVJOWpRQ2FybEUzMUE?oc=5",
+          "title": "오산시, 내년 9035억원 살림…교통 숙원사업에 집중"
+        },
+        {
+          "publisher": "투데이경제",
+          "url": "https://news.google.com/rss/articles/CBMia0FVX3lxTE1hX2xDZWdPM202eksxSk1NamZOaEdxTkdOSzJkenA3NGxpQmNJeWN6blEzTFo1cnA1eDllTC1iM0F2eTdkSEJqYUxPUl84cmtYOTJuQTV5dzFtNGlUWGhSV0JvMGNQYU9KVDVZ?oc=5",
+          "title": "[시민과 함께 여는 성장도시 오산 발전 구상]오산시, 내년도 예산안 9,035억 원 확정 \"출산장려금·소상공인 신용보증 등 시민복지 두텁게\""
+        }
+      ],
+      "summary": "문화일보, 아시아경제, 이로운넷 외 2개 매체 보도"
+    },
+    {
+      "title": "오산시, 생활체육 저변 확대…2028년 도민 체육축제 준비",
+      "category": "event_festival",
+      "published_at_kst": "2026-12-23T09:05:37+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "메트로신문",
+          "url": "https://news.google.com/rss/articles/CBMiYEFVX3lxTE1EcnJuckhabDR2cUt6VDNqTGtqXzFSQzFYRVJQQjVPakRMbGVfQkRZd0lLb0lFLTNXcTVoNVJNZ095Tmp0bVdRTjlZLUJqNWtLQ2FNVzRNSXM2clhuNXhkcw?oc=5",
+          "title": "오산시, 생활체육 저변 확대…2028년 도민 체육축제 준비"
+        }
+      ],
+      "summary": "메트로신문 (1개 매체)"
+    },
+    {
+      "title": "2027년 자전거대여소(오산천, 맑음터) 기간제근로자 최종합격 공고",
+      "category": "job_education",
+      "published_at_kst": "2026-12-23T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 채용공고",
+          "url": "https://www.osan.go.kr/portal/saeol/gosi/view.do?notAncmtMgtNo=53684&mId=0302040000",
+          "title": "2027년 자전거대여소(오산천, 맑음터) 기간제근로자 최종합격 공고"
+        }
+      ],
+      "summary": "오산시청 채용공고 공식 게시물 (도로과)",
+      "department": "도로과"
+    },
+    {
+      "title": "2027년 도시공원 유지관리 기간제근로자(1차) 서류전형 합격자 및 면접일정 공고",
+      "category": "job_education",
+      "published_at_kst": "2026-12-23T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 채용공고",
+          "url": "https://www.osan.go.kr/portal/saeol/gosi/view.do?notAncmtMgtNo=53706&mId=0302040000",
+          "title": "2027년 도시공원 유지관리 기간제근로자(1차) 서류전형 합격자 및 면접일정 공고"
+        }
+      ],
+      "summary": "오산시청 채용공고 공식 게시물 (도시공원과)",
+      "department": "도시공원과"
+    },
+    {
+      "title": "2027년 제2회 유엔군 초전기념관 기간제근로자 채용 공고(운영보조원 토,일)",
+      "category": "job_education",
+      "published_at_kst": "2026-12-23T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 채용공고",
+          "url": "https://www.osan.go.kr/portal/saeol/gosi/view.do?notAncmtMgtNo=53697&mId=0302040000",
+          "title": "2027년 제2회 유엔군 초전기념관 기간제근로자 채용 공고(운영보조원 토,일)"
+        }
+      ],
+      "summary": "오산시청 채용공고 공식 게시물 (문화예술과)",
+      "department": "문화예술과"
+    },
+    {
+      "title": "2027년도 제1회 오산시 지방한시임기제공무원 경력경쟁임용시험 최종합격자 공고",
+      "category": "job_education",
+      "published_at_kst": "2026-12-23T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 시험/취업",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=279276&ptIdx=185&mId=0302030000",
+          "title": "2027년도 제1회 오산시 지방한시임기제공무원 경력경쟁임용시험 최종합격자 공고"
+        }
+      ],
+      "summary": "오산시청 시험/취업 공식 게시물 (자치행정과)",
+      "department": "자치행정과"
+    },
+    {
+      "title": "권혁만 오산시의원, 지역 현안 해결로 '의정활동 우수의원' 표창",
+      "category": "council_news",
+      "published_at_kst": "2026-12-22T07:13:41+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "매일일보",
+          "url": "https://news.google.com/rss/articles/CBMiZEFVX3lxTE1pMWx4YTMtS1JtVVVhY3lmMkR4eW15dm9peXl1c1hleE12aTQ4Z1NnVmgwbV9vVXFIbzJaTFM1RFctbDdsNzFLOUd3cUN3MC1wUXBfMEdNMXpzXy1ObndvNW9VN1Y?oc=5",
+          "title": "권혁만 오산시의원, 지역 현안 해결로 '의정활동 우수의원' 표창"
+        }
+      ],
+      "summary": "매일일보 (1개 매체)"
+    },
+    {
+      "title": "2027년 오산이음라운지 생활문화센터 기간제근로자 최종합격 공고",
+      "category": "job_education",
+      "published_at_kst": "2026-12-22T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 채용공고",
+          "url": "https://www.osan.go.kr/portal/saeol/gosi/view.do?notAncmtMgtNo=53678&mId=0302040000",
+          "title": "2027년 오산이음라운지 생활문화센터 기간제근로자 최종합격 공고"
+        }
+      ],
+      "summary": "오산시청 채용공고 공식 게시물 (문화예술과)",
+      "department": "문화예술과"
+    },
+    {
+      "title": "(사)한국지체장애인협회 경기도협회 오산시지회 장애인일자리 참여자 모집공고(2차)",
+      "category": "job_education",
+      "published_at_kst": "2026-12-22T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 채용공고",
+          "url": "https://www.osan.go.kr/portal/saeol/gosi/view.do?notAncmtMgtNo=53696&mId=0302040000",
+          "title": "(사)한국지체장애인협회 경기도협회 오산시지회 장애인일자리 참여자 모집공고(2차)"
+        }
+      ],
+      "summary": "오산시청 채용공고 공식 게시물 (노인장애인과)",
+      "department": "노인장애인과"
+    },
+    {
+      "title": "[위클리오늘] 오산 e스포츠 축제에 2천여 명 참여",
+      "category": "event_festival",
+      "published_at_kst": "2026-12-21T13:44:46+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "위클리오늘",
+          "url": "https://news.google.com/rss/articles/CBMibkFVX3lxTE9ZMUpVV1BtTWt3ZzRPYTUyOGxNWm1Kb2M0c3poc0ZzdHFMUGdWN3dWdHBwV182NGVzZTZ3Ml9yeUNHRHUtMFJxdUhBbHE2X2tQZVAxYmxBa01iVGlhdXNKREZXemhIdzhGb00xZlhR?oc=5",
+          "title": "[위클리오늘] 오산 e스포츠 축제에 2천여 명 참여"
+        }
+      ],
+      "summary": "위클리오늘 (1개 매체)"
+    },
+    {
+      "title": "오산시, 경기도 공중화장실 관리 시군평가 ‘최우수’",
+      "category": "notice_policy",
+      "published_at_kst": "2026-12-21T13:26:48+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "오산인터넷뉴스",
+          "url": "https://news.google.com/rss/articles/CBMiY0FVX3lxTE9tem5CdVBQd21GcFZrUllaVFNoajdROXpFLWhKU1JMbVBtWDhMa2ZDdkd1cDRlc29XRWQwaVVaeWx1dEJjYzd3cHdhQ0FySVBUbTJYLUplVkdfOEt0VmstU1pYWQ?oc=5",
+          "title": "오산시, 경기도 공중화장실 관리 시군평가 ‘최우수’"
+        }
+      ],
+      "summary": "오산인터넷뉴스 (1개 매체)"
+    },
+    {
+      "title": "오산시 감염병 주간소식지(2026년 50주차)",
+      "category": "safety_health",
+      "published_at_kst": "2026-12-21T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 공지사항",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=279238&ptIdx=111&mId=0301010000",
+          "title": "오산시 감염병 주간소식지(2026년 50주차)"
+        },
+        {
+          "publisher": "오산시보건소 공지사항",
+          "url": "https://www.osan.go.kr/branch/bbs/view.do?bIdx=279238&ptIdx=111&mId=0109020000",
+          "title": "오산시 감염병 주간소식지(2026년 50주차)"
+        }
+      ],
+      "summary": "오산시청 공지사항 공식 게시물 (보건소)",
+      "department": "보건소"
+    },
+    {
+      "title": "2027년 제1회 유엔군 초전기념관 기간제근로자 최종합격자 공고",
+      "category": "job_education",
+      "published_at_kst": "2026-12-21T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 채용공고",
+          "url": "https://www.osan.go.kr/portal/saeol/gosi/view.do?notAncmtMgtNo=53663&mId=0302040000",
+          "title": "2027년 제1회 유엔군 초전기념관 기간제근로자 최종합격자 공고"
+        }
+      ],
+      "summary": "오산시청 채용공고 공식 게시물 (문화예술과)",
+      "department": "문화예술과"
+    },
+    {
+      "title": "2027년 1회 오산시 지방한시임기제공무원 경력경쟁임용시험 서류전형 합격자 및 면접시험 시행계획 공고",
+      "category": "job_education",
+      "published_at_kst": "2026-12-21T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 시험/취업",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=279237&ptIdx=185&mId=0302030000",
+          "title": "2027년 1회 오산시 지방한시임기제공무원 경력경쟁임용시험 서류전형 합격자 및 면접시험 시행계획 공고"
+        }
+      ],
+      "summary": "오산시청 시험/취업 공식 게시물 (자치행정과)",
+      "department": "자치행정과"
+    },
+    {
+      "title": "오산시의회, 제308회 제2차 정례회 폐회",
+      "category": "council_news",
+      "published_at_kst": "2026-12-21T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시의회 언론보도",
+          "url": "https://www.osancouncil.go.kr/council/kr/pressBBSview.do?uid=6A4F4752739EFE6E3462F78089B7AA1E&schwrd=&flag=all&th_sch=&publish=&page=1&list_style=",
+          "title": "오산시의회, 제308회 제2차 정례회 폐회"
+        }
+      ],
+      "summary": "오산시의회 언론보도 공식 게시물"
+    },
+    {
+      "title": "오산시 ‘자전거 네트워크도시’ 정책연구보고회 개최",
+      "category": "traffic_road",
+      "published_at_kst": "2026-12-19T01:06:17+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "경기도뉴스포털",
+          "url": "https://news.google.com/rss/articles/CBMihAFBVV95cUxPWFY0ejZtLW9ZV3V0STVvNUlxZVNHbDdKcmpnY0lKRTZGUmk3cXYyUEhTbzM1ZmkwNHFsYk8xT0RWRHhhM01rYTJDWi1aS3hoQ2h4OEJUdVV5WjBZMUQyX3Vtd3VEWnFTWlprYnJQZGdtaUMyR085RVc0TWdqRTN4REJ6YTc?oc=5",
+          "title": "오산시 ‘자전거 네트워크도시’ 정책연구보고회 개최"
+        }
+      ],
+      "summary": "경기도뉴스포털 (1개 매체)"
+    },
+    {
+      "title": "2026년 12월 17일 보도자료",
+      "category": "notice_policy",
+      "published_at_kst": "2026-12-18T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 보도자료",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=279175&ptIdx=588&mId=0301080000",
+          "title": "2026년 12월 17일 보도자료"
+        }
+      ],
+      "summary": "오산시청 보도자료 공식 게시물 (홍보담당관)",
+      "department": "홍보담당관"
+    },
+    {
+      "title": "2026년 12월 16일 보도자료",
+      "category": "notice_policy",
+      "published_at_kst": "2026-12-18T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 보도자료",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=279174&ptIdx=588&mId=0301080000",
+          "title": "2026년 12월 16일 보도자료"
+        }
+      ],
+      "summary": "오산시청 보도자료 공식 게시물 (홍보담당관)",
+      "department": "홍보담당관"
+    },
+    {
+      "title": "2026년 12월 15일 보도자료",
+      "category": "notice_policy",
+      "published_at_kst": "2026-12-18T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 보도자료",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=279173&ptIdx=588&mId=0301080000",
+          "title": "2026년 12월 15일 보도자료"
+        }
+      ],
+      "summary": "오산시청 보도자료 공식 게시물 (홍보담당관)",
+      "department": "홍보담당관"
+    },
+    {
+      "title": "2026년 12월 14일 보도자료",
+      "category": "notice_policy",
+      "published_at_kst": "2026-12-18T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 보도자료",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=279172&ptIdx=588&mId=0301080000",
+          "title": "2026년 12월 14일 보도자료"
+        }
+      ],
+      "summary": "오산시청 보도자료 공식 게시물 (홍보담당관)",
+      "department": "홍보담당관"
+    },
+    {
+      "title": "2027년도 1회 오산시 지방공무원(운전직) 경력경쟁임용시험 시행계획 공고",
+      "category": "job_education",
+      "published_at_kst": "2026-12-17T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 시험/취업",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=279151&ptIdx=185&mId=0302030000",
+          "title": "2027년도 1회 오산시 지방공무원(운전직) 경력경쟁임용시험 시행계획 공고"
+        }
+      ],
+      "summary": "오산시청 시험/취업 공식 게시물 (자치행정과)",
+      "department": "자치행정과"
+    },
+    {
+      "title": "2027년도 원동초스포츠센터 시간강사 및 수상안전요원 최종 합격자 공고",
+      "category": "job_education",
+      "published_at_kst": "2026-12-17T00:00:00+09:00",
+      "dongs": [
+        "대원1동"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산도시공사 채용공고",
+          "url": "https://www.osuc.or.kr/brd/board/389/L/menu/274?brdType=R&thisPage=1&bbIdx=10706&searchField=&searchText=",
+          "title": "2027년도 원동초스포츠센터 시간강사 및 수상안전요원 최종 합격자 공고"
+        }
+      ],
+      "summary": "오산도시공사 채용공고 공식 게시물"
+    },
+    {
+      "title": "오산시, 특교세 34억 확보…교통 숙원사업 속도",
+      "category": "traffic_road",
+      "published_at_kst": "2026-12-16T17:04:43+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "서울경제TV",
+          "url": "https://news.google.com/rss/articles/CBMiZEFVX3lxTE5VS0Y0MlZwRS0zRlFoSHJ2M1ppWklNbVI0UnN4d2NFVFpMWHN1cmdtVkRUdjJDWGlwTEExYThTandRWHJmOEZjd1RKQXNWbnpyQzZoVEhWWENXaTUyMU1aRjVySUI?oc=5",
+          "title": "오산시, 특교세 34억 확보…교통 숙원사업 속도"
+        }
+      ],
+      "summary": "서울경제TV (1개 매체)"
+    },
+    {
+      "title": "아이돌봄서비스 및 아픈아이119 지원사업 홍보",
+      "category": "welfare_subsidy",
+      "published_at_kst": "2026-12-16T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 행사/교육",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=279133&ptIdx=183&mId=0301050000",
+          "title": "아이돌봄서비스 및 아픈아이119 지원사업 홍보"
+        }
+      ],
+      "summary": "오산시청 행사/교육 공식 게시물 (가족보육과)",
+      "department": "가족보육과"
+    },
+    {
+      "title": "2027년 오산오색문화체육센터 시간강사 위촉 최종합격자 공고",
+      "category": "job_education",
+      "published_at_kst": "2026-12-16T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산도시공사 채용공고",
+          "url": "https://www.osuc.or.kr/brd/board/389/L/menu/274?brdType=R&thisPage=1&bbIdx=10704&searchField=&searchText=",
+          "title": "2027년 오산오색문화체육센터 시간강사 위촉 최종합격자 공고"
+        }
+      ],
+      "summary": "오산도시공사 채용공고 공식 게시물"
+    },
+    {
+      "title": "오산시 감염병 주간소식지(2026년 49주차)",
+      "category": "safety_health",
+      "published_at_kst": "2026-12-15T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 공지사항",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=279095&ptIdx=111&mId=0301010000",
+          "title": "오산시 감염병 주간소식지(2026년 49주차)"
+        }
+      ],
+      "summary": "오산시청 공지사항 공식 게시물 (보건소)",
+      "department": "보건소"
+    },
+    {
+      "title": "2026년도 제9회 오산시 지방임기제공무원 경력경쟁임용시험 최종합격자 공고",
+      "category": "job_education",
+      "published_at_kst": "2026-12-15T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 시험/취업",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=279116&ptIdx=185&mId=0302030000",
+          "title": "2026년도 제9회 오산시 지방임기제공무원 경력경쟁임용시험 최종합격자 공고"
+        }
+      ],
+      "summary": "오산시청 시험/취업 공식 게시물 (자치행정과)",
+      "department": "자치행정과"
+    },
+    {
+      "title": "2027년 제1회 오산시 지방임기제공무원 경력경쟁임용시험 시행계획 공고",
+      "category": "job_education",
+      "published_at_kst": "2026-12-15T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 시험/취업",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=279115&ptIdx=185&mId=0302030000",
+          "title": "2027년 제1회 오산시 지방임기제공무원 경력경쟁임용시험 시행계획 공고"
+        }
+      ],
+      "summary": "오산시청 시험/취업 공식 게시물 (자치행정과)",
+      "department": "자치행정과"
+    },
+    {
+      "title": "2027년 제1회 오산시 지방한시임기제공무원 시행계획 공고",
+      "category": "job_education",
+      "published_at_kst": "2026-12-15T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 시험/취업",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=279114&ptIdx=185&mId=0302030000",
+          "title": "2027년 제1회 오산시 지방한시임기제공무원 시행계획 공고"
+        }
+      ],
+      "summary": "오산시청 시험/취업 공식 게시물 (자치행정과)",
+      "department": "자치행정과"
+    },
+    {
+      "title": "2026년 12월 11일 보도자료",
+      "category": "notice_policy",
+      "published_at_kst": "2026-12-14T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 보도자료",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=279050&ptIdx=588&mId=0301080000",
+          "title": "2026년 12월 11일 보도자료"
+        }
+      ],
+      "summary": "오산시청 보도자료 공식 게시물 (홍보담당관)",
+      "department": "홍보담당관"
+    },
+    {
+      "title": "2027년도 체육시설팀 시간제 강사 및 수상안전요원 최종 합격자 공고",
+      "category": "job_education",
+      "published_at_kst": "2026-12-14T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산도시공사 채용공고",
+          "url": "https://www.osuc.or.kr/brd/board/389/L/menu/274?brdType=R&thisPage=1&bbIdx=10699&searchField=&searchText=",
+          "title": "2027년도 체육시설팀 시간제 강사 및 수상안전요원 최종 합격자 공고"
+        }
+      ],
+      "summary": "오산도시공사 채용공고 공식 게시물"
+    },
+    {
+      "title": "오산, 복지부 아동정책 추진실적 평가 우수지자체",
+      "category": "welfare_subsidy",
+      "published_at_kst": "2026-12-13T17:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "https://www.seoulilbo.co.kr/",
+          "url": "https://news.google.com/rss/articles/CBMibkFVX3lxTE9QNFBjcUhWWnZIN1N1RHByeGI2eFFzQlR3UlRDZC1OMElTQ0tHMnlFR3pVM1c4WHhMcWVINFE3Nkd0X1VHNUh4RElsRDY1VHppeXNjcVl5ZlJ1bGQ5cFlFcFNibEppbVpVOWNmLUV3?oc=5",
+          "title": "오산, 복지부 아동정책 추진실적 평가 우수지자체"
+        },
+        {
+          "publisher": "매일일보",
+          "url": "https://news.google.com/rss/articles/CBMiZEFVX3lxTFB3NERWSTVGM04yLTlYTUhwVXhGOER6SGppRkNmVzU4Znl6bkV5cy1xMU1BVXlacnhTV1N1MXdDRzBKS2N2WGE3NnVKRlJGd1lhbGxRSUtMVG5XcmI3TE9Ua3VUMHc?oc=5",
+          "title": "오산시, '2025년 아동정책시행계획 추진실적 평가' 우수지자체 선정"
+        },
+        {
+          "publisher": "오산인터넷뉴스",
+          "url": "https://news.google.com/rss/articles/CBMibEFVX3lxTE9qV2hfclNMSm50ODljMk5mY0lxMDAyN0NzSnY2SWJ4WVhrVV9aZDFvdWJBWFVUWVlUQ2tqQlMxeFpGNW9qenVQX1lwdHlmUURUM0tXa1lGLUN6LVBiWkRyQ09vaTFud1U5TjZFSQ?oc=5",
+          "title": "오산시, 복지부 ‘아동정책시행계획 추진실적 평가’ 우수지자체 선정"
+        }
+      ],
+      "summary": "https://www.seoulilbo.co.kr/, 매일일보, 오산인터넷뉴스 (3개 매체)"
+    },
+    {
+      "title": "2026년 다중이용시설 실내공기질 자가측정 및 오염도검사 최종 결과 공개",
+      "category": "notice_policy",
+      "published_at_kst": "2026-12-11T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 공지사항",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=278999&ptIdx=111&mId=0301010000",
+          "title": "2026년 다중이용시설 실내공기질 자가측정 및 오염도검사 최종 결과 공개"
+        }
+      ],
+      "summary": "오산시청 공지사항 공식 게시물 (도시주택국)",
+      "department": "도시주택국"
+    },
+    {
+      "title": "오산시 C형간염 진단·치료 연계 의료기관 안내",
+      "category": "safety_health",
+      "published_at_kst": "2026-12-11T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 공지사항",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=278988&ptIdx=111&mId=0301010000",
+          "title": "오산시 C형간염 진단·치료 연계 의료기관 안내"
+        },
+        {
+          "publisher": "오산시보건소 공지사항",
+          "url": "https://www.osan.go.kr/branch/bbs/view.do?bIdx=278988&ptIdx=111&mId=0109020000",
+          "title": "오산시 C형간염 진단·치료 연계 의료기관 안내"
+        }
+      ],
+      "summary": "오산시청 공지사항 공식 게시물 (보건소)",
+      "department": "보건소"
+    },
+    {
+      "title": "오산문화원 오산학연구소 전임연구원 채용 안내",
+      "category": "job_education",
+      "published_at_kst": "2026-12-11T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 시험/취업",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=278998&ptIdx=185&mId=0302030000",
+          "title": "오산문화원 오산학연구소 전임연구원 채용 안내"
+        }
+      ],
+      "summary": "오산시청 시험/취업 공식 게시물 (문화예술과)",
+      "department": "문화예술과"
+    },
+    {
+      "title": "[패트롤] 안성시-오산시-경기교육청",
+      "category": "notice_policy",
+      "published_at_kst": "2026-12-10T19:18:21+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "에너지경제신문",
+          "url": "https://news.google.com/rss/articles/CBMiW0FVX3lxTE9nZS1ZbzdLVFE0SzBpZmZGeHdFam1wcXJqRDRHQ2JKVUZST2dCemxRUHlfWFlmdEZrQUtGcG80RGlNRHVkVVk5cV94RUdMWVpFN0kxQ056NUxPMU0?oc=5",
+          "title": "[패트롤] 안성시-오산시-경기교육청"
+        }
+      ],
+      "summary": "에너지경제신문 (1개 매체)"
+    },
+    {
+      "title": "끊긴 동서 잇고 교통정체 줄인다…오산, 6대 핵심 도로망 확충 속도",
+      "category": "traffic_road",
+      "published_at_kst": "2026-12-10T17:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "동아일보",
+          "url": "https://news.google.com/rss/articles/CBMidkFVX3lxTE1fLWE3dWpmbzJ2b2VyNzA1bG5PcVd6elpPa1ZHUUJ2NFVGa2tzZzQyb1hEWkthaHRidWZNdXJkbEUwUVJxZ0xkWnVGUlJ3eXBQOEVzSWJGWlR5Yks0YklKWEMwOHlYdlIxUDdmbFpxQUlhRE85VHfSAWZBVV95cUxPNmFXX24ySVAxd2c4dGVxX2stZHJmUnNEeGNiU3FtRzFHeTFjLWkxeXQwWXFVbkZLdXYzOUdQQkF6Ukw0eFowRmg0ejNid0ZfOWI2dVY3RG45dUdpLXhyVS1PR1QyT1E?oc=5",
+          "title": "끊긴 동서 잇고 교통정체 줄인다…오산, 6대 핵심 도로망 확충 속도"
+        },
+        {
+          "publisher": "뉴데일리 경기",
+          "url": "https://news.google.com/rss/articles/CBMiekFVX3lxTE5MWHg1UEd3TFB2cGUxVC03aFRwM05DanYxV1BBczFxRnI2Tkh4QXVDVExmQl9Sc1R4UFY3NGVTeHpMZlBidjlpZGtFZDNhNllPSWZIUmtwZ3N6eE81OHRXY0tZblpjXzhEdGpaemtLU09WV1VMYm9hUVRn0gF_QVVfeXFMTm9MaUYyYmtGOFJRT1BQUTZKMjJvOElmTzlaTlpKd1JLSWJYVW1WMXJyYXo4Yy1ERDJzei1MVWxFNDI4b3hOYkwxUTVUZWJaYnR3eWMwYW1uSG56M0NCRThKWHdjUU1hWld0TXFDNjdQVVlvSU1VWHF3SlRxV1BBMA?oc=5",
+          "title": "오산시, 6대 핵심도로 확충 속도…2029년까지 교통망 대폭 개선"
+        },
+        {
+          "publisher": "메트로신문",
+          "url": "https://news.google.com/rss/articles/CBMiYEFVX3lxTE9BcHlkc0FwUHNpLVE2SG1oRTZIcWwwbW1KbmFaYWJIdWlwS1lnbFRoQ1Y0VzBsdG9MSkNDbEJIeXoyN1ZaY2tGQkJIa1hOV3p3Tkl2QnJfLUxKSERrTWVUeA?oc=5",
+          "title": "오산시 조용호 시장, 6대 핵심도로 확충 속도"
+        },
+        {
+          "publisher": "글로벌뉴스통신GNA",
+          "url": "https://news.google.com/rss/articles/CBMidEFVX3lxTFBLTl8zOW1sU0d2N0o5Z0NwV0p3QUg0Sm12V2NweWljV1Y1ZHBqVHljUF9pSFlpLUp6S1pJZVZVUUJYbkZ2R19ndkpfX1V3TlYyekRDTmZoLTI4dVdSR1hKaVlNa1JCMTRoaXNmRkNibldpNlIw?oc=5",
+          "title": "오산시, 6대 핵심도로 확충으로 교통환경 개선과 균형발전 가속화"
+        }
+      ],
+      "summary": "동아일보, 뉴데일리 경기, 메트로신문 외 1개 매체 보도"
+    },
+    {
+      "title": "2026년산 보급종 씨감자 신청 안내",
+      "category": "notice_policy",
+      "published_at_kst": "2026-12-10T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 공지사항",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=278973&ptIdx=111&mId=0301010000",
+          "title": "2026년산 보급종 씨감자 신청 안내"
+        }
+      ],
+      "summary": "오산시청 공지사항 공식 게시물 (도시농업과)",
+      "department": "도시농업과"
+    },
+    {
+      "title": "2027년 생활체육팀(원동초스포츠센터) 시간제강사 및 수상안전요원 서류심사 합격자 발표 및 면접심사 공고",
+      "category": "job_education",
+      "published_at_kst": "2026-12-10T00:00:00+09:00",
+      "dongs": [
+        "대원1동"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산도시공사 채용공고",
+          "url": "https://www.osuc.or.kr/brd/board/389/L/menu/274?brdType=R&thisPage=1&bbIdx=10697&searchField=&searchText=",
+          "title": "2027년 생활체육팀(원동초스포츠센터) 시간제강사 및 수상안전요원 서류심사 합격자 발표 및 면접심사 공고"
+        }
+      ],
+      "summary": "오산도시공사 채용공고 공식 게시물"
+    },
+    {
+      "title": "오산시 감염병 감시 월간 매거진(26년 11월호)",
+      "category": "safety_health",
+      "published_at_kst": "2026-12-09T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 공지사항",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=278951&ptIdx=111&mId=0301010000",
+          "title": "오산시 감염병 감시 월간 매거진(26년 11월호)"
+        },
+        {
+          "publisher": "오산시보건소 공지사항",
+          "url": "https://www.osan.go.kr/branch/bbs/view.do?bIdx=278951&ptIdx=111&mId=0109020000",
+          "title": "오산시 감염병 감시 월간 매거진(26년 11월호)"
+        }
+      ],
+      "summary": "오산시청 공지사항 공식 게시물 (보건소)",
+      "department": "보건소"
+    },
+    {
+      "title": "2027년 체육시설팀 시간제강사 및 수상안전요원(재공고) 서류심사 합격자 발표 및 면접심사 공고",
+      "category": "job_education",
+      "published_at_kst": "2026-12-08T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산도시공사 채용공고",
+          "url": "https://www.osuc.or.kr/brd/board/389/L/menu/274?brdType=R&thisPage=1&bbIdx=10694&searchField=&searchText=",
+          "title": "2027년 체육시설팀 시간제강사 및 수상안전요원(재공고) 서류심사 합격자 발표 및 면접심사 공고"
+        }
+      ],
+      "summary": "오산도시공사 채용공고 공식 게시물"
+    },
+    {
+      "title": "오산시 감염병 주간소식지(2026년 48주차)",
+      "category": "safety_health",
+      "published_at_kst": "2026-12-07T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 공지사항",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=278900&ptIdx=111&mId=0301010000",
+          "title": "오산시 감염병 주간소식지(2026년 48주차)"
+        }
+      ],
+      "summary": "오산시청 공지사항 공식 게시물 (보건소)",
+      "department": "보건소"
+    },
+    {
+      "title": "2027년 오산오색문화체육센터 시간강사 서류심사 합격자 발표 및 면접심사 공고",
+      "category": "job_education",
+      "published_at_kst": "2026-12-04T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산도시공사 채용공고",
+          "url": "https://www.osuc.or.kr/brd/board/389/L/menu/274?brdType=R&thisPage=1&bbIdx=10688&searchField=&searchText=",
+          "title": "2027년 오산오색문화체육센터 시간강사 서류심사 합격자 발표 및 면접심사 공고"
+        }
+      ],
+      "summary": "오산도시공사 채용공고 공식 게시물"
+    },
+    {
+      "title": "오산시의회, '청소년 미래정책 연구회'와 ‘미래교통·주차 혁신 연구회 최종보고회 가져",
+      "category": "council_news",
+      "published_at_kst": "2026-12-03T17:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "news_clustered",
+      "sources": [
+        {
+          "publisher": "기호일보",
+          "url": "https://news.google.com/rss/articles/CBMib0FVX3lxTE82Y0I0X1I2b2FDdHV3a3Qya2ZGYnZRNkNEU24yeTJuYUoyQXZqd0FKWHo5dmMycm1PRXlELUJHZkp3YXJXVTItVEtnSmQ0MHpVUHJ2V19yMTJqbGtuS2NmZkw0dmE5WXgtcTBJN1kyYw?oc=5",
+          "title": "오산시의회, '청소년 미래정책 연구회'와 ‘미래교통·주차 혁신 연구회 최종보고회 가져"
+        },
+        {
+          "publisher": "매일일보",
+          "url": "https://news.google.com/rss/articles/CBMiZEFVX3lxTFBZalBSd3ZvQ253UzNtZ0NkMGtoT2tDSk95TDhyWGZLTmNPYzllRWVHdjJ0bHFUX2l0ZnRmUkNHOVUtTW5CajhrU09KVmNmTjNJTzY5SDkzTmZVVlRDSENBcmt0VEE?oc=5",
+          "title": "오산시의회, 청소년 미래정책과 교통·주차 혁신 연구 결과 공유"
+        },
+        {
+          "publisher": "비욘드포스트",
+          "url": "https://news.google.com/rss/articles/CBMifEFVX3lxTE5SU3ZTYXBDbU5xdm16MWRjU0VBT1QyQU1MSHJfWWZoMGFtOE04YVhxVUx4dndCaXZDMENvSDZud1hSY3VRRHpVY2pfYzh1VW52RktQOVhmSzZnVzU4S1VrRXA3c1VZcXdSLWxKd2hRam5XTWdfZlVBUzFFZ18?oc=5",
+          "title": "오산시의회, 청소년·교통·주차 정책 연구 마무리"
+        },
+        {
+          "publisher": "뉴시스",
+          "url": "https://news.google.com/rss/articles/CBMiYEFVX3lxTE5PODZuVmtRLWJPQjRJalNiMTdFcXVDY05PYWNIanY4S3gxcEkzUEhqSkZ3WVROelFQMGdibXcwSWlGRUN0Q2dXZC1FcmdHM2hlY0lOWEFBbEM2MEVjVXZRTtIBeEFVX3lxTE96Y3ByMFRUQTIwMmZVbHA3ZXNrLTd5Uk85YzdHUERJN2FfcTlkclZiMWJHVXNsT0dXeU9PbHhab3pZRG83TzY5XzdqbE9sMXJ0cS1EanhKRWtuVlFkOFA2aGE4LU9xSTVaRFNFc2k0Tkhld1BuczdHcQ?oc=5",
+          "title": "오산시의회, 교통주차난 해소 정책연구 마무리"
+        }
+      ],
+      "summary": "기호일보, 매일일보, 비욘드포스트 외 1개 매체 보도"
+    },
+    {
+      "title": "2026 오산 e스포츠 페스타 개최 및 참가자 모집",
+      "category": "job_education",
+      "published_at_kst": "2026-12-03T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시청 공지사항",
+          "url": "https://www.osan.go.kr/portal/bbs/view.do?bIdx=278812&ptIdx=111&mId=0301010000",
+          "title": "2026 오산 e스포츠 페스타 개최 및 참가자 모집"
+        }
+      ],
+      "summary": "오산시청 공지사항 공식 게시물 (체육과)",
+      "department": "체육과"
+    },
+    {
+      "title": "오산시 야간·휴일 진료기관 및 약국 조회 방법 안내드립니다.",
+      "category": "notice_policy",
+      "published_at_kst": "2026-12-02T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시보건소 공지사항",
+          "url": "https://www.osan.go.kr/branch/bbs/view.do?bIdx=278801&ptIdx=111&mId=0109020000",
+          "title": "오산시 야간·휴일 진료기관 및 약국 조회 방법 안내드립니다."
+        }
+      ],
+      "summary": "오산시보건소 공지사항 공식 게시물 (보건소)",
+      "department": "보건소"
+    },
+    {
+      "title": "\"GLP-1 계열 비만치료제\" 안전사용 안내",
+      "category": "safety_health",
+      "published_at_kst": "2026-12-02T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시보건소 공지사항",
+          "url": "https://www.osan.go.kr/branch/bbs/view.do?bIdx=278791&ptIdx=111&mId=0109020000",
+          "title": "\"GLP-1 계열 비만치료제\" 안전사용 안내"
+        }
+      ],
+      "summary": "오산시보건소 공지사항 공식 게시물 (보건소)",
+      "department": "보건소"
+    },
+    {
+      "title": "오산시의회, 청소년, 교통·주차 정책 연구 마무리",
+      "category": "council_news",
+      "published_at_kst": "2026-12-02T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산시의회 언론보도",
+          "url": "https://www.osancouncil.go.kr/council/kr/pressBBSview.do?uid=085AEABB42BF6D7C6D4CE9058F511255&schwrd=&flag=all&th_sch=&publish=&page=1&list_style=",
+          "title": "오산시의회, 청소년, 교통·주차 정책 연구 마무리"
+        }
+      ],
+      "summary": "오산시의회 언론보도 공식 게시물"
+    },
+    {
+      "title": "2027년도 시간제 강사 및 수상안전요원 위촉 재공고",
+      "category": "job_education",
+      "published_at_kst": "2026-12-02T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산도시공사 채용공고",
+          "url": "https://www.osuc.or.kr/brd/board/389/L/menu/274?brdType=R&thisPage=1&bbIdx=10682&searchField=&searchText=",
+          "title": "2027년도 시간제 강사 및 수상안전요원 위촉 재공고"
+        }
+      ],
+      "summary": "오산도시공사 채용공고 공식 게시물"
+    },
+    {
+      "title": "2027년 체육시설팀 시간제강사 및 수상안전요원 서류심사 합격자 발표 및 면접심사 공고",
+      "category": "job_education",
+      "published_at_kst": "2026-12-02T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산도시공사 채용공고",
+          "url": "https://www.osuc.or.kr/brd/board/389/L/menu/274?brdType=R&thisPage=1&bbIdx=10681&searchField=&searchText=",
+          "title": "2027년 체육시설팀 시간제강사 및 수상안전요원 서류심사 합격자 발표 및 면접심사 공고"
+        }
+      ],
+      "summary": "오산도시공사 채용공고 공식 게시물"
+    },
+    {
+      "title": "2027년 주민참여예산 제안사업 공모",
+      "category": "notice_policy",
+      "published_at_kst": "2026-07-29T00:00:00+09:00",
+      "dongs": [
+        "오산시 전체"
+      ],
+      "source_type": "official_board",
+      "sources": [
+        {
+          "publisher": "오산도시공사 소식알림",
+          "url": "https://www.osuc.or.kr/brd/board/385/L/menu/269?brdType=R&thisPage=1&bbIdx=10493&searchField=&searchText=",
+          "title": "2027년 주민참여예산 제안사업 공모"
+        }
+      ],
+      "summary": "오산도시공사 소식알림 공식 게시물"
+    }
+  ],
+  "board_fetch_status": {
+    "오산시청 공지사항": {
+      "status": "ok",
+      "items": 13
+    },
+    "오산시청 고시/공고": {
+      "status": "ok",
+      "items": 7
+    },
+    "오산시청 보도자료": {
+      "status": "ok",
+      "items": 10
+    },
+    "오산시청 행사/교육": {
+      "status": "ok",
+      "items": 1
+    },
+    "오산시청 채용공고": {
+      "status": "ok",
+      "items": 10
+    },
+    "오산시청 시험/취업": {
+      "status": "ok",
+      "items": 8
+    },
+    "오산시보건소 공지사항": {
+      "status": "ok",
+      "items": 5
+    },
+    "오산시의회 공지사항": {
+      "status": "ok",
+      "items": 0
+    },
+    "오산시의회 언론보도": {
+      "status": "ok",
+      "items": 2
+    },
+    "오산도시공사 소식알림": {
+      "status": "ok",
+      "items": 1
+    },
+    "오산도시공사 채용공고": {
+      "status": "ok",
+      "items": 8
+    }
+  }
+}

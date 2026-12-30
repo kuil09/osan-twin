@@ -1,0 +1,74 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "osan-twin-data",
+  "main": "src/index.ts",
+  "account_id": "17cfe03cb48b124ff6099d8a076ec3b6",
+  "compatibility_date": "2026-12-30",
+  "workers_dev": true,
+  "preview_urls": false,
+  "secrets": {
+    "required": [
+      "DATA_GO_KR_KEY",
+      "KMA_AUTHKEY",
+      "HRFCO_API_KEY"
+    ]
+  },
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 0.1
+    },
+    "traces": {
+      "enabled": false,
+      "head_sampling_rate": 0.01
+    }
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ITS_CACHE",
+        "class_name": "ItsCache"
+      },
+      {
+        "name": "GBIS_CACHE",
+        "class_name": "GbisCache"
+      },
+      {
+        "name": "TAGO_CACHE",
+        "class_name": "TagoCache"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1-its-cache",
+      "new_sqlite_classes": [
+        "ItsCache"
+      ]
+    },
+    {
+      "tag": "v2-gbis-cache",
+      "new_sqlite_classes": [
+        "GbisCache"
+      ]
+    },
+    {
+      "tag": "v3-tago-cache",
+      "new_sqlite_classes": [
+        "TagoCache"
+      ]
+    }
+  ],
+  "ratelimits": [
+    {
+      "name": "RATE_LIMITER",
+      "namespace_id": "3124001",
+      "simple": {
+        "limit": 600,
+        "period": 60
+      }
+    }
+  ]
+}

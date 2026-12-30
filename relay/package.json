@@ -1,0 +1,1 @@
+{"name":"osan-twin-data","version":"1.0.0","private":true,"type":"module","devDependencies":{"@cloudflare/workers-types":"^5.20261227.1","typescript":"^7.1.2","wrangler":"^4.177.0"}}

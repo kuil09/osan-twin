@@ -1,0 +1,781 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import dynamic from "next/dynamic";
+import { formatClock, haversineM } from "@/lib/format";
+import type { HoursMap } from "@/lib/live/hours";
+import type { WeatherView } from "@/lib/live/openmeteo";
+import type { HomeMarker } from "@/components/CityMap";
+
+const CityMap = dynamic(() => import("@/components/CityMap").then((mod) => mod.CityMap), { ssr: false });
+
+export type HomePlace = {
+  name: string;
+  address: string;
+  dong: string;
+  lat: number;
+  lon: number;
+};
+
+type Apartment = {
+  name: string;
+  address: string;
+  dong: string;
+  lat: number | null;
+  lon: number | null;
+  school?: number;
+  clinic?: number;
+  library?: number;
+};
+
+type NearbyPlace = {
+  id: string;
+  kind: "pharmacy" | "clinic" | "library" | "shop";
+  name: string;
+  addr: string;
+  tel?: string;
+  lat: number | null;
+  lon: number | null;
+  dist_m: number | null;
+  open: boolean | null;
+  closing_soon: boolean;
+  closes_at: string | null;
+  hours?: HoursMap;
+  hours_text?: string | null;
+  traits?: string[];
+  child_ok?: boolean | null;
+  source: string;
+  url?: string | null;
+  checked_at: string;
+  summary?: string;
+};
+
+type LifeItem = {
+  id: string;
+  kind: string;
+  title: string;
+  summary: string;
+  place: string;
+  address: string;
+  phone: string;
+  lat: number | null;
+  lon: number | null;
+  dong: string;
+  source: string;
+  url: string | null;
+  extra_url: string | null;
+  checked_at: string;
+  start: string | null;
+  end: string | null;
+  deadline: string | null;
+  hours_text: string | null;
+  affected: string;
+  comment_how: string | null;
+  positions: Array<{ stance: string; who: string; reason: string; url: string | null }>;
+};
+
+type NearbyPayload = {
+  places: NearbyPlace[];
+  life_places: NearbyPlace[];
+  open_places: NearbyPlace[];
+  stop: { station_id: string; name: string; lat: number; lon: number; dist_m: number; routes: Array<{ id: string; route_no: string }> } | null;
+  routes: Array<{ id: string; route_no: string }>;
+  events: Array<{ title: string; category: string; published_at: string | null; source: string; url: string }>;
+  local_events: LifeItem[];
+  life: { programs: LifeItem[]; waste: LifeItem[]; roads: LifeItem[]; businesses: LifeItem[]; source?: string; generated_at?: string } | null;
+  changes: LifeItem[];
+  checked_at: string;
+};
+
+type Report = {
+  id: string;
+  kind: string;
+  target_id: string | null;
+  note: string | null;
+  created_at: string;
+  yes_count: number;
+  no_count: number;
+};
+
+type OwnerPost = {
+  id: string;
+  place_id: string;
+  place_name?: string | null;
+  body: string;
+  status: string;
+  created_at: string;
+};
+
+const HOME_KEY = "osan-home";
+const WEEK = ["월", "화", "수", "목", "금", "토", "일"];
+
+function readHome(): HomePlace | null {
+  try {
+    const raw = localStorage.getItem(HOME_KEY);
+    return raw ? JSON.parse(raw) as HomePlace : null;
+  } catch {
+    return null;
+  }
+}
+
+function weatherKind(weather: WeatherView): "clear" | "cloud" | "rain" | "snow" {
+  const label = weather.label;
+  if (label.includes("눈")) return "snow";
+  if (label.includes("비") || label.includes("소나기") || label.includes("뇌우")) return "rain";
+  if (label.includes("흐") || label.includes("구름") || label.includes("안개")) return "cloud";
+  return "clear";
+}
+
+function kindLabel(kind: string) {
+  if (kind === "closed") return "오늘 문 닫음";
+  if (kind === "construction") return "공사 중";
+  if (kind === "open") return "영업 중";
+  return "제보";
+}
+
+function markerImage(place: NearbyPlace) {
+  if (place.kind === "pharmacy") return place.closing_soon ? "/home/marker_pharmSoon.png" : "/home/marker_pharm.png";
+  if (place.kind === "clinic") return "/home/marker_clinic.png";
+  if (place.kind === "library") return "/home/marker_lib.png";
+  return "/home/icon_notice.png";
+}
+
+function placeLabel(place: NearbyPlace) {
+  if (place.closing_soon && place.closes_at) return `${place.closes_at} 마감`;
+  if (place.closes_at) return `${place.closes_at}까지`;
+  if (place.open) return "영업 중";
+  return place.name;
+}
+
+function joinBits(parts: Array<string | null | undefined | false>) {
+  return parts.filter((part) => Boolean(part && String(part).trim())).join(" · ");
+}
+
+function eventWhen(iso: string | null | undefined) {
+  if (!iso) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(iso) || iso.includes("T00:00")) return iso.slice(5, 10).replace("-", ".");
+  if (iso.includes("T04:30")) return "";
+  return formatClock(iso);
+}
+
+function dayText(value: string | null | undefined) {
+  if (!value) return "";
+  return value.slice(0, 10).replaceAll("-", ".");
+}
+
+function lifeWhen(item: LifeItem) {
+  return joinBits([
+    item.start ? dayText(item.start) : "",
+    item.end && item.end !== item.start ? `~${dayText(item.end)}` : "",
+    item.deadline ? `마감 ${dayText(item.deadline)}` : "",
+  ]);
+}
+
+function mapPlaces(payload: NearbyPayload | null) {
+  if (!payload) return [] as NearbyPlace[];
+  const picked: NearbyPlace[] = [];
+  const seen = new Set<string>();
+  const take = (item: NearbyPlace | undefined) => {
+    if (!item || item.lat == null || item.lon == null || seen.has(item.id) || picked.length >= 8) return;
+    seen.add(item.id);
+    picked.push(item);
+  };
+  for (const item of payload.open_places) take(item);
+  for (const kind of ["pharmacy", "clinic", "library"] as const) {
+    take(payload.places.find((item) => item.kind === kind));
+  }
+  for (const item of payload.life_places ?? []) {
+    if (item.lat == null || item.lon == null) continue;
+    take(item);
+  }
+  return picked;
+}
+
+function hourText(value: string | null | undefined) {
+  if (!value || value.length < 9) return "휴무";
+  return `${value.slice(0, 2)}-${value.slice(5, 7)}`;
+}
+
+function airLabel(pm10: unknown) {
+  const value = Number(pm10);
+  if (!Number.isFinite(value)) return "";
+  if (value <= 30) return "공기 좋음";
+  if (value <= 80) return "공기 보통";
+  if (value <= 150) return "공기 나쁨";
+  return "공기 매우 나쁨";
+}
+
+export function HomeApp({
+  weather: initialWeather,
+  apartments,
+  fallback,
+}: {
+  weather: WeatherView;
+  apartments: Apartment[];
+  fallback: { lat: number; lon: number; name: string; dong: string };
+}) {
+  const [ready, setReady] = useState(false);
+  const [home, setHome] = useState<HomePlace | null>(null);
+  const [pin, setPin] = useState({ lat: fallback.lat, lon: fallback.lon });
+  const [query, setQuery] = useState("");
+  const [weather, setWeather] = useState(initialWeather);
+  const [air, setAir] = useState("");
+  const [nearby, setNearby] = useState<NearbyPayload | null>(null);
+  const [registerNearby, setRegisterNearby] = useState<NearbyPayload | null>(null);
+  const [arrivals, setArrivals] = useState<Array<{ route_name: string | null; predict_min: string | null; remain_stops: string | null }>>([]);
+  const [arrivalAt, setArrivalAt] = useState<string | null>(null);
+  const [traffic, setTraffic] = useState<Array<{ road: string; speed: number }>>([]);
+  const [trafficAt, setTrafficAt] = useState<string | null>(null);
+  const [water, setWater] = useState<{ level: string; name: string; observedAt: string; source: string } | null>(null);
+  const [reports, setReports] = useState<Report[]>([]);
+  const [posts, setPosts] = useState<OwnerPost[]>([]);
+  const [sheet, setSheet] = useState<"today" | "place" | "bus" | "life" | null>(null);
+  const [place, setPlace] = useState<NearbyPlace | null>(null);
+  const [life, setLife] = useState<LifeItem | null>(null);
+  const [pendingPosts, setPendingPosts] = useState<OwnerPost[]>([]);
+  const [postText, setPostText] = useState("");
+
+  useEffect(() => {
+    setHome(readHome());
+    setReady(true);
+  }, []);
+
+  const candidate = useMemo(() => {
+    const named = apartments
+      .filter((item) => item.lat != null && item.lon != null)
+      .map((item) => ({ item, dist: haversineM(pin.lat, pin.lon, item.lat!, item.lon!) }))
+      .sort((a, b) => a.dist - b.dist)[0];
+    if (named && named.dist < 180) {
+      return {
+        name: named.item.name,
+        address: named.item.address,
+        dong: named.item.dong,
+        lat: pin.lat,
+        lon: pin.lon,
+        school: named.item.school,
+        clinic: named.item.clinic,
+        library: named.item.library,
+      };
+    }
+    return { name: fallback.name, address: "오산시", dong: fallback.dong, lat: pin.lat, lon: pin.lon };
+  }, [apartments, fallback, pin]);
+
+  const matches = query.trim()
+    ? apartments.filter((item) => `${item.name} ${item.address} ${item.dong}`.includes(query.trim())).slice(0, 6)
+    : [];
+
+  useEffect(() => {
+    if (home) return;
+    let stop = false;
+    const timer = window.setTimeout(() => {
+      void fetch(`/api/nearby?lat=${pin.lat}&lon=${pin.lon}`).then(async (response) => {
+        if (!response.ok || stop) return;
+        setRegisterNearby(await response.json() as NearbyPayload);
+      });
+    }, 280);
+    return () => {
+      stop = true;
+      window.clearTimeout(timer);
+    };
+  }, [home, pin.lat, pin.lon]);
+
+  const refreshReports = async () => {
+    const response = await fetch("/api/reports");
+    if (response.ok) setReports((await response.json() as { reports: Report[] }).reports);
+  };
+
+  useEffect(() => {
+    if (!home) return;
+    let stop = false;
+    const load = async () => {
+      const [nearbyResponse, liveResponse, reportResponse] = await Promise.all([
+        fetch(`/api/nearby?lat=${home.lat}&lon=${home.lon}&dong=${encodeURIComponent(home.dong)}`),
+        fetch("/api/live"),
+        fetch("/api/reports"),
+      ]);
+      if (stop) return;
+      if (nearbyResponse.ok) setNearby(await nearbyResponse.json() as NearbyPayload);
+      if (liveResponse.ok) {
+        const payload = await liveResponse.json() as { weather: WeatherView; openmeteo?: { air_current?: Record<string, unknown> } };
+        setWeather(payload.weather);
+        setAir(airLabel(payload.openmeteo?.air_current?.pm10));
+      }
+      if (reportResponse.ok) setReports((await reportResponse.json() as { reports: Report[] }).reports);
+      const review = await fetch("/api/posts?review=1");
+      if (!stop && review.ok) setPendingPosts((await review.json() as { posts: OwnerPost[] }).posts);
+    };
+    void load();
+    return () => {
+      stop = true;
+    };
+  }, [home]);
+
+  useEffect(() => {
+    if (!home || !nearby?.stop) return;
+    let stop = false;
+    const loadArrivals = async () => {
+      if (document.visibilityState !== "visible") return;
+      const response = await fetch(`/api/arrivals?stationId=${nearby.stop!.station_id}`);
+      if (!response.ok || stop) return;
+      const payload = await response.json() as { arrivals: typeof arrivals; checked_at: string | null };
+      if (stop) return;
+      setArrivals(payload.arrivals ?? []);
+      setArrivalAt(payload.checked_at);
+    };
+    let timer = 0;
+    const startPolling = () => {
+      window.clearInterval(timer);
+      timer = window.setInterval(() => void loadArrivals(), 120_000);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void loadArrivals();
+        startPolling();
+      } else {
+        window.clearInterval(timer);
+      }
+    };
+    if (document.visibilityState === "visible") {
+      void loadArrivals();
+      startPolling();
+    }
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      stop = true;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [home, nearby?.stop]);
+
+  useEffect(() => {
+    if (!home) return;
+    let stop = false;
+    void fetch("/api/its").then(async (response) => {
+      if (!response.ok || stop) return;
+      const payload = await response.json() as { traffic: { slow: Array<{ road: string; speed: number }>; fetched_at: string | null } | null };
+      if (stop || !payload.traffic) return;
+      setTraffic(payload.traffic.slow);
+      setTrafficAt(payload.traffic.fetched_at);
+    });
+    void fetch("/api/feeds").then(async (response) => {
+      if (!response.ok || stop) return;
+      const payload = await response.json() as {
+        feeds: Array<{ id: string; status: string; data?: { currentLevel?: number; observedAt?: string; gauge?: { name?: string }; gauges?: Array<{ name?: string; wl_m?: string; obs_time?: string }> } }>;
+      };
+      const feed = payload.feeds.find((item) => item.id === "hrfco_water" && item.status === "active");
+      const level = feed?.data?.currentLevel ?? feed?.data?.gauges?.[0]?.wl_m;
+      if (stop || level == null) return;
+      setWater({
+        level: String(level),
+        name: feed?.data?.gauge?.name ?? feed?.data?.gauges?.[0]?.name ?? "오산천",
+        observedAt: feed?.data?.observedAt ?? feed?.data?.gauges?.[0]?.obs_time ?? "",
+        source: "한강홍수통제소",
+      });
+    });
+    return () => {
+      stop = true;
+    };
+  }, [home]);
+
+  useEffect(() => {
+    if (!place) {
+      setPosts([]);
+      return;
+    }
+    let stop = false;
+    void fetch(`/api/posts?placeId=${encodeURIComponent(place.id)}`).then(async (response) => {
+      if (!response.ok || stop) return;
+      setPosts((await response.json() as { posts: OwnerPost[] }).posts);
+    });
+    return () => {
+      stop = true;
+    };
+  }, [place]);
+
+  const saveHome = () => {
+    const next = { name: candidate.name, address: candidate.address, dong: candidate.dong, lat: candidate.lat, lon: candidate.lon };
+    localStorage.setItem(HOME_KEY, JSON.stringify(next));
+    setHome(next);
+  };
+
+  const sendReport = async (kind: string, targetId?: string) => {
+    const response = await fetch("/api/reports", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind, target_type: targetId ? "place" : "point", target_id: targetId, lat: home?.lat, lon: home?.lon }),
+    });
+    if (response.ok) await refreshReports();
+  };
+
+  const vote = async (reportId: string, choice: "yes" | "no") => {
+    const response = await fetch("/api/reports", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ report_id: reportId, vote: choice }),
+    });
+    if (response.ok) await refreshReports();
+  };
+
+  const openPlace = (item: NearbyPlace) => {
+    setPlace(item);
+    setSheet("place");
+  };
+
+  const onMarker = (marker: HomeMarker) => {
+    if (marker.kind === "stop" || marker.kind === "bus") {
+      setSheet("bus");
+      return;
+    }
+    const found = [...(nearby?.places ?? []), ...(nearby?.life_places ?? [])].find((item) => item.id === marker.id);
+    if (found) {
+      openPlace(found);
+      return;
+    }
+    const lifeItem = [
+      ...(nearby?.local_events ?? []),
+      ...(nearby?.life?.programs ?? []),
+      ...(nearby?.life?.roads ?? []),
+      ...(nearby?.life?.businesses ?? []),
+      ...(nearby?.changes ?? []),
+    ].find((item) => item.id === marker.id);
+    if (lifeItem) {
+      setLife(lifeItem);
+      setSheet("life");
+    }
+  };
+
+  if (!ready) return <main className="map-page home-page" />;
+
+  if (!home) {
+    const stopDist = registerNearby?.stop?.dist_m;
+    const clinicDist = registerNearby?.places.find((item) => item.kind === "clinic")?.dist_m ?? candidate.clinic;
+    const libraryDist = registerNearby?.places.find((item) => item.kind === "library")?.dist_m ?? candidate.library;
+    const registerMarkers: HomeMarker[] = [
+      ...mapPlaces(registerNearby).flatMap((item) => item.lat == null || item.lon == null ? [] : [{
+        id: item.id,
+        kind: item.kind,
+        lat: item.lat,
+        lon: item.lon,
+        label: placeLabel(item),
+        image: markerImage(item),
+      }]),
+      ...(registerNearby?.stop ? [{
+        id: "stop",
+        kind: "stop" as const,
+        lat: registerNearby.stop.lat,
+        lon: registerNearby.stop.lon,
+        label: registerNearby.stop.name,
+        image: "/home/marker_busL.png",
+      }] : []),
+    ];
+    return (
+      <main className="map-page home-page register-page">
+        <div className="register-bar">
+          <button className="icon-btn" type="button" aria-label="처음 위치" onClick={() => setPin({ lat: fallback.lat, lon: fallback.lon })}>‹</button>
+          <input className="search-input" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="아파트·주소 검색" />
+        </div>
+        {matches.length ? (
+          <div className="search-hits">
+            {matches.map((item) => (
+              <button
+                key={item.name}
+                type="button"
+                onClick={() => {
+                  if (item.lat == null || item.lon == null) return;
+                  setPin({ lat: item.lat, lon: item.lon });
+                  setQuery("");
+                }}
+              >
+                {item.name}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <CityMap variant="register" focus={pin} busMode="off" weather={weatherKind(weather)} markers={registerMarkers} onCenterChange={setPin} />
+        <section className="home-sheet register-sheet">
+          <div className="sheet-handle" />
+          <div className="home-title">
+            <strong>{candidate.name}</strong>
+            <span>{candidate.dong}</span>
+          </div>
+          <p className="small muted">{candidate.address}</p>
+          <div className="dist-row">
+            {stopDist != null ? <span>버스 {stopDist}m</span> : null}
+            {clinicDist != null ? <span>병원 {clinicDist}m</span> : null}
+            {libraryDist != null ? <span>도서관 {libraryDist}m</span> : null}
+          </div>
+          <button className="home-save" type="button" onClick={saveHome}>집 등록</button>
+        </section>
+      </main>
+    );
+  }
+
+  const openPlaces = nearby?.open_places ?? [];
+  const raining = weatherKind(weather) === "rain";
+  const markers: HomeMarker[] = [
+    { id: "home", kind: "home", lat: home.lat, lon: home.lon, label: "", image: "/home/marker_home.png" },
+    ...mapPlaces(nearby).flatMap((item) => item.lat == null || item.lon == null ? [] : [{
+      id: item.id,
+      kind: item.kind,
+      lat: item.lat,
+      lon: item.lon,
+      label: placeLabel(item),
+      image: markerImage(item),
+      open: Boolean(item.open),
+    }]),
+    ...(nearby?.local_events ?? []).flatMap((item) => item.lat == null || item.lon == null ? [] : [{
+      id: item.id,
+      kind: "event" as const,
+      lat: item.lat,
+      lon: item.lon,
+      label: "일정",
+      image: "/home/icon_class.png",
+    }]),
+    ...(nearby?.stop ? [{
+      id: "stop",
+      kind: "stop" as const,
+      lat: nearby.stop.lat,
+      lon: nearby.stop.lon,
+      label: nearby.stop.name,
+      image: "/home/marker_busL.png",
+    }] : []),
+  ];
+  const siblings = place ? (nearby?.places ?? []).filter((item) => item.kind === place.kind && item.id !== place.id).slice(0, 4) : [];
+  const todayWeekday = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Seoul", weekday: "short" }).format(new Date());
+  const todayIndex = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(todayWeekday);
+
+  return (
+    <main className="map-page home-page">
+      <div className="home-top">
+        <button className="home-chip" type="button" onClick={() => setSheet("today")}>
+          <img src="/home/marker_home.png" alt="" />
+          <span>
+            <strong>{home.name}</strong>
+            <em>{home.dong}</em>
+          </span>
+        </button>
+        <button className="icon-btn" type="button" aria-label="집 위치" onClick={() => { localStorage.removeItem(HOME_KEY); setHome(null); setSheet(null); }}>⌖</button>
+      </div>
+      <button className="weather-chip" type="button" onClick={() => setSheet("today")}>
+        <strong>{weather.temp_c == null ? "—" : `${weather.temp_c.toFixed(1)}°`}</strong>
+        <span>{weather.label}{air ? ` · ${air}` : ""}</span>
+      </button>
+      <CityMap
+        variant="home"
+        focus={home}
+        weather={weatherKind(weather)}
+        busMode="nearby"
+        nearbyRoutes={(nearby?.routes ?? []).map((route) => route.id)}
+        markers={markers}
+        onMarker={onMarker}
+      />
+      <nav className="home-dock" aria-label="오늘">
+        <button type="button" onClick={() => setSheet("today")}><img src="/home/icon_notice.png" alt="" />오늘</button>
+        {(nearby?.local_events.length ?? 0) > 0 ? <button type="button" onClick={() => setSheet("today")}><img src="/home/icon_class.png" alt="" />소식</button> : null}
+        {(nearby?.local_events.some((event) => event.deadline) || nearby?.life?.programs.length) ? <button type="button" onClick={() => setSheet("today")}><img src="/home/icon_lib.png" alt="" />모집</button> : null}
+        {(nearby?.changes.length ?? 0) > 0 ? <button type="button" onClick={() => setSheet("today")}><img src="/home/icon_dev.png" alt="" />변화</button> : null}
+      </nav>
+
+      {sheet ? (
+        <section className="home-sheet detail-sheet">
+          <div className="sheet-handle" />
+          <button className="sheet-close" type="button" onClick={() => setSheet(null)}>닫기</button>
+          {sheet === "bus" && nearby?.stop ? (
+            <>
+              <h2>집 앞 버스</h2>
+              <p className="small muted">{nearby.stop.name} · {nearby.stop.dist_m}m</p>
+              {arrivals.length ? arrivals.map((item, index) => (
+                <p key={`${item.route_name}-${index}`} className="arrival-row">
+                  <b>{item.route_name}</b>
+                  <span>{item.predict_min ? `${item.predict_min}분` : ""}</span>
+                  <em>{item.remain_stops ? `${item.remain_stops}정류장` : ""}</em>
+                </p>
+              )) : <p className="small muted">{arrivalAt ? `${formatClock(arrivalAt)} 도착정보` : "도착정보 없음"}</p>}
+              {arrivalAt ? <p className="small muted">{formatClock(arrivalAt)} · 경기도 버스정보</p> : null}
+            </>
+          ) : null}
+          {sheet === "place" && place ? (
+            <>
+              <div className="place-head">
+                <img src={markerImage(place)} alt="" />
+                <div>
+                  <h2>{place.name}</h2>
+                  <p>{joinBits([place.open ? "영업 중" : place.open === false ? "영업 종료" : "", place.closes_at ? `오늘 ${place.closes_at}까지` : "", place.dist_m != null ? `${place.dist_m}m` : "위치 미확인"])}</p>
+                </div>
+              </div>
+              {place.hours ? (
+                <div className="week-hours">
+                  <p className="small muted">요일별 영업시간</p>
+                  <div className="week-row">
+                    {WEEK.map((day, index) => (
+                      <span key={day} className={index === todayIndex ? "on" : ""}>
+                        <b>{day}</b>
+                        {hourText(place.hours?.[String(index + 1)])}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ) : place.hours_text ? <p className="small">{place.hours_text}</p> : null}
+              {place.summary ? <p className="small">{place.summary}</p> : null}
+              {place.traits?.length ? <p className="small">{place.traits.join(" · ")}</p> : null}
+              {place.child_ok ? <p className="small">아이 동반</p> : null}
+              <p className="small muted">{place.addr || "주소 없음"}</p>
+              {place.tel ? <p className="small">{place.tel}</p> : null}
+              {place.url ? <p className="small"><a href={place.url} target="_blank" rel="noreferrer">출처 보기</a></p> : null}
+              <p className="small muted">{place.source}</p>
+              <div className="report-row">
+                <button type="button" onClick={() => void sendReport("closed", place.id)}>오늘 문 닫음</button>
+                <button type="button" onClick={() => void sendReport("construction", place.id)}>공사 중</button>
+              </div>
+              {siblings.length ? <p className="small muted">근처 {place.kind === "pharmacy" ? "약국" : place.kind === "clinic" ? "병원" : "장소"}</p> : null}
+              {siblings.map((item) => (
+                <button key={item.id} className="today-row" type="button" onClick={() => openPlace(item)}>
+                  {joinBits([item.name, item.open ? "영업 중" : "", item.closes_at ? `${item.closes_at}까지` : "", item.dist_m != null ? `${item.dist_m}m` : "위치 미확인"])}
+                </button>
+              ))}
+              {reports.filter((report) => report.target_id === place.id).map((report) => (
+                <div className="report-card" key={report.id}>
+                  <strong>{kindLabel(report.kind)}</strong>
+                  <span className="small muted">{formatClock(report.created_at)} · 맞아요 {report.yes_count} · 아니에요 {report.no_count}</span>
+                  <div className="report-row">
+                    <button type="button" onClick={() => void vote(report.id, "yes")}>맞아요</button>
+                    <button type="button" onClick={() => void vote(report.id, "no")}>아니에요</button>
+                    <button type="button" onClick={() => void fetch("/api/reports", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ report_id: report.id, flag: true }) }).then(() => refreshReports())}>신고</button>
+                  </div>
+                </div>
+              ))}
+              {posts.map((post) => (
+                <p key={post.id} className="small">{post.body} · {formatClock(post.created_at)}</p>
+              ))}
+              <div className="owner-post">
+                <input value={postText} onChange={(event) => setPostText(event.target.value)} placeholder="가게 소식" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    void fetch("/api/posts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ place_id: place.id, place_name: place.name, body: postText }) }).then(async (response) => {
+                      if (!response.ok) return;
+                      setPostText("");
+                      const list = await fetch(`/api/posts?placeId=${encodeURIComponent(place.id)}`);
+                      if (list.ok) setPosts((await list.json() as { posts: OwnerPost[] }).posts);
+                      const review = await fetch("/api/posts?review=1");
+                      if (review.ok) setPendingPosts((await review.json() as { posts: OwnerPost[] }).posts);
+                    });
+                  }}
+                >
+                  등록
+                </button>
+              </div>
+              <p className="small muted">수수료와 유료 순위 없음</p>
+            </>
+          ) : null}
+          {sheet === "life" && life ? (
+            <>
+              <h2>{life.title}</h2>
+              <p className="small muted">{joinBits([lifeWhen(life), life.place, life.dong, life.lat == null ? "위치 미확인" : ""])}</p>
+              {life.summary ? <p className="small">{life.summary}</p> : null}
+              {life.address ? <p className="small muted">{life.address}</p> : null}
+              {life.affected ? <p className="small">영향: {life.affected}</p> : null}
+              {life.comment_how ? <p className="small">{life.comment_how}</p> : null}
+              {(life.positions ?? []).map((position, index) => (
+                <p key={index} className="small">
+                  {joinBits([position.who, position.stance, position.reason])}
+                  {position.url ? <> · <a href={position.url} target="_blank" rel="noreferrer">출처</a></> : null}
+                </p>
+              ))}
+              {life.url ? <p className="small"><a href={life.url} target="_blank" rel="noreferrer">출처 보기</a></p> : <p className="small muted">{life.source}</p>}
+              {life.extra_url ? <p className="small"><a href={life.extra_url} target="_blank" rel="noreferrer">관련 기사</a></p> : null}
+              {life.url ? <p className="small muted">{life.source}</p> : null}
+            </>
+          ) : null}
+          {sheet === "today" ? (
+            <>
+              <h2>오늘 우리 집 주변</h2>
+              <p className="small muted">{weather.label} · {formatClock(weather.observed_at)} · {weather.source === "kma" ? "기상청" : "Open-Meteo"}</p>
+              {nearby?.stop ? <button className="today-row" type="button" onClick={() => setSheet("bus")}>{nearby.stop.name} · {nearby.stop.dist_m}m</button> : null}
+              {raining && water ? <p className="today-row">{water.name} · {water.level}m<span className="small muted"> · {water.source} · {formatClock(water.observedAt)}</span></p> : null}
+              {raining && traffic.length ? traffic.map((item) => (
+                <p key={item.road} className="today-row">{item.road} · {item.speed}km/h</p>
+              )) : null}
+              {trafficAt && raining && traffic.length ? <p className="small muted">{formatClock(trafficAt)} · 국가교통정보센터</p> : null}
+              {openPlaces.slice(0, 6).map((item) => (
+                <button key={item.id} className="today-row" type="button" onClick={() => openPlace(item)}>
+                  {joinBits([item.name, item.dist_m != null ? `${item.dist_m}m` : "", item.closes_at ? `${item.closes_at}까지` : "영업 중"])}
+                </button>
+              ))}
+              {(nearby?.local_events ?? []).map((event) => (
+                <button key={event.id} className="today-row" type="button" onClick={() => { setLife(event); setSheet("life"); }}>
+                  <span>{event.title}</span>
+                  <span className="small muted">{joinBits([lifeWhen(event), event.place, event.source, event.lat == null ? "위치 미확인" : ""])}</span>
+                </button>
+              ))}
+              {[...(nearby?.life_places ?? []).filter((item) => item.lat == null), ...(nearby?.life_places ?? []).filter((item) => item.lat != null)].slice(0, 8).map((item) => (
+                <button key={item.id} className="today-row" type="button" onClick={() => openPlace(item)}>
+                  {joinBits([item.name, item.dist_m != null ? `${item.dist_m}m` : "위치 미확인", item.hours_text])}
+                </button>
+              ))}
+              {(nearby?.life?.programs ?? []).slice(0, 4).map((item) => (
+                <button key={item.id} className="today-row" type="button" onClick={() => { setLife(item); setSheet("life"); }}>
+                  <span>{item.title}</span>
+                  <span className="small muted">{joinBits(["오산시 지원", item.source])}</span>
+                </button>
+              ))}
+              {(nearby?.life?.waste ?? []).slice(0, 3).map((item) => (
+                <button key={item.id} className="today-row" type="button" onClick={() => { setLife(item); setSheet("life"); }}>
+                  {item.title}
+                </button>
+              ))}
+              {(nearby?.life?.roads ?? []).map((item) => (
+                <button key={item.id} className="today-row" type="button" onClick={() => { setLife(item); setSheet("life"); }}>
+                  <span>{item.title}</span>
+                  <span className="small muted">{item.source}</span>
+                </button>
+              ))}
+              {(nearby?.life?.businesses ?? []).slice(0, 6).map((item) => (
+                <button key={item.id} className="today-row" type="button" onClick={() => { setLife(item); setSheet("life"); }}>
+                  <span>{item.title}</span>
+                  <span className="small muted">{joinBits([lifeWhen(item), item.dong])}</span>
+                </button>
+              ))}
+              {(nearby?.changes ?? []).map((item) => (
+                <button key={item.id} className="today-row" type="button" onClick={() => { setLife(item); setSheet("life"); }}>
+                  <span>{item.title}</span>
+                  <span className="small muted">{joinBits([item.affected, item.deadline ? `의견 마감 ${dayText(item.deadline)}` : "", item.source])}</span>
+                </button>
+              ))}
+              {(nearby?.events ?? []).slice(0, 4).map((event) => (
+                <p key={event.title} className="today-row"><span>{event.title}</span><span className="small muted">{joinBits([event.source, eventWhen(event.published_at)])}</span></p>
+              ))}
+              {pendingPosts.length ? <p className="small muted">검토할 사장님 소식</p> : null}
+              {pendingPosts.map((post) => (
+                <div key={post.id} className="report-card">
+                  <strong>{post.place_name || "가게 소식"}</strong>
+                  <span className="small"> · {post.body}</span>
+                  <div className="report-row">
+                    <button type="button" onClick={() => void fetch("/api/posts", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: post.id, status: "published" }) }).then(async (response) => {
+                      if (!response.ok) return;
+                      const review = await fetch("/api/posts?review=1");
+                      if (review.ok) setPendingPosts((await review.json() as { posts: OwnerPost[] }).posts);
+                    })}>공개</button>
+                    <button type="button" onClick={() => void fetch("/api/posts", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: post.id, status: "rejected" }) }).then(async (response) => {
+                      if (!response.ok) return;
+                      const review = await fetch("/api/posts?review=1");
+                      if (review.ok) setPendingPosts((await review.json() as { posts: OwnerPost[] }).posts);
+                    })}>숨김</button>
+                  </div>
+                </div>
+              ))}
+              {reports.filter((report) => !report.target_id).map((report) => (
+                <p key={report.id} className="today-row">{kindLabel(report.kind)} · {formatClock(report.created_at)}</p>
+              ))}
+              <div className="report-row">
+                <button type="button" onClick={() => void sendReport("closed")}>오늘 문 닫음</button>
+                <button type="button" onClick={() => void sendReport("construction")}>공사 중</button>
+              </div>
+              {nearby ? <p className="small muted">영업 여부는 현재 한국 시간 기준 · 국립중앙의료원</p> : null}
+            </>
+          ) : null}
+        </section>
+      ) : null}
+    </main>
+  );
+}
