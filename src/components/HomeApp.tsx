@@ -223,6 +223,7 @@ export function HomeApp({
   const [nearby, setNearby] = useState<NearbyPayload | null>(null);
   const [registerNearby, setRegisterNearby] = useState<NearbyPayload | null>(null);
   const [arrivals, setArrivals] = useState<Array<{ route_name: string | null; predict_min: string | null; remain_stops: string | null }>>([]);
+  const [arrivalStatus, setArrivalStatus] = useState("");
   const [arrivalAt, setArrivalAt] = useState<string | null>(null);
   const [traffic, setTraffic] = useState<Array<{ road: string; speed: number }>>([]);
   const [trafficAt, setTrafficAt] = useState("");
@@ -289,38 +290,47 @@ export function HomeApp({
   useEffect(() => {
     if (!home) return;
     let stop = false;
-    const load = async () => {
-      const [nearbyResponse, liveResponse, reportResponse] = await Promise.all([
-        fetch(`/api/nearby?lat=${home.lat}&lon=${home.lon}&dong=${encodeURIComponent(home.dong)}`),
-        fetch("/api/live"),
-        fetch("/api/reports"),
-      ]);
-      if (stop) return;
-      if (nearbyResponse.ok) setNearby(await nearbyResponse.json() as NearbyPayload);
-      if (liveResponse.ok) {
-        const payload = await liveResponse.json() as { weather: WeatherView; openmeteo?: { air_current?: Record<string, unknown> } };
-        setWeather(payload.weather);
-        setAir(airLabel(payload.openmeteo?.air_current?.pm10));
-      }
-      if (reportResponse.ok) setReports((await reportResponse.json() as { reports: Report[] }).reports);
-      const review = await fetch("/api/posts?review=1");
-      if (!stop && review.ok) setPendingPosts((await review.json() as { posts: OwnerPost[] }).posts);
+    const controller = new AbortController();
+    const read = async (url: string) => {
+      const response = await fetch(url, { signal: controller.signal });
+      if (!response.ok) return null;
+      const payload = await response.json();
+      return stop ? null : payload;
     };
-    void load();
+    void read(`/api/nearby?lat=${home.lat}&lon=${home.lon}&dong=${encodeURIComponent(home.dong)}`)
+      .then(payload => { if (payload) setNearby(payload); }).catch(() => {});
+    void read("/api/live").then(payload => {
+      if (!payload) return;
+      setWeather(payload.weather);
+      setAir(airLabel(payload.openmeteo?.air_current?.pm10));
+    }).catch(() => {});
+    void read("/api/reports").then(payload => { if (payload) setReports(payload.reports); }).catch(() => {});
+    void read("/api/posts?review=1").then(payload => { if (payload) setPendingPosts(payload.posts); }).catch(() => {});
     return () => {
       stop = true;
+      controller.abort();
     };
   }, [home]);
 
   useEffect(() => {
     if (!home || !nearby?.stop) return;
     let stop = false;
+    setArrivalAt(null);
+    setArrivals([]);
+    setArrivalStatus("");
     const loadArrivals = async () => {
       if (document.visibilityState !== "visible") return;
-      const response = await fetch(`/api/arrivals?stationId=${nearby.stop!.station_id}`);
-      if (!response.ok || stop) return;
-      const payload = await response.json() as { arrivals: typeof arrivals; checked_at: string | null };
+      const response = await fetch(`/api/arrivals?stationId=${nearby.stop!.station_id}`).catch(() => null);
       if (stop) return;
+      if (!response?.ok) {
+        setArrivals([]);
+        setArrivalAt(null);
+        setArrivalStatus("unavailable");
+        return;
+      }
+      const payload = await response.json() as { status?: string; arrivals: typeof arrivals; checked_at: string | null };
+      if (stop) return;
+      setArrivalStatus(payload.status ?? "");
       setArrivals(payload.arrivals ?? []);
       setArrivalAt(payload.checked_at);
     };
@@ -572,7 +582,7 @@ export function HomeApp({
             <em>{home.dong}</em>
           </span>
         </button>
-        <button className="icon-btn" type="button" aria-label="집 위치" onClick={() => { localStorage.removeItem(HOME_KEY); setHome(null); setSheet(null); }}>⌖</button>
+        <button className="icon-btn" type="button" aria-label="집 위치" onClick={() => { localStorage.removeItem(HOME_KEY); setHome(null); setNearby(null); setSheet(null); }}>⌖</button>
       </div>
       <button className="weather-chip" type="button" onClick={() => setSheet("today")}>
         <strong>{weather.temp_c == null ? "—" : `${weather.temp_c.toFixed(1)}°`}</strong>
@@ -608,7 +618,9 @@ export function HomeApp({
                   <span>{item.predict_min ? `${item.predict_min}분` : ""}</span>
                   <em>{item.remain_stops ? `${item.remain_stops}정류장` : ""}</em>
                 </p>
-              )) : <p className="small muted">{arrivalAt ? `${formatClock(arrivalAt)} 도착정보` : "도착정보 없음"}</p>}
+              )) : <p className="small muted">{arrivalStatus === "limited" ? "버스정보 조회 한도로 실시간 예측이 일시 중단됐습니다." :
+                arrivalStatus === "stale" ? "이전 도착정보입니다. 실시간 예측을 기다리고 있습니다." :
+                arrivalStatus === "unavailable" ? "현재 도착정보를 받을 수 없습니다." : "도착정보 없음"}</p>}
               {arrivalAt ? <p className="small muted">{formatClock(arrivalAt)} · 경기도 버스정보</p> : null}
             </>
           ) : null}

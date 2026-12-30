@@ -1,12 +1,11 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { readDataJson } from "@/lib/data";
 import { haversineM } from "@/lib/format";
 import { articleTime, loadNeighborhood, type LifeRecord } from "@/lib/local-data";
 import { libraryOpenState, openState, type HoursMap } from "@/lib/live/hours";
 import { kickLocalRefresh, refreshedCheckedAt } from "@/lib/live/local-refresh";
 import { loadRelayStops } from "@/lib/osan-stops";
-
-const DATA = path.join(process.cwd(), "data");
 
 type PlaceItem = {
   id: string;
@@ -73,13 +72,13 @@ async function withRefresh(items: LifeRecord[]) {
 export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong = "") {
   kickLocalRefresh();
   const [pharmacies, clinics, events, relayStops, neighborhood] = await Promise.all([
-    JSON.parse(await readFile(path.join(DATA, "pharmacies.json"), "utf8")) as PlaceFile,
-    JSON.parse(await readFile(path.join(DATA, "clinics.json"), "utf8")) as PlaceFile,
-    JSON.parse(await readFile(path.join(DATA, "events.json"), "utf8")) as {
+    readFile(path.join(process.cwd(), "data", "pharmacies.json"), "utf8").then(text => JSON.parse(text) as PlaceFile),
+    readFile(path.join(process.cwd(), "data", "clinics.json"), "utf8").then(text => JSON.parse(text) as PlaceFile),
+    readDataJson<{
       generated_at_kst: string;
       events: Array<{ title: string; category: string; published_at_kst: string | null; dongs: string[]; sources: Array<{ publisher: string; url: string; title: string }>; summary?: string }>;
       verified_services?: { libraries?: Array<{ name: string; address?: string; lat?: number | null; lon?: number | null; hours?: { weekday?: string; saturday?: string; closed?: string } | null; hours_source?: string | null }> };
-    },
+    }>("events.json"),
     loadRelayStops(),
     loadNeighborhood(),
   ]);
@@ -174,18 +173,20 @@ export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong
   }
   places.sort((a, b) => (a.dist_m ?? 999999) - (b.dist_m ?? 999999));
 
+  let nearestDistance = Infinity;
   let nearest: NearbyStop | null = null;
   const routeHits = new Map<string, { id: string; route_no: string; is_village: boolean; dist: number }>();
   for (const stop of relayStops.stops) {
     const dist = haversineM(lat, lon, stop.lat, stop.lon);
-    if (!nearest || dist < nearest.dist_m) {
+    if (dist < nearestDistance) {
+      nearestDistance = dist;
       nearest = {
         station_id: stop.station_id,
         name: stop.name,
         lat: stop.lat,
         lon: stop.lon,
         dist_m: Math.round(dist),
-        routes: [],
+        routes: stop.routes,
       };
     }
     if (dist <= radius) {
@@ -195,10 +196,10 @@ export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong
       }
     }
   }
-  const nearbyRoutes = [...routeHits.values()].sort((a, b) => a.dist - b.dist).slice(0, 3);
-  if (nearest) {
-    nearest.routes = nearbyRoutes.map(({ id, route_no, is_village }) => ({ id, route_no, is_village }));
-  }
+  // 같은 정류장에서는 마을버스부터 보여 주고 위치 조회는 기존 3개 노선으로 제한한다.
+  const nearbyRoutes = [...routeHits.values()]
+    .sort((a, b) => a.dist - b.dist || Number(b.is_village) - Number(a.is_village))
+    .slice(0, 3);
 
   const localDong = dong.trim();
   const cityEvents = events.events
