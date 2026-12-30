@@ -60,13 +60,11 @@ function holidaysOf(file: PlaceFile) {
   return new Set(file.open_now_spec?.holidays ?? []);
 }
 
-async function withRefresh(items: LifeRecord[]) {
-  return Promise.all(
-    items.map(async (item) => ({
-      ...item,
-      checked_at: await refreshedCheckedAt(item.id, item.checked_at),
-    })),
-  );
+function withRefresh(items: LifeRecord[]) {
+  return items.map(item => ({
+    ...item,
+    checked_at: refreshedCheckedAt(item.id, item.checked_at),
+  }));
 }
 
 export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong = "") {
@@ -224,7 +222,7 @@ export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong
     if (closest && !listed.some((place) => place.id === closest.id)) listed.push(closest);
   }
 
-  const localEvents = await withRefresh(neighborhood.events);
+  const localEvents = withRefresh(neighborhood.events);
   const lifePlacesOut = lifePlaces.filter((place) => place.lat == null || place.lon == null || (place.dist_m ?? Infinity) <= Math.max(radius, 1500) || nearPilot);
 
   return {
