@@ -3,6 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "bench:map": "node scripts/bench-map.mjs",
+    "check:facilities": "node scripts/check-facilities.mjs",
     "check:apartments": "node --test scripts/check-apt-trades.test.mjs && node scripts/check-apt-trades.mjs",
     "dev": "next dev",
     "build": "next build && node scripts/migrate.mjs",
@@ -28,6 +30,7 @@
     "@types/three": "^0.181.0",
     "eslint": "^9",
     "eslint-config-next": "15.5.9",
+    "playwright-core": "^1.66.1",
     "typescript": "^5"
   }
 }
