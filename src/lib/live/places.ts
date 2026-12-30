@@ -1,0 +1,243 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { fetchGatewayText, sanitizeError } from "@/lib/live/sanitize";
+import { dataGoKrKey } from "@/lib/live/keys";
+import { dataProxyBase, proxyUrl } from "@/lib/live/proxy";
+import { dataGoKrUrl, gatewayCode } from "@/lib/live/service-key";
+import { libraryOpenState, openState, type HoursMap } from "@/lib/live/hours";
+
+const DATA = path.join(process.cwd(), "data");
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+type Place = {
+  id: string;
+  name: string;
+  addr: string;
+  tel: string;
+  lat: number;
+  lon: number;
+  hours: HoursMap;
+  category?: string;
+};
+
+type PlaceFile = {
+  collected_at: string;
+  open_now_spec: { holidays: string[] };
+  items: Place[];
+};
+
+type Library = {
+  name: string;
+  address?: string;
+  lat?: number | null;
+  lon?: number | null;
+  hours?: { weekday?: string; saturday?: string; closed?: string } | null;
+};
+
+let pharmacies: PlaceFile | null = null;
+let clinics: PlaceFile | null = null;
+let refreshedAt = 0;
+let refreshJob: Promise<void> | null = null;
+
+function keyOf() {
+  if (dataProxyBase()) return "";
+  return dataGoKrKey();
+}
+
+function canRefreshPlaces() {
+  return Boolean(keyOf() || dataProxyBase());
+}
+
+async function readPlaces(file: string) {
+  return JSON.parse(await readFile(path.join(DATA, file), "utf8")) as PlaceFile;
+}
+
+function xmlItems(text: string) {
+  return [...text.matchAll(/<item>([\s\S]*?)<\/item>/g)].map((match) => match[1]);
+}
+
+function xmlField(block: string, name: string) {
+  const match = block.match(new RegExp(`<${name}>([\\s\\S]*?)</${name}>`));
+  return match ? match[1].trim() : "";
+}
+
+function hhmm(value: string) {
+  const digits = value.replace(/\.0$/, "").replace(/\D/g, "");
+  if (!digits) return "";
+  return digits.padStart(4, "0").slice(-4);
+}
+
+function hoursFromDuty(block: string): HoursMap {
+  const hours: HoursMap = {};
+  for (let day = 1; day <= 8; day += 1) {
+    const start = hhmm(xmlField(block, `dutyTime${day}s`));
+    const end = hhmm(xmlField(block, `dutyTime${day}c`));
+    const key = day === 8 ? "holiday" : String(day);
+    hours[key] = start && end ? `${start}-${end}` : null;
+  }
+  return hours;
+}
+
+function parseItems(text: string, clinic: boolean): Place[] {
+  const blocks = text.trim().startsWith("{")
+    ? (() => {
+        const payload = JSON.parse(text) as { response?: { body?: { items?: { item?: Record<string, unknown> | Array<Record<string, unknown>> } } } };
+        const raw = payload.response?.body?.items?.item;
+        const rows = !raw ? [] : Array.isArray(raw) ? raw : [raw];
+        return rows.map((row) => {
+          const hours: HoursMap = {};
+          for (let day = 1; day <= 8; day += 1) {
+            const start = hhmm(String(row[`dutyTime${day}s`] ?? ""));
+            const end = hhmm(String(row[`dutyTime${day}c`] ?? ""));
+            hours[day === 8 ? "holiday" : String(day)] = start && end ? `${start}-${end}` : null;
+          }
+          return {
+            id: String(row.hpid ?? ""),
+            name: String(row.dutyName ?? ""),
+            addr: String(row.dutyAddr ?? ""),
+            tel: String(row.dutyTel1 ?? ""),
+            lat: Number(row.wgs84Lat),
+            lon: Number(row.wgs84Lon),
+            hours,
+            category: clinic ? String(row.dutyDivNam ?? "") : undefined,
+          };
+        });
+      })()
+    : xmlItems(text).map((block) => ({
+        id: xmlField(block, "hpid"),
+        name: xmlField(block, "dutyName"),
+        addr: xmlField(block, "dutyAddr"),
+        tel: xmlField(block, "dutyTel1"),
+        lat: Number(xmlField(block, "wgs84Lat")),
+        lon: Number(xmlField(block, "wgs84Lon")),
+        hours: hoursFromDuty(block),
+        category: clinic ? xmlField(block, "dutyDivNam") : undefined,
+      }));
+  return blocks.filter((item) => item.name && item.addr.includes("오산시") && Number.isFinite(item.lat) && Number.isFinite(item.lon));
+}
+
+async function fetchPlacePages(base: string, apiKey: string, clinic: boolean) {
+  const items: Place[] = [];
+  let page = 1;
+  let total = Infinity;
+  while ((page - 1) * 500 < total && page <= 4) {
+    const url = dataProxyBase()
+      ? proxyUrl(clinic ? "/nmc/clinic" : "/nmc/pharmacy", {
+          pageNo: String(page),
+          numOfRows: "500",
+        })
+      : apiKey
+        ? dataGoKrUrl(base, apiKey, {
+            Q0: "경기도",
+            Q1: "오산시",
+            pageNo: String(page),
+            numOfRows: "500",
+          })
+        : "";
+    if (!url) throw new Error("proxy");
+    const response = await fetchGatewayText(url, 15000);
+    const text = response.text;
+    const code = gatewayCode(text);
+    if (code && code !== "00" && code !== "0") throw new Error(code);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const parsed = parseItems(text, clinic);
+    items.push(...parsed);
+    const totalMatch = text.match(/<totalCount>\s*(\d+)\s*<\/totalCount>/) || text.match(/"totalCount"\s*:\s*(\d+)/);
+    total = totalMatch ? Number(totalMatch[1]) : parsed.length;
+    if (!parsed.length) break;
+    page += 1;
+  }
+  if (!items.length) throw new Error("empty");
+  return items;
+}
+
+async function refreshPlaces() {
+  const apiKey = keyOf();
+  if (!canRefreshPlaces()) return;
+  const bundledPharmacies = pharmacies ?? (await readPlaces("pharmacies.json"));
+  const bundledClinics = clinics ?? (await readPlaces("clinics.json"));
+  try {
+    const items = await fetchPlacePages(
+      "https://apis.data.go.kr/B552657/ErmctInsttInfoInqireService/getParmacyListInfoInqire",
+      apiKey,
+      false,
+    );
+    pharmacies = { ...bundledPharmacies, collected_at: new Date().toISOString(), items };
+  } catch (error) {
+    sanitizeError(error, apiKey);
+    pharmacies = bundledPharmacies;
+  }
+  try {
+    const items = await fetchPlacePages(
+      "https://apis.data.go.kr/B552657/HsptlAsembySearchService/getHsptlMdcncListInfoInqire",
+      apiKey,
+      true,
+    );
+    clinics = { ...bundledClinics, collected_at: new Date().toISOString(), items };
+  } catch (error) {
+    sanitizeError(error, apiKey);
+    clinics = bundledClinics;
+  }
+  refreshedAt = Date.now();
+}
+
+async function ensurePlaces() {
+  if (!pharmacies) pharmacies = await readPlaces("pharmacies.json");
+  if (!clinics) clinics = await readPlaces("clinics.json");
+  if (canRefreshPlaces() && Date.now() - refreshedAt >= DAY_MS && !refreshJob) {
+    refreshJob = refreshPlaces().finally(() => {
+      refreshJob = null;
+    });
+  }
+}
+
+function decorate(place: Place, holidays: Set<string>, kind: "pharmacy" | "clinic") {
+  const state = openState(place.hours, holidays);
+  return {
+    id: place.id,
+    kind,
+    name: place.name,
+    addr: place.addr,
+    tel: place.tel,
+    lat: place.lat,
+    lon: place.lon,
+    category: place.category ?? (kind === "pharmacy" ? "약국" : "병의원"),
+    open: state.open,
+    closing_soon: state.closingSoon,
+    closes_at: state.closesAt,
+  };
+}
+
+export async function getOpenPlaces() {
+  await ensurePlaces();
+  const holidays = new Set(pharmacies?.open_now_spec.holidays ?? clinics?.open_now_spec.holidays ?? []);
+  const events = JSON.parse(await readFile(path.join(DATA, "events.json"), "utf8")) as {
+    verified_services: { libraries: Library[] };
+  };
+  const pharmacyRows = (pharmacies?.items ?? []).map((item) => decorate(item, holidays, "pharmacy"));
+  const clinicRows = (clinics?.items ?? []).map((item) => decorate(item, holidays, "clinic"));
+  const libraryRows = events.verified_services.libraries
+    .filter((item) => item.lat != null && item.lon != null)
+    .map((item) => {
+      const state = libraryOpenState(item.hours, holidays);
+      return {
+        id: item.name,
+        kind: "library" as const,
+        name: item.name,
+        addr: item.address ?? "",
+        tel: "",
+        lat: item.lat as number,
+        lon: item.lon as number,
+        category: "도서관",
+        open: state.open,
+        closing_soon: state.closingSoon,
+        closes_at: state.closesAt,
+      };
+    });
+  return {
+    generated_at: new Date().toISOString(),
+    pharmacies: pharmacyRows.filter((item) => item.open),
+    clinics: clinicRows.filter((item) => item.open),
+    libraries: libraryRows.filter((item) => item.open),
+  };
+}

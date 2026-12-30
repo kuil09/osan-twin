@@ -1,0 +1,193 @@
+{
+  "generated_at_kst": "2026-12-30T04:26:40+09:00",
+  "osan_center": {
+    "lat": 37.1498,
+    "lon": 127.0772,
+    "kma_grid": {
+      "nx": 62,
+      "ny": 118
+    }
+  },
+  "active_key_free": {
+    "openmeteo": {
+      "status": "active",
+      "source": "Open-Meteo (modeled global forecast/air estimate — NOT KMA/AirKorea ground station observation)",
+      "license": "CC BY 4.0 (non-commercial free)",
+      "refresh_cadence": "15m weather / 60m air",
+      "weather_current": {
+        "time": "2026-12-30T04:15+09:00",
+        "interval": 900,
+        "temperature_2m": -6.2,
+        "relative_humidity_2m": 96,
+        "apparent_temperature": -10.6,
+        "precipitation": 0.0,
+        "weather_code": 0,
+        "wind_speed_10m": 9.9,
+        "wind_direction_10m": 100
+      },
+      "weather_next_12h": [
+        {
+          "time_kst": "2026-12-30T04:00+09:00",
+          "temp_c": -6.1,
+          "precip_prob_pct": 0,
+          "precip_mm": 0.0,
+          "weather_code": 0,
+          "wind_kmh": 10.1
+        },
+        {
+          "time_kst": "2026-12-30T05:00+09:00",
+          "temp_c": -6.5,
+          "precip_prob_pct": 0,
+          "precip_mm": 0.0,
+          "weather_code": 0,
+          "wind_kmh": 9.8
+        },
+        {
+          "time_kst": "2026-12-30T06:00+09:00",
+          "temp_c": -6.9,
+          "precip_prob_pct": 0,
+          "precip_mm": 0.0,
+          "weather_code": 0,
+          "wind_kmh": 10.1
+        },
+        {
+          "time_kst": "2026-12-30T07:00+09:00",
+          "temp_c": -7.1,
+          "precip_prob_pct": 0,
+          "precip_mm": 0.0,
+          "weather_code": 0,
+          "wind_kmh": 10.3
+        },
+        {
+          "time_kst": "2026-12-30T08:00+09:00",
+          "temp_c": -7.1,
+          "precip_prob_pct": 0,
+          "precip_mm": 0.0,
+          "weather_code": 0,
+          "wind_kmh": 10.1
+        },
+        {
+          "time_kst": "2026-12-30T09:00+09:00",
+          "temp_c": -5.3,
+          "precip_prob_pct": 0,
+          "precip_mm": 0.0,
+          "weather_code": 0,
+          "wind_kmh": 7.2
+        },
+        {
+          "time_kst": "2026-12-30T10:00+09:00",
+          "temp_c": -1.9,
+          "precip_prob_pct": 0,
+          "precip_mm": 0.0,
+          "weather_code": 0,
+          "wind_kmh": 7.4
+        },
+        {
+          "time_kst": "2026-12-30T11:00+09:00",
+          "temp_c": 1.0,
+          "precip_prob_pct": 0,
+          "precip_mm": 0.0,
+          "weather_code": 0,
+          "wind_kmh": 8.4
+        },
+        {
+          "time_kst": "2026-12-30T12:00+09:00",
+          "temp_c": 3.0,
+          "precip_prob_pct": 0,
+          "precip_mm": 0.0,
+          "weather_code": 1,
+          "wind_kmh": 8.9
+        },
+        {
+          "time_kst": "2026-12-30T13:00+09:00",
+          "temp_c": 4.3,
+          "precip_prob_pct": 0,
+          "precip_mm": 0.0,
+          "weather_code": 1,
+          "wind_kmh": 6.4
+        },
+        {
+          "time_kst": "2026-12-30T14:00+09:00",
+          "temp_c": 5.1,
+          "precip_prob_pct": 0,
+          "precip_mm": 0.0,
+          "weather_code": 1,
+          "wind_kmh": 4.1
+        },
+        {
+          "time_kst": "2026-12-30T15:00+09:00",
+          "temp_c": 5.5,
+          "precip_prob_pct": 0,
+          "precip_mm": 0.0,
+          "weather_code": 2,
+          "wind_kmh": 3.8
+        }
+      ],
+      "air_current": {
+        "time": "2026-12-30T04:00+09:00",
+        "interval": 3600,
+        "pm10": 47.4,
+        "pm2_5": 43.5,
+        "ozone": 0.0,
+        "nitrogen_dioxide": 61.3,
+        "us_aqi": 110
+      }
+    }
+  },
+  "keyed_official_feeds": {
+    "gbis_bus": {
+      "label": "경기도 버스 도착·위치정보 v2",
+      "status": "needs_key",
+      "implemented": true,
+      "env_var": "GBIS_API_KEY",
+      "endpoint": "https://apis.data.go.kr/6410000/busarrivalservice/v2/getBusArrivalListv2",
+      "signup_url": "https://www.data.go.kr/data/15080346/openapi.do",
+      "refresh_cadence": "30~60s"
+    },
+    "its_traffic": {
+      "label": "국가교통정보센터(ITS) 소통·돌발정보",
+      "status": "needs_key",
+      "implemented": true,
+      "env_var": "ITS_API_KEY",
+      "endpoint": "https://openapi.its.go.kr:9443/trafficInfo",
+      "signup_url": "https://www.its.go.kr/opendata/opendataList",
+      "refresh_cadence": "5m"
+    },
+    "kma_weather": {
+      "label": "기상청 API허브 초단기실황 (오산 격자 nx=62, ny=118)",
+      "status": "needs_key",
+      "implemented": true,
+      "env_var": "KMA_APIHUB_KEY",
+      "endpoint": "https://apihub.kma.go.kr/api/typ02/openApi/VilageFcstInfoService_2.0/getUltraSrtNcst",
+      "signup_url": "https://apihub.kma.go.kr/",
+      "refresh_cadence": "10~30m"
+    },
+    "airkorea": {
+      "label": "에어코리아 오산동 측정소 실시간 대기질",
+      "status": "needs_key",
+      "implemented": true,
+      "env_var": "AIRKOREA_API_KEY",
+      "endpoint": "https://apis.data.go.kr/B552584/ArpltnInforInqireSvc/getMsrstnAcctoRltmMesureDnsty",
+      "signup_url": "https://www.data.go.kr/data/15073861/openapi.do",
+      "refresh_cadence": "1h"
+    },
+    "hrfco_water": {
+      "label": "한강홍수통제소 오산시 관측소(오산시(탑동대교)) 10분 수위",
+      "status": "needs_key",
+      "implemented": true,
+      "env_var": "HRFCO_API_KEY",
+      "endpoint": "https://api.hrfco.go.kr/{KEY}/waterlevel/list/10M.json",
+      "signup_url": "https://www.hrfco.go.kr/web/openapiPage/openApi.do",
+      "refresh_cadence": "10m"
+    },
+    "safekorea_sms": {
+      "label": "행정안전부 긴급재난문자 (오산/경기 필터)",
+      "status": "needs_key",
+      "implemented": true,
+      "env_var": "SAFEKOREA_API_KEY",
+      "endpoint": "https://www.safetydata.go.kr/V2/api/DSSP-IF-00247",
+      "signup_url": "https://www.safetydata.go.kr/",
+      "refresh_cadence": "5m"
+    }
+  }
+}

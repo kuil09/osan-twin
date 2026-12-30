@@ -1,0 +1,92 @@
+import { readDataJson } from "@/lib/data";
+
+export default async function SourcesPage() {
+  const manifest = await readDataJson<{ generated_at_kst: string; city: string; files: Array<{ file: string; size_mb: number }> }>("manifest.json");
+
+  return (
+    <main className="page">
+      <h1>출처와 라이선스</h1>
+      <p className="lede">
+        이 앱은 오산시청 공식 서비스가 아닙니다. 공개 자료로 만든 독립 프로젝트이며, 자료 묶음 생성 시각은 {manifest.generated_at_kst}입니다.
+      </p>
+
+      <section className="card">
+        <h2>필수 출처 표시</h2>
+        <ul>
+          <li>© OpenStreetMap contributors — 수계, 토지이용, 일부 시설. ODbL.</li>
+          <li>© Overture Maps Foundation — 건물, 도로, 장소. ODbL / CDLA-Permissive-2.0.</li>
+          <li>국토교통부 건축HUB 건축물대장 — 공공누리 등 해당 자료의 이용 조건.</li>
+          <li>© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA — Copernicus DEM GLO-30 지형.</li>
+          <li>Weather & Air Quality data by Open-Meteo.com — CC BY 4.0.</li>
+          <li>기상청 초단기실황·초단기예보·단기예보 — 공공누리 등 기상청 자료 이용 조건.</li>
+          <li>한강홍수통제소 오산시(탑동대교) 수위 — 공공누리 등 해당 자료의 이용 조건.</li>
+          <li>공공데이터포털, 행정안전부, 국토교통부, 경기도 버스정보, 국립중앙의료원, 한국도로교통공단, 소상공인시장진흥공단, 건강보험심사평가원, 한국사회보장정보원 — 공공누리 제1유형 등 각 자료의 이용 조건.</li>
+          <li>행정동 경계: vuski/admdongkor, 통계청 SGIS 기반, MIT.</li>
+          <li>뉴스: Google News RSS의 제목과 링크만 표시하며 본문을 복제하지 않습니다.</li>
+          <li>점토 재질과 조명: claymation, MIT License, Copyright (c) 2026 Narinthon Yangngam.</li>
+        </ul>
+        <pre className="license" style={{ whiteSpace: "pre-wrap" }}>{`MIT License
+
+Copyright (c) 2026 Narinthon Yangngam
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.`}</pre>
+      </section>
+
+      <section className="card" style={{ marginTop: 14 }}>
+        <h2>자료와 표시 방법</h2>
+        <ul>
+          <li>지도의 건물은 공개 자료의 실제 윤곽, 위치, 높이를 올립니다. 높이는 실측, 건축물대장 높이, 건축물대장 층수 계산, 층수 산정, 층수 하한, 용도 기본값이 섞여 있으며, 실측과 건축물대장 높이가 아니면 추정으로 표시합니다.</li>
+          <li>층수 하한은 같은 위치의 상가 층정보 또는 실거래 층 중 최댓값에 층고를 곱한 값이라, 실제 높이는 그 이상일 수 있습니다. 층수 산정은 Overture 층수에 3.2m를 곱합니다.</li>
+          <li>현재 날씨, 시간별 예보, 오늘·내일 최저·최고 기온과 강수확률은 기상청 격자 값입니다. 기상청 값이 없으면 Open-Meteo 모델 값을 추정으로 표시합니다. 월별 기온·강수 기록은 Open-Meteo 모델 값입니다.</li>
+          <li>대기질은 에어코리아 오산동 측정소 값입니다. 최근 시각의 측정값이 비어 있으면 직전 유효 시각을 보여 주고, 측정소 값이 없으면 Open-Meteo 모델 값을 추정으로 표시합니다.</li>
+          <li>오산천 수위는 한강홍수통제소 오산시(탑동대교) 관측값입니다. 최근 수신이 실패하면 직전에 받은 값을 보여 줍니다.</li>
+          <li>시설 좌표에는 확인된 위치, 도로명 보간, 대략 위치가 있습니다. 대략 위치는 실제와 수백 m 차이가 날 수 있습니다.</li>
+          <li>아파트 가까운 시설 거리는 직선거리이며 보행 경로가 아닙니다.</li>
+          <li>2024년 이전 대원동·신장동 인구 시계열은 분동 전 자료입니다.</li>
+          <li>침수 참고 레이어는 지형과 수계로 만든 스크리닝이며 공식 홍수위험지도나 침수흔적도가 아닙니다. 제방, 관거, 펌프장, 공식 침수흔적은 반영하지 않습니다.</li>
+          <li>세교3지구 공식 경계 폴리곤은 포함하지 않으며, 지도에 가상 경계를 그리지 않습니다. 인구·학생 수는 계획 세대와 세대당 인구로 계산한 추정입니다.</li>
+          <li>교통 화면은 도로망, 주정차 단속, 고속도로 조사 교통량입니다. 실시간 구간 속도와 기종점 통행량은 포함하지 않습니다.</li>
+          <li>고속도로 교통량은 구간명에 오산이 들어간 구간만 포함합니다.</li>
+          <li>사고다발지역은 사고가 반복된 지점만 포함하며 오산시 전체 사고 위치가 아닙니다.</li>
+          <li>복지 화면은 오산시 자체 지원사업을 먼저 보여 주고, 복지로에 등록된 중앙부처 사업은 전국 공통으로 구분합니다.</li>
+          <li>동네 일정, 생활 정보, 생활 장소, 변화는 공개 페이지에서 확인한 항목입니다. 좌표가 없는 항목은 목록과 상세에만 표시합니다.</li>
+          <li>일부 표준데이터(CCTV, 공중화장실, 무더위쉼터, 전기차충전소, 보호수)는 2020년 기준이며 이후 전국 파일이 갱신되지 않았습니다.</li>
+          <li>소식과 날씨가 바로 갱신되지 않으면 저장된 목록과 값을 보여 줍니다. 연결되지 않은 실시간 항목은 값을 만들지 않습니다.</li>
+          <li>버스 위치는 경기도 버스정보에서 받은 정류장 순번을 좌표로 옮긴 값입니다. 노선 선은 정류장을 순서대로 이은 것이며 도로 경로가 아닙니다.</li>
+          <li>약국과 병의원 영업 여부는 국립중앙의료원 요일·공휴일 시간으로 한국 시간에 맞춰 계산합니다. 점심시간과 임시 휴무는 반영하지 않습니다.</li>
+          <li>도서관 영업 여부는 공개된 평일·토요일 운영시간과 정기 휴관 규칙으로 계산합니다.</li>
+        </ul>
+      </section>
+
+      <section className="card" style={{ marginTop: 14 }}>
+        <h2>포함된 자료 파일</h2>
+        <div className="table-wrap">
+          <table>
+            <thead><tr><th>파일</th><th>크기</th></tr></thead>
+            <tbody>
+              {manifest.files.map((file) => (
+                <tr key={file.file}><td>{file.file}</td><td>{file.size_mb} MB</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  );
+}

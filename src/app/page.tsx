@@ -1,0 +1,45 @@
+import { HomeApp } from "@/components/HomeApp";
+import { readDataJson } from "@/lib/data";
+import { homePoint, loadPilot } from "@/lib/local-data";
+import { getSnapshotWeather } from "@/lib/live/openmeteo";
+
+export const dynamic = "force-dynamic";
+
+export default async function HomePage() {
+  const [live, apts, pilot] = await Promise.all([
+    getSnapshotWeather(),
+    readDataJson<{
+      complexes: Array<{
+        name: string;
+        address: string;
+        haengjeong_dong: string;
+        lat: number | null;
+        lon: number | null;
+        accessibility_straight_line_m?: Record<string, { dist_m: number } | null>;
+      }>;
+    }>("apt_profiles.json"),
+    loadPilot(),
+  ]);
+  const liveFile = await readDataJson<{ osan_center: { lat: number; lon: number } }>("live.json");
+  const point = homePoint(pilot);
+  const fallback = point
+    ? point
+    : { lat: liveFile.osan_center.lat, lon: liveFile.osan_center.lon, name: "오산", dong: "" };
+
+  return (
+    <HomeApp
+      weather={live.weather}
+      fallback={fallback}
+      apartments={apts.complexes.map((item) => ({
+        name: item.name,
+        address: item.address,
+        dong: item.haengjeong_dong,
+        lat: item.lat,
+        lon: item.lon,
+        school: item.accessibility_straight_line_m?.nearest_school?.dist_m,
+        clinic: item.accessibility_straight_line_m?.nearest_hospital?.dist_m,
+        library: item.accessibility_straight_line_m?.nearest_library?.dist_m,
+      }))}
+    />
+  );
+}

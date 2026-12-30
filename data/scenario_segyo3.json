@@ -1,0 +1,206 @@
+{
+  "generated_at": "2026-12-30T04:26:45+09:00",
+  "is_derived_scenario": true,
+  "official_designation": {
+    "notice_number": "국토교통부 고시 제2025-951호",
+    "designation_date": "2025-12-31",
+    "developer": "한국토지주택공사 (LH)",
+    "area_m2": 4307144,
+    "area_km2": 4.307,
+    "legal_dongs": [
+      "가수동",
+      "가장동",
+      "궐동",
+      "금암동",
+      "누읍동",
+      "두곡동",
+      "벌음동",
+      "서동",
+      "탑동"
+    ],
+    "planned_households": 33000,
+    "official_planned_population": 75900,
+    "source_url": "https://tax-park.co.kr/wp-content/uploads/2026/12/gosi-566-%EA%B5%AD%ED%86%A0%EA%B5%90%ED%86%B5%EB%B6%80%EA%B3%A0%EC%8B%9C%EC%A0%9C2025-951%ED%98%B8-%EA%B3%A0%EC%8B%9C%EB%AC%B8-%EB%B6%99%EC%9E%842.pdf",
+    "official_map_viewer": "https://www.eum.go.kr/ (토지이음 지형도면 열람)",
+    "figure_sources": [
+      {
+        "field": "designation_date",
+        "value": "2025-12-31",
+        "sources": [
+          {
+            "label": "국토교통부고시 제2025-951호 고시문 (사본)",
+            "url": "https://tax-park.co.kr/wp-content/uploads/2026/12/gosi-566-%EA%B5%AD%ED%86%A0%EA%B5%90%ED%86%B5%EB%B6%80%EA%B3%A0%EC%8B%9C%EC%A0%9C2025-951%ED%98%B8-%EA%B3%A0%EC%8B%9C%EB%AC%B8-%EB%B6%99%EC%9E%842.pdf"
+          },
+          {
+            "label": "대한민국 정책브리핑 2025-12-31",
+            "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148957377"
+          }
+        ]
+      },
+      {
+        "field": "notice_number",
+        "value": "국토교통부고시 제2025-951호",
+        "sources": [
+          {
+            "label": "국토교통부고시 제2025-951호 고시문 (사본)",
+            "url": "https://tax-park.co.kr/wp-content/uploads/2026/12/gosi-566-%EA%B5%AD%ED%86%A0%EA%B5%90%ED%86%B5%EB%B6%80%EA%B3%A0%EC%8B%9C%EC%A0%9C2025-951%ED%98%B8-%EA%B3%A0%EC%8B%9C%EB%AC%B8-%EB%B6%99%EC%9E%842.pdf"
+          }
+        ]
+      },
+      {
+        "field": "area_m2",
+        "value": 4307144,
+        "sources": [
+          {
+            "label": "국토교통부고시 제2025-951호 고시문 (사본)",
+            "url": "https://tax-park.co.kr/wp-content/uploads/2026/12/gosi-566-%EA%B5%AD%ED%86%A0%EA%B5%90%ED%86%B5%EB%B6%80%EA%B3%A0%EC%8B%9C%EC%A0%9C2025-951%ED%98%B8-%EA%B3%A0%EC%8B%9C%EB%AC%B8-%EB%B6%99%EC%9E%842.pdf"
+          },
+          {
+            "label": "LH 오산세교3 공공주택지구 기본계획 및 기본설계 공모 지침서 (2026.01)",
+            "url": "https://www.lh.or.kr/boardDownload.es?bid=0034&list_no=730289&seq=3"
+          }
+        ]
+      },
+      {
+        "field": "legal_dongs",
+        "value": [
+          "가수동",
+          "가장동",
+          "궐동",
+          "금암동",
+          "누읍동",
+          "두곡동",
+          "벌음동",
+          "서동",
+          "탑동"
+        ],
+        "sources": [
+          {
+            "label": "국토교통부고시 제2025-951호 고시문 (사본)",
+            "url": "https://tax-park.co.kr/wp-content/uploads/2026/12/gosi-566-%EA%B5%AD%ED%86%A0%EA%B5%90%ED%86%B5%EB%B6%80%EA%B3%A0%EC%8B%9C%EC%A0%9C2025-951%ED%98%B8-%EA%B3%A0%EC%8B%9C%EB%AC%B8-%EB%B6%99%EC%9E%842.pdf"
+          }
+        ]
+      },
+      {
+        "field": "developer",
+        "value": "한국토지주택공사",
+        "sources": [
+          {
+            "label": "국토교통부고시 제2025-951호 고시문 (사본) 4. 공공주택사업자",
+            "url": "https://tax-park.co.kr/wp-content/uploads/2026/12/gosi-566-%EA%B5%AD%ED%86%A0%EA%B5%90%ED%86%B5%EB%B6%80%EA%B3%A0%EC%8B%9C%EC%A0%9C2025-951%ED%98%B8-%EA%B3%A0%EC%8B%9C%EB%AC%B8-%EB%B6%99%EC%9E%842.pdf"
+          }
+        ]
+      },
+      {
+        "field": "planned_households",
+        "value": 33000,
+        "sources": [
+          {
+            "label": "LH 공모 지침서 '세대수: 33,000호(75,900인)'",
+            "url": "https://www.lh.or.kr/boardDownload.es?bid=0034&list_no=730289&seq=3"
+          },
+          {
+            "label": "오산시 OSTV '3만 3천 가구'",
+            "url": "https://www.osan.go.kr/ostv/cast/viewer/board.do?key=8811c3c1df0802b4564a72c677998a9aa05c4dcbda16d74ca4db1feaeba73bc588c6b296725c6018"
+          }
+        ]
+      },
+      {
+        "field": "planned_population",
+        "value": 75900,
+        "sources": [
+          {
+            "label": "LH 공모 지침서 '세대수: 33,000호(75,900인)'",
+            "url": "https://www.lh.or.kr/boardDownload.es?bid=0034&list_no=730289&seq=3"
+          },
+          {
+            "label": "오산시 OSTV '약 7만5천900명'",
+            "url": "https://www.osan.go.kr/ostv/cast/viewer/board.do?key=8811c3c1df0802b4564a72c677998a9aa05c4dcbda16d74ca4db1feaeba73bc588c6b296725c6018"
+          }
+        ]
+      },
+      {
+        "field": "district_plan_first_approval_planned",
+        "value": "2028",
+        "sources": [
+          {
+            "label": "대한민국 정책브리핑 2025-12-31",
+            "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148957377"
+          }
+        ]
+      },
+      {
+        "field": "project_period",
+        "value": "2025~2034",
+        "sources": [
+          {
+            "label": "LH 공모 지침서 '사업기간: 2025년 ~ 2034년'",
+            "url": "https://www.lh.or.kr/boardDownload.es?bid=0034&list_no=730289&seq=3"
+          }
+        ]
+      }
+    ],
+    "source_label": "국토교통부고시 제2025-951호 고시문 사본 (고시번호·지정일·위치·면적·사업자)",
+    "policy_briefing_url": "https://www.korea.kr/news/policyNewsView.do?newsId=148957377"
+  },
+  "observed_osan_baseline_2026_11": {
+    "source": "행정안전부 주민등록인구통계 2026-11 공식 CSV",
+    "total_pop": 257161,
+    "households": 119843,
+    "pop_per_household": 2.146,
+    "share_0_9_pct": 7.0,
+    "share_10_19_pct": 10.69,
+    "existing_osan_schools_std": 47
+  },
+  "scenarios": {
+    "official_plan_basis_2_30_pph": {
+      "estimated_population": 75900,
+      "elementary_students_6_11": 3750,
+      "middle_students_12_14": 2435,
+      "high_students_15_17": 2435,
+      "total_k12_students": 8620,
+      "estimated_classes_at_25_per_class": {
+        "elementary": 150,
+        "middle": 98,
+        "high": 98
+      },
+      "estimated_schools_at_30_classes": {
+        "elementary": 5.0,
+        "middle": 3.2,
+        "high": 3.2
+      }
+    },
+    "observed_osan_ratio_basis": {
+      "estimated_population": 70818,
+      "elementary_students_6_11": 3499,
+      "middle_students_12_14": 2272,
+      "high_students_15_17": 2272,
+      "total_k12_students": 8043,
+      "estimated_classes_at_25_per_class": {
+        "elementary": 140,
+        "middle": 91,
+        "high": 91
+      },
+      "estimated_schools_at_30_classes": {
+        "elementary": 4.7,
+        "middle": 3.0,
+        "high": 3.0
+      }
+    }
+  },
+  "assumptions": [
+    "세대당 인구는 (1) LH 공모 지침서·오산시 OSTV 제시치(75,900명 ÷ 33,000가구 = 2.30명/세대)와 (2) 2026년 11월 오산시 실측 평균(2.146명/세대) 두 가지로 병기함.",
+    "학령인구 비중은 행정안전부 2026-11 오산시 10세 단위 연령표(0~9세 7.00%, 10~19세 10.69%)를 단일연령 균등분포로 보간(초등 6~11세, 중등 12~14세, 고등 15~17세).",
+    "신규 택지지구는 젊은 신혼·학령기 가구 유입 비중이 시 전체 평균보다 높을 수 있어 실제 초·중등 수요는 본 기준치보다 상회할 가능성 있음.",
+    "학급당 25명, 학교당 30학급(750명) 기준의 개략 수요 산정이며, 실제 학교 신설은 경기도교육청 중앙투자심사 기준에 따름."
+  ],
+  "primary_source": {
+    "title": "수도권 7곳 공공주택지구 계획 승인·지구 지정…총 13만 3000호 공급 구체화",
+    "publisher": "국토교통부 / 대한민국 정책브리핑",
+    "date_kst": "2025-12-31",
+    "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148957377",
+    "note": "이 기사는 지정일(2025-12-31)과 2028년 지구계획 최초 승인 예정만 담고 있음. 고시번호·면적·법정동·세대수·인구는 figure_sources 참조."
+  },
+  "boundary_status": "unavailable_without_key_or_login",
+  "boundary_note": "공식 오산세교3지구 경계 폴리곤(SHP/GeoJSON)은 V-World API 키 또는 지형도면 고시 원문(로그인/CAD) 없이는 추적 가능한 공개 파일로 확보할 수 없어 임의의 가상 경계를 생성하지 않았습니다."
+}

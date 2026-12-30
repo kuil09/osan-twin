@@ -1,0 +1,249 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { haversineM } from "@/lib/format";
+import { articleTime, loadNeighborhood, type LifeRecord } from "@/lib/local-data";
+import { libraryOpenState, openState, type HoursMap } from "@/lib/live/hours";
+import { kickLocalRefresh, refreshedCheckedAt } from "@/lib/live/local-refresh";
+import { loadRelayStops } from "@/lib/osan-stops";
+
+const DATA = path.join(process.cwd(), "data");
+
+type PlaceItem = {
+  id: string;
+  name: string;
+  addr: string;
+  tel?: string;
+  lat: number;
+  lon: number;
+  hours: HoursMap;
+  category?: string;
+};
+
+type PlaceFile = {
+  collected_at: string;
+  source?: string;
+  open_now_spec?: { holidays?: string[] };
+  items: PlaceItem[];
+};
+
+export type NearbyPlace = {
+  id: string;
+  kind: "pharmacy" | "clinic" | "library" | "shop";
+  name: string;
+  addr: string;
+  tel?: string;
+  lat: number | null;
+  lon: number | null;
+  dist_m: number | null;
+  open: boolean | null;
+  closing_soon: boolean;
+  closes_at: string | null;
+  hours?: HoursMap;
+  hours_text?: string | null;
+  traits?: string[];
+  child_ok?: boolean | null;
+  source: string;
+  url?: string | null;
+  checked_at: string;
+  summary?: string;
+};
+
+export type NearbyStop = {
+  station_id: string;
+  name: string;
+  lat: number;
+  lon: number;
+  dist_m: number;
+  routes: Array<{ id: string; route_no: string; is_village: boolean }>;
+};
+
+function holidaysOf(file: PlaceFile) {
+  return new Set(file.open_now_spec?.holidays ?? []);
+}
+
+async function withRefresh(items: LifeRecord[]) {
+  return Promise.all(
+    items.map(async (item) => ({
+      ...item,
+      checked_at: await refreshedCheckedAt(item.id, item.checked_at),
+    })),
+  );
+}
+
+export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong = "") {
+  kickLocalRefresh();
+  const [pharmacies, clinics, events, relayStops, neighborhood] = await Promise.all([
+    JSON.parse(await readFile(path.join(DATA, "pharmacies.json"), "utf8")) as PlaceFile,
+    JSON.parse(await readFile(path.join(DATA, "clinics.json"), "utf8")) as PlaceFile,
+    JSON.parse(await readFile(path.join(DATA, "events.json"), "utf8")) as {
+      generated_at_kst: string;
+      events: Array<{ title: string; category: string; published_at_kst: string | null; dongs: string[]; sources: Array<{ publisher: string; url: string; title: string }>; summary?: string }>;
+      verified_services?: { libraries?: Array<{ name: string; address?: string; lat?: number | null; lon?: number | null; hours?: { weekday?: string; saturday?: string; closed?: string } | null; hours_source?: string | null }> };
+    },
+    loadRelayStops(),
+    loadNeighborhood(),
+  ]);
+  const pilot = neighborhood.pilot;
+  const pilotLat = pilot?.center?.lat ?? pilot?.lat;
+  const pilotLon = pilot?.center?.lon ?? pilot?.lon;
+  const nearPilot = Boolean(
+    pilotLat != null &&
+      pilotLon != null &&
+      haversineM(lat, lon, pilotLat, pilotLon) <= Math.max(pilot?.radius_m ?? 1200, 1200),
+  );
+  const radius = nearPilot ? Math.max(radiusM, pilot?.radius_m ?? radiusM) : radiusM;
+
+  const now = new Date();
+  const places: NearbyPlace[] = [];
+  const pushPlaces = (file: PlaceFile, kind: "pharmacy" | "clinic") => {
+    const holidays = holidaysOf(file);
+    for (const item of file.items) {
+      if (!Number.isFinite(item.lat) || !Number.isFinite(item.lon)) continue;
+      const dist = haversineM(lat, lon, item.lat, item.lon);
+      if (dist > radius) continue;
+      const state = openState(item.hours, holidays, now);
+      places.push({
+        id: item.id,
+        kind,
+        name: item.name,
+        addr: item.addr,
+        tel: item.tel,
+        lat: item.lat,
+        lon: item.lon,
+        dist_m: Math.round(dist),
+        open: state.open,
+        closing_soon: state.closingSoon,
+        closes_at: state.closesAt,
+        hours: item.hours,
+        source: kind === "pharmacy" ? "국립중앙의료원 약국" : "국립중앙의료원 병·의원",
+        checked_at: file.collected_at,
+      });
+    }
+  };
+  pushPlaces(pharmacies, "pharmacy");
+  pushPlaces(clinics, "clinic");
+  for (const library of events.verified_services?.libraries ?? []) {
+    if (library.lat == null || library.lon == null) continue;
+    const dist = haversineM(lat, lon, library.lat, library.lon);
+    if (dist > radius) continue;
+    const state = libraryOpenState(library.hours ?? null, new Set(), now);
+    places.push({
+      id: library.name,
+      kind: "library",
+      name: library.name,
+      addr: library.address ?? "",
+      lat: library.lat,
+      lon: library.lon,
+      dist_m: Math.round(dist),
+      open: state.open,
+      closing_soon: state.closingSoon,
+      closes_at: state.closesAt,
+      source: library.hours_source ?? "공공데이터포털 도서관",
+      checked_at: events.generated_at_kst,
+    });
+  }
+
+  const lifePlaces: NearbyPlace[] = neighborhood.places.map((shop) => {
+    const dist =
+      shop.lat != null && shop.lon != null ? Math.round(haversineM(lat, lon, shop.lat, shop.lon)) : null;
+    return {
+      id: shop.id,
+      kind: "shop" as const,
+      name: shop.title,
+      addr: shop.address,
+      tel: shop.phone || undefined,
+      lat: shop.lat,
+      lon: shop.lon,
+      dist_m: dist,
+      open: null,
+      closing_soon: false,
+      closes_at: null,
+      hours_text: shop.hours_text,
+      traits: shop.traits,
+      child_ok: shop.child_ok,
+      source: shop.source,
+      url: shop.url,
+      checked_at: shop.checked_at,
+      summary: shop.summary,
+    };
+  });
+  for (const shop of lifePlaces) {
+    if (shop.lat == null || shop.lon == null) continue;
+    if ((shop.dist_m ?? Infinity) > radius) continue;
+    places.push(shop);
+  }
+  places.sort((a, b) => (a.dist_m ?? 999999) - (b.dist_m ?? 999999));
+
+  let nearest: NearbyStop | null = null;
+  const routeHits = new Map<string, { id: string; route_no: string; is_village: boolean; dist: number }>();
+  for (const stop of relayStops.stops) {
+    const dist = haversineM(lat, lon, stop.lat, stop.lon);
+    if (!nearest || dist < nearest.dist_m) {
+      nearest = {
+        station_id: stop.station_id,
+        name: stop.name,
+        lat: stop.lat,
+        lon: stop.lon,
+        dist_m: Math.round(dist),
+        routes: [],
+      };
+    }
+    if (dist <= radius) {
+      for (const route of stop.routes) {
+        const prev = routeHits.get(route.id);
+        if (!prev || dist < prev.dist) routeHits.set(route.id, { id: route.id, route_no: route.route_no, is_village: route.is_village, dist });
+      }
+    }
+  }
+  const nearbyRoutes = [...routeHits.values()].sort((a, b) => a.dist - b.dist).slice(0, 3);
+  if (nearest) {
+    nearest.routes = nearbyRoutes.map(({ id, route_no, is_village }) => ({ id, route_no, is_village }));
+  }
+
+  const localDong = dong.trim();
+  const cityEvents = events.events
+    .filter((event) => {
+      if (!localDong) return true;
+      return event.dongs.some((name) => name.includes(localDong) || name.includes("오산시 전체") || name.includes("전체"));
+    })
+    .slice(0, 8)
+    .map((event) => ({
+      title: event.title,
+      category: event.category,
+      published_at: articleTime(event.published_at_kst, events.generated_at_kst),
+      dongs: event.dongs,
+      source: event.sources[0]?.publisher ?? "",
+      url: event.sources[0]?.url ?? "",
+      summary: event.summary ?? "",
+    }));
+
+  const listed = places.slice(0, 36);
+  for (const kind of ["pharmacy", "clinic", "library", "shop"] as const) {
+    const closest = places.find((place) => place.kind === kind);
+    if (closest && !listed.some((place) => place.id === closest.id)) listed.push(closest);
+  }
+
+  const localEvents = await withRefresh(neighborhood.events);
+  const lifePlacesOut = lifePlaces.filter((place) => place.lat == null || place.lon == null || (place.dist_m ?? Infinity) <= Math.max(radius, 1500) || nearPilot);
+
+  return {
+    pilot,
+    places: listed,
+    life_places: lifePlacesOut,
+    open_places: places.filter((place) => place.open).slice(0, 12),
+    stop: nearest,
+    routes: nearbyRoutes,
+    events: cityEvents,
+    local_events: localEvents,
+    life: {
+      programs: neighborhood.programs,
+      waste: neighborhood.waste,
+      roads: neighborhood.roads,
+      businesses: neighborhood.businesses,
+      source: "오산시 생활정보",
+      generated_at: neighborhood.generated_at,
+    },
+    changes: neighborhood.changes,
+    checked_at: pharmacies.collected_at,
+  };
+}

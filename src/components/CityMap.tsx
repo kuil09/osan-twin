@@ -1,0 +1,1958 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { FeatureCollection } from "geojson";
+import * as THREE from "three";
+import { clay } from "claymation/kit";
+import { clayLens } from "claymation/post";
+import {
+  BUILDING_CLASSES,
+  COORD_PRECISIONS,
+  FACILITY_TYPES,
+  HEIGHT_SOURCES,
+  labelOf,
+} from "@/lib/labels";
+import {
+  buildBuildings,
+  buildDongs,
+  buildFlood,
+  buildLanduse,
+  buildRoads,
+  buildTerrain,
+  buildWater,
+  createProjector,
+  dongAt,
+  markersFromPoints,
+  type BuildingRecord,
+  type DongRecord,
+  type MarkerRecord,
+} from "@/lib/map/meshes";
+import { clipLine, sampleTerrain, type LonLat, type TerrainGrid } from "@/lib/map/project";
+import { formatClock } from "@/lib/format";
+
+type Detail = { title: string; lines: string[]; tag?: string; href?: string };
+
+type LiveBus = {
+  id: string;
+  route_id: string;
+  route_no: string;
+  is_village: boolean;
+  lat: number;
+  lon: number;
+  next_stop: string;
+  collected_at: string;
+};
+
+type OpenPlace = {
+  id: string;
+  kind: "pharmacy" | "clinic" | "library";
+  name: string;
+  addr: string;
+  tel: string;
+  lat: number;
+  lon: number;
+  category: string;
+  closing_soon: boolean;
+  closes_at: string | null;
+};
+
+type RouteInfo = { id: string; route_no: string; is_village: boolean; running: number; tago?: boolean };
+type RouteStop = { lat: number; lon: number; name: string; in_osan?: boolean };
+type RouteShape = {
+  id: string;
+  route_no: string;
+  is_village: boolean;
+  start?: string | null;
+  end?: string | null;
+  headway_min?: { peak?: number | null; off_peak?: number | null } | null;
+  first_last?: {
+    up_first?: string | null;
+    up_last?: string | null;
+    down_first?: string | null;
+    down_last?: string | null;
+  } | null;
+  geometry?: { coordinates?: LonLat[] } | null;
+  stops: RouteStop[];
+};
+
+function scheduleLines(route: RouteShape) {
+  const lines: string[] = [];
+  if (route.start || route.end) lines.push(`${route.start ?? ""} → ${route.end ?? ""}`);
+  const peak = route.headway_min?.peak;
+  const off = route.headway_min?.off_peak;
+  if (peak && off && peak !== off) lines.push(`평일 배차 ${peak}–${off}분`);
+  else if (peak || off) lines.push(`평일 배차 ${peak || off}분`);
+  const first = route.first_last;
+  if (first?.up_first || first?.up_last) lines.push(`기점 ${first.up_first ?? "—"}–${first.up_last ?? "—"}`);
+  if (first?.down_first || first?.down_last) lines.push(`회차 ${first.down_first ?? "—"}–${first.down_last ?? "—"}`);
+  lines.push(`오산 정류장 ${route.stops.filter((stop) => stop.in_osan).length}곳`);
+  return lines;
+}
+
+export type HomeMarker = {
+  id: string;
+  kind: "home" | "pharmacy" | "clinic" | "library" | "shop" | "bus" | "stop" | "event" | "life";
+  lat: number;
+  lon: number;
+  label: string;
+  image: string;
+  open?: boolean;
+  lines?: string[];
+  href?: string;
+};
+type LayerKey =
+  | "buildings"
+  | "roads"
+  | "water"
+  | "landuse"
+  | "dong"
+  | "facilities"
+  | "stores"
+  | "accidents"
+  | "flood"
+  | "buses"
+  | "pharmacies"
+  | "clinics"
+  | "libraries";
+
+const LAYER_LABELS: Array<[LayerKey, string]> = [
+  ["buses", "버스"],
+  ["pharmacies", "약국"],
+  ["clinics", "병의원"],
+  ["libraries", "도서관"],
+  ["buildings", "건물"],
+  ["roads", "도로·철도"],
+  ["water", "하천·수면"],
+  ["landuse", "토지이용"],
+  ["dong", "행정동 경계"],
+  ["facilities", "시설"],
+  ["stores", "상가"],
+  ["accidents", "사고다발지역"],
+  ["flood", "침수 참고"],
+];
+
+async function loadJson<T>(file: string) {
+  const response = await fetch(`/api/data/${file}`);
+  if (!response.ok) throw new Error(`${file} 불러오기 실패`);
+  return response.json() as Promise<T>;
+}
+
+function clayMat(
+  color: number,
+  opts: { shine?: number; detail?: number; scale?: number; mobile?: boolean } = {},
+) {
+  return clay(color, {
+    detail: opts.detail ?? 0.7,
+    prints: opts.mobile ? 0.08 : 0.28,
+    scale: opts.scale ?? 0.08,
+    boil: 0,
+    shine: opts.shine ?? 0.28,
+    tint: 0.45,
+    wax: 0.85,
+    grip: 0.25,
+    vertexColors: true,
+    side: THREE.DoubleSide,
+  });
+}
+
+const markerDummy = new THREE.Object3D();
+
+function writeInstances(mesh: THREE.InstancedMesh, records: MarkerRecord[], scale: number) {
+  records.forEach((record, index) => {
+    markerDummy.position.set(record.x, record.y, record.z);
+    markerDummy.scale.setScalar(scale);
+    markerDummy.updateMatrix();
+    mesh.setMatrixAt(index, markerDummy.matrix);
+  });
+  mesh.count = records.length;
+  mesh.instanceMatrix.needsUpdate = true;
+}
+
+function markerMesh(records: MarkerRecord[], color: number, radius: number, mobile: boolean, scale = 1) {
+  const geometry = new THREE.SphereGeometry(radius, mobile ? 8 : 12, mobile ? 6 : 8);
+  const material = clay(color, {
+    detail: 0.4,
+    prints: 0,
+    scale: 0.4,
+    boil: 0,
+    shine: 0.4,
+  });
+  const mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, records.length));
+  writeInstances(mesh, records, scale);
+  mesh.castShadow = true;
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+export function CityMap({
+  variant = "city",
+  focus = null,
+  weather = "clear",
+  busMode = "city",
+  nearbyRoutes = [],
+  markers = [],
+  onCenterChange,
+  onMarker,
+}: {
+  variant?: "city" | "home" | "register";
+  focus?: { lat: number; lon: number } | null;
+  weather?: "clear" | "cloud" | "rain" | "snow";
+  busMode?: "city" | "nearby" | "off";
+  nearbyRoutes?: string[];
+  markers?: HomeMarker[];
+  onCenterChange?: (point: { lat: number; lon: number }) => void;
+  onMarker?: (marker: HomeMarker) => void;
+} = {}) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const labelRef = useRef<HTMLDivElement | null>(null);
+  const focusRef = useRef(focus);
+  focusRef.current = focus;
+  const variantRef = useRef(variant);
+  variantRef.current = variant;
+  const onCenterChangeRef = useRef(onCenterChange);
+  onCenterChangeRef.current = onCenterChange;
+  const nearbyRoutesRef = useRef(nearbyRoutes);
+  nearbyRoutesRef.current = nearbyRoutes;
+  const busModeRef = useRef(busMode);
+  busModeRef.current = busMode;
+  const markersRef = useRef(markers);
+  markersRef.current = markers;
+  const onMarkerRef = useRef(onMarker);
+  onMarkerRef.current = onMarker;
+  const [status, setStatus] = useState("지도를 불러오는 중");
+  const [detail, setDetail] = useState<Detail | null>(null);
+  const [toolsOpen, setToolsOpen] = useState(() => (typeof window === "undefined" ? true : window.innerWidth >= 860));
+  const [layers, setLayers] = useState<Record<LayerKey, boolean>>({
+    buildings: true,
+    roads: true,
+    water: true,
+    landuse: true,
+    dong: true,
+    facilities: false,
+    stores: false,
+    accidents: false,
+    flood: false,
+    buses: true,
+    pharmacies: true,
+    clinics: false,
+    libraries: false,
+  });
+  const [villageOpen, setVillageOpen] = useState(false);
+  const [villageOnly, setVillageOnly] = useState(false);
+  const [compactUi, setCompactUi] = useState(false);
+  const [routes, setRoutes] = useState<RouteInfo[]>([]);
+  const [selectedRoute, setSelectedRoute] = useState("");
+  const [feedTime, setFeedTime] = useState("");
+  const [feedStale, setFeedStale] = useState(false);
+  const [selectedTago, setSelectedTago] = useState(false);
+  const detailRef = useRef<Detail | null>(null);
+  detailRef.current = detail;
+  const villageOnlyRef = useRef(false);
+  villageOnlyRef.current = villageOnly;
+  const selectedRouteRef = useRef("");
+  selectedRouteRef.current = selectedRoute;
+  const layersRef = useRef(layers);
+  layersRef.current = layers;
+  const livePayloadRef = useRef<{ buses: LiveBus[]; places: OpenPlace[]; snapshot: boolean } | null>(null);
+  const gaugePayloadRef = useRef<{ lat: number; lon: number; level: string; status: string; name: string; observedAt: string } | null>(null);
+  const apiRef = useRef<{
+    setLayers: (next: Record<LayerKey, boolean>) => void;
+    loadStores: () => void;
+    reset: () => void;
+    setLive: (payload: { buses: LiveBus[]; places: OpenPlace[]; snapshot: boolean }) => void;
+    setGauge: (payload: { lat: number; lon: number; level: string; status: string; name: string; observedAt: string } | null) => void;
+    focusRoute: (routeId: string) => void;
+    zoomBy: (factor: number) => void;
+    lookAt: (lat: number, lon: number) => void;
+    redraw: () => void;
+  } | null>(null);
+
+  useEffect(() => {
+    const compact = window.innerWidth < 860;
+    setCompactUi(compact);
+    if (compact) setToolsOpen(false);
+  }, []);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    const labelHost = labelRef.current;
+    if (!container || !labelHost) return;
+
+    const mobile = window.innerWidth < 860;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const renderer = new THREE.WebGLRenderer({
+      antialias: !mobile,
+      alpha: false,
+      powerPreference: "high-performance",
+      preserveDrawingBuffer: mobile,
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.25 : 1.7));
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.shadowMap.enabled = false;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.domElement.className = "map-canvas";
+    renderer.domElement.style.touchAction = "none";
+    renderer.domElement.style.cursor = "grab";
+    renderer.domElement.tabIndex = 0;
+    renderer.domElement.setAttribute("role", "application");
+    renderer.domElement.setAttribute("aria-label", "오산 지도");
+    container.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xf3dcc6);
+    const camera = new THREE.PerspectiveCamera(38, container.clientWidth / Math.max(1, container.clientHeight), 2, 40000);
+    const target = new THREE.Vector3(0, 40, 0);
+    const orbit = { theta: -0.42, phi: mobile ? 0.9 : 0.98, radius: mobile ? 4100 : 5400 };
+
+    const key = new THREE.DirectionalLight(0xffe1c2, 2.7);
+    key.position.set(-4200, 6200, 2800);
+    key.castShadow = false;
+    const shadowSpan = 7200;
+    key.shadow.camera.left = -shadowSpan;
+    key.shadow.camera.right = shadowSpan;
+    key.shadow.camera.top = shadowSpan;
+    key.shadow.camera.bottom = -shadowSpan;
+    key.shadow.camera.near = 200;
+    key.shadow.camera.far = 18000;
+    key.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
+    key.shadow.bias = -0.00025;
+    key.shadow.normalBias = 1.6;
+    const fill = new THREE.HemisphereLight(0xfff1df, 0xc49a78, 0.72);
+    const rim = new THREE.DirectionalLight(0xffd2b0, 0.55);
+    rim.position.set(3600, 2400, -4200);
+    scene.add(key, fill, rim);
+
+    const root = new THREE.Group();
+    scene.add(root);
+
+    let lens: ReturnType<typeof clayLens> | null = null;
+    const useLens = !mobile && !reduced;
+    if (useLens) {
+      lens = clayLens(renderer, scene, camera, {
+        focus: 0.52,
+        band: 0.34,
+        blur: 1.15,
+        vignette: 0.22,
+        grain: 0.018,
+        samples: 2,
+      });
+    }
+
+    const groups: Partial<Record<LayerKey | "rail" | "terrain", THREE.Object3D>> = {};
+    let buildings: THREE.Mesh | null = null;
+    let buildingPick = new Uint32Array();
+    let buildingRecords: BuildingRecord[] = [];
+    let dongRecords: DongRecord[] = [];
+    let facilityRecords: MarkerRecord[] = [];
+    let accidentRecords: MarkerRecord[] = [];
+    let storeRecords: MarkerRecord[] = [];
+    let busRecords: MarkerRecord[] = [];
+    const placeRecords: Record<"pharmacies" | "clinics" | "libraries", MarkerRecord[]> = {
+      pharmacies: [],
+      clinics: [],
+      libraries: [],
+    };
+    let pendingLive: { buses: LiveBus[]; places: OpenPlace[]; snapshot: boolean } | null = null;
+    let routeLine: THREE.Object3D | null = null;
+    let terrainGrid: TerrainGrid | null = null;
+    let projector: ReturnType<typeof createProjector> | null = null;
+    let gaugeMesh: THREE.InstancedMesh | null = null;
+    let gaugePoint: { x: number; y: number; z: number } | null = null;
+    let gaugeDetail: { level: string; status: string; name: string; observedAt: string } | null = null;
+    let pendingGauge: {
+      lat: number;
+      lon: number;
+      level: string;
+      status: string;
+      name: string;
+      observedAt: string;
+    } | null = null;
+    let disposed = false;
+    let dirty = true;
+    let storesRequested = false;
+    let lastLifeScale = "";
+    let selectedMark = "";
+    let routeRequest = 0;
+    let busAnimUntil = 0;
+    const busMotion = new Map<string, { fromLat: number; fromLon: number; toLat: number; toLon: number; started: number }>();
+    const routeShapes = new Map<string, RouteShape>();
+
+    const placeCamera = () => {
+      const sinPhi = Math.sin(orbit.phi);
+      camera.position.set(
+        target.x + orbit.radius * sinPhi * Math.sin(orbit.theta),
+        target.y + orbit.radius * Math.cos(orbit.phi),
+        target.z + orbit.radius * sinPhi * Math.cos(orbit.theta),
+      );
+      camera.lookAt(target);
+    };
+
+    const applyLayers = (next: Record<LayerKey, boolean>) => {
+      (Object.keys(next) as LayerKey[]).forEach((keyName) => {
+        const object = groups[keyName];
+        if (object) object.visible = next[keyName];
+      });
+      if (groups.rail) groups.rail.visible = next.roads;
+      if (gaugeMesh) gaugeMesh.visible = next.water;
+      if (labelHost) labelHost.style.display = next.dong || (gaugeMesh && next.water) ? "block" : "none";
+      dirty = true;
+    };
+
+    const lifeScale = () => {
+      if (!mobile) return { bus: 1, place: 1 };
+      const worldPerPx = (2 * orbit.radius * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / Math.max(1, container.clientHeight);
+      return {
+        bus: THREE.MathUtils.clamp((22 * worldPerPx) / 44, 0.78, 1.45),
+        place: THREE.MathUtils.clamp((22 * worldPerPx) / 32, 0.82, 1.55),
+      };
+    };
+
+    const vehicleMesh = (records: MarkerRecord[], color: number, scale: number) => {
+      const geometry = new THREE.BoxGeometry(mobile ? 44 : 30, mobile ? 20 : 14, mobile ? 28 : 18);
+      const material = clay(color, { detail: 0.35, prints: 0, scale: 0.5, boil: 0, shine: 0.35 });
+      const mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, records.length));
+      writeInstances(mesh, records, scale);
+      mesh.frustumCulled = false;
+      return mesh;
+    };
+
+    const replaceMesh = (key: LayerKey, mesh: THREE.Object3D) => {
+      const previous = groups[key];
+      if (previous) {
+        root.remove(previous);
+        const disposable = previous as THREE.Mesh;
+        disposable.geometry?.dispose();
+      }
+      mesh.visible = layersRef.current[key];
+      groups[key] = mesh;
+      root.add(mesh);
+    };
+
+    const placeGauge = () => {
+      if (!pendingGauge || !terrainGrid || !projector) return;
+      if (!Number.isFinite(pendingGauge.lon) || !Number.isFinite(pendingGauge.lat)) return;
+      if (sampleTerrain(terrainGrid, pendingGauge.lon, pendingGauge.lat) == null) return;
+      const records = markersFromPoints(
+        [{ lon: pendingGauge.lon, lat: pendingGauge.lat, props: { kind: "gauge" } }],
+        terrainGrid,
+        projector,
+        16,
+      );
+      if (!records.length) return;
+      if (gaugeMesh) {
+        root.remove(gaugeMesh);
+        gaugeMesh.geometry.dispose();
+      }
+      gaugePoint = { x: records[0].x, y: records[0].y, z: records[0].z };
+      gaugeMesh = markerMesh(records, 0x2f6f8c, mobile ? 22 : 18, mobile);
+      gaugeMesh.visible = layersRef.current.water;
+      gaugeDetail = {
+        level: pendingGauge.level,
+        status: pendingGauge.status,
+        name: pendingGauge.name,
+        observedAt: pendingGauge.observedAt,
+      };
+      root.add(gaugeMesh);
+      if (labelHost) labelHost.style.display = layersRef.current.dong || layersRef.current.water ? "block" : "none";
+      dirty = true;
+    };
+
+    const drawLive = () => {
+      if (!pendingLive || !terrainGrid || !projector) return;
+      const now = performance.now();
+      const buses = pendingLive.buses.flatMap((bus) => {
+        if (villageOnlyRef.current && !bus.is_village) return [];
+        if (selectedRouteRef.current && bus.route_id !== selectedRouteRef.current) return [];
+        if (sampleTerrain(terrainGrid!, bus.lon, bus.lat) == null) return [];
+        const previous = busMotion.get(bus.id);
+        if (!previous || previous.toLat !== bus.lat || previous.toLon !== bus.lon) {
+          busMotion.set(bus.id, {
+            fromLat: previous?.toLat ?? bus.lat,
+            fromLon: previous?.toLon ?? bus.lon,
+            toLat: bus.lat,
+            toLon: bus.lon,
+            started: previous ? now : now - 1400,
+          });
+        }
+        const motion = busMotion.get(bus.id)!;
+        const t = Math.min(1, Math.max(0, (now - motion.started) / 1400));
+        if (t < 1) busAnimUntil = Math.max(busAnimUntil, motion.started + 1400);
+        const eased = t * t * (3 - 2 * t);
+        return [{
+          ...bus,
+          lat: motion.fromLat + (motion.toLat - motion.fromLat) * eased,
+          lon: motion.fromLon + (motion.toLon - motion.fromLon) * eased,
+        }];
+      });
+      busRecords = markersFromPoints(
+        buses.map((bus) => ({
+          lon: bus.lon,
+          lat: bus.lat,
+          props: {
+            kind: "bus",
+            id: bus.id,
+            route_id: bus.route_id,
+            route_no: bus.route_no,
+            village: bus.is_village ? 1 : 0,
+            next_stop: bus.next_stop,
+            collected_at: bus.collected_at,
+            snapshot: pendingLive?.snapshot ? 1 : 0,
+          },
+        })),
+        terrainGrid,
+        projector,
+        22,
+      );
+      const city = busRecords.filter((record) => record.props.village !== 1);
+      const village = busRecords.filter((record) => record.props.village === 1);
+      busRecords = [...city, ...village];
+      const scale = lifeScale();
+      const cityMesh = vehicleMesh(city, 0xc4654a, scale.bus);
+      const villageMesh = vehicleMesh(village, 0x2f8f74, scale.bus);
+      const group = new THREE.Group();
+      group.add(cityMesh, villageMesh);
+      replaceMesh("buses", group);
+
+      const placeColor = { pharmacies: mobile ? 0xe0a03a : 0xd7a15a, clinics: 0xa34a38, libraries: 0x4f8eaa } as const;
+      (["pharmacies", "clinics", "libraries"] as const).forEach((kind) => {
+        const source = pendingLive!.places.filter((place) => place.kind === (kind === "pharmacies" ? "pharmacy" : kind === "clinics" ? "clinic" : "library"));
+        const records = markersFromPoints(
+          source.map((place) => ({
+            lon: place.lon,
+            lat: place.lat,
+            props: {
+              kind,
+              id: place.id,
+              name: place.name,
+              addr: place.addr,
+              tel: place.tel,
+              category: place.category,
+              closing: place.closing_soon ? 1 : 0,
+              closes_at: place.closes_at ?? "",
+            },
+          })),
+          terrainGrid!,
+          projector!,
+          16,
+        );
+        const open = records.filter((record) => record.props.closing !== 1);
+        const closing = records.filter((record) => record.props.closing === 1);
+        placeRecords[kind] = [...open, ...closing];
+        const group = new THREE.Group();
+        group.add(
+          markerMesh(open, placeColor[kind], mobile ? 16 : 10, mobile, scale.place),
+          markerMesh(closing, 0xc45c4a, mobile ? 17 : 12, mobile, scale.place),
+        );
+        replaceMesh(kind, group);
+      });
+      lastLifeScale = "";
+      dirty = true;
+    };
+
+    const drawRoute = (route: RouteShape) => {
+      if (routeLine) {
+        root.remove(routeLine);
+        routeLine = null;
+      }
+      if (!terrainGrid || !projector) {
+        dirty = true;
+        return;
+      }
+      const bounds = terrainGrid.bounds;
+      const visibleStops = route.stops.filter((stop) => stop.in_osan && sampleTerrain(terrainGrid!, stop.lon, stop.lat) != null);
+      const parts = clipLine((route.geometry?.coordinates ?? []) as LonLat[], bounds);
+      const group = new THREE.Group();
+      const lineMaterial = clay(0x8d4332, { detail: 0.2, prints: 0, scale: 0.4, boil: 0, shine: 0.3 });
+      const addSegment = (startLon: number, startLat: number, endLon: number, endLat: number) => {
+        const inset = (lon: number, lat: number): LonLat => {
+          const bounds = terrainGrid!.bounds;
+          const padLon = (bounds.east - bounds.west) * 0.0002;
+          const padLat = (bounds.north - bounds.south) * 0.0002;
+          return [
+            Math.min(bounds.east - padLon, Math.max(bounds.west + padLon, lon)),
+            Math.min(bounds.north - padLat, Math.max(bounds.south + padLat, lat)),
+          ];
+        };
+        const [safeStartLon, safeStartLat] = inset(startLon, startLat);
+        const [safeEndLon, safeEndLat] = inset(endLon, endLat);
+        const startSample = sampleTerrain(terrainGrid!, safeStartLon, safeStartLat);
+        const endSample = sampleTerrain(terrainGrid!, safeEndLon, safeEndLat);
+        if (startSample == null || endSample == null) return;
+        startLon = safeStartLon;
+        startLat = safeStartLat;
+        endLon = safeEndLon;
+        endLat = safeEndLat;
+        const start = projector!.xz(startLon, startLat);
+        const end = projector!.xz(endLon, endLat);
+        const from = new THREE.Vector3(start.x, startSample + 8, start.z);
+        const to = new THREE.Vector3(end.x, endSample + 8, end.z);
+        const direction = new THREE.Vector3().subVectors(to, from);
+        const length = direction.length();
+        if (length < 1) return;
+        const segment = new THREE.Mesh(new THREE.CylinderGeometry(mobile ? 6 : 4, mobile ? 6 : 4, length, 6), lineMaterial);
+        segment.frustumCulled = false;
+        segment.position.copy(from).add(to).multiplyScalar(0.5);
+        segment.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+        group.add(segment);
+      };
+      for (const part of parts) {
+        for (let index = 1; index < part.length; index += 1) {
+          addSegment(part[index - 1][0], part[index - 1][1], part[index][0], part[index][1]);
+        }
+      }
+      if (!parts.length && visibleStops.length > 1) {
+        for (let index = 1; index < visibleStops.length; index += 1) {
+          addSegment(visibleStops[index - 1].lon, visibleStops[index - 1].lat, visibleStops[index].lon, visibleStops[index].lat);
+        }
+      }
+      group.add(markerMesh(
+        markersFromPoints(
+          visibleStops.map((stop) => ({ lon: stop.lon, lat: stop.lat, props: { name: stop.name } })),
+          terrainGrid,
+          projector,
+          12,
+        ),
+        0xc47a45,
+        mobile ? 11 : 8,
+        mobile,
+      ));
+      routeLine = group;
+      root.add(group);
+      const focus = visibleStops.length ? visibleStops : route.stops.filter((stop) => stop.in_osan && sampleTerrain(terrainGrid!, stop.lon, stop.lat) != null);
+      if (focus.length) {
+        const lats = focus.map((stop) => stop.lat);
+        const lons = focus.map((stop) => stop.lon);
+        const midLat = (Math.min(...lats) + Math.max(...lats)) / 2;
+        const midLon = (Math.min(...lons) + Math.max(...lons)) / 2;
+        const center = projector.xz(midLon, midLat);
+        target.x = center.x;
+        target.z = center.z;
+        clampTarget();
+        const span = Math.max(
+          (Math.max(...lats) - Math.min(...lats)) * 111320,
+          (Math.max(...lons) - Math.min(...lons)) * 111320 * Math.cos((midLat * Math.PI) / 180),
+        );
+        orbit.radius = THREE.MathUtils.clamp(Math.max(span * 1.25, 900), 900, mobile ? 2800 : 2600);
+      }
+      setDetail({
+        title: `${route.route_no}${route.is_village ? " 마을버스" : ""}`,
+        lines: scheduleLines(route),
+        tag: "노선",
+      });
+      dirty = true;
+    };
+
+    const showRoute = (routeId: string) => {
+      const request = ++routeRequest;
+      if (!routeId) {
+        if (routeLine) {
+          root.remove(routeLine);
+          routeLine = null;
+        }
+        dirty = true;
+        return;
+      }
+      const cached = routeShapes.get(routeId);
+      if (cached) {
+        drawRoute(cached);
+        return;
+      }
+      void fetch(`/api/bus-route?id=${encodeURIComponent(routeId)}`)
+        .then((response) => (response.ok ? response.json() as Promise<RouteShape> : null))
+        .then((route) => {
+          if (!route || request !== routeRequest || disposed) return;
+          routeShapes.set(routeId, route);
+          drawRoute(route);
+        })
+        .catch(() => undefined);
+    };
+
+    const drawLabels = () => {
+      if (!detailRef.current) selectedMark = "";
+      const width = container.clientWidth;
+      const height = container.clientHeight;
+      const nodes: HTMLElement[] = [];
+      const minTop = mobile ? 132 : 34;
+      const padX = Math.min(72, width * 0.18);
+      if (variantRef.current !== "city" || markersRef.current.length) {
+        if (!projector || !terrainGrid) {
+          if (variantRef.current !== "city") {
+            labelHost.replaceChildren();
+            return;
+          }
+        } else {
+          const kept: Array<{ x: number; y: number; kind: string }> = [];
+          const rank = (marker: HomeMarker) => marker.kind === "home" ? 0 : marker.open || marker.kind === "stop" || marker.kind === "bus" ? 1 : marker.kind === "pharmacy" || marker.kind === "clinic" ? 2 : 3;
+          const ordered = [...markersRef.current].sort((a, b) => rank(a) - rank(b));
+          for (const marker of ordered) {
+            const ground = sampleTerrain(terrainGrid, marker.lon, marker.lat);
+            if (ground == null) continue;
+            const xz = projector.xz(marker.lon, marker.lat);
+            const point = new THREE.Vector3(xz.x, ground + 8, xz.z).project(camera);
+            if (point.z < -1 || point.z > 1) continue;
+            const rawX = (point.x * 0.5 + 0.5) * width;
+            const rawY = (-point.y * 0.5 + 0.5) * height;
+            if (rawX < -12 || rawX > width + 12 || rawY < 64 || rawY > height - 18) continue;
+            const inset = 30;
+            const clampX = (x: number) => THREE.MathUtils.clamp(x, inset, Math.max(inset, width - inset));
+            const baseX = clampX(rawX);
+            let drawX = baseX;
+            let drawY = rawY;
+            const clash = () => kept.some((other) => Math.hypot(other.x - drawX, other.y - drawY) < 56);
+            if (marker.kind !== "home" && clash()) {
+              const spots = [[-52, 0], [52, 0], [0, -54], [-52, -46], [52, -46], [0, 50], [-52, 42], [-96, 0], [-96, -40]];
+              let placed = false;
+              for (const [dx, dy] of spots) {
+                drawX = clampX(baseX + dx);
+                drawY = Math.max(72, rawY + dy);
+                if (!clash()) {
+                  placed = true;
+                  break;
+                }
+              }
+              if (!placed) {
+                drawX = baseX;
+                drawY = rawY;
+                if (rank(marker) >= 3) continue;
+              }
+            }
+            kept.push({ x: drawX, y: drawY, kind: marker.kind });
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = `home-clay-marker ${marker.kind}${marker.open ? " open" : ""}`;
+            button.style.left = `${drawX}px`;
+            button.style.top = `${drawY}px`;
+            button.style.zIndex = marker.open || marker.kind === "stop" || marker.kind === "bus" ? "3" : "2";
+            const image = document.createElement("img");
+            image.src = marker.image;
+            image.alt = "";
+            button.append(image);
+            if (marker.label) {
+              const caption = document.createElement("span");
+              caption.textContent = marker.label;
+              button.append(caption);
+            }
+            button.addEventListener("click", (event) => {
+              event.stopPropagation();
+              if (onMarkerRef.current) onMarkerRef.current(marker);
+              else {
+                setDetail({
+                  title: marker.lines?.[0] || marker.label || "생활 정보",
+                  lines: (marker.lines ?? []).slice(marker.lines?.[0] ? 1 : 0),
+                  href: marker.href,
+                });
+              }
+            });
+            nodes.push(button);
+          }
+          if (variantRef.current !== "city") {
+            labelHost.replaceChildren(...nodes);
+            return;
+          }
+        }
+      }
+      const placeLabel = (el: HTMLElement, rawX: number, rawY: number) => {
+        el.style.left = `${THREE.MathUtils.clamp(rawX, padX, Math.max(padX, width - padX))}px`;
+        el.style.top = `${THREE.MathUtils.clamp(rawY, minTop, Math.max(minTop, height - 18))}px`;
+      };
+      if (dongRecords.length && layersRef.current.dong) {
+        const projected: Array<{ el: HTMLElement; x: number; y: number; dist: number }> = [];
+        for (const dong of dongRecords) {
+          const point = new THREE.Vector3(dong.center.x, dong.centerY, dong.center.z).project(camera);
+          if (point.z < -1 || point.z > 1) continue;
+          const rawX = (point.x * 0.5 + 0.5) * width;
+          const rawY = (-point.y * 0.5 + 0.5) * height;
+          if (rawX < -40 || rawX > width + 40 || rawY < -40 || rawY > height + 40) continue;
+          const el = document.createElement("span");
+          el.className = "map-label";
+          el.dataset.dong = dong.name;
+          el.textContent = dong.name;
+          placeLabel(el, rawX, rawY);
+          projected.push({
+            el,
+            x: parseFloat(el.style.left),
+            y: parseFloat(el.style.top),
+            dist: Math.hypot(rawX - width / 2, rawY - height / 2),
+          });
+        }
+        projected.sort((a, b) => a.dist - b.dist);
+        const keptDong: typeof projected = [];
+        for (const item of projected) {
+          const gap = mobile ? 54 : 36;
+          if (keptDong.some((other) => Math.hypot(other.x - item.x, other.y - item.y) < gap)) continue;
+          keptDong.push(item);
+          nodes.push(item.el);
+        }
+      }
+      if (gaugePoint && layersRef.current.water) {
+        const point = new THREE.Vector3(gaugePoint.x, gaugePoint.y, gaugePoint.z).project(camera);
+        if (point.z >= -1 && point.z <= 1) {
+          const rawX = (point.x * 0.5 + 0.5) * width;
+          const rawY = (-point.y * 0.5 + 0.5) * height;
+          if (rawX >= -40 && rawX <= width + 40 && rawY >= -40 && rawY <= height + 40) {
+            const el = document.createElement("span");
+            el.className = "map-label";
+            el.dataset.gauge = "osan-cheon";
+            el.textContent = "오산천 수위";
+            placeLabel(el, rawX, rawY);
+            nodes.push(el);
+          }
+        }
+      }
+      if (mobile) {
+        const life: Array<{ el: HTMLElement; x: number; y: number; dist: number; selected: boolean }> = [];
+        const addLife = (record: MarkerRecord, text: string, className: string, key: string) => {
+          const point = new THREE.Vector3(record.x, record.y, record.z).project(camera);
+          if (point.z < -1 || point.z > 1) return;
+          const rawX = (point.x * 0.5 + 0.5) * width;
+          const rawY = (-point.y * 0.5 + 0.5) * height;
+          if (rawX < 8 || rawX > width - 8 || rawY < minTop - 8 || rawY > height - 10) return;
+          const selected = selectedMark === key;
+          const el = document.createElement("span");
+          el.className = selected ? `${className} on` : className;
+          el.textContent = text;
+          el.style.left = `${rawX}px`;
+          el.style.top = `${rawY}px`;
+          life.push({
+            el,
+            x: rawX,
+            y: rawY,
+            dist: Math.hypot(rawX - width / 2, rawY - height / 2),
+            selected,
+          });
+        };
+        if (layersRef.current.buses) {
+          for (const record of busRecords) {
+            const village = record.props.village === 1;
+            addLife(record, String(record.props.route_no ?? ""), village ? "map-life village" : "map-life bus", `bus:${record.props.id}`);
+          }
+        }
+        if (layersRef.current.pharmacies) {
+          for (const record of placeRecords.pharmacies) {
+            addLife(record, "약", record.props.closing === 1 ? "map-life pharmacy closing" : "map-life pharmacy", `pharmacies:${record.props.id}`);
+          }
+        }
+        life.sort((a, b) => Number(b.selected) - Number(a.selected) || a.dist - b.dist);
+        const keptLife: typeof life = [];
+        for (const item of life) {
+          const gap = item.el.classList.contains("pharmacy") ? 28 : 34;
+          if (!item.selected && keptLife.some((other) => Math.hypot(other.x - item.x, other.y - item.y) < gap)) continue;
+          if (!item.selected && keptLife.length >= 22) continue;
+          keptLife.push(item);
+          nodes.push(item.el);
+        }
+      }
+      labelHost.replaceChildren(...nodes);
+    };
+
+    const syncLifeScale = () => {
+      if (!mobile || !groups.buses) return;
+      const scale = lifeScale();
+      const key = `${scale.bus.toFixed(3)}:${scale.place.toFixed(3)}:${container.clientHeight}`;
+      if (key === lastLifeScale) return;
+      lastLifeScale = key;
+      const buses = groups.buses;
+      const city = busRecords.filter((record) => record.props.village !== 1);
+      const village = busRecords.filter((record) => record.props.village === 1);
+      const cityMesh = buses.children[0] as THREE.InstancedMesh | undefined;
+      const villageMesh = buses.children[1] as THREE.InstancedMesh | undefined;
+      if (cityMesh) writeInstances(cityMesh, city, scale.bus);
+      if (villageMesh) writeInstances(villageMesh, village, scale.bus);
+      (["pharmacies", "clinics", "libraries"] as const).forEach((kind) => {
+        const group = groups[kind];
+        if (!group) return;
+        const open = placeRecords[kind].filter((record) => record.props.closing !== 1);
+        const closing = placeRecords[kind].filter((record) => record.props.closing === 1);
+        const openMesh = group.children[0] as THREE.InstancedMesh | undefined;
+        const closingMesh = group.children[1] as THREE.InstancedMesh | undefined;
+        if (openMesh) writeInstances(openMesh, open, scale.place);
+        if (closingMesh) writeInstances(closingMesh, closing, scale.place);
+      });
+    };
+
+    const render = () => {
+      placeCamera();
+      syncLifeScale();
+      if (lens) lens.render(0);
+      else renderer.render(scene, camera);
+      drawLabels();
+    };
+
+    let frame = 0;
+    let presentFrames = 0;
+    const requestPresent = (frames = 3) => {
+      dirty = true;
+      presentFrames = Math.max(presentFrames, frames);
+    };
+    const loop = () => {
+      if (disposed) return;
+      if (busAnimUntil > performance.now()) {
+        drawLive();
+        dirty = true;
+      }
+      if (dirty || presentFrames > 0) {
+        dirty = false;
+        if (presentFrames > 0) presentFrames -= 1;
+        render();
+      }
+      frame = requestAnimationFrame(loop);
+    };
+    loop();
+
+    const resize = () => {
+      const width = container.clientWidth;
+      const height = Math.max(1, container.clientHeight);
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      renderer.setSize(width, height);
+      lens?.setSize();
+      render();
+      requestPresent(2);
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(container);
+    const onViewport = () => resize();
+    window.visualViewport?.addEventListener("resize", onViewport);
+    window.visualViewport?.addEventListener("scroll", onViewport);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") requestPresent(3);
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    const onContextLost = (event: Event) => {
+      event.preventDefault();
+    };
+    const onContextRestored = () => requestPresent(4);
+    renderer.domElement.addEventListener("webglcontextlost", onContextLost);
+    renderer.domElement.addEventListener("webglcontextrestored", onContextRestored);
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const setPointer = (event: PointerEvent) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+    };
+
+    const showBuilding = (record: BuildingRecord) => {
+      setDetail({
+        title: record.n || "이름 없는 건물",
+        lines: [
+          `용도: ${labelOf(BUILDING_CLASSES, record.c)}`,
+          `행정동: ${record.d || "정보 없음"}`,
+          `높이: ${record.h} m · ${record.hs === "overture_measured" || record.hs === "bldrgst_height" ? labelOf(HEIGHT_SOURCES, record.hs) : `추정 높이 · ${labelOf(HEIGHT_SOURCES, record.hs)}`}`,
+          record.fl ? `층수: ${record.fl}` : "층수: 정보 없음",
+          record.rg_fl != null ? `지상 층수: ${record.rg_fl}` : "",
+          record.rg_use ? `주용도: ${record.rg_use}` : "",
+          record.rg_year != null ? `사용승인 연도: ${record.rg_year}` : "",
+          `지반고: ${record.e} m`,
+        ].filter(Boolean),
+        tag: record.hs === "overture_measured" || record.hs === "bldrgst_height" ? undefined : "추정 높이",
+      });
+    };
+
+    const pick = (event: PointerEvent) => {
+      selectedMark = "";
+      setPointer(event);
+      raycaster.setFromCamera(pointer, camera);
+      const visible = (keyName: LayerKey) => layersRef.current[keyName] && groups[keyName]?.visible;
+
+      if (layersRef.current.water && gaugeMesh && gaugeDetail) {
+        const hits = raycaster.intersectObject(gaugeMesh, false);
+        const hit = hits.find((item) => item.instanceId != null);
+        if (hit) {
+          setDetail({
+            title: "오산천 수위",
+            lines: [
+              `${gaugeDetail.level} m · ${gaugeDetail.status}`,
+              gaugeDetail.name,
+              gaugeDetail.observedAt ? formatClock(gaugeDetail.observedAt) : "",
+            ].filter(Boolean),
+          });
+          return;
+        }
+      }
+      if (visible("buses") && groups.buses) {
+        const hits = raycaster.intersectObject(groups.buses, true);
+        const hit = hits.find((item) => item.instanceId != null);
+        if (hit && hit.instanceId != null) {
+          const mesh = hit.object as THREE.InstancedMesh;
+          const villageMesh = groups.buses.children?.[1] === mesh;
+          const cityCount = busRecords.filter((record) => record.props.village !== 1).length;
+          const record = busRecords[(villageMesh ? cityCount : 0) + hit.instanceId];
+          if (record) {
+            selectedMark = `bus:${record.props.id}`;
+            const routeId = String(record.props.route_id ?? "");
+            if (routeId) setSelectedRoute(routeId);
+            setDetail({
+              title: `${record.props.route_no}${record.props.village === 1 ? " 마을버스" : ""}`,
+              lines: [
+                `다음 정류장: ${record.props.next_stop || "정보 없음"}`,
+                `수집: ${formatClock(String(record.props.collected_at ?? ""))}`,
+              ],
+              tag: record.props.snapshot === 1 ? "기준" : undefined,
+            });
+            return;
+          }
+        }
+      }
+      for (const kind of ["pharmacies", "clinics", "libraries"] as const) {
+        if (visible(kind) && groups[kind]) {
+          const hits = raycaster.intersectObject(groups[kind], true);
+          const hit = hits.find((item) => item.instanceId != null);
+          if (hit && hit.instanceId != null) {
+            const closingMesh = groups[kind]?.children?.[1] === hit.object;
+            const openCount = placeRecords[kind].filter((record) => record.props.closing !== 1).length;
+            const record = placeRecords[kind][(closingMesh ? openCount : 0) + hit.instanceId];
+            if (!record) continue;
+            const props = record.props;
+            selectedMark = `${kind}:${props.id}`;
+            setDetail({
+              title: String(props.name ?? "이름 없음"),
+              lines: [
+                String(props.category ?? ""),
+                String(props.addr || "주소 없음"),
+                props.tel ? String(props.tel) : "",
+                props.closes_at ? `마감 ${props.closes_at}` : "",
+              ].filter(Boolean),
+              tag: props.closing === 1 ? "곧 마감" : "영업 중",
+            });
+            return;
+          }
+        }
+      }
+
+      if (mobile) {
+        const rect = renderer.domElement.getBoundingClientRect();
+        const screenOf = (record: MarkerRecord) => {
+          const point = new THREE.Vector3(record.x, record.y, record.z).project(camera);
+          if (point.z < -1 || point.z > 1) return null;
+          return {
+            x: (point.x * 0.5 + 0.5) * rect.width,
+            y: (-point.y * 0.5 + 0.5) * rect.height,
+          };
+        };
+        let bestBus: MarkerRecord | null = null;
+        let bestPlace: MarkerRecord | null = null;
+        let bestBusDist = 22;
+        let bestPlaceDist = 24;
+        const tapX = event.clientX - rect.left;
+        const tapY = event.clientY - rect.top;
+        if (visible("buses")) {
+          for (const record of busRecords) {
+            const screen = screenOf(record);
+            if (!screen) continue;
+            const dist = Math.hypot(tapX - screen.x, tapY - screen.y);
+            if (dist < bestBusDist) {
+              bestBusDist = dist;
+              bestBus = record;
+            }
+          }
+        }
+        for (const kind of ["pharmacies", "clinics", "libraries"] as const) {
+          if (!visible(kind)) continue;
+          for (const record of placeRecords[kind]) {
+            const screen = screenOf(record);
+            if (!screen) continue;
+            const dist = Math.hypot(tapX - screen.x, tapY - screen.y);
+            if (dist < bestPlaceDist) {
+              bestPlaceDist = dist;
+              bestPlace = record;
+            }
+          }
+        }
+        const placeWins = bestPlace && (!bestBus || bestPlaceDist <= bestBusDist + 2);
+        if (placeWins && bestPlace) {
+          const props = bestPlace.props;
+          selectedMark = `${props.kind}:${props.id}`;
+          setDetail({
+            title: String(props.name ?? "이름 없음"),
+            lines: [
+              String(props.category ?? ""),
+              String(props.addr || "주소 없음"),
+              props.tel ? String(props.tel) : "",
+              props.closes_at ? `마감 ${props.closes_at}` : "",
+            ].filter(Boolean),
+            tag: props.closing === 1 ? "곧 마감" : "영업 중",
+          });
+          return;
+        }
+        if (bestBus) {
+          selectedMark = `bus:${bestBus.props.id}`;
+          const routeId = String(bestBus.props.route_id ?? "");
+          if (routeId) setSelectedRoute(routeId);
+          setDetail({
+            title: `${bestBus.props.route_no}${bestBus.props.village === 1 ? " 마을버스" : ""}`,
+            lines: [
+              `다음 정류장: ${bestBus.props.next_stop || "정보 없음"}`,
+              `수집: ${formatClock(String(bestBus.props.collected_at ?? ""))}`,
+            ],
+            tag: bestBus.props.snapshot === 1 ? "기준" : undefined,
+          });
+          return;
+        }
+      }
+      if (visible("stores") && groups.stores) {
+        const hit = raycaster.intersectObject(groups.stores, false)[0];
+        if (hit && hit.instanceId != null && storeRecords[hit.instanceId]) {
+          const props = storeRecords[hit.instanceId].props;
+          setDetail({
+            title: String(props.n ?? "상호 없음"),
+            lines: [`업종: ${props.c ?? "정보 없음"}`, `행정동: ${props.d ?? "정보 없음"}`, "출처: 소상공인시장진흥공단 상가(상권)정보"],
+          });
+          return;
+        }
+      }
+      if (visible("facilities") && groups.facilities) {
+        const hit = raycaster.intersectObject(groups.facilities, false)[0];
+        if (hit && hit.instanceId != null && facilityRecords[hit.instanceId]) {
+          const props = facilityRecords[hit.instanceId].props;
+          setDetail({
+            title: String(props.n ?? "시설명 없음"),
+            lines: [
+              `종류: ${labelOf(FACILITY_TYPES, String(props.t ?? ""))}`,
+              `행정동: ${props.hd ?? "정보 없음"}`,
+              `주소: ${props.addr || "주소 없음"}`,
+              `위치: ${labelOf(COORD_PRECISIONS, String(props.prec ?? ""))}`,
+            ],
+            tag: props.prec === "low_precision_centroid" ? "대략 위치" : props.prec === "interpolated" ? "추정" : undefined,
+          });
+          return;
+        }
+      }
+      if (visible("accidents") && groups.accidents) {
+        const hit = raycaster.intersectObject(groups.accidents, false)[0];
+        if (hit && hit.instanceId != null && accidentRecords[hit.instanceId]) {
+          const props = accidentRecords[hit.instanceId].props;
+          setDetail({
+            title: String(props.location ?? "사고다발지역"),
+            lines: [
+              `연도: ${props.year ?? "—"}`,
+              `유형: ${props.type ?? "—"}`,
+              `사고: ${props.accidents ?? "—"}건`,
+              `행정동: ${props.dong ?? "—"}`,
+            ],
+            tag: "다발지역",
+          });
+          return;
+        }
+      }
+      if (visible("buildings") && buildings) {
+        const hit = raycaster.intersectObject(buildings, false)[0];
+        if (hit && hit.faceIndex != null) {
+          const id = buildingPick[hit.faceIndex];
+          const record = buildingRecords[id];
+          if (record) {
+            showBuilding(record);
+            return;
+          }
+        }
+      }
+      if (terrainGrid && projector && groups.terrain) {
+        const hit = raycaster.intersectObject(groups.terrain, false)[0];
+        if (hit) {
+          const [lon, lat] = projector.lonLat(hit.point.x, hit.point.z);
+          const dong = dongAt(dongRecords, hit.point.x, hit.point.z);
+          if (dong && layersRef.current.dong) {
+            setDetail({
+              title: dong.name,
+              lines: [
+                `인구: ${dong.population.toLocaleString("ko-KR")}명 (2026-11)`,
+                `세대: ${dong.households.toLocaleString("ko-KR")}세대`,
+                `면적: ${dong.area} km²`,
+                `지반고: ${sampleTerrain(terrainGrid, lon, lat)?.toFixed(1) ?? "—"} m`,
+              ],
+              href: `/dong/${encodeURIComponent(dong.name)}`,
+            });
+            return;
+          }
+        }
+      }
+      setDetail(null);
+    };
+
+    const pointers = new Map<number, { x: number; y: number }>();
+    const gesture = {
+      moved: 0,
+      button: 0,
+      pointerType: "mouse",
+      mode: "pan" as "pan" | "rotate" | "pinch",
+      anchor: null as THREE.Vector3 | null,
+      pinch: 0,
+      angle: 0,
+      startMid: null as { x: number; y: number } | null,
+      pinchPan: false,
+    };
+    const groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -target.y);
+    const groundHit = new THREE.Vector3();
+    const panLimit = { minX: -7200, maxX: 7200, minZ: -7800, maxZ: 7800 };
+    const home = { theta: orbit.theta, phi: orbit.phi, radius: orbit.radius, x: 0, y: target.y, z: 0 };
+
+    const clampTarget = () => {
+      target.x = THREE.MathUtils.clamp(target.x, panLimit.minX, panLimit.maxX);
+      target.z = THREE.MathUtils.clamp(target.z, panLimit.minZ, panLimit.maxZ);
+    };
+
+    const groundAt = (clientX: number, clientY: number) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
+      pointer.y = -((clientY - rect.top) / Math.max(1, rect.height)) * 2 + 1;
+      raycaster.setFromCamera(pointer, camera);
+      groundPlane.constant = -target.y;
+      return raycaster.ray.intersectPlane(groundPlane, groundHit) ? groundHit.clone() : null;
+    };
+
+    const panByGrab = (clientX: number, clientY: number) => {
+      placeCamera();
+      const now = groundAt(clientX, clientY);
+      if (gesture.anchor && now) {
+        target.x += gesture.anchor.x - now.x;
+        target.z += gesture.anchor.z - now.z;
+      }
+      clampTarget();
+    };
+
+    const midpoint = () => {
+      const pts = [...pointers.values()];
+      return { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
+    };
+
+    const resetView = () => {
+      orbit.theta = home.theta;
+      orbit.phi = home.phi;
+      orbit.radius = home.radius;
+      target.set(home.x, home.y, home.z);
+      if (routeLine) {
+        root.remove(routeLine);
+        routeLine = null;
+      }
+      dirty = true;
+    };
+
+    const onPointerDown = (event: PointerEvent) => {
+      renderer.domElement.focus();
+      try {
+        renderer.domElement.setPointerCapture(event.pointerId);
+      } catch {
+        // Synthetic or already-released pointers cannot be captured.
+      }
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      if (pointers.size === 1) {
+        gesture.moved = 0;
+        gesture.button = event.button;
+        gesture.pointerType = event.pointerType || "mouse";
+        const rotate = event.button === 2 || event.shiftKey;
+        gesture.mode = rotate ? "rotate" : "pan";
+        gesture.anchor = rotate ? null : groundAt(event.clientX, event.clientY);
+        renderer.domElement.style.cursor = "grabbing";
+      } else if (pointers.size === 2) {
+        const [a, b] = [...pointers.values()];
+        gesture.mode = "pinch";
+        gesture.pinch = Math.hypot(a.x - b.x, a.y - b.y);
+        gesture.angle = Math.atan2(b.y - a.y, b.x - a.x);
+        const mid = midpoint();
+        gesture.anchor = groundAt(mid.x, mid.y);
+        gesture.startMid = mid;
+        gesture.pinchPan = false;
+        renderer.domElement.style.cursor = "grabbing";
+      }
+    };
+    const onPointerMove = (event: PointerEvent) => {
+      if (!pointers.has(event.pointerId)) return;
+      const prev = pointers.get(event.pointerId)!;
+      pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      const dx = event.clientX - prev.x;
+      const dy = event.clientY - prev.y;
+      gesture.moved += Math.hypot(dx, dy);
+      if (pointers.size >= 2) {
+        const [a, b] = [...pointers.values()];
+        const dist = Math.hypot(a.x - b.x, a.y - b.y);
+        const angle = Math.atan2(b.y - a.y, b.x - a.x);
+        if (gesture.pinch > 0 && dist > 0) {
+          orbit.radius = THREE.MathUtils.clamp(orbit.radius * (gesture.pinch / dist), 180, 16000);
+        }
+        let twist = angle - gesture.angle;
+        if (twist > Math.PI) twist -= Math.PI * 2;
+        if (twist < -Math.PI) twist += Math.PI * 2;
+        orbit.theta -= twist;
+        gesture.pinch = dist;
+        gesture.angle = angle;
+        const mid = midpoint();
+        if (!gesture.startMid) gesture.startMid = mid;
+        if (!gesture.anchor) gesture.anchor = groundAt(mid.x, mid.y);
+        if (Math.hypot(mid.x - gesture.startMid.x, mid.y - gesture.startMid.y) > 14) gesture.pinchPan = true;
+        if (gesture.pinchPan) {
+          panByGrab(mid.x, mid.y);
+        } else if (gesture.anchor && gesture.startMid) {
+          placeCamera();
+          const now = groundAt(gesture.startMid.x, gesture.startMid.y);
+          if (now) {
+            const dx = gesture.anchor.x - now.x;
+            const dz = gesture.anchor.z - now.z;
+            if (Math.hypot(dx, dz) < orbit.radius * 0.28) {
+              target.x += dx;
+              target.z += dz;
+              clampTarget();
+            }
+          }
+        }
+        dirty = true;
+        return;
+      }
+      if (gesture.mode === "rotate") {
+        orbit.theta -= dx * 0.005;
+        orbit.phi = THREE.MathUtils.clamp(orbit.phi + dy * 0.004, 0.28, 1.25);
+      } else if (gesture.anchor) {
+        panByGrab(event.clientX, event.clientY);
+      } else {
+        target.x -= dx * orbit.radius * 0.0012;
+        target.z -= dy * orbit.radius * 0.0012;
+        clampTarget();
+      }
+      dirty = true;
+    };
+    let lastTapAt = 0;
+    let lastTapX = 0;
+    let lastTapY = 0;
+    const zoomToward = (clientX: number, clientY: number, factor: number) => {
+      const before = groundAt(clientX, clientY);
+      orbit.radius = THREE.MathUtils.clamp(orbit.radius * factor, 180, 16000);
+      placeCamera();
+      const after = groundAt(clientX, clientY);
+      if (before && after) {
+        target.x += before.x - after.x;
+        target.z += before.z - after.z;
+        clampTarget();
+      }
+      dirty = true;
+    };
+    const onPointerUp = (event: PointerEvent) => {
+      pointers.delete(event.pointerId);
+      if (pointers.size === 1) {
+        const remaining = [...pointers.values()][0];
+        gesture.mode = "pan";
+        gesture.anchor = groundAt(remaining.x, remaining.y);
+        return;
+      }
+      if (pointers.size === 0) {
+        renderer.domElement.style.cursor = "grab";
+        const tapSlop = gesture.pointerType === "touch" || gesture.pointerType === "pen" ? 16 : 6;
+        if (event.type !== "pointercancel" && gesture.moved < tapSlop && gesture.button === 0) {
+          const now = performance.now();
+          const doubled = mobile && now - lastTapAt < 280 && Math.hypot(event.clientX - lastTapX, event.clientY - lastTapY) < 28;
+          if (doubled) {
+            setDetail(null);
+            zoomToward(event.clientX, event.clientY, 0.72);
+            lastTapAt = 0;
+          } else {
+            pick(event);
+            lastTapAt = now;
+            lastTapX = event.clientX;
+            lastTapY = event.clientY;
+          }
+        }
+        gesture.anchor = null;
+        if (variantRef.current === "register" && projector) {
+          const [lon, lat] = projector.lonLat(target.x, target.z);
+          onCenterChangeRef.current?.({ lat, lon });
+        }
+      }
+    };
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      orbit.radius = THREE.MathUtils.clamp(orbit.radius * (event.deltaY > 0 ? 1.08 : 0.92), 180, 16000);
+      dirty = true;
+    };
+    const onContext = (event: Event) => event.preventDefault();
+    const onKey = (event: KeyboardEvent) => {
+      const node = event.target as HTMLElement | null;
+      const tag = node?.tagName;
+      if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA" || node?.isContentEditable) return;
+      if (event.key === "Home") {
+        event.preventDefault();
+        resetView();
+        return;
+      }
+      if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+      event.preventDefault();
+      placeCamera();
+      const forward = new THREE.Vector3();
+      camera.getWorldDirection(forward);
+      forward.y = 0;
+      if (forward.lengthSq() < 1e-6) forward.set(0, 0, -1);
+      forward.normalize();
+      const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+      const step = Math.max(90, orbit.radius * 0.06);
+      if (event.key === "ArrowLeft") target.addScaledVector(right, -step);
+      if (event.key === "ArrowRight") target.addScaledVector(right, step);
+      if (event.key === "ArrowUp") target.addScaledVector(forward, step);
+      if (event.key === "ArrowDown") target.addScaledVector(forward, -step);
+      clampTarget();
+      dirty = true;
+    };
+
+    renderer.domElement.addEventListener("pointerdown", onPointerDown);
+    renderer.domElement.addEventListener("pointermove", onPointerMove);
+    renderer.domElement.addEventListener("pointerup", onPointerUp);
+    renderer.domElement.addEventListener("pointercancel", onPointerUp);
+    renderer.domElement.addEventListener("wheel", onWheel, { passive: false });
+    renderer.domElement.addEventListener("contextmenu", onContext);
+    window.addEventListener("keydown", onKey);
+
+    const ensureStores = async () => {
+      if (storesRequested || !terrainGrid || !projector) return;
+      storesRequested = true;
+      const stores = await loadJson<{ rows: Array<[string, string, number, number, string]> }>("stores.json");
+      if (disposed || !terrainGrid || !projector) return;
+      storeRecords = markersFromPoints(
+        stores.rows.map((row) => ({
+          lon: row[3],
+          lat: row[2],
+          props: { n: row[0], c: row[1], d: row[4] },
+        })),
+        terrainGrid,
+        projector,
+        8,
+      );
+      const mesh = markerMesh(storeRecords, 0x3f8f78, mobile ? 7 : 6, mobile);
+      mesh.visible = layersRef.current.stores;
+      groups.stores = mesh;
+      root.add(mesh);
+      dirty = true;
+    };
+
+    apiRef.current = {
+      setLayers: (next) => {
+        applyLayers(next);
+        if (next.stores) void ensureStores();
+      },
+      loadStores: () => void ensureStores(),
+      reset: resetView,
+      setLive: (payload) => {
+        pendingLive = payload;
+        drawLive();
+      },
+      setGauge: (payload) => {
+        pendingGauge = payload;
+        if (!payload) {
+          if (gaugeMesh) {
+            root.remove(gaugeMesh);
+            gaugeMesh.geometry.dispose();
+            gaugeMesh = null;
+          }
+          gaugePoint = null;
+          gaugeDetail = null;
+          dirty = true;
+          return;
+        }
+        placeGauge();
+      },
+      focusRoute: (routeId) => showRoute(routeId),
+      zoomBy: (factor) => {
+        orbit.radius = THREE.MathUtils.clamp(orbit.radius * factor, 180, 16000);
+        requestPresent(2);
+      },
+      lookAt: (lat, lon) => {
+        if (!projector) return;
+        const point = projector.xz(lon, lat);
+        if (Math.hypot(point.x - target.x, point.z - target.z) < 8) return;
+        target.x = point.x;
+        target.z = point.z;
+        home.x = point.x;
+        home.z = point.z;
+        clampTarget();
+        requestPresent(3);
+      },
+      redraw: () => requestPresent(3),
+    };
+
+    (async () => {
+      try {
+        const [terrain, buildingsJson, roads, water, landuse, dongs, facilities, accidents] = await Promise.all([
+          loadJson<TerrainGrid>("terrain.json"),
+          loadJson<FeatureCollection>("buildings.geojson"),
+          loadJson<FeatureCollection>("roads.geojson"),
+          loadJson<FeatureCollection>("water.geojson"),
+          loadJson<FeatureCollection>("landuse.geojson"),
+          loadJson<FeatureCollection>("dong_stats.json"),
+          loadJson<FeatureCollection>("facilities.geojson"),
+          loadJson<{ traffic_accidents: { hotspots: { rows: Array<Record<string, string | number>> } } }>("city_stats.json"),
+        ]);
+        if (disposed) return;
+        terrainGrid = terrain;
+        projector = createProjector(terrain);
+        target.y = (terrain.elevation_stats_m.min + terrain.elevation_stats_m.max) * 0.28;
+        home.y = target.y;
+        const northWest = projector.xz(terrain.bounds.west, terrain.bounds.north);
+        const southEast = projector.xz(terrain.bounds.east, terrain.bounds.south);
+        const margin = 1600;
+        panLimit.minX = Math.min(northWest.x, southEast.x) - margin;
+        panLimit.maxX = Math.max(northWest.x, southEast.x) + margin;
+        panLimit.minZ = Math.min(northWest.z, southEast.z) - margin;
+        panLimit.maxZ = Math.max(northWest.z, southEast.z) + margin;
+
+        const terrainMeshes = buildTerrain(terrain, projector);
+        const terrainMesh = new THREE.Mesh(terrainMeshes.terrain, clayMat(0xffffff, { detail: 1.05, scale: 0.055, mobile, shine: 0.2 }));
+        terrainMesh.receiveShadow = true;
+        terrainMesh.castShadow = true;
+        const slab = new THREE.Mesh(terrainMeshes.slab, clayMat(0xffffff, { detail: 0.5, scale: 0.04, mobile, shine: 0.15 }));
+        slab.receiveShadow = true;
+        root.add(terrainMesh, slab);
+        groups.terrain = terrainMesh;
+
+        const landuseMesh = new THREE.Mesh(buildLanduse(landuse, terrain, projector), clayMat(0xffffff, { detail: 0.45, scale: 0.05, mobile, shine: 0.2 }));
+        landuseMesh.receiveShadow = true;
+        root.add(landuseMesh);
+        groups.landuse = landuseMesh;
+
+        const waterMesh = new THREE.Mesh(buildWater(water, terrain, projector), clayMat(0xffffff, { detail: 0.35, scale: 0.06, mobile, shine: 0.62 }));
+        waterMesh.receiveShadow = true;
+        root.add(waterMesh);
+        groups.water = waterMesh;
+
+        const roadMeshes = buildRoads(roads, terrain, projector);
+        const roadMesh = new THREE.Mesh(roadMeshes.roads, clayMat(0xffffff, { detail: 0.3, scale: 0.07, mobile, shine: 0.22 }));
+        const railMesh = new THREE.Mesh(roadMeshes.rails, clayMat(0xffffff, { detail: 0.3, scale: 0.07, mobile, shine: 0.2 }));
+        roadMesh.receiveShadow = true;
+        railMesh.receiveShadow = true;
+        root.add(roadMesh, railMesh);
+        groups.roads = roadMesh;
+        groups.rail = railMesh;
+
+        const built = buildBuildings(buildingsJson, terrain, projector);
+        buildingPick = built.pick;
+        buildingRecords = built.records;
+        buildings = new THREE.Mesh(built.geometry, clayMat(0xffffff, { detail: 0.95, scale: 0.32, mobile, shine: 0.38 }));
+        buildings.castShadow = true;
+        buildings.receiveShadow = true;
+        root.add(buildings);
+        groups.buildings = buildings;
+
+        const dongBuilt = buildDongs(dongs, terrain, projector);
+        dongRecords = dongBuilt.records;
+        const dongMesh = new THREE.Mesh(dongBuilt.geometry, clayMat(0xffffff, { detail: 0.25, scale: 0.08, mobile, shine: 0.3 }));
+        root.add(dongMesh);
+        groups.dong = dongMesh;
+        if (mobile && buildings) {
+          const position = buildings.geometry.getAttribute("position");
+          let sx = 0;
+          let sz = 0;
+          let samples = 0;
+          for (let index = 0; index < position.count; index += 12) {
+            sx += position.getX(index);
+            sz += position.getZ(index);
+            samples += 1;
+          }
+          if (samples) {
+            target.x = sx / samples;
+            target.z = sz / samples;
+            home.x = target.x;
+            home.z = target.z;
+          }
+        }
+        const focusPoint = focusRef.current;
+        if (focusPoint && projector) {
+          const point = projector.xz(focusPoint.lon, focusPoint.lat);
+          target.x = point.x;
+          target.z = point.z;
+          home.x = point.x;
+          home.z = point.z;
+          if (variantRef.current !== "city") orbit.radius = mobile ? 920 : 1280;
+        }
+
+        facilityRecords = markersFromPoints(
+          facilities.features.flatMap((feature) => {
+            if (feature.geometry.type !== "Point") return [];
+            const [lon, lat] = feature.geometry.coordinates;
+            const props = feature.properties ?? {};
+            return [{
+              lon,
+              lat,
+              props: {
+                n: String(props.n ?? ""),
+                t: String(props.t ?? ""),
+                hd: String(props.hd ?? ""),
+                addr: String(props.addr ?? ""),
+                prec: String(props.prec ?? ""),
+              },
+            }];
+          }),
+          terrain,
+          projector,
+          10,
+        );
+        const facilityMesh = markerMesh(facilityRecords, 0xc4654a, mobile ? 9 : 8, mobile);
+        facilityMesh.visible = false;
+        root.add(facilityMesh);
+        groups.facilities = facilityMesh;
+
+        accidentRecords = markersFromPoints(
+          accidents.traffic_accidents.hotspots.rows
+            .filter((row) => typeof row.lat === "number" && typeof row.lon === "number")
+            .map((row) => ({ lon: Number(row.lon), lat: Number(row.lat), props: row })),
+          terrain,
+          projector,
+          12,
+        );
+        const accidentMesh = markerMesh(accidentRecords, 0x8d3a32, mobile ? 12 : 11, mobile);
+        accidentMesh.visible = false;
+        root.add(accidentMesh);
+        groups.accidents = accidentMesh;
+
+        const flood = await loadJson<{ cells_lat_lon_lvl_elev_hand: number[][] }>("scenario_flood.json");
+        if (disposed) return;
+        const floodMesh = new THREE.Mesh(
+          buildFlood(flood.cells_lat_lon_lvl_elev_hand, terrain, projector),
+          new THREE.MeshPhysicalMaterial({
+            vertexColors: true,
+            transparent: true,
+            opacity: 0.55,
+            roughness: 0.7,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+          }),
+        );
+        floodMesh.visible = false;
+        root.add(floodMesh);
+        groups.flood = floodMesh;
+
+        applyLayers(layersRef.current);
+        drawLive();
+        if (gaugePayloadRef.current) pendingGauge = gaugePayloadRef.current;
+        placeGauge();
+        if (selectedRouteRef.current) showRoute(selectedRouteRef.current);
+        setStatus("");
+        resize();
+        requestPresent(4);
+      } catch (error) {
+        setStatus(error instanceof Error ? error.message : "지도를 불러오지 못했습니다");
+      }
+    })();
+
+    return () => {
+      disposed = true;
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.visualViewport?.removeEventListener("resize", onViewport);
+      window.visualViewport?.removeEventListener("scroll", onViewport);
+      document.removeEventListener("visibilitychange", onVisible);
+      renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
+      renderer.domElement.removeEventListener("webglcontextrestored", onContextRestored);
+      renderer.domElement.removeEventListener("pointerdown", onPointerDown);
+      renderer.domElement.removeEventListener("pointermove", onPointerMove);
+      renderer.domElement.removeEventListener("pointerup", onPointerUp);
+      renderer.domElement.removeEventListener("pointercancel", onPointerUp);
+      renderer.domElement.removeEventListener("wheel", onWheel);
+      renderer.domElement.removeEventListener("contextmenu", onContext);
+      window.removeEventListener("keydown", onKey);
+      lens?.composer.dispose();
+      if (gaugeMesh) {
+        gaugeMesh.geometry.dispose();
+        gaugeMesh = null;
+      }
+      renderer.dispose();
+      renderer.domElement.remove();
+      apiRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    apiRef.current?.setLayers(layers);
+  }, [layers]);
+
+  useEffect(() => {
+    apiRef.current?.redraw();
+  }, [detail, toolsOpen, villageOpen, villageOnly, selectedRoute, markers]);
+
+  useEffect(() => {
+    if (variant === "city" || !focus) return;
+    let tries = 0;
+    let timer = 0;
+    const tick = () => {
+      if (apiRef.current) {
+        apiRef.current.lookAt(focus.lat, focus.lon);
+        return;
+      }
+      if (tries++ < 40) timer = window.setTimeout(tick, 150);
+    };
+    tick();
+    return () => window.clearTimeout(timer);
+  }, [focus?.lat, focus?.lon, variant]);
+
+  useEffect(() => {
+    let stop = false;
+    const load = async () => {
+      if (document.visibilityState !== "visible") return;
+      if (busModeRef.current === "off") {
+        const placeResponse = await fetch("/api/places");
+        if (!placeResponse.ok || stop) return;
+        const places = await placeResponse.json() as { pharmacies: OpenPlace[]; clinics: OpenPlace[]; libraries: OpenPlace[] };
+        if (stop) return;
+        const payload = {
+          buses: [] as LiveBus[],
+          places: [...places.pharmacies, ...places.clinics, ...places.libraries],
+          snapshot: true,
+        };
+        livePayloadRef.current = payload;
+        apiRef.current?.setLive(payload);
+        return;
+      }
+      const params = new URLSearchParams();
+      if (selectedRoute) params.set("routeId", selectedRoute);
+      else if (villageOnly) params.set("village", "1");
+      else if (busModeRef.current === "nearby") {
+        if (!nearbyRoutesRef.current.length) return;
+        params.set("routes", nearbyRoutesRef.current.slice(0, 3).join(","));
+      }
+      const [busResponse, placeResponse] = await Promise.all([
+        fetch(`/api/buses?${params.toString()}`),
+        fetch("/api/places"),
+      ]);
+      if (!busResponse.ok || !placeResponse.ok || stop) return;
+      const busFeed = await busResponse.json() as {
+        collected_at: string;
+        mode: string;
+        tag: string | null;
+        stale?: boolean;
+        hide_positions?: boolean;
+        buses: LiveBus[];
+        routes: RouteInfo[];
+      };
+      const places = await placeResponse.json() as { pharmacies: OpenPlace[]; clinics: OpenPlace[]; libraries: OpenPlace[] };
+      if (stop) return;
+      setRoutes(busFeed.routes);
+      setFeedTime(busFeed.collected_at);
+      setFeedStale(Boolean(busFeed.stale || busFeed.mode === "snapshot"));
+      setSelectedTago(Boolean(selectedRoute && busFeed.routes.find((route) => route.id === selectedRoute)?.tago));
+      if (selectedRoute && busFeed.collected_at) {
+        const stamp = `${formatClock(busFeed.collected_at)}${busFeed.stale || busFeed.mode === "snapshot" ? " 기준" : " 갱신"}`;
+        setDetail((current) => {
+          if (!current || current.tag !== "노선") return current;
+          const lines = current.lines.filter((line) => !/^\d{2}:\d{2} (갱신|기준)$/.test(line));
+          return { ...current, lines: [...lines, stamp] };
+        });
+      }
+      const payload = {
+        buses: busFeed.hide_positions ? [] : busFeed.buses,
+        places: [...places.pharmacies, ...places.clinics, ...places.libraries],
+        snapshot: busFeed.mode === "snapshot" || Boolean(busFeed.stale),
+      };
+      livePayloadRef.current = payload;
+      apiRef.current?.setLive(payload);
+    };
+    const loadWater = async () => {
+      const response = await fetch("/api/feeds");
+      if (!response.ok || stop) return;
+      const payload = await response.json() as {
+        feeds: Array<{ id: string; status: string; data?: {
+          currentLevel?: number;
+          status?: string;
+          observedAt?: string;
+          gauge?: { name?: string; latitude?: number; longitude?: number };
+          gauges?: Array<{ name?: string; wl_m?: string; obs_time?: string }>;
+        } }>;
+      };
+      const feed = payload.feeds.find((item) => item.id === "hrfco_water" && item.status === "active");
+      const data = feed?.data;
+      const lat = data?.gauge?.latitude;
+      const lon = data?.gauge?.longitude;
+      if (data?.currentLevel != null && lat != null && lon != null) {
+        const next = {
+          lat,
+          lon,
+          level: data.currentLevel.toFixed(2),
+          status: data.status ?? "",
+          name: data.gauge?.name ?? "오산시(탑동대교)",
+          observedAt: data.observedAt ?? "",
+        };
+        gaugePayloadRef.current = next;
+        for (let attempt = 0; attempt < 40 && !stop; attempt += 1) {
+          if (apiRef.current) {
+            apiRef.current.setGauge(next);
+            return;
+          }
+          await new Promise((resolve) => window.setTimeout(resolve, 250));
+        }
+        return;
+      }
+      if (!gaugePayloadRef.current) apiRef.current?.setGauge(null);
+    };
+    void load();
+    const loadWaterUntilReady = async () => {
+      for (let attempt = 0; attempt < 4 && !stop; attempt += 1) {
+        await loadWater();
+        if (gaugePayloadRef.current || stop) return;
+        await new Promise((resolve) => window.setTimeout(resolve, 2000));
+      }
+    };
+    void loadWaterUntilReady();
+    let timer = 0;
+    const startPolling = () => {
+      window.clearInterval(timer);
+      timer = window.setInterval(() => void load(), selectedTago ? 30000 : 60000);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void load();
+        startPolling();
+      } else {
+        window.clearInterval(timer);
+      }
+    };
+    if (document.visibilityState === "visible") startPolling();
+    document.addEventListener("visibilitychange", onVisibility);
+    const waterTimer = window.setInterval(() => void loadWater(), 10 * 60_000);
+    return () => {
+      stop = true;
+      window.clearInterval(timer);
+      window.clearInterval(waterTimer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [selectedRoute, selectedTago, villageOnly, busMode, nearbyRoutes.join(",")]);
+
+  useEffect(() => {
+    if (livePayloadRef.current) apiRef.current?.setLive(livePayloadRef.current);
+  }, [villageOnly]);
+
+  return (
+    <div className={`map-wrap weather-${weather} ${variant !== "city" ? "home-scene" : ""} ${villageOpen ? "village-open" : ""} ${toolsOpen ? "tools-open" : ""} ${detail ? "detail-open" : ""}`}>
+      {variant !== "city" ? <div className={`weather-layer weather-${weather}`} aria-hidden /> : null}
+      {variant === "register" ? <img className="home-pin" src="/home/marker_home.png" alt="" /> : null}
+      <div ref={containerRef} className="map-canvas" />
+      <div ref={labelRef} className="map-labels" aria-hidden />
+      {status ? <p className="map-status">{status}</p> : null}
+      <button
+        className={`chip-btn map-layer-toggle ${toolsOpen ? "on" : ""}`}
+        type="button"
+        onClick={() => setToolsOpen((open) => !open)}
+      >
+        레이어
+      </button>
+      <aside className="map-panel map-tools">
+        <div className="map-tools-body">
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <strong>레이어</strong>
+            <button className="chip-btn" type="button" onClick={() => setToolsOpen((open) => !open)}>
+              {toolsOpen ? "접기" : "펼치기"}
+            </button>
+          </div>
+          {status ? <p className="muted small">{status}</p> : null}
+          {toolsOpen ? (
+            <>
+              {LAYER_LABELS.map(([key, label]) => (
+                <label className="switch" key={key}>
+                  <span>{label}</span>
+                  <input
+                    type="checkbox"
+                    checked={layers[key]}
+                    onChange={(event) => setLayers((current) => ({ ...current, [key]: event.target.checked }))}
+                  />
+                </label>
+              ))}
+              <button
+                className={`chip-btn map-tools-village ${villageOpen ? "on" : ""}`}
+                type="button"
+                onClick={() => {
+                  setVillageOpen((open) => !open);
+                  setLayers((current) => ({ ...current, buses: true }));
+                }}
+              >
+                마을버스
+              </button>
+            </>
+          ) : null}
+        </div>
+      </aside>
+      {villageOpen ? (
+        <aside className="map-panel map-village">
+          <div className="row" style={{ justifyContent: "space-between" }}>
+            <strong>{compactUi && detail?.tag === "노선" ? detail.title : "마을버스"}</strong>
+            <button className={`chip-btn ${villageOnly ? "on" : ""}`} type="button" onClick={() => setVillageOnly((value) => !value)}>
+              {villageOnly ? "전체 버스" : "마을버스만"}
+            </button>
+          </div>
+          {compactUi && detail?.tag === "노선" ? detail.lines.map((line) => (
+            <p key={line} className="small">{line}</p>
+          )) : null}
+          <div className="village-chips">
+            {routes.filter((route) => route.is_village).map((route) => (
+              <button
+                key={route.id}
+                className={`chip-btn ${selectedRoute === route.id ? "on" : ""}`}
+                type="button"
+                onClick={() => {
+                  if (selectedRoute === route.id) {
+                    setSelectedRoute("");
+                    setDetail(null);
+                    apiRef.current?.focusRoute("");
+                    return;
+                  }
+                  setSelectedRoute(route.id);
+                  setLayers((current) => ({ ...current, buses: true }));
+                  apiRef.current?.focusRoute(route.id);
+                }}
+              >
+                {compactUi ? route.route_no : `${route.route_no} · ${route.running}`}
+              </button>
+            ))}
+          </div>
+        </aside>
+      ) : null}
+      <button
+        className={`chip-btn map-village-toggle ${villageOpen ? "on" : ""}`}
+        type="button"
+        onClick={() => {
+          setVillageOpen((open) => !open);
+          setLayers((current) => ({ ...current, buses: true }));
+        }}
+      >
+        마을버스
+      </button>
+      <select
+        className="chip-btn map-route-select"
+        aria-label="노선"
+        value={selectedRoute}
+        onChange={(event) => {
+          const routeId = event.target.value;
+          setSelectedRoute(routeId);
+          setLayers((current) => ({ ...current, buses: true }));
+          apiRef.current?.focusRoute(routeId);
+          if (!routeId) setDetail(null);
+        }}
+      >
+        <option value="">노선</option>
+        {routes.map((route) => (
+          <option key={route.id} value={route.id}>
+            {route.route_no}{route.is_village ? " 마을" : ""}
+          </option>
+        ))}
+      </select>
+      {feedTime ? (
+        <p className="map-feed">
+          <span>{feedStale ? `${formatClock(feedTime)} 기준` : formatClock(feedTime)}</span>
+        </p>
+      ) : null}
+      <button className="chip-btn map-reset" type="button" onClick={() => apiRef.current?.reset()}>전체 보기</button>
+      <div className="map-zoom">
+        <button className="chip-btn" type="button" aria-label="확대" onClick={() => apiRef.current?.zoomBy(0.82)}>+</button>
+        <button className="chip-btn" type="button" aria-label="축소" onClick={() => apiRef.current?.zoomBy(1.22)}>−</button>
+      </div>
+      <p className="map-credit">© OpenStreetMap · © Overture Maps · Copernicus DEM · claymation</p>
+      {detail && !(compactUi && villageOpen && detail.tag === "노선") ? (
+        <aside className="map-panel map-detail">
+          <div className="map-detail-head">
+            <h2>{detail.title}</h2>
+            <button className="chip-btn" type="button" onClick={() => setDetail(null)}>닫기</button>
+          </div>
+          {detail.tag ? <p><span className="tag">{detail.tag}</span></p> : null}
+          {detail.lines.map((line) => (
+            <p key={line} className="small">{line}</p>
+          ))}
+          {detail.href ? <p><a href={detail.href} target="_blank" rel="noreferrer">출처 보기</a></p> : null}
+        </aside>
+      ) : null}
+    </div>
+  );
+}

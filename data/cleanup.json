@@ -1,0 +1,209 @@
+{
+  "id": "cleanup-audit-2026-12-31",
+  "generated_at": "2026-12-31T06:00:00+09:00",
+  "lat": null,
+  "lon": null,
+  "dong": "오산시 전역",
+  "source": "오산 트윈 package/ 전수 감사 및 osan.db 원본 대조",
+  "url": "file:///workspace/osan-twin/package/",
+  "checked_at": "2026-12-31",
+  "apt_profiles_audit": {
+    "file": "package/apt_profiles.json",
+    "severity": "critical",
+    "issue": "국토부 실거래가 매칭 시 법정동·준공연도·단지번호 검증 없는 느슨한 부분문자열 매칭으로 인해 총 36개 단지(10개 중복 그룹)가 타 단지의 실거래 수치를 동일하게 덮어씀 (예: 1이 포함된 12개 단지가 모두 매매 109건·평균 23,546만원, 2가 포함된 8개 단지가 모두 매매 49건·평균 33,499만원).",
+    "duplicate_groups_in_original": [
+      {
+        "duplicate_count": 12,
+        "sale_count": 109,
+        "sale_avg_manwon": 23546,
+        "jeonse_count": 110,
+        "complexes": [
+          "운암주공1단지(부산동)",
+          "21리버빌(은계동)",
+          "죽미마을10단지(A-4BL)(금암동)",
+          "오산누읍휴먼시아1단지(누읍동)",
+          "오산대역꿈에그린13단지(수청동)",
+          "오산청호1단지(청호동)",
+          "오산랜드마크1(궐동)",
+          "삼미마을16단지(A-7BL)(내삼미동)",
+          "오산세교주상1블록(세교동)",
+          "오산세교2 엘에이치12단지(가수동)",
+          "오산세교2엘에이치21단지(탑동)",
+          "오산 세교2 SK뷰 1차(법정동미기재)"
+        ]
+      },
+      {
+        "duplicate_count": 8,
+        "sale_count": 49,
+        "sale_avg_manwon": 33499,
+        "jeonse_count": 41,
+        "complexes": [
+          "운암주공2단지(오산동)",
+          "오산청호엘에이치2단지(청호동)",
+          "오산세교2 7단지(청학동)",
+          "오산 세교2 중흥 S클래스 에듀하이(법정동미기재)",
+          "오산 세교2 SK뷰 2차(법정동미기재)",
+          "오산 세교2 모아 미래도(법정동미기재)",
+          "오산 세교2 한신더휴(법정동미기재)",
+          "오산 세교2 대원 칸타빌(법정동미기재)"
+        ]
+      },
+      {
+        "duplicate_count": 2,
+        "sale_count": 4,
+        "sale_avg_manwon": 15175,
+        "jeonse_count": 21,
+        "complexes": [
+          "원동주공(원동)",
+          "원동 힐스테이트(원동)"
+        ]
+      },
+      {
+        "duplicate_count": 2,
+        "sale_count": 20,
+        "sale_avg_manwon": 12042,
+        "jeonse_count": 22,
+        "complexes": [
+          "가수주공(가수동)",
+          "가수늘푸른오스카빌(가수동)"
+        ]
+      },
+      {
+        "duplicate_count": 2,
+        "sale_count": 60,
+        "sale_avg_manwon": 25715,
+        "jeonse_count": 12,
+        "complexes": [
+          "대우(1,2차)(수청동)",
+          "대우(3차)(궐동)"
+        ]
+      },
+      {
+        "duplicate_count": 2,
+        "sale_count": 18,
+        "sale_avg_manwon": 32161,
+        "jeonse_count": 14,
+        "complexes": [
+          "신현대(은계동)",
+          "운암현대(오산동)"
+        ]
+      },
+      {
+        "duplicate_count": 2,
+        "sale_count": 76,
+        "sale_avg_manwon": 20705,
+        "jeonse_count": 47,
+        "complexes": [
+          "동부삼환(원동)",
+          "동부(2차)(갈곶동)"
+        ]
+      },
+      {
+        "duplicate_count": 2,
+        "sale_count": 119,
+        "sale_avg_manwon": 25731,
+        "jeonse_count": 114,
+        "complexes": [
+          "운암주공3단지(오산동)",
+          "금암마을3단지(A-2BL)(금암동)"
+        ]
+      },
+      {
+        "duplicate_count": 2,
+        "sale_count": 21,
+        "sale_avg_manwon": 35333,
+        "jeonse_count": 16,
+        "complexes": [
+          "운암주공4단지(오산동)",
+          "금암마을4단지(A-5BL)(금암동)"
+        ]
+      },
+      {
+        "duplicate_count": 2,
+        "sale_count": 66,
+        "sale_avg_manwon": 43945,
+        "jeonse_count": 37,
+        "complexes": [
+          "오산시티자이2단지(부산동)",
+          "오산시티자이2차(부산동)"
+        ]
+      }
+    ],
+    "remediation_status": "fixed_in_work_local",
+    "corrected_file": "/workspace/osan-twin/work/local/apt_profiles.json",
+    "remediation_summary": {
+      "total_complexes": 110,
+      "cleanly_matched_complexes": 75,
+      "set_to_null_unmatched": 35,
+      "remaining_duplicates": 0
+    },
+    "app_action": "package/apt_profiles.json을 work/local/apt_profiles.json으로 교체하고, transactions_1y가 null인 35개 단지는 실거래 매칭 정보 없음으로 숨김 처리할 것."
+  },
+  "other_package_issues": [
+    {
+      "id": "clean-001",
+      "file": "package/welfare.json",
+      "severity": "high",
+      "issue": "등록된 461건 전체가 보건복지부·고용노동부 등 중앙부처 전국 공통 사업이며 오산시 자체 지원사업이 0건임.",
+      "app_action": "기존 welfare.json은 전국 공통 복지(복지로)로 라벨을 구분하고, 오산시 자체 지원사업은 work/local/osan_life.json의 support_programs를 우선 노출할 것.",
+      "lat": null,
+      "lon": null,
+      "dong": "오산시 전역",
+      "source": "package/welfare.json 감사",
+      "url": "file:///workspace/osan-twin/package/welfare.json",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "clean-002",
+      "file": "package/events.json",
+      "severity": "high",
+      "issue": "총 93건 중 좌표(lat/lon)가 있는 항목이 0건이고, 오산시청 행사/교육 1건·시의회 공지 0건에 불과하며 대부분 채용공고(30건)와 뉴스 클러스터(31건)로 채워져 있음.",
+      "app_action": "지도·홈 생활 브리핑에서는 work/local/local_events.json을 기본 소스로 사용하고, 기존 events.json의 채용공고·언론보도는 보조 탭으로 분리할 것.",
+      "lat": null,
+      "lon": null,
+      "dong": "오산시 전역",
+      "source": "package/events.json 감사",
+      "url": "file:///workspace/osan-twin/package/events.json",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "clean-003",
+      "file": "package/clinics.json & package/pharmacies.json",
+      "severity": "medium",
+      "issue": "open_now 불리언 필드가 수집 시점(clinics: 2026-12-30T13:58:25+09:00, pharmacies: 2026-12-30T13:58:24+09:00)에 고정 계산되어 있어, 다른 시각에 접속한 사용자에게 잘못된 영업 여부를 표시함.",
+      "app_action": "정적 open_now 필드를 숨기고, 클라이언트에서 현재 KST 시각과 hours 객체를 직접 비교해 실시간 계산하도록 변경할 것.",
+      "lat": null,
+      "lon": null,
+      "dong": "오산시 전역",
+      "source": "package/clinics.json, pharmacies.json 감사",
+      "url": "file:///workspace/osan-twin/package/clinics.json",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "clean-004",
+      "file": "package/stores.json",
+      "severity": "medium",
+      "issue": "11,316개 업소가 name·category·lat·lon·dong 5개 컬럼만 보유하고 영업시간·대표메뉴·폐업 여부·공식 지정 정보가 없음.",
+      "app_action": "시범권역에서는 work/local/places.json의 맥락 정보(착한가격업소·실내놀이시설·운영시간)를 우선 카드로 보여주고, 일반 stores.json은 검색 보조 레이어로만 노출할 것.",
+      "lat": null,
+      "lon": null,
+      "dong": "오산시 전역",
+      "source": "package/stores.json 감사",
+      "url": "file:///workspace/osan-twin/package/stores.json",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "clean-005",
+      "file": "package/buildings.geojson",
+      "severity": "low",
+      "issue": "총 9108동 중 높이 출처 분포: {'overture_measured': 854, 'estimated_default': 6762, 'floors_derived_local': 1453, 'floors_derived': 39}. 건축물대장 매칭 외 다수 건물이 추정 높이임.",
+      "app_action": "건물 상세 패널에서 hs(높이 출처)가 추정치인 경우 추정 높이임을 명시하고, 생활 정보(층수·용도)는 대장 연결 건물에만 표시할 것.",
+      "lat": null,
+      "lon": null,
+      "dong": "오산시 전역",
+      "source": "package/buildings.geojson 감사",
+      "url": "file:///workspace/osan-twin/package/buildings.geojson",
+      "checked_at": "2026-12-31"
+    }
+  ]
+}
