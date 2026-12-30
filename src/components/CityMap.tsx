@@ -147,8 +147,13 @@ const LAYER_LABELS: Array<[LayerKey, string]> = [
 ];
 
 async function loadJson<T>(file: string) {
-  const response = await fetch(`/api/data/${file}`);
+  // Keep archive decoding independent of the hosting layer's HTTP compression.
+  const archive = typeof DecompressionStream !== "undefined";
+  const response = await fetch(`/api/data/${file}${archive ? "?format=gzip" : ""}`);
   if (!response.ok) throw new Error(`${file} 불러오기 실패`);
+  if (archive && response.body) {
+    return new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json() as Promise<T>;
+  }
   return response.json() as Promise<T>;
 }
 
