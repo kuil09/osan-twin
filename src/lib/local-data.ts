@@ -199,7 +199,9 @@ export async function loadNeighborhood(today = seoulToday()) {
         lon: coord(item.lon),
         dong: item.dong ?? "",
         source: item.source ?? "",
-        url: publicHref(item.url, item.url_kind),
+        url: item.url_kind === "api_query" && item.url?.startsWith("https://open.neis.go.kr/hub/SchoolSchedule?")
+          ? "https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN17220190722175038389180&infSeq=1"
+          : publicHref(item.url, item.url_kind),
         checked_at: item.checked_at ?? eventsFile?.generated_at ?? "",
         start: item.start ?? null,
         end: item.end ?? null,

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { EVENT_CATEGORIES, FACILITY_TYPES, labelOf } from "@/lib/labels";
+import { EVENT_CATEGORIES, FACILITY_TYPES, facilityDate, labelOf } from "@/lib/labels";
 import { safeHttpUrl } from "@/lib/format";
 
 const KIND_LABEL: Record<string, string> = {
@@ -97,6 +97,7 @@ export function SearchView({
             {results.facilities.map((item, index) => (
               <div className="item" key={`${item.n}-${index}`}>
                 <strong>{item.n}</strong>
+                {facilityDate(item.ds) && <span className="small"> · {facilityDate(item.ds)}</span>}
                 <span className="small muted">{labelOf(FACILITY_TYPES, item.t)} · {item.hd} · {item.addr || "주소 없음"}</span>
               </div>
             ))}

@@ -9,6 +9,7 @@ import {
   BUILDING_CLASSES,
   COORD_PRECISIONS,
   FACILITY_TYPES,
+  facilityDate,
   HEIGHT_SOURCES,
   labelOf,
 } from "@/lib/labels";
@@ -1109,10 +1110,12 @@ export function CityMap({
         const hit = raycaster.intersectObject(groups.facilities, false)[0];
         if (hit && hit.instanceId != null && facilityRecords[hit.instanceId]) {
           const props = facilityRecords[hit.instanceId].props;
+          const date = facilityDate(String(props.ds ?? ""));
           setDetail({
             title: String(props.n ?? "시설명 없음"),
             lines: [
               `종류: ${labelOf(FACILITY_TYPES, String(props.t ?? ""))}`,
+              ...(date ? [date] : []),
               `행정동: ${props.hd ?? "정보 없음"}`,
               `주소: ${props.addr || "주소 없음"}`,
               `위치: ${labelOf(COORD_PRECISIONS, String(props.prec ?? ""))}`,
@@ -1573,6 +1576,7 @@ export function CityMap({
               props: {
                 n: String(props.n ?? ""),
                 t: String(props.t ?? ""),
+                ds: String(props.ds ?? ""),
                 hd: String(props.hd ?? ""),
                 addr: String(props.addr ?? ""),
                 prec: String(props.prec ?? ""),

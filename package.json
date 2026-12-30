@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
+    "check:apartments": "node --test scripts/check-apt-trades.test.mjs && node scripts/check-apt-trades.mjs",
     "dev": "next dev",
     "build": "next build && node scripts/migrate.mjs",
     "start": "next start",
