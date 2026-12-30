@@ -97,7 +97,8 @@ export function SearchView({
             {results.facilities.map((item, index) => (
               <div className="item" key={`${item.n}-${index}`}>
                 <strong>{item.n}</strong>
-                {facilityDate(item.ds) && <span className="small"> · {facilityDate(item.ds)}</span>}
+                {facilityDate(item.reference_date) && <span className="small"> · {facilityDate(item.reference_date)}</span>}
+                {item.prec === "complex_center" && <span className="small"> · 아파트 단지 대표 위치</span>}
                 <span className="small muted">{labelOf(FACILITY_TYPES, item.t)} · {item.hd} · {item.addr || "주소 없음"}</span>
               </div>
             ))}

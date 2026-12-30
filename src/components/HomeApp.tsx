@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { formatClock, haversineM } from "@/lib/format";
+import { formatClock, formatDateTime, haversineM } from "@/lib/format";
 import type { HoursMap } from "@/lib/live/hours";
 import type { WeatherView } from "@/lib/live/openmeteo";
 import type { HomeMarker } from "@/components/CityMap";
@@ -225,8 +225,10 @@ export function HomeApp({
   const [arrivals, setArrivals] = useState<Array<{ route_name: string | null; predict_min: string | null; remain_stops: string | null }>>([]);
   const [arrivalAt, setArrivalAt] = useState<string | null>(null);
   const [traffic, setTraffic] = useState<Array<{ road: string; speed: number }>>([]);
-  const [trafficAt, setTrafficAt] = useState<string | null>(null);
-  const [water, setWater] = useState<{ level: string; name: string; observedAt: string; source: string } | null>(null);
+  const [trafficAt, setTrafficAt] = useState("");
+  const [incidents, setIncidents] = useState<{ road: string; message: string; distance: number }[]>([]);
+  const [incidentAt, setIncidentAt] = useState("");
+  const [water, setWater] = useState<{ stale: boolean; level: string; name: string; observedAt: string; source: string } | null>(null);
   const [reports, setReports] = useState<Report[]>([]);
   const [posts, setPosts] = useState<OwnerPost[]>([]);
   const [sheet, setSheet] = useState<"today" | "place" | "bus" | "life" | null>(null);
@@ -350,28 +352,44 @@ export function HomeApp({
   useEffect(() => {
     if (!home) return;
     let stop = false;
-    void fetch("/api/its").then(async (response) => {
-      if (!response.ok || stop) return;
-      const payload = await response.json() as { traffic: { slow: Array<{ road: string; speed: number }>; fetched_at: string | null } | null };
-      if (stop || !payload.traffic) return;
-      setTraffic(payload.traffic.slow);
-      setTrafficAt(payload.traffic.fetched_at);
-    });
-    void fetch("/api/feeds").then(async (response) => {
+    setTraffic([]);
+    setIncidents([]);
+    const stamp = (feed: { stale?: boolean; fetched_at: string | null }) =>
+      (feed.stale ? "이전 자료 · " : "") + formatDateTime(feed.fetched_at);
+    void fetch(`/api/its?dong=${encodeURIComponent(home.dong)}`).then(async (response) => {
       if (!response.ok || stop) return;
       const payload = await response.json() as {
-        feeds: Array<{ id: string; status: string; data?: { currentLevel?: number; observedAt?: string; gauge?: { name?: string }; gauges?: Array<{ name?: string; wl_m?: string; obs_time?: string }> } }>;
+        traffic: { slow: Array<{ road: string; speed: number }>; fetched_at: string | null } | null;
+        events: { items: Array<{ road: string; message: string; lat: number; lon: number }>; fetched_at: string | null } | null;
+      };
+      if (stop) return;
+      if (payload.traffic) {
+        setTraffic(payload.traffic.slow);
+        setTrafficAt(stamp(payload.traffic));
+      }
+      if (payload.events) {
+        setIncidents(payload.events.items.map(item => ({
+          ...item, distance: Math.round(haversineM(home.lat, home.lon, item.lat, item.lon)),
+        })).filter(item => item.distance <= 2000).sort((a, b) => a.distance - b.distance).slice(0, 6));
+        setIncidentAt(stamp(payload.events));
+      }
+    }).catch(() => {});
+    void fetch("/api/feeds?only=water").then(async (response) => {
+      if (!response.ok || stop) return;
+      const payload = await response.json() as {
+        feeds: Array<{ id: string; status: string; data?: { stale?: boolean; currentLevel?: number; observedAt?: string; gauge?: { name?: string }; gauges?: Array<{ name?: string; wl_m?: string; obs_time?: string }> } }>;
       };
       const feed = payload.feeds.find((item) => item.id === "hrfco_water" && item.status === "active");
       const level = feed?.data?.currentLevel ?? feed?.data?.gauges?.[0]?.wl_m;
       if (stop || level == null) return;
       setWater({
+        stale: Boolean(feed?.data?.stale),
         level: String(level),
         name: feed?.data?.gauge?.name ?? feed?.data?.gauges?.[0]?.name ?? "오산천",
         observedAt: feed?.data?.observedAt ?? feed?.data?.gauges?.[0]?.obs_time ?? "",
         source: "한강홍수통제소",
       });
-    });
+    }).catch(() => {});
     return () => {
       stop = true;
     };
@@ -692,11 +710,15 @@ export function HomeApp({
               <h2>오늘 우리 집 주변</h2>
               <p className="small muted">{weather.label} · {formatClock(weather.observed_at)} · {weather.source === "kma" ? "기상청" : "Open-Meteo"}</p>
               {nearby?.stop ? <button className="today-row" type="button" onClick={() => setSheet("bus")}>{nearby.stop.name} · {nearby.stop.dist_m}m</button> : null}
-              {raining && water ? <p className="today-row">{water.name} · {water.level}m<span className="small muted"> · {water.source} · {formatClock(water.observedAt)}</span></p> : null}
-              {raining && traffic.length ? traffic.map((item) => (
+              {raining && water ? <p className="today-row">{water.name} · {water.level}m<span className="small muted"> · {water.source} · {water.stale ? "오래된 값 · " : ""}{formatDateTime(water.observedAt)} 관측</span></p> : null}
+              {incidents.map((item, index) => (
+                <p key={index} className="today-row">돌발 · {item.distance}m · {joinBits([item.road, item.message])}</p>
+              ))}
+              {incidents.length ? <p className="small muted">{incidentAt} · 국가교통정보센터</p> : null}
+              {traffic.length ? traffic.map((item) => (
                 <p key={item.road} className="today-row">{item.road} · {item.speed}km/h</p>
               )) : null}
-              {trafficAt && raining && traffic.length ? <p className="small muted">{formatClock(trafficAt)} · 국가교통정보센터</p> : null}
+              {trafficAt && traffic.length ? <p className="small muted">{home.dong || "오산시"} 경유 도로 평균 · {trafficAt} · 국가교통정보센터</p> : null}
               {openPlaces.slice(0, 6).map((item) => (
                 <button key={item.id} className="today-row" type="button" onClick={() => openPlace(item)}>
                   {joinBits([item.name, item.dist_m != null ? `${item.dist_m}m` : "", item.closes_at ? `${item.closes_at}까지` : "영업 중"])}

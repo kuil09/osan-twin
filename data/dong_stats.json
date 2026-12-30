@@ -460,7 +460,8 @@
           "protected_tree": 1,
           "cctv_official": 48,
           "parking_lot": 11,
-          "bus_stop": 29
+          "bus_stop": 29,
+          "childcare": 22
         }
       }
     },
@@ -667,7 +668,8 @@
           "cctv_official": 25,
           "parking_lot": 11,
           "bus_stop": 44,
-          "rail_station": 1
+          "rail_station": 1,
+          "childcare": 28
         }
       }
     },
@@ -983,7 +985,8 @@
           "school_zone": 7,
           "heat_shelter": 12,
           "cctv_official": 9,
-          "bus_stop": 34
+          "bus_stop": 34,
+          "childcare": 21
         }
       }
     },
@@ -1735,7 +1738,8 @@
           "cctv_official": 33,
           "parking_lot": 6,
           "bus_stop": 43,
-          "rail_station": 2
+          "rail_station": 2,
+          "childcare": 24
         }
       }
     },
@@ -1961,7 +1965,8 @@
           "cctv_official": 37,
           "parking_lot": 6,
           "bus_stop": 33,
-          "rail_station": 1
+          "rail_station": 1,
+          "childcare": 18
         }
       }
     },
@@ -2228,7 +2233,8 @@
           "heat_shelter": 21,
           "cctv_official": 22,
           "parking_lot": 5,
-          "bus_stop": 32
+          "bus_stop": 32,
+          "childcare": 17
         }
       }
     },
@@ -2505,7 +2511,8 @@
           "heat_shelter": 12,
           "cctv_official": 24,
           "parking_lot": 4,
-          "bus_stop": 42
+          "bus_stop": 42,
+          "childcare": 29
         }
       }
     },
@@ -3123,7 +3130,8 @@
           "protected_tree": 1,
           "cctv_official": 6,
           "parking_lot": 1,
-          "bus_stop": 34
+          "bus_stop": 34,
+          "childcare": 27
         }
       }
     }

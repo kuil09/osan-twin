@@ -22,6 +22,7 @@ export type ItsEventsPayload = {
   fetchedAt: string | null;
   items: Array<Record<string, unknown>>;
   unavailable?: boolean;
+  stale?: boolean;
 };
 
 export async function getItsTraffic(): Promise<ItsTrafficPayload | null> {
@@ -42,13 +43,13 @@ export async function getItsEvents(): Promise<ItsEventsPayload | null> {
   if (!dataProxyBase()) return null;
   return cached("its-events", 15 * 60_000, async () => {
     try {
-      const payload = await fetchJson<{ fetchedAt?: string | null; items?: Array<Record<string, unknown>>; body?: { items?: Array<Record<string, unknown>> }; error?: string }>(
+      const payload = await fetchJson<{ stale?: boolean; fetchedAt?: string | null; items?: Array<Record<string, unknown>>; body?: { items?: Array<Record<string, unknown>> }; error?: string }>(
         proxyUrl("/its/events"),
         15000,
       );
       if (payload.error) return { fetchedAt: null, items: [], unavailable: true };
       const items = payload.items ?? payload.body?.items ?? [];
-      return { fetchedAt: payload.fetchedAt ?? null, items };
+      return { fetchedAt: payload.fetchedAt ?? null, stale: Boolean(payload.stale), items: Array.isArray(items) ? items : [] };
     } catch {
       return { fetchedAt: null, items: [], unavailable: true };
     }

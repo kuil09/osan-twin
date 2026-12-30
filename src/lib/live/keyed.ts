@@ -269,9 +269,10 @@ async function loadFeed(id: (typeof SPECS)[number]["id"], apiKey: string) {
   return fetchSafeKorea(apiKey);
 }
 
-export async function getKeyedFeeds(): Promise<FeedState[]> {
+export async function getKeyedFeeds(waterOnly = false): Promise<FeedState[]> {
   const out: FeedState[] = [];
   for (const spec of SPECS) {
+    if (waterOnly && spec.id !== "hrfco_water") continue;
     const apiKey = directKey(spec.env);
     const proxied = (spec.id === "its_traffic" || spec.id === "airkorea" || spec.id === "kma_weather" || spec.id === "hrfco_water" || spec.id === "gbis_bus") && Boolean(dataProxyBase());
     // 재난문자는 중계 경로가 열리면 여기에 붙입니다.

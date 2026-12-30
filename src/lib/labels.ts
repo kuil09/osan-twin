@@ -11,20 +11,15 @@ export const DONGS = [
 
 export type DongName = (typeof DONGS)[number];
 
-// facilities.geojson을 갱신할 때 자료별 기준 연도도 함께 확인한다.
-const legacyFacilities = new Set([
-  "std_osan_cctv", "std_osan_public_toilets", "std_osan_heat_shelters",
-  "std_osan_ev_chargers", "std_osan_protected_trees",
-]);
-
-export function facilityDate(ds: string) {
-  return legacyFacilities.has(ds) ? "2020년 기준" : "";
+export function facilityDate(date?: string) {
+  return date ? date + " 기준" : "";
 }
 
 export const FACILITY_TYPES: Record<string, string> = {
   apartment_complex: "아파트 단지",
   bus_stop_molit: "버스정류장(국토부)",
   cctv_official: "방범·교통 CCTV",
+  childcare: "어린이집",
   ev_charger: "전기차충전소",
   factory: "공장·제조시설",
   goodprice_store: "착한가격업소",
@@ -90,6 +85,7 @@ export const HEIGHT_SOURCES: Record<string, string> = {
 };
 
 export const COORD_PRECISIONS: Record<string, string> = {
+  complex_center: "아파트 단지 대표 위치",
   exact: "확인된 위치",
   interpolated: "추정 위치",
   low_precision_centroid: "대략 위치",

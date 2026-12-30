@@ -73,7 +73,7 @@ SOFTWARE.`}</pre>
             <a href="https://www.data.go.kr/data/15013115/standard.do">전기차충전소</a> ·{" "}
             <a href="https://www.data.go.kr/data/15013194/standard.do">보호수</a>
           </li>
-          <li>어린이집은 <a href="https://info.childcare.go.kr/info/pnis/search/NurseryNameSlL.jsp">어린이집정보공개포털</a>에서 경기도 오산시를 선택해 확인하세요.</li>
+          <li><a href="https://info.childcare.go.kr/info/oais/openapi/OpenApiInfoSl.jsp?flag=VIEW&amp;svcseq=84&amp;total=42&amp;limit=10">어린이집정보공개포털 기본정보</a>에서 2026년 11월 30일 기준 정상 운영으로 공시한 오산시 어린이집 186곳을 수록했습니다. 파라곤햇살어린이집과 다솜어린이집은 공시 좌표가 시 경계 밖이라 도로명주소가 일치하는 아파트 단지 대표 위치로 표시합니다.</li>
           <li>소식과 날씨가 바로 갱신되지 않으면 저장된 목록과 값을 보여 줍니다. 연결되지 않은 실시간 항목은 값을 만들지 않습니다.</li>
           <li>버스 위치는 경기도 버스정보에서 받은 정류장 순번을 좌표로 옮긴 값입니다. 노선 선은 정류장을 순서대로 이은 것이며 도로 경로가 아닙니다.</li>
           <li>약국과 병의원 영업 여부는 국립중앙의료원 요일·공휴일 시간으로 한국 시간에 맞춰 계산합니다. 점심시간과 임시 휴무는 반영하지 않습니다.</li>

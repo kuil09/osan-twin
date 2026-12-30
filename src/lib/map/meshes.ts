@@ -109,13 +109,22 @@ const ROAD_WIDTH: Record<string, number> = {
 };
 
 class Builder {
-  pos: number[] = [];
-  nor: number[] = [];
-  col: number[] = [];
+  private pos: Float32Array;
+  private nor: Float32Array;
+  private col: Float32Array;
   tri: number[] = [];
 
-  triCount() {
-    return this.tri.length;
+  constructor(triangles = 1024) {
+    const length = Math.max(1, triangles) * 9;
+    this.pos = new Float32Array(length);
+    this.nor = new Float32Array(length);
+    this.col = new Float32Array(length);
+  }
+
+  private grow(buffer: Float32Array) {
+    const larger = new Float32Array(buffer.length * 2);
+    larger.set(buffer);
+    return larger;
   }
 
   addTri(
@@ -138,19 +147,33 @@ class Builder {
     nx /= len;
     ny /= len;
     nz /= len;
-    for (const p of [a, b, c]) {
-      this.pos.push(p[0], p[1], p[2]);
-      this.nor.push(nx, ny, nz);
-      this.col.push(color[0], color[1], color[2]);
+    let offset = this.tri.length * 9;
+    if (offset === this.pos.length) {
+      this.pos = this.grow(this.pos);
+      this.nor = this.grow(this.nor);
+      this.col = this.grow(this.col);
+    }
+    for (let i = 0; i < 3; i++) {
+      const point = i === 0 ? a : i === 1 ? b : c;
+      this.pos[offset] = point[0];
+      this.pos[offset + 1] = point[1];
+      this.pos[offset + 2] = point[2];
+      this.nor[offset] = nx;
+      this.nor[offset + 1] = ny;
+      this.nor[offset + 2] = nz;
+      this.col[offset] = color[0];
+      this.col[offset + 1] = color[1];
+      this.col[offset + 2] = color[2];
+      offset += 3;
     }
     this.tri.push(id);
   }
 
   geometry() {
     const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute("position", new THREE.Float32BufferAttribute(this.pos, 3));
-    geometry.setAttribute("normal", new THREE.Float32BufferAttribute(this.nor, 3));
-    geometry.setAttribute("color", new THREE.Float32BufferAttribute(this.col, 3));
+    geometry.setAttribute("position", new THREE.BufferAttribute(this.pos.subarray(0, this.tri.length * 9), 3));
+    geometry.setAttribute("normal", new THREE.BufferAttribute(this.nor.subarray(0, this.tri.length * 9), 3));
+    geometry.setAttribute("color", new THREE.BufferAttribute(this.col.subarray(0, this.tri.length * 9), 3));
     geometry.computeBoundingSphere();
     return geometry;
   }
@@ -489,7 +512,8 @@ export function buildBuildings(
   terrain: TerrainGrid,
   projector: Projector,
 ) {
-  const builder = new Builder();
+  // Four walls, bevels and a roof typically need about 20 triangles per building.
+  const builder = new Builder(collection.features.length * 24);
   const records: BuildingRecord[] = [];
   for (const feature of collection.features) {
     const props = feature.properties ?? {};

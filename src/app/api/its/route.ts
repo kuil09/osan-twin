@@ -1,23 +1,43 @@
+import { readDataJson } from "@/lib/data";
+import { cached } from "@/lib/live/cache";
 import { NextResponse } from "next/server";
 import { getItsEvents, getItsTraffic, slowRoads } from "@/lib/live/its";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const traffic = await getItsTraffic();
-    const events = await getItsEvents();
+    const dong = new URL(request.url).searchParams.get("dong");
+    const [traffic, events] = await Promise.all([
+      getItsTraffic().catch(() => null),
+      getItsEvents().catch(() => null),
+    ]);
+    const roads = dong && traffic ? await cached("road-names-by-dong", 3600000, async () => {
+      const data = await readDataJson<{ features: { properties: { d: string; n: string; st: string } }[] }>("roads.geojson");
+      const names = new Map<string, Set<string>>();
+      for (const { properties: { d, n, st } } of data.features) {
+        if (!n || st !== "road") continue;
+        if (!names.has(d)) names.set(d, new Set());
+        names.get(d)!.add(n);
+      }
+      return names;
+    }) : null;
+    const local = dong ? roads?.get(dong) : null;
     return NextResponse.json({
       traffic: traffic
         ? {
             fetched_at: traffic.fetchedAt,
             stale: traffic.stale,
-            slow: slowRoads(traffic.items),
+            slow: slowRoads(dong ? traffic.items.filter(item => local?.has(item.roadName?.trim() ?? "")) : traffic.items),
             source: "국가교통정보센터",
           }
         : null,
       events: events && !events.unavailable && events.items.length
-        ? { fetched_at: events.fetchedAt, items: events.items.slice(0, 12), source: "국가교통정보센터" }
+        ? { fetched_at: events.fetchedAt, stale: events.stale, items: events.items.map(item => ({
+            road: String(item.roadName ?? "").trim(),
+            message: String(item.message || item.eventDetailType || item.eventType || "").trim(),
+            lat: Number(item.coordY), lon: Number(item.coordX),
+          })).filter(item => item.message && item.lat && item.lon), source: "국가교통정보센터" }
         : null,
     }, { headers: { "Cache-Control": "no-store" } });
   } catch {

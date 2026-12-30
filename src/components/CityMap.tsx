@@ -29,7 +29,21 @@ import {
   type MarkerRecord,
 } from "@/lib/map/meshes";
 import { clipLine, sampleTerrain, type LonLat, type TerrainGrid } from "@/lib/map/project";
-import { formatClock } from "@/lib/format";
+import { formatClock, formatDateTime } from "@/lib/format";
+
+type GaugePayload = { lat: number; lon: number; level: string; status: string; name: string; observedAt: string; stale: boolean };
+
+function waterDetail(gauge: GaugePayload): Detail {
+  return {
+    title: "오산천 수위",
+    lines: [
+      gauge.stale ? "오래된 값 · 마지막 정상 관측" : "",
+      [gauge.level + " m", gauge.stale ? "" : gauge.status].filter(Boolean).join(" · "),
+      gauge.name,
+      `관측 시각 · ${formatDateTime(gauge.observedAt)}`,
+    ].filter(Boolean),
+  };
+}
 
 type Detail = { title: string; lines: string[]; tag?: string; href?: string };
 
@@ -255,13 +269,13 @@ export function CityMap({
   const layersRef = useRef(layers);
   layersRef.current = layers;
   const livePayloadRef = useRef<{ buses: LiveBus[]; places: OpenPlace[]; snapshot: boolean } | null>(null);
-  const gaugePayloadRef = useRef<{ lat: number; lon: number; level: string; status: string; name: string; observedAt: string } | null>(null);
+  const gaugePayloadRef = useRef<GaugePayload | null>(null);
   const apiRef = useRef<{
     setLayers: (next: Record<LayerKey, boolean>) => void;
     loadStores: () => void;
     reset: () => void;
     setLive: (payload: { buses: LiveBus[]; places: OpenPlace[]; snapshot: boolean }) => void;
-    setGauge: (payload: { lat: number; lon: number; level: string; status: string; name: string; observedAt: string } | null) => void;
+    setGauge: (payload: GaugePayload | null) => void;
     focusRoute: (routeId: string) => void;
     zoomBy: (factor: number) => void;
     lookAt: (lat: number, lon: number) => void;
@@ -362,17 +376,9 @@ export function CityMap({
     let projector: ReturnType<typeof createProjector> | null = null;
     let gaugeMesh: THREE.InstancedMesh | null = null;
     let gaugePoint: { x: number; y: number; z: number } | null = null;
-    let gaugeDetail: { level: string; status: string; name: string; observedAt: string } | null = null;
-    let pendingGauge: {
-      lat: number;
-      lon: number;
-      level: string;
-      status: string;
-      name: string;
-      observedAt: string;
-    } | null = null;
+    let gaugeDetail: GaugePayload | null = null;
+    let pendingGauge: GaugePayload | null = null;
     let disposed = false;
-    let dirty = true;
     let storesRequested = false;
     let lastLifeScale = "";
     let selectedMark = "";
@@ -399,7 +405,7 @@ export function CityMap({
       if (groups.rail) groups.rail.visible = next.roads;
       if (gaugeMesh) gaugeMesh.visible = next.water;
       if (labelHost) labelHost.style.display = next.dong || (gaugeMesh && next.water) ? "block" : "none";
-      dirty = true;
+      requestPresent(1);
     };
 
     const lifeScale = () => {
@@ -450,15 +456,12 @@ export function CityMap({
       gaugePoint = { x: records[0].x, y: records[0].y, z: records[0].z };
       gaugeMesh = markerMesh(records, 0x2f6f8c, mobile ? 22 : 18, mobile);
       gaugeMesh.visible = layersRef.current.water;
-      gaugeDetail = {
-        level: pendingGauge.level,
-        status: pendingGauge.status,
-        name: pendingGauge.name,
-        observedAt: pendingGauge.observedAt,
-      };
+      gaugeDetail = pendingGauge;
+      const nextDetail = waterDetail(pendingGauge);
+      setDetail((current) => current?.title === nextDetail.title ? nextDetail : current);
       root.add(gaugeMesh);
       if (labelHost) labelHost.style.display = layersRef.current.dong || layersRef.current.water ? "block" : "none";
-      dirty = true;
+      requestPresent(1);
     };
 
     const drawLive = () => {
@@ -550,7 +553,7 @@ export function CityMap({
         replaceMesh(kind, group);
       });
       lastLifeScale = "";
-      dirty = true;
+      requestPresent(1);
     };
 
     const drawRoute = (route: RouteShape) => {
@@ -559,7 +562,7 @@ export function CityMap({
         routeLine = null;
       }
       if (!terrainGrid || !projector) {
-        dirty = true;
+        requestPresent(1);
         return;
       }
       const bounds = terrainGrid.bounds;
@@ -643,7 +646,7 @@ export function CityMap({
         lines: scheduleLines(route),
         tag: "노선",
       });
-      dirty = true;
+      requestPresent(1);
     };
 
     const showRoute = (routeId: string) => {
@@ -653,7 +656,7 @@ export function CityMap({
           root.remove(routeLine);
           routeLine = null;
         }
-        dirty = true;
+        requestPresent(1);
         return;
       }
       const cached = routeShapes.get(routeId);
@@ -797,7 +800,7 @@ export function CityMap({
             const el = document.createElement("span");
             el.className = "map-label";
             el.dataset.gauge = "osan-cheon";
-            el.textContent = "오산천 수위";
+            el.textContent = gaugeDetail?.stale ? "오산천 수위 · 오래된 값" : "오산천 수위";
             placeLabel(el, rawX, rawY);
             nodes.push(el);
           }
@@ -884,34 +887,32 @@ export function CityMap({
 
     let frame = 0;
     let presentFrames = 0;
-    const requestPresent = (frames = 3) => {
-      dirty = true;
+    const requestPresent = (frames = 1) => {
       presentFrames = Math.max(presentFrames, frames);
+      if (!frame && !disposed && !document.hidden) frame = requestAnimationFrame(loop);
     };
-    const loop = () => {
-      if (disposed) return;
-      if (busAnimUntil > performance.now()) {
-        drawLive();
-        dirty = true;
-      }
-      if (dirty || presentFrames > 0) {
-        dirty = false;
-        if (presentFrames > 0) presentFrames -= 1;
-        render();
-      }
-      frame = requestAnimationFrame(loop);
-    };
-    loop();
+    function loop() {
+      frame = 0;
+      if (disposed || document.hidden) return;
+      if (busAnimUntil > performance.now()) drawLive();
+      presentFrames = Math.max(0, presentFrames - 1);
+      render();
+      if (presentFrames || busAnimUntil > performance.now()) requestPresent();
+    }
 
+    let lastWidth = 0;
+    let lastHeight = 0;
     const resize = () => {
-      const width = container.clientWidth;
+      const width = Math.max(1, container.clientWidth);
       const height = Math.max(1, container.clientHeight);
+      if (width === lastWidth && height === lastHeight) return;
+      lastWidth = width;
+      lastHeight = height;
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       renderer.setSize(width, height);
       lens?.setSize();
-      render();
-      requestPresent(2);
+      requestPresent();
     };
     const observer = new ResizeObserver(resize);
     observer.observe(container);
@@ -964,14 +965,7 @@ export function CityMap({
         const hits = raycaster.intersectObject(gaugeMesh, false);
         const hit = hits.find((item) => item.instanceId != null);
         if (hit) {
-          setDetail({
-            title: "오산천 수위",
-            lines: [
-              `${gaugeDetail.level} m · ${gaugeDetail.status}`,
-              gaugeDetail.name,
-              gaugeDetail.observedAt ? formatClock(gaugeDetail.observedAt) : "",
-            ].filter(Boolean),
-          });
+          setDetail(waterDetail(gaugeDetail));
           return;
         }
       }
@@ -1110,7 +1104,7 @@ export function CityMap({
         const hit = raycaster.intersectObject(groups.facilities, false)[0];
         if (hit && hit.instanceId != null && facilityRecords[hit.instanceId]) {
           const props = facilityRecords[hit.instanceId].props;
-          const date = facilityDate(String(props.ds ?? ""));
+          const date = facilityDate(String(props.reference_date ?? ""));
           setDetail({
             title: String(props.n ?? "시설명 없음"),
             lines: [
@@ -1231,7 +1225,7 @@ export function CityMap({
         root.remove(routeLine);
         routeLine = null;
       }
-      dirty = true;
+      requestPresent(1);
     };
 
     const onPointerDown = (event: PointerEvent) => {
@@ -1301,7 +1295,7 @@ export function CityMap({
             }
           }
         }
-        dirty = true;
+        requestPresent(1);
         return;
       }
       if (gesture.mode === "rotate") {
@@ -1314,7 +1308,7 @@ export function CityMap({
         target.z -= dy * orbit.radius * 0.0012;
         clampTarget();
       }
-      dirty = true;
+      requestPresent(1);
     };
     let lastTapAt = 0;
     let lastTapX = 0;
@@ -1329,7 +1323,7 @@ export function CityMap({
         target.z += before.z - after.z;
         clampTarget();
       }
-      dirty = true;
+      requestPresent(1);
     };
     const onPointerUp = (event: PointerEvent) => {
       pointers.delete(event.pointerId);
@@ -1366,7 +1360,7 @@ export function CityMap({
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
       orbit.radius = THREE.MathUtils.clamp(orbit.radius * (event.deltaY > 0 ? 1.08 : 0.92), 180, 16000);
-      dirty = true;
+      requestPresent(1);
     };
     const onContext = (event: Event) => event.preventDefault();
     const onKey = (event: KeyboardEvent) => {
@@ -1393,7 +1387,7 @@ export function CityMap({
       if (event.key === "ArrowUp") target.addScaledVector(forward, step);
       if (event.key === "ArrowDown") target.addScaledVector(forward, -step);
       clampTarget();
-      dirty = true;
+      requestPresent(1);
     };
 
     renderer.domElement.addEventListener("pointerdown", onPointerDown);
@@ -1423,13 +1417,100 @@ export function CityMap({
       mesh.visible = layersRef.current.stores;
       groups.stores = mesh;
       root.add(mesh);
-      dirty = true;
+      requestPresent(1);
+    };
+
+    const pendingLayers = new Set<LayerKey>();
+    const loadOptional = async (key: "facilities" | "accidents" | "flood") => {
+      const terrain = terrainGrid;
+      const projection = projector;
+      if (!terrain || !projection || groups[key] || pendingLayers.has(key)) return;
+      pendingLayers.add(key);
+      try {
+        if (key === "facilities") {
+          const facilities = await loadJson<FeatureCollection>("facilities.geojson");
+          if (disposed) return;
+          facilityRecords = markersFromPoints(
+            facilities.features.flatMap((feature) => {
+              if (feature.geometry.type !== "Point") return [];
+              const [lon, lat] = feature.geometry.coordinates;
+              const props = feature.properties ?? {};
+              return [{
+                lon,
+                lat,
+                props: {
+                  n: String(props.n ?? ""),
+                  t: String(props.t ?? ""),
+                  reference_date: String(props.reference_date ?? ""),
+                  hd: String(props.hd ?? ""),
+                  addr: String(props.addr ?? ""),
+                  prec: String(props.prec ?? ""),
+                },
+              }];
+            }),
+            terrain,
+            projection,
+            10,
+          );
+          const facilityMesh = markerMesh(facilityRecords, 0xc4654a, mobile ? 9 : 8, mobile);
+          facilityMesh.visible = false;
+          root.add(facilityMesh);
+          groups.facilities = facilityMesh;
+        } else if (key === "accidents") {
+          const accidents = await loadJson<{ traffic_accidents: { hotspots: { rows: Array<Record<string, string | number>> } } }>("city_stats.json");
+          if (disposed) return;
+          accidentRecords = markersFromPoints(
+            accidents.traffic_accidents.hotspots.rows
+              .filter((row) => typeof row.lat === "number" && typeof row.lon === "number")
+              .map((row) => ({ lon: Number(row.lon), lat: Number(row.lat), props: row })),
+            terrain,
+            projection,
+            12,
+          );
+          const accidentMesh = markerMesh(accidentRecords, 0x8d3a32, mobile ? 12 : 11, mobile);
+          accidentMesh.visible = false;
+          root.add(accidentMesh);
+          groups.accidents = accidentMesh;
+        } else {
+          const flood = await loadJson<{ cells_lat_lon_lvl_elev_hand: number[][] }>("scenario_flood.json");
+          if (disposed) return;
+          const floodMesh = new THREE.Mesh(
+            buildFlood(flood.cells_lat_lon_lvl_elev_hand, terrain, projection),
+            new THREE.MeshPhysicalMaterial({
+              vertexColors: true,
+              transparent: true,
+              opacity: 0.55,
+              roughness: 0.7,
+              side: THREE.DoubleSide,
+              depthWrite: false,
+            }),
+          );
+          floodMesh.visible = false;
+          root.add(floodMesh);
+          groups.flood = floodMesh;
+        }
+        applyLayers(layersRef.current);
+      } catch (error) {
+        if (!disposed && layersRef.current[key]) {
+          setLayers((current) => ({ ...current, [key]: false }));
+          setDetail({ title: "레이어를 불러오지 못했습니다", lines: [error instanceof Error ? error.message : "다시 시도해 주세요."] });
+        }
+      } finally {
+        pendingLayers.delete(key);
+      }
+    };
+
+    const ensureLayers = (next: Record<LayerKey, boolean>) => {
+      if (next.stores) void ensureStores();
+      if (next.facilities) void loadOptional("facilities");
+      if (next.accidents) void loadOptional("accidents");
+      if (next.flood) void loadOptional("flood");
     };
 
     apiRef.current = {
       setLayers: (next) => {
         applyLayers(next);
-        if (next.stores) void ensureStores();
+        ensureLayers(next);
       },
       loadStores: () => void ensureStores(),
       reset: resetView,
@@ -1447,7 +1528,7 @@ export function CityMap({
           }
           gaugePoint = null;
           gaugeDetail = null;
-          dirty = true;
+          requestPresent(1);
           return;
         }
         placeGauge();
@@ -1473,15 +1554,13 @@ export function CityMap({
 
     (async () => {
       try {
-        const [terrain, buildingsJson, roads, water, landuse, dongs, facilities, accidents] = await Promise.all([
+        const [terrain, buildingsJson, roads, water, landuse, dongs] = await Promise.all([
           loadJson<TerrainGrid>("terrain.json"),
           loadJson<FeatureCollection>("buildings.geojson"),
           loadJson<FeatureCollection>("roads.geojson"),
           loadJson<FeatureCollection>("water.geojson"),
           loadJson<FeatureCollection>("landuse.geojson"),
           loadJson<FeatureCollection>("dong_stats.json"),
-          loadJson<FeatureCollection>("facilities.geojson"),
-          loadJson<{ traffic_accidents: { hotspots: { rows: Array<Record<string, string | number>> } } }>("city_stats.json"),
         ]);
         if (disposed) return;
         terrainGrid = terrain;
@@ -1565,63 +1644,7 @@ export function CityMap({
           if (variantRef.current !== "city") orbit.radius = mobile ? 920 : 1280;
         }
 
-        facilityRecords = markersFromPoints(
-          facilities.features.flatMap((feature) => {
-            if (feature.geometry.type !== "Point") return [];
-            const [lon, lat] = feature.geometry.coordinates;
-            const props = feature.properties ?? {};
-            return [{
-              lon,
-              lat,
-              props: {
-                n: String(props.n ?? ""),
-                t: String(props.t ?? ""),
-                ds: String(props.ds ?? ""),
-                hd: String(props.hd ?? ""),
-                addr: String(props.addr ?? ""),
-                prec: String(props.prec ?? ""),
-              },
-            }];
-          }),
-          terrain,
-          projector,
-          10,
-        );
-        const facilityMesh = markerMesh(facilityRecords, 0xc4654a, mobile ? 9 : 8, mobile);
-        facilityMesh.visible = false;
-        root.add(facilityMesh);
-        groups.facilities = facilityMesh;
-
-        accidentRecords = markersFromPoints(
-          accidents.traffic_accidents.hotspots.rows
-            .filter((row) => typeof row.lat === "number" && typeof row.lon === "number")
-            .map((row) => ({ lon: Number(row.lon), lat: Number(row.lat), props: row })),
-          terrain,
-          projector,
-          12,
-        );
-        const accidentMesh = markerMesh(accidentRecords, 0x8d3a32, mobile ? 12 : 11, mobile);
-        accidentMesh.visible = false;
-        root.add(accidentMesh);
-        groups.accidents = accidentMesh;
-
-        const flood = await loadJson<{ cells_lat_lon_lvl_elev_hand: number[][] }>("scenario_flood.json");
-        if (disposed) return;
-        const floodMesh = new THREE.Mesh(
-          buildFlood(flood.cells_lat_lon_lvl_elev_hand, terrain, projector),
-          new THREE.MeshPhysicalMaterial({
-            vertexColors: true,
-            transparent: true,
-            opacity: 0.55,
-            roughness: 0.7,
-            side: THREE.DoubleSide,
-            depthWrite: false,
-          }),
-        );
-        floodMesh.visible = false;
-        root.add(floodMesh);
-        groups.flood = floodMesh;
-
+        ensureLayers(layersRef.current);
         applyLayers(layersRef.current);
         drawLive();
         if (gaugePayloadRef.current) pendingGauge = gaugePayloadRef.current;
@@ -1629,7 +1652,7 @@ export function CityMap({
         if (selectedRouteRef.current) showRoute(selectedRouteRef.current);
         setStatus("");
         resize();
-        requestPresent(4);
+        requestPresent();
       } catch (error) {
         setStatus(error instanceof Error ? error.message : "지도를 불러오지 못했습니다");
       }
@@ -1746,12 +1769,13 @@ export function CityMap({
       livePayloadRef.current = payload;
       apiRef.current?.setLive(payload);
     };
-    const loadWater = async () => {
-      const response = await fetch("/api/feeds");
+    const readWater = async () => {
+      const response = await fetch("/api/feeds?only=water");
       if (!response.ok || stop) return;
       const payload = await response.json() as {
         feeds: Array<{ id: string; status: string; data?: {
           currentLevel?: number;
+          stale?: boolean;
           status?: string;
           observedAt?: string;
           gauge?: { name?: string; latitude?: number; longitude?: number };
@@ -1762,8 +1786,9 @@ export function CityMap({
       const data = feed?.data;
       const lat = data?.gauge?.latitude;
       const lon = data?.gauge?.longitude;
-      if (data?.currentLevel != null && lat != null && lon != null) {
-        const next = {
+      if (typeof data?.currentLevel === "number" && lat != null && lon != null) {
+        return {
+          stale: data.stale === true,
           lat,
           lon,
           level: data.currentLevel.toFixed(2),
@@ -1771,23 +1796,22 @@ export function CityMap({
           name: data.gauge?.name ?? "오산시(탑동대교)",
           observedAt: data.observedAt ?? "",
         };
-        gaugePayloadRef.current = next;
-        for (let attempt = 0; attempt < 40 && !stop; attempt += 1) {
-          if (apiRef.current) {
-            apiRef.current.setGauge(next);
-            return;
-          }
-          await new Promise((resolve) => window.setTimeout(resolve, 250));
-        }
-        return;
       }
-      if (!gaugePayloadRef.current) apiRef.current?.setGauge(null);
+    };
+    const loadWater = async () => {
+      const reading = await readWater().catch(() => null);
+      if (stop) return;
+      const previous = gaugePayloadRef.current;
+      const next = reading ?? (previous && { ...previous, stale: true });
+      gaugePayloadRef.current = next;
+      apiRef.current?.setGauge(next);
+      return reading === undefined;
     };
     void load();
     const loadWaterUntilReady = async () => {
       for (let attempt = 0; attempt < 4 && !stop; attempt += 1) {
-        await loadWater();
-        if (gaugePayloadRef.current || stop) return;
+        const retry = await loadWater();
+        if (!retry || gaugePayloadRef.current || stop) return;
         await new Promise((resolve) => window.setTimeout(resolve, 2000));
       }
     };

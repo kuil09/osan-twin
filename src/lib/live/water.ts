@@ -10,6 +10,7 @@ export type WaterPoint = {
 };
 
 export type WaterLevel = {
+  stale: boolean;
   source: string;
   gauge: {
     code: string;
@@ -39,6 +40,7 @@ export type WaterLevel = {
 };
 
 type ProxyWater = {
+  stale?: boolean;
   source?: string;
   gauge?: {
     code?: string;
@@ -83,9 +85,10 @@ function normalize(payload: ProxyWater): WaterLevel {
   const lat = num(payload.gauge?.latitude);
   const lon = num(payload.gauge?.longitude);
   if (level == null) throw new Error("오산천 수위 값이 없습니다");
-  if (!payload.observedAt) throw new Error("오산천 수위 관측 시각이 없습니다");
+  if (!payload.observedAt || !Number.isFinite(Date.parse(payload.observedAt))) throw new Error("오산천 수위 관측 시각이 없습니다");
   const labels = payload.thresholds?.labels ?? {};
   return {
+    stale: payload.stale === true,
     source: payload.source || "한강홍수통제소",
     gauge: {
       code: String(payload.gauge?.code ?? ""),
@@ -135,25 +138,25 @@ function normalize(payload: ProxyWater): WaterLevel {
 async function fetchProxyWater() {
   const url = proxyUrl("/hrfco/waterlevel");
   if (!url) throw new Error("오산천 수위 연결이 없습니다");
-  let lastError: unknown;
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  const attempts = 3;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
     try {
       return normalize(await fetchJson<ProxyWater>(url, 15000));
-    } catch (error) {
-      lastError = error;
+    } catch {
+      console.warn("[hrfco_water] 수위 조회 실패", { attempt: attempt + 1, attempts });
     }
   }
-  throw lastError instanceof Error ? lastError : new Error("오산천 수위를 받지 못했습니다");
+  throw new Error("오산천 수위를 받지 못했습니다");
 }
 
 export async function getWaterLevel() {
   if (!dataProxyBase()) throw new Error("오산천 수위 연결이 없습니다");
   try {
     const value = await cached("hrfco-water", 10 * 60_000, fetchProxyWater);
-    lastGood = value;
+    if (!value.stale) lastGood = value;
     return value;
   } catch (error) {
-    if (lastGood) return lastGood;
+    if (lastGood) return { ...lastGood, stale: true };
     throw error;
   }
 }
