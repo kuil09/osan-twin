@@ -1,3 +1,4 @@
+import catalog from "@/lib/osan-catalog.json";
 import civic from "@/lib/civic.json";
 import { sites } from "@/lib/map/sites";
 import schedules from "@/lib/live/restaurant-hours.json";
@@ -21,6 +22,7 @@ function references(records: LifeRecord[]): Reference[] {
 export default async function SourcesPage() {
   const local = await loadNeighborhood();
   const groups: Array<[string, Reference[]]> = [
+    ["오산시 생활정보", catalog.items.map(i=>({title:i.name,url:i.url,checked_at:catalog.asOf}))],
     ["시청 공지와 공개 활동", [{title:"오산시청 공지사항",url:"https://www.osan.go.kr/portal/bbs/list.do?ptIdx=111&mId=0301010000"}, ...civic.map(i=>({title:i.role+" · "+i.title,url:i.url}))]],
     ["지도에서 찾을 수 있는 장소", sites.flatMap(site => [
       { title: site.name, url: site.url, checked_at: "2026-12-31" },

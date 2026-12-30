@@ -5,6 +5,7 @@ import { clayIcon, lifeIcon, placeIcon, type ClayIcon } from "@/lib/clay-icons";
 import dynamic from "next/dynamic";
 import { formatClock, formatDateTime, haversineM } from "@/lib/format";
 import { civicPlaces } from "@/lib/map/civic-places";
+import { OsanCatalog } from "./OsanCatalog";
 import { Neighborhood } from "./Neighborhood";
 import { CivicFeed } from "./CivicFeed";
 import { CityNotices } from "./CityNotices";
@@ -959,6 +960,7 @@ export function HomeApp({
             <>
               <h2><SheetIcon name="today" />지금 주변</h2>
               <Neighborhood lat={home.lat} lon={home.lon} />
+              <OsanCatalog />
               <p className="small muted">{weather.label} · {formatClock(weather.observed_at)}{weather.source === "kma" ? "" : " · 추정"}</p>
               {nearby?.stop ? <button className="today-row" type="button" onClick={() => setSheet("bus")}>{nearby.stop.name} · {nearby.stop.dist_m}m</button> : null}
               {raining && water ? <p className="today-row">{water.name} · {water.level}m<span className="small muted"> · {water.stale ? "오래된 값 · " : ""}{formatDateTime(water.observedAt)} 관측</span></p> : null}
