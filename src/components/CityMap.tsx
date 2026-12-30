@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { FeatureCollection } from "geojson";
+import { clayIcon, type ClayIcon } from "@/lib/clay-icons";
 import * as THREE from "three";
 import { clay } from "claymation/kit";
 import { clayLens } from "claymation/post";
@@ -400,6 +401,7 @@ export function CityMap({
         target.z + orbit.radius * sinPhi * Math.cos(orbit.theta),
       );
       camera.lookAt(target);
+      camera.updateMatrixWorld();
     };
 
     const applyLayers = (next: Record<LayerKey, boolean>) => {
@@ -409,7 +411,6 @@ export function CityMap({
       });
       if (groups.rail) groups.rail.visible = next.roads;
       if (gaugeMesh) gaugeMesh.visible = next.water;
-      if (labelHost) labelHost.style.display = next.dong || (gaugeMesh && next.water) ? "block" : "none";
       requestPresent(1);
     };
 
@@ -465,7 +466,6 @@ export function CityMap({
       const nextDetail = waterDetail(pendingGauge);
       setDetail((current) => current?.title === nextDetail.title ? nextDetail : current);
       root.add(gaugeMesh);
-      if (labelHost) labelHost.style.display = layersRef.current.dong || layersRef.current.water ? "block" : "none";
       requestPresent(1);
     };
 
@@ -679,11 +679,13 @@ export function CityMap({
         .catch(() => undefined);
     };
 
+    const markerButtons = new WeakMap<HomeMarker, HTMLButtonElement>();
     const drawLabels = () => {
       if (!detailRef.current) selectedMark = "";
       const width = container.clientWidth;
       const height = container.clientHeight;
       const nodes: HTMLElement[] = [];
+      const occupied: Array<{ x: number; y: number }> = [];
       const minTop = mobile ? 132 : 34;
       const padX = Math.min(72, width * 0.18);
       if (variantRef.current !== "city" || markersRef.current.length) {
@@ -693,10 +695,14 @@ export function CityMap({
             return;
           }
         } else {
-          const kept: Array<{ x: number; y: number; kind: string }> = [];
-          const rank = (marker: HomeMarker) => marker.kind === "home" ? 0 : marker.open || marker.kind === "stop" || marker.kind === "bus" ? 1 : marker.kind === "pharmacy" || marker.kind === "clinic" ? 2 : 3;
-          const ordered = [...markersRef.current].sort((a, b) => rank(a) - rank(b));
-          for (const marker of ordered) {
+          const rank = (marker: HomeMarker) => {
+            if (marker.kind === "home") return 0;
+            if (marker.kind === "stop" || marker.kind === "bus") return 1;
+            if (marker.open || marker.kind === "pharmacy" || marker.kind === "clinic") return 2;
+            return 3;
+          };
+          const projected = [];
+          for (const marker of markersRef.current) {
             const ground = sampleTerrain(terrainGrid, marker.lon, marker.lat);
             if (ground == null) continue;
             const xz = projector.xz(marker.lon, marker.lat);
@@ -704,57 +710,59 @@ export function CityMap({
             if (point.z < -1 || point.z > 1) continue;
             const rawX = (point.x * 0.5 + 0.5) * width;
             const rawY = (-point.y * 0.5 + 0.5) * height;
-            if (rawX < -12 || rawX > width + 12 || rawY < 64 || rawY > height - 18) continue;
-            const inset = 30;
+            if (rawX < 0 || rawX > width || rawY < 64 || rawY > height - 18) continue;
+            projected.push({ marker, rawX, rawY, distance: Math.hypot(xz.x - target.x, xz.z - target.z) });
+          }
+          projected.sort((a, b) => rank(a.marker) - rank(b.marker) || a.distance - b.distance);
+          const top = variantRef.current === "home" ? 174 : variantRef.current === "register" ? 125 : minTop + 36;
+          const bottom = height - (variantRef.current === "home" ? 92 : variantRef.current === "register" ? 230 : 18);
+          const offsets = [[0, 0], [0, -36], [0, 36], [-44, 0], [44, 0], [0, -68], [0, 68]];
+          for (const { marker, rawX, rawY } of projected) {
+            const inset = marker.label ? 52 : 22;
             const clampX = (x: number) => THREE.MathUtils.clamp(x, inset, Math.max(inset, width - inset));
-            const baseX = clampX(rawX);
-            let drawX = baseX;
-            let drawY = rawY;
-            const clash = () => kept.some((other) => Math.hypot(other.x - drawX, other.y - drawY) < 56);
-            if (marker.kind !== "home" && clash()) {
-              const spots = [[-52, 0], [52, 0], [0, -54], [-52, -46], [52, -46], [0, 50], [-52, 42], [-96, 0], [-96, -40]];
-              let placed = false;
-              for (const [dx, dy] of spots) {
-                drawX = clampX(baseX + dx);
-                drawY = Math.max(72, rawY + dy);
-                if (!clash()) {
-                  placed = true;
-                  break;
+            const placement = offsets.find(([dx, dy]) => {
+              const x = clampX(rawX + dx);
+              const y = rawY + dy;
+              if (y < top || y > bottom || Math.abs(x - rawX) > 52) return false;
+              if (variantRef.current === "register" && Math.abs(x - width / 2) < 72 && Math.abs(y - height * 0.46) < 63) return false;
+              return !occupied.some(other => Math.abs(other.x - x) < 100 && Math.abs(other.y - (y - 28)) < 67);
+            });
+            if (!placement) continue;
+            const drawX = clampX(rawX + placement[0]);
+            const drawY = rawY + placement[1];
+            occupied.push({ x: drawX, y: drawY - 28 });
+            let button = markerButtons.get(marker);
+            if (!button) {
+              button = document.createElement("button");
+              button.type = "button";
+              button.className = `home-clay-marker ${marker.kind}${marker.open ? " open" : ""}`;
+              button.setAttribute("aria-label", marker.label || "우리 집");
+              button.style.zIndex = marker.open || marker.kind === "stop" || marker.kind === "bus" ? "3" : "2";
+              const image = document.createElement("img");
+              image.src = marker.image;
+              image.alt = "";
+              image.draggable = false;
+              button.append(image);
+              if (marker.label) {
+                const caption = document.createElement("span");
+                caption.textContent = marker.label;
+                button.append(caption);
+              }
+              button.addEventListener("click", (event) => {
+                event.stopPropagation();
+                if (onMarkerRef.current) onMarkerRef.current(marker);
+                else {
+                  setDetail({
+                    title: marker.lines?.[0] || marker.label || "생활 정보",
+                    lines: (marker.lines ?? []).slice(marker.lines?.[0] ? 1 : 0),
+                    href: marker.href,
+                  });
                 }
-              }
-              if (!placed) {
-                drawX = baseX;
-                drawY = rawY;
-                if (rank(marker) >= 3) continue;
-              }
+              });
+              markerButtons.set(marker, button);
             }
-            kept.push({ x: drawX, y: drawY, kind: marker.kind });
-            const button = document.createElement("button");
-            button.type = "button";
-            button.className = `home-clay-marker ${marker.kind}${marker.open ? " open" : ""}`;
             button.style.left = `${drawX}px`;
             button.style.top = `${drawY}px`;
-            button.style.zIndex = marker.open || marker.kind === "stop" || marker.kind === "bus" ? "3" : "2";
-            const image = document.createElement("img");
-            image.src = marker.image;
-            image.alt = "";
-            button.append(image);
-            if (marker.label) {
-              const caption = document.createElement("span");
-              caption.textContent = marker.label;
-              button.append(caption);
-            }
-            button.addEventListener("click", (event) => {
-              event.stopPropagation();
-              if (onMarkerRef.current) onMarkerRef.current(marker);
-              else {
-                setDetail({
-                  title: marker.lines?.[0] || marker.label || "생활 정보",
-                  lines: (marker.lines ?? []).slice(marker.lines?.[0] ? 1 : 0),
-                  href: marker.href,
-                });
-              }
-            });
             nodes.push(button);
           }
           if (variantRef.current !== "city") {
@@ -792,6 +800,8 @@ export function CityMap({
         for (const item of projected) {
           const gap = mobile ? 54 : 36;
           if (keptDong.some((other) => Math.hypot(other.x - item.x, other.y - item.y) < gap)) continue;
+          if (occupied.some(p => Math.abs(p.x - item.x) < 80 && Math.abs(p.y - item.y) < 42)) continue;
+          occupied.push(item);
           keptDong.push(item);
           nodes.push(item.el);
         }
@@ -811,47 +821,50 @@ export function CityMap({
           }
         }
       }
-      if (mobile) {
-        const life: Array<{ el: HTMLElement; x: number; y: number; dist: number; selected: boolean }> = [];
-        const addLife = (record: MarkerRecord, text: string, className: string, key: string) => {
+      if (variantRef.current === "city") {
+        const life: Array<{ record: MarkerRecord; icon: ClayIcon; x: number; y: number; dist: number; selected: boolean }> = [];
+        const addLife = (record: MarkerRecord, icon: ClayIcon) => {
           const point = new THREE.Vector3(record.x, record.y, record.z).project(camera);
           if (point.z < -1 || point.z > 1) return;
-          const rawX = (point.x * 0.5 + 0.5) * width;
-          const rawY = (-point.y * 0.5 + 0.5) * height;
-          if (rawX < 8 || rawX > width - 8 || rawY < minTop - 8 || rawY > height - 10) return;
-          const selected = selectedMark === key;
-          const el = document.createElement("span");
-          el.className = selected ? `${className} on` : className;
-          el.textContent = text;
-          el.style.left = `${rawX}px`;
-          el.style.top = `${rawY}px`;
-          life.push({
-            el,
-            x: rawX,
-            y: rawY,
-            dist: Math.hypot(rawX - width / 2, rawY - height / 2),
-            selected,
-          });
+          const x = (point.x * 0.5 + 0.5) * width;
+          const y = (-point.y * 0.5 + 0.5) * height;
+          if (x < 22 || x > width - 22 || y < minTop + 30 || y > height - 22) return;
+          const selected = selectedMark === `${record.props.kind}:${record.props.id}`;
+          life.push({ record, icon, x, y, dist: Math.hypot(x - width / 2, y - height / 2), selected });
         };
         if (layersRef.current.buses) {
-          for (const record of busRecords) {
-            const village = record.props.village === 1;
-            addLife(record, String(record.props.route_no ?? ""), village ? "map-life village" : "map-life bus", `bus:${record.props.id}`);
-          }
+          for (const record of busRecords) addLife(record, record.props.village === 1 ? "village_bus" : "bus");
         }
-        if (layersRef.current.pharmacies) {
-          for (const record of placeRecords.pharmacies) {
-            addLife(record, "약", record.props.closing === 1 ? "map-life pharmacy closing" : "map-life pharmacy", `pharmacies:${record.props.id}`);
-          }
+        for (const [kind, icon] of [["pharmacies", "pharmacy"], ["clinics", "clinic"], ["libraries", "library"]] as const) {
+          if (layersRef.current[kind]) for (const record of placeRecords[kind]) addLife(record, icon);
         }
         life.sort((a, b) => Number(b.selected) - Number(a.selected) || a.dist - b.dist);
-        const keptLife: typeof life = [];
+        let count = 0;
         for (const item of life) {
-          const gap = item.el.classList.contains("pharmacy") ? 28 : 34;
-          if (!item.selected && keptLife.some((other) => Math.hypot(other.x - item.x, other.y - item.y) < gap)) continue;
-          if (!item.selected && keptLife.length >= 22) continue;
-          keptLife.push(item);
-          nodes.push(item.el);
+          if (count >= (mobile ? 12 : 24)) break;
+          if (!item.selected && occupied.some(p => Math.abs(p.x - item.x) < 76 && Math.abs(p.y - item.y) < 58)) continue;
+          const { props } = item.record;
+          const el = document.createElement("button");
+          el.type = "button";
+          el.className = `map-life ${item.icon}${item.selected ? " on" : ""}`;
+          el.style.left = `${item.x}px`;
+          el.style.top = `${item.y}px`;
+          const image = document.createElement("img");
+          image.src = clayIcon(item.icon);
+          image.draggable = false;
+          image.alt = "";
+          el.append(image);
+          const bus = props.kind === "bus";
+          const name = bus ? `${props.route_no} ${props.village === 1 ? "마을버스" : "버스"}` : String(props.name);
+          el.setAttribute("aria-label", name);
+          const caption = document.createElement("span");
+          caption.textContent = bus ? `${props.village === 1 ? "마을 " : ""}${props.route_no}` :
+            props.closing === 1 ? "곧 마감" : item.icon === "clinic" ? "병원" : item.icon === "pharmacy" ? "약국" : "도서관";
+          el.append(caption);
+          el.onclick = () => showLiveDetail(item.record);
+          occupied.push(item);
+          nodes.push(el);
+          count++;
         }
       }
       labelHost.replaceChildren(...nodes);
@@ -960,6 +973,32 @@ export function CityMap({
       });
     };
 
+    const showLiveDetail = ({ props }: MarkerRecord) => {
+      selectedMark = `${props.kind}:${props.id}`;
+      if (props.kind === "bus") {
+        if (props.route_id) setSelectedRoute(String(props.route_id));
+        setDetail({
+          title: `${props.route_no}${props.village === 1 ? " 마을버스" : ""}`,
+          lines: [
+            `다음 정류장: ${props.next_stop || "정보 없음"}`,
+            `수집: ${formatClock(String(props.collected_at ?? ""))}`,
+          ],
+          tag: props.snapshot === 1 ? "기준" : undefined,
+        });
+      } else {
+        setDetail({
+          title: String(props.name ?? "이름 없음"),
+          lines: [
+            String(props.category ?? ""),
+            String(props.addr || "주소 없음"),
+            props.tel ? String(props.tel) : "",
+            props.closes_at ? `마감 ${props.closes_at}` : "",
+          ].filter(Boolean),
+          tag: props.closing === 1 ? "곧 마감" : "영업 중",
+        });
+      }
+    };
+
     const pick = (event: PointerEvent) => {
       selectedMark = "";
       setPointer(event);
@@ -983,17 +1022,7 @@ export function CityMap({
           const cityCount = busRecords.filter((record) => record.props.village !== 1).length;
           const record = busRecords[(villageMesh ? cityCount : 0) + hit.instanceId];
           if (record) {
-            selectedMark = `bus:${record.props.id}`;
-            const routeId = String(record.props.route_id ?? "");
-            if (routeId) setSelectedRoute(routeId);
-            setDetail({
-              title: `${record.props.route_no}${record.props.village === 1 ? " 마을버스" : ""}`,
-              lines: [
-                `다음 정류장: ${record.props.next_stop || "정보 없음"}`,
-                `수집: ${formatClock(String(record.props.collected_at ?? ""))}`,
-              ],
-              tag: record.props.snapshot === 1 ? "기준" : undefined,
-            });
+            showLiveDetail(record);
             return;
           }
         }
@@ -1007,18 +1036,7 @@ export function CityMap({
             const openCount = placeRecords[kind].filter((record) => record.props.closing !== 1).length;
             const record = placeRecords[kind][(closingMesh ? openCount : 0) + hit.instanceId];
             if (!record) continue;
-            const props = record.props;
-            selectedMark = `${kind}:${props.id}`;
-            setDetail({
-              title: String(props.name ?? "이름 없음"),
-              lines: [
-                String(props.category ?? ""),
-                String(props.addr || "주소 없음"),
-                props.tel ? String(props.tel) : "",
-                props.closes_at ? `마감 ${props.closes_at}` : "",
-              ].filter(Boolean),
-              tag: props.closing === 1 ? "곧 마감" : "영업 중",
-            });
+            showLiveDetail(record);
             return;
           }
         }
@@ -1064,33 +1082,9 @@ export function CityMap({
           }
         }
         const placeWins = bestPlace && (!bestBus || bestPlaceDist <= bestBusDist + 2);
-        if (placeWins && bestPlace) {
-          const props = bestPlace.props;
-          selectedMark = `${props.kind}:${props.id}`;
-          setDetail({
-            title: String(props.name ?? "이름 없음"),
-            lines: [
-              String(props.category ?? ""),
-              String(props.addr || "주소 없음"),
-              props.tel ? String(props.tel) : "",
-              props.closes_at ? `마감 ${props.closes_at}` : "",
-            ].filter(Boolean),
-            tag: props.closing === 1 ? "곧 마감" : "영업 중",
-          });
-          return;
-        }
-        if (bestBus) {
-          selectedMark = `bus:${bestBus.props.id}`;
-          const routeId = String(bestBus.props.route_id ?? "");
-          if (routeId) setSelectedRoute(routeId);
-          setDetail({
-            title: `${bestBus.props.route_no}${bestBus.props.village === 1 ? " 마을버스" : ""}`,
-            lines: [
-              `다음 정류장: ${bestBus.props.next_stop || "정보 없음"}`,
-              `수집: ${formatClock(String(bestBus.props.collected_at ?? ""))}`,
-            ],
-            tag: bestBus.props.snapshot === 1 ? "기준" : undefined,
-          });
+        const best = placeWins ? bestPlace : bestBus;
+        if (best) {
+          showLiveDetail(best);
           return;
         }
       }
@@ -1178,6 +1172,7 @@ export function CityMap({
     const pointers = new Map<number, { x: number; y: number }>();
     const gesture = {
       moved: 0,
+      marker: null as HTMLButtonElement | null,
       button: 0,
       pointerType: "mouse",
       mode: "pan" as "pan" | "rotate" | "pinch",
@@ -1234,7 +1229,10 @@ export function CityMap({
     };
 
     const onPointerDown = (event: PointerEvent) => {
-      renderer.domElement.focus();
+      // Capture on the persistent canvas, even when the label under the pointer is redrawn.
+      const marker = event.target instanceof Element ? event.target.closest("button") : null;
+      if (marker) event.preventDefault();
+      renderer.domElement.focus({ preventScroll: true });
       try {
         renderer.domElement.setPointerCapture(event.pointerId);
       } catch {
@@ -1243,6 +1241,8 @@ export function CityMap({
       pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       if (pointers.size === 1) {
         gesture.moved = 0;
+        gesture.marker = marker;
+        placeCamera();
         gesture.button = event.button;
         gesture.pointerType = event.pointerType || "mouse";
         const rotate = event.button === 2 || event.shiftKey;
@@ -1252,6 +1252,8 @@ export function CityMap({
       } else if (pointers.size === 2) {
         const [a, b] = [...pointers.values()];
         gesture.mode = "pinch";
+        gesture.marker = null;
+        gesture.moved = Infinity;
         gesture.pinch = Math.hypot(a.x - b.x, a.y - b.y);
         gesture.angle = Math.atan2(b.y - a.y, b.x - a.x);
         const mid = midpoint();
@@ -1331,7 +1333,7 @@ export function CityMap({
       requestPresent(1);
     };
     const onPointerUp = (event: PointerEvent) => {
-      pointers.delete(event.pointerId);
+      if (!pointers.delete(event.pointerId)) return;
       if (pointers.size === 1) {
         const remaining = [...pointers.values()][0];
         gesture.mode = "pan";
@@ -1341,7 +1343,13 @@ export function CityMap({
       if (pointers.size === 0) {
         renderer.domElement.style.cursor = "grab";
         const tapSlop = gesture.pointerType === "touch" || gesture.pointerType === "pen" ? 16 : 6;
-        if (event.type !== "pointercancel" && gesture.moved < tapSlop && gesture.button === 0) {
+        const marker = gesture.marker;
+        gesture.marker = null;
+        const tap = event.type === "pointerup" && gesture.moved < tapSlop && gesture.button === 0 && gesture.mode !== "rotate";
+        if (tap && marker) {
+          marker.click();
+          lastTapAt = 0;
+        } else if (tap) {
           const now = performance.now();
           const doubled = mobile && now - lastTapAt < 280 && Math.hypot(event.clientX - lastTapX, event.clientY - lastTapY) < 28;
           if (doubled) {
@@ -1396,6 +1404,10 @@ export function CityMap({
     };
 
     renderer.domElement.addEventListener("pointerdown", onPointerDown);
+    renderer.domElement.addEventListener("lostpointercapture", onPointerUp);
+    labelHost.addEventListener("pointerdown", onPointerDown);
+    labelHost.addEventListener("wheel", onWheel, { passive: false });
+    labelHost.addEventListener("contextmenu", onContext);
     renderer.domElement.addEventListener("pointermove", onPointerMove);
     renderer.domElement.addEventListener("pointerup", onPointerUp);
     renderer.domElement.addEventListener("pointercancel", onPointerUp);
@@ -1673,6 +1685,10 @@ export function CityMap({
       renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
       renderer.domElement.removeEventListener("webglcontextrestored", onContextRestored);
       renderer.domElement.removeEventListener("pointerdown", onPointerDown);
+      renderer.domElement.removeEventListener("lostpointercapture", onPointerUp);
+      labelHost.removeEventListener("pointerdown", onPointerDown);
+      labelHost.removeEventListener("wheel", onWheel);
+      labelHost.removeEventListener("contextmenu", onContext);
       renderer.domElement.removeEventListener("pointermove", onPointerMove);
       renderer.domElement.removeEventListener("pointerup", onPointerUp);
       renderer.domElement.removeEventListener("pointercancel", onPointerUp);
@@ -1852,9 +1868,9 @@ export function CityMap({
   return (
     <div className={`map-wrap weather-${weather} ${variant !== "city" ? "home-scene" : ""} ${villageOpen ? "village-open" : ""} ${toolsOpen ? "tools-open" : ""} ${detail ? "detail-open" : ""}`}>
       {variant !== "city" ? <div className={`weather-layer weather-${weather}`} aria-hidden /> : null}
-      {variant === "register" ? <img className="home-pin" src="/home/marker_home.png" alt="" /> : null}
+      {variant === "register" ? <img className="home-pin" src={clayIcon("home")} alt="" /> : null}
       <div ref={containerRef} className="map-canvas" />
-      <div ref={labelRef} className="map-labels" aria-hidden />
+      <div ref={labelRef} className="map-labels" />
       {status ? <p className="map-status">{status}</p> : null}
       <button
         className={`chip-btn map-layer-toggle ${toolsOpen ? "on" : ""}`}

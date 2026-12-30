@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { clayIcon, lifeIcon, placeIcon, type ClayIcon } from "@/lib/clay-icons";
 import dynamic from "next/dynamic";
 import { formatClock, formatDateTime, haversineM } from "@/lib/format";
 import type { HoursMap } from "@/lib/live/hours";
@@ -51,6 +52,7 @@ type NearbyPlace = {
 };
 
 type LifeItem = {
+  category?: string;
   id: string;
   kind: string;
   title: string;
@@ -134,10 +136,11 @@ function kindLabel(kind: string) {
 }
 
 function markerImage(place: NearbyPlace) {
-  if (place.kind === "pharmacy") return place.closing_soon ? "/home/marker_pharmSoon.png" : "/home/marker_pharm.png";
-  if (place.kind === "clinic") return "/home/marker_clinic.png";
-  if (place.kind === "library") return "/home/marker_lib.png";
-  return "/home/icon_notice.png";
+  return clayIcon(place.kind === "shop" ? placeIcon(place.name, place.traits?.[0]) : place.kind);
+}
+
+function SheetIcon({ name }: { name: ClayIcon }) {
+  return <img className="sheet-icon" src={clayIcon(name)} alt="" width={30} height={30} />;
 }
 
 function placeLabel(place: NearbyPlace) {
@@ -177,6 +180,8 @@ function mapPlaces(payload: NearbyPayload | null) {
   const seen = new Set<string>();
   const take = (item: NearbyPlace | undefined) => {
     if (!item || item.lat == null || item.lon == null || seen.has(item.id) || picked.length >= 8) return;
+    if (picked.some(other => other.name.replace(/\s/g, "") === item.name.replace(/\s/g, "") &&
+      haversineM(other.lat!, other.lon!, item.lat!, item.lon!) < 120)) return;
     seen.add(item.id);
     picked.push(item);
   };
@@ -453,6 +458,14 @@ export function HomeApp({
     setSheet("place");
   };
 
+  const lifeItems = [
+    ...(nearby?.local_events ?? []),
+    ...(nearby?.life?.programs ?? []),
+    ...(nearby?.life?.roads ?? []),
+    ...(nearby?.life?.businesses ?? []),
+    ...(nearby?.life?.waste ?? []),
+    ...(nearby?.changes ?? []),
+  ];
   const onMarker = (marker: HomeMarker) => {
     if (marker.kind === "stop" || marker.kind === "bus") {
       setSheet("bus");
@@ -463,13 +476,7 @@ export function HomeApp({
       openPlace(found);
       return;
     }
-    const lifeItem = [
-      ...(nearby?.local_events ?? []),
-      ...(nearby?.life?.programs ?? []),
-      ...(nearby?.life?.roads ?? []),
-      ...(nearby?.life?.businesses ?? []),
-      ...(nearby?.changes ?? []),
-    ].find((item) => item.id === marker.id);
+    const lifeItem = lifeItems.find((item) => item.id === marker.id);
     if (lifeItem) {
       setLife(lifeItem);
       setSheet("life");
@@ -497,7 +504,7 @@ export function HomeApp({
         lat: registerNearby.stop.lat,
         lon: registerNearby.stop.lon,
         label: registerNearby.stop.name,
-        image: "/home/marker_busL.png",
+        image: clayIcon("bus_stop"),
       }] : []),
     ];
     return (
@@ -545,7 +552,7 @@ export function HomeApp({
   const openPlaces = nearby?.open_places ?? [];
   const raining = weatherKind(weather) === "rain";
   const markers: HomeMarker[] = [
-    { id: "home", kind: "home", lat: home.lat, lon: home.lon, label: "", image: "/home/marker_home.png" },
+    { id: "home", kind: "home", lat: home.lat, lon: home.lon, label: "", image: clayIcon("home") },
     ...mapPlaces(nearby).flatMap((item) => item.lat == null || item.lon == null ? [] : [{
       id: item.id,
       kind: item.kind,
@@ -555,13 +562,13 @@ export function HomeApp({
       image: markerImage(item),
       open: Boolean(item.open),
     }]),
-    ...(nearby?.local_events ?? []).flatMap((item) => item.lat == null || item.lon == null ? [] : [{
+    ...lifeItems.flatMap((item) => item.lat == null || item.lon == null ? [] : [{
       id: item.id,
       kind: "event" as const,
       lat: item.lat,
       lon: item.lon,
-      label: "일정",
-      image: "/home/icon_class.png",
+      label: item.title,
+      image: clayIcon(lifeIcon(item)),
     }]),
     ...(nearby?.stop ? [{
       id: "stop",
@@ -569,7 +576,7 @@ export function HomeApp({
       lat: nearby.stop.lat,
       lon: nearby.stop.lon,
       label: nearby.stop.name,
-      image: "/home/marker_busL.png",
+      image: clayIcon("bus_stop"),
     }] : []),
   ];
   const siblings = place ? (nearby?.places ?? []).filter((item) => item.kind === place.kind && item.id !== place.id).slice(0, 4) : [];
@@ -580,7 +587,7 @@ export function HomeApp({
     <main className="map-page home-page">
       <div className="home-top">
         <button className="home-chip" type="button" onClick={() => setSheet("today")}>
-          <img src="/home/marker_home.png" alt="" />
+          <img src={clayIcon("home")} alt="" />
           <span>
             <strong>{home.name}</strong>
             <em>{home.dong}</em>
@@ -614,7 +621,7 @@ export function HomeApp({
           <button className="sheet-close" type="button" onClick={() => setSheet(null)}>닫기</button>
           {sheet === "bus" && nearby?.stop ? (
             <>
-              <h2>집 앞 버스</h2>
+              <h2><SheetIcon name="bus_stop" />집 앞 버스</h2>
               <p className="small muted">{nearby.stop.name} · {nearby.stop.dist_m}m</p>
               {arrivals.length ? arrivals.map((item, index) => (
                 <p key={`${item.route_name}-${index}`} className="arrival-row">
@@ -669,7 +676,7 @@ export function HomeApp({
               ))}
               {reports.filter((report) => report.target_id === place.id).map((report) => (
                 <div className="report-card" key={report.id}>
-                  <strong>{kindLabel(report.kind)}</strong>
+                  <strong><SheetIcon name="report" />{kindLabel(report.kind)}</strong>
                   <span className="small muted">{formatClock(report.created_at)} · 맞아요 {report.yes_count} · 아니에요 {report.no_count}</span>
                   <div className="report-row">
                     <button type="button" onClick={() => void vote(report.id, "yes")}>맞아요</button>
@@ -705,7 +712,7 @@ export function HomeApp({
           ) : null}
           {sheet === "life" && life ? (
             <>
-              <h2>{life.title}</h2>
+              <h2><SheetIcon name={lifeIcon(life)} />{life.title}</h2>
               <p className="small muted">{joinBits([lifeWhen(life), life.place, life.dong, life.lat == null ? "위치 미확인" : ""])}</p>
               {life.summary ? <p className="small">{life.summary}</p> : null}
               {life.address ? <p className="small muted">{life.address}</p> : null}
@@ -724,7 +731,7 @@ export function HomeApp({
           ) : null}
           {sheet === "today" ? (
             <>
-              <h2>오늘 우리 집 주변</h2>
+              <h2><SheetIcon name="today" />오늘 우리 집 주변</h2>
               <p className="small muted">{weather.label} · {formatClock(weather.observed_at)} · {weather.source === "kma" ? "기상청" : "Open-Meteo"}</p>
               {nearby?.stop ? <button className="today-row" type="button" onClick={() => setSheet("bus")}>{nearby.stop.name} · {nearby.stop.dist_m}m</button> : null}
               {raining && water ? <p className="today-row">{water.name} · {water.level}m<span className="small muted"> · {water.source} · {water.stale ? "오래된 값 · " : ""}{formatDateTime(water.observedAt)} 관측</span></p> : null}
@@ -743,7 +750,7 @@ export function HomeApp({
               ))}
               {(nearby?.local_events ?? []).map((event) => (
                 <button key={event.id} className="today-row" type="button" onClick={() => { setLife(event); setSheet("life"); }}>
-                  <span>{event.title}</span>
+                  <span><SheetIcon name={lifeIcon(event)} />{event.title}</span>
                   <span className="small muted">{joinBits([lifeWhen(event), event.place, event.source, event.lat == null ? "위치 미확인" : ""])}</span>
                 </button>
               ))}
@@ -754,35 +761,35 @@ export function HomeApp({
               ))}
               {(nearby?.life?.programs ?? []).slice(0, 4).map((item) => (
                 <button key={item.id} className="today-row" type="button" onClick={() => { setLife(item); setSheet("life"); }}>
-                  <span>{item.title}</span>
+                  <span><SheetIcon name={lifeIcon(item)} />{item.title}</span>
                   <span className="small muted">{joinBits(["오산시 지원", item.source])}</span>
                 </button>
               ))}
               {(nearby?.life?.waste ?? []).slice(0, 3).map((item) => (
                 <button key={item.id} className="today-row" type="button" onClick={() => { setLife(item); setSheet("life"); }}>
-                  {item.title}
+                  <span><SheetIcon name={lifeIcon(item)} />{item.title}</span>
                 </button>
               ))}
               {(nearby?.life?.roads ?? []).map((item) => (
                 <button key={item.id} className="today-row" type="button" onClick={() => { setLife(item); setSheet("life"); }}>
-                  <span>{item.title}</span>
+                  <span><SheetIcon name={lifeIcon(item)} />{item.title}</span>
                   <span className="small muted">{item.source}</span>
                 </button>
               ))}
               {(nearby?.life?.businesses ?? []).slice(0, 6).map((item) => (
                 <button key={item.id} className="today-row" type="button" onClick={() => { setLife(item); setSheet("life"); }}>
-                  <span>{item.title}</span>
+                  <span><SheetIcon name={lifeIcon(item)} />{item.title}</span>
                   <span className="small muted">{joinBits([lifeWhen(item), item.dong])}</span>
                 </button>
               ))}
               {(nearby?.changes ?? []).map((item) => (
                 <button key={item.id} className="today-row" type="button" onClick={() => { setLife(item); setSheet("life"); }}>
-                  <span>{item.title}</span>
+                  <span><SheetIcon name={lifeIcon(item)} />{item.title}</span>
                   <span className="small muted">{joinBits([item.affected, item.deadline ? `의견 마감 ${dayText(item.deadline)}` : "", item.source])}</span>
                 </button>
               ))}
               {(nearby?.events ?? []).slice(0, 4).map((event) => (
-                <p key={event.title} className="today-row"><span>{event.title}</span><span className="small muted">{joinBits([event.source, eventWhen(event.published_at)])}</span></p>
+                <p key={event.title} className="today-row"><span><SheetIcon name="news" />{event.title}</span><span className="small muted">{joinBits([event.source, eventWhen(event.published_at)])}</span></p>
               ))}
               {pendingPosts.length ? <p className="small muted">검토할 사장님 소식</p> : null}
               {pendingPosts.map((post) => (
@@ -804,7 +811,7 @@ export function HomeApp({
                 </div>
               ))}
               {reports.filter((report) => !report.target_id).map((report) => (
-                <p key={report.id} className="today-row">{kindLabel(report.kind)} · {formatClock(report.created_at)}</p>
+                <p key={report.id} className="today-row"><SheetIcon name="report" />{kindLabel(report.kind)} · {formatClock(report.created_at)}</p>
               ))}
               {communityEnabled && <div className="report-row">
                 <button type="button" onClick={() => void sendReport("closed")}>오늘 문 닫음</button>

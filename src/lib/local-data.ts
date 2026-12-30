@@ -17,6 +17,7 @@ export type LifePosition = {
 };
 
 export type LifeRecord = {
+  category?: string;
   id: string;
   kind: "event" | "program" | "waste" | "road" | "business" | "place" | "change";
   title: string;
@@ -192,6 +193,7 @@ export async function loadNeighborhood(today = seoulToday()) {
       blankRecord({
         id: item.id,
         kind: "event",
+        category: item.category,
         title: item.title,
         summary: [item.summary, item.audience, item.benefit, item.contact].filter(Boolean).join(" "),
         place: item.place ?? "",
@@ -280,6 +282,7 @@ export async function loadNeighborhood(today = seoulToday()) {
     blankRecord({
       id: item.id,
       kind: "place",
+      category: item.category ?? undefined,
       title: item.name,
       summary: [item.category, item.specialty, item.context_note, ...(item.official_designations ?? [])].filter(Boolean).join(" "),
       place: item.name,

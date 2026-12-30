@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { clayIcon, lifeIcon } from "@/lib/clay-icons";
 import dynamic from "next/dynamic";
 import type { HomeMarker } from "@/components/CityMap";
 
@@ -10,6 +11,8 @@ const CityMap = dynamic(() => import("@/components/CityMap").then((mod) => mod.C
 });
 
 type LifeItem = {
+  kind: string;
+  category?: string;
   id: string;
   title: string;
   summary: string;
@@ -37,7 +40,7 @@ export function CityMapLoader() {
     let stop = false;
     void fetch("/api/life").then(async (response) => {
       if (!response.ok || stop) return;
-      const payload = await response.json() as { events: LifeItem[]; places: LifeItem[]; changes: LifeItem[] };
+      const payload = await response.json() as { events: LifeItem[]; places: LifeItem[]; changes: LifeItem[]; programs: LifeItem[]; roads: LifeItem[]; waste: LifeItem[]; businesses: LifeItem[] };
       if (stop) return;
       const next: HomeMarker[] = [];
       for (const item of payload.places) {
@@ -48,20 +51,20 @@ export function CityMapLoader() {
           lat: item.lat,
           lon: item.lon,
           label: item.title,
-          image: "/home/icon_notice.png",
+          image: clayIcon(lifeIcon(item)),
           lines: [item.address, item.summary, item.source].filter(Boolean),
           href: item.url ?? undefined,
         });
       }
-      for (const item of [...payload.events, ...payload.changes]) {
+      for (const item of [...payload.events, ...payload.changes, ...payload.programs, ...payload.roads, ...payload.waste, ...payload.businesses]) {
         if (item.lat == null || item.lon == null) continue;
         next.push({
           id: item.id,
           kind: "event",
           lat: item.lat,
           lon: item.lon,
-          label: "일정",
-          image: "/home/icon_class.png",
+          label: item.title,
+          image: clayIcon(lifeIcon(item)),
           lines: [item.title, when(item), item.place, item.summary, item.source].filter(Boolean),
           href: item.url ?? undefined,
         });
