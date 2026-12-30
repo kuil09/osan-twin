@@ -5,6 +5,7 @@ import { clayIcon, lifeIcon, placeIcon, type ClayIcon } from "@/lib/clay-icons";
 import dynamic from "next/dynamic";
 import { formatClock, formatDateTime, haversineM } from "@/lib/format";
 import { civicPlaces } from "@/lib/map/civic-places";
+import { CivicFeed } from "./CivicFeed";
 import { CityNotices } from "./CityNotices";
 import { DailyBrief } from "./DailyBrief";
 import { AskTalk } from "./AskTalk";
@@ -937,7 +938,7 @@ export function HomeApp({
             <>
               <h2><SheetIcon name={feed.icon} />{feed.title}</h2>
               <p className="small muted">{feed.description}</p>
-              {sheet === "news" && <CityNotices />}
+              {sheet === "news" && <><CityNotices /><CivicFeed /></>}
               {!nearby ? <p>동네 정보를 불러오는 중이에요.</p> : !feed.items.length && !(sheet === "news" && nearby.events.length) ? <p>현재 표시할 항목이 없어요.</p> : null}
               {feed.items.map(item => (
                 <button key={item.id} className="today-row" type="button" onClick={() => { setLife(item); setSheet("life"); }}>
