@@ -1,3 +1,4 @@
+import { sites } from "@/lib/map/sites";
 import schedules from "@/lib/live/restaurant-hours.json";
 import { readDataJson } from "@/lib/data";
 import { publicHref } from "@/lib/incoming";
@@ -19,6 +20,12 @@ function references(records: LifeRecord[]): Reference[] {
 export default async function SourcesPage() {
   const local = await loadNeighborhood();
   const groups: Array<[string, Reference[]]> = [
+    ["지도에서 찾을 수 있는 장소", sites.flatMap(site => [
+      { title: site.name, url: site.url, checked_at: "2026-12-31" },
+      ...(site.coordSource && site.coordSource !== site.url ? [
+        { title: site.name + " 위치", url: site.coordSource, checked_at: "2026-12-31" },
+      ] : []),
+    ])],
     ["음식점 영업시간", schedules.map(item => ({
       ...item, title: local.places.find(place => place.id === item.id)?.title ?? item.id,
     }))],

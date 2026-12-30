@@ -1,3 +1,5 @@
+import { sites } from "./sites";
+import { publicModels } from "./public-models";
 import { stadium } from "./stadium";
 import { heritage } from "./heritage";
 import { services } from "./services";
@@ -67,10 +69,8 @@ export function miniatureScene(
 
   const civicBoxes: Part[] = [],
     civicBeads: Part[] = [];
-  // City hall coordinates from facilities.geojson.
-  for (const [name, lon, lat, paint] of [
-    ["오산시청", 127.0776653, 37.14903553, 0x149b91],
-  ] as const) {
+  for (const {name,lon,lat} of sites.filter(site=>site.model==="city_hall")) {
+    const paint = 0x149b91;
     const p = ground(lon, lat);
     const { x, y, z } = p;
     civicBoxes.push(
@@ -179,7 +179,8 @@ export function miniatureScene(
   const sports = stadium(terrain, project);
   const culture = heritage(terrain, project);
   const publicSites = services(terrain, project);
-  pins.unshift(sports.pin, ...culture.pins, ...publicSites.pins);
-  const models = [sports.mesh, ...culture.meshes, ...publicSites.meshes];
+  const additions = publicModels(terrain,project,sites);
+  pins.unshift(...additions.pins,sports.pin, ...culture.pins, ...publicSites.pins);
+  const models = [...additions.meshes, sports.mesh, ...culture.meshes, ...publicSites.meshes];
   return { pins, props, groves, civic, models };
 }

@@ -3,9 +3,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { FeatureCollection } from "geojson";
 import { civicPlaces } from "@/lib/map/civic-places";
-import { clayIcon, type ClayIcon } from "@/lib/clay-icons";
+import { sites } from "@/lib/map/sites";
+import { speedTone, useTraffic, type RoadFeed } from "./Traffic";
+import { siteStatus } from "@/lib/map/site-status";
+import { type ClayIcon } from "@/lib/clay-icons";
 import * as THREE from "three";
-import { busGeometry, pinGeometry } from "@/lib/map/miniatures";
+import { busGeometry, pinGeometry, facilityGeometry } from "@/lib/map/miniatures";
 import { clay } from "claymation/kit";
 import { miniatureScene } from "@/lib/map/landmarks";
 import { clayLens } from "claymation/post";
@@ -116,6 +119,8 @@ export type HomeMarker = {
   lon: number;
   label: string;
   image: string;
+  newsCount?: number;
+  venue?: boolean;
   open?: boolean;
   closingSoon?: boolean;
   lines?: string[];
@@ -208,7 +213,13 @@ function writeInstances(mesh: THREE.InstancedMesh, records: MarkerRecord[], scal
 
 function markerMesh(records: MarkerRecord[], color: number, radius: number, mobile: boolean, scale = 1, category?: string) {
   const kind = category ?? String(records[0]?.props.kind ?? (color === 0x8d3a32 ? "accident" : "pin"));
-  const geometry = pinGeometry(color, mobile, kind).scale(radius, radius, radius);
+  const model = category && (placeIcons[category as PlaceLayer] ?? category);
+  const geometry = model ? facilityGeometry(model,mobile) : pinGeometry(color, mobile, kind);
+  geometry.scale(radius, radius, radius);
+  if (model && color === 0xc45c4a) {
+    const colors = geometry.getAttribute("color");
+    for (let i=0;i<colors.count;i++) colors.setXYZ(i,colors.getX(i),colors.getY(i)*0.56,colors.getZ(i)*0.35);
+  }
   const material = clay(0xffffff, {
     vertexColors: true,
     detail: 0.4,
@@ -231,6 +242,7 @@ export function CityMap({
   busMode = "city",
   nearbyRoutes = [],
   markers = [],
+  roadFeed,
   onCenterChange,
   onMarker,
 }: {
@@ -240,9 +252,17 @@ export function CityMap({
   busMode?: "city" | "nearby" | "off";
   nearbyRoutes?: string[];
   markers?: HomeMarker[];
+  roadFeed?: RoadFeed|null;
   onCenterChange?: (point: { lat: number; lon: number }) => void;
   onMarker?: (marker: HomeMarker) => void;
 } = {}) {
+  const cityFeed = useTraffic(variant==="city");
+  const roadsFeed = roadFeed ?? cityFeed;
+  const roadRef=useRef(new Map<string,number>());
+  useEffect(()=>{
+    roadRef.current=new Map((roadsFeed?.stale||roadsFeed?.unavailable ? [] : roadsFeed?.roads??[]).map(r=>[r.road,r.speed]));
+    apiRef.current?.redraw();
+  },[roadsFeed]);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const labelRef = useRef<HTMLDivElement | null>(null);
   const focusRef = useRef(focus);
@@ -276,8 +296,8 @@ export function CityMap({
     buses: true,
     pharmacies: true,
     restaurants: true,
-    clinics: false,
-    libraries: false,
+    clinics: true,
+    libraries: true,
   });
   const [villageOpen, setVillageOpen] = useState(false);
   const [villageOnly, setVillageOnly] = useState(false);
@@ -442,7 +462,7 @@ export function CityMap({
       const worldPerPx = (2 * orbit.radius * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) / Math.max(1, container.clientHeight);
       return {
         bus: THREE.MathUtils.clamp((22 * worldPerPx) / 44, 0.78, 1.45),
-        place: THREE.MathUtils.clamp((22 * worldPerPx) / 32, 0.82, 1.55),
+        place: 1,
       };
     };
 
@@ -579,7 +599,7 @@ export function CityMap({
       drawnPlaces = pendingLive.places;
       const placeColor = { restaurants: 0xf08845, pharmacies: mobile ? 0xe0a03a : 0xd7a15a, clinics: 0xa34a38, libraries: 0x4f8eaa } as const;
       placeLayers.forEach((kind) => {
-        const source = pendingLive!.places.filter((place) => place.kind === placeIcons[kind]);
+        const source = pendingLive!.places.filter((place) => place.kind === placeIcons[kind] && place.name !== "오산시보건소");
         const records = markersFromPoints(
           source.map((place) => ({
             lon: place.lon,
@@ -597,14 +617,14 @@ export function CityMap({
           })),
           terrainGrid!,
           projector!,
-          16,
+          1,
         );
         const open = records.filter((record) => record.props.closing !== 1);
         const closing = records.filter((record) => record.props.closing === 1);
         placeRecords[kind] = [...open, ...closing];
         updatePair(kind, [open, closing], scale.place, (items, index) =>
           markerMesh(items, index ? 0xc45c4a : placeColor[kind],
-            index ? (mobile ? 17 : 12) : (mobile ? 16 : 10), mobile, scale.place, kind));
+            kind === "libraries" ? 29 : kind === "restaurants" ? 19 : 20, mobile, scale.place, kind));
       });
       lastLifeScale = "";
       requestPresent(1);
@@ -734,6 +754,45 @@ export function CityMap({
         .catch(() => undefined);
     };
 
+    const extras = new Map<string,THREE.InstancedMesh>();
+    let lastMarkers: HomeMarker[] | undefined;
+    function syncExtras() {
+      if (!terrainGrid || !projector || variantRef.current === "city") return;
+      const current = markersRef.current;
+      if (lastMarkers !== current) {
+        lastMarkers = current;
+        const batches = new Map<string,HomeMarker[]>();
+        for (const marker of current) {
+          if (marker.venue || marker.id.startsWith("civic:") || ["pharmacy","clinic","library","bus","restaurant"].includes(marker.kind)) continue;
+          if (/\/(school|community_center|library|market|pharmacy|clinic)\.png$/.test(marker.image)) continue;
+          if (marker.open && marker.kind === "shop") continue;
+          const kind = marker.kind === "life" ? "event" : marker.kind;
+          const batch = batches.get(kind) ?? [];
+          if (!batch.some(item=>item.lat===marker.lat && item.lon===marker.lon)) batch.push(marker);
+          batches.set(kind,batch);
+        }
+        if (variantRef.current === "register") batches.set("home",[]);
+        for (const mesh of extras.values()) mesh.visible=false;
+        for (const [kind,batch] of batches) {
+          let mesh = extras.get(kind);
+          if (!mesh || mesh.instanceMatrix.count < batch.length) {
+            if (mesh) { root.remove(mesh); mesh.dispose(); mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); }
+            const records = markersFromPoints(batch.map(m=>({lat:m.lat,lon:m.lon,props:{}})),terrainGrid,projector,1);
+            mesh = markerMesh(records,0xffffff,kind==="home"?31:kind==="stop"?17:21,mobile,1,kind);
+            extras.set(kind,mesh);
+            root.add(mesh);
+          }
+          mesh.visible=true;
+          mesh.userData.markers=batch;
+          writeInstances(mesh,markersFromPoints(batch.map(m=>({lat:m.lat,lon:m.lon,props:{}})),terrainGrid,projector,1),1);
+        }
+      }
+      if (variantRef.current==="register") {
+        const mesh = extras.get("home");
+        const [lon,lat] = projector.lonLat(target.x,target.z);
+        if (mesh) writeInstances(mesh,[{x:target.x,z:target.z,y:(sampleTerrain(terrainGrid,lon,lat)??0)+1,props:{}}],1);
+      }
+    }
     const markerButtons = new WeakMap<HomeMarker, HTMLButtonElement>();
     let scenery: ReturnType<typeof miniatureScene> | undefined;
     const drawLabels = () => {
@@ -758,10 +817,21 @@ export function CityMap({
           const y = (1 - v.y) * height / 2 - 13;
           if (x < 56 || x > width-56 || y < (variant === "home" ? 175 : minTop) || y > bottom) continue;
           if (occupied.some(o=>Math.abs(o.x-x)<104 && Math.abs(o.y-y)<49)) continue;
-          const sign = document.createElement("span");
+          const site = sites.find(site=>site.name === pin.name);
+          const sign = document.createElement(site ? "button" : "span");
+          if (site) {
+            sign.onclick = () => { location.href = "/#site-" + site.id; };
+          }
           sign.className = `map-sign ${pin.kind}`;
           sign.dataset.name = pin.name;
-          sign.textContent = pin.name;
+          const status = site && siteStatus(site);
+          sign.textContent = status ? pin.name + " · " + status : pin.name;
+          if (status) sign.classList.add(status.startsWith("영업 중") ? "mart-open" : "mart-other");
+          const speed=roadRef.current.get(pin.name);
+          if(speed!=null && (pin.kind==="highway" || pin.kind==="avenue")){
+            sign.textContent=pin.name+" · 평균 "+speed+" km/h";
+            sign.classList.add("road-speed",speedTone(speed));
+          }
           sign.style.left = `${x}px`;
           sign.style.top = `${y}px`;
           nodes.push(sign);
@@ -779,6 +849,7 @@ export function CityMap({
           }
         } else {
           const rank = (marker: HomeMarker) => {
+            if (marker.newsCount) return -1;
             if (marker.kind === "home") return 0;
             if (marker.kind === "stop" || marker.kind === "bus") return 1;
             if (marker.open || marker.kind === "pharmacy" || marker.kind === "clinic") return 2;
@@ -789,7 +860,7 @@ export function CityMap({
             const ground = sampleTerrain(terrainGrid, marker.lon, marker.lat);
             if (ground == null) continue;
             const xz = projector.xz(marker.lon, marker.lat);
-            const point = new THREE.Vector3(xz.x, ground + 8, xz.z).project(camera);
+            const point = new THREE.Vector3(xz.x, ground + (marker.newsCount || marker.kind === "life" ? 78 : 42), xz.z).project(camera);
             if (point.z < -1 || point.z > 1) continue;
             const rawX = (point.x * 0.5 + 0.5) * width;
             const rawY = (-point.y * 0.5 + 0.5) * height;
@@ -801,14 +872,14 @@ export function CityMap({
           const bottom = height - (variantRef.current === "home" ? 92 : variantRef.current === "register" ? 230 : 18);
           const offsets = [[0, 0], [0, -36], [0, 36], [-44, 0], [44, 0], [0, -68], [0, 68]];
           for (const { marker, rawX, rawY } of projected) {
-            const inset = marker.label ? 52 : 22;
+            const inset = marker.newsCount ? 74 : marker.label ? 52 : 22;
             const clampX = (x: number) => THREE.MathUtils.clamp(x, inset, Math.max(inset, width - inset));
             const placement = offsets.find(([dx, dy]) => {
               const x = clampX(rawX + dx);
               const y = rawY + dy;
               if (y < top || y > bottom || Math.abs(x - rawX) > 52) return false;
               if (variantRef.current === "register" && Math.abs(x - width / 2) < 72 && Math.abs(y - height * 0.46) < 63) return false;
-              return !occupied.some(other => Math.abs(other.x - x) < 100 && Math.abs(other.y - (y - 28)) < 67);
+              return !occupied.some(other => Math.abs(other.x - x) < 128 && Math.abs(other.y - (y - 28)) < 67);
             });
             if (!placement) continue;
             const drawX = clampX(rawX + placement[0]);
@@ -821,14 +892,10 @@ export function CityMap({
               button.className = `home-clay-marker ${marker.kind}${marker.open ? " open" : ""}${marker.closingSoon ? " closing-soon" : ""}`;
               button.setAttribute("aria-label", marker.label || "우리 집");
               button.style.zIndex = marker.open || marker.kind === "stop" || marker.kind === "bus" ? "3" : "2";
-              const image = document.createElement("img");
-              image.src = marker.image;
-              image.alt = "";
-              image.draggable = false;
-              button.append(image);
-              if (marker.label) {
+              if (marker.newsCount) button.classList.add("news-count");
+              if (marker.label || marker.kind === "home") {
                 const caption = document.createElement("span");
-                caption.textContent = marker.label;
+                caption.textContent = marker.label || "우리집";
                 button.append(caption);
               }
               button.addEventListener("click", (event) => {
@@ -910,7 +977,7 @@ export function CityMap({
       if (variantRef.current === "city") {
         const life: Array<{ record: MarkerRecord; icon: ClayIcon; x: number; y: number; dist: number; selected: boolean }> = [];
         const addLife = (record: MarkerRecord, icon: ClayIcon) => {
-          const point = new THREE.Vector3(record.x, record.y, record.z).project(camera);
+          const point = new THREE.Vector3(record.x, record.y + (icon === "school" ? 88 : 40), record.z).project(camera);
           if (point.z < -1 || point.z > 1) return;
           const x = (point.x * 0.5 + 0.5) * width;
           const y = (-point.y * 0.5 + 0.5) * height;
@@ -941,7 +1008,7 @@ export function CityMap({
         let count = 0;
         for (const item of queue.concat(remaining)) {
           if (count >= (mobile ? 12 : 24)) break;
-          if (!item.selected && occupied.some(p => Math.abs(p.x - item.x) < 76 && Math.abs(p.y - item.y) < 58)) continue;
+          if (!item.selected && occupied.some(p => Math.abs(p.x - item.x) < 105 && Math.abs(p.y - item.y) < 58)) continue;
           const { props } = item.record;
           const el = document.createElement("button");
           el.type = "button";
@@ -951,19 +1018,13 @@ export function CityMap({
           el.className = `map-life ${item.icon}${statusClass}${item.selected ? " on" : ""}`;
           el.style.left = `${item.x}px`;
           el.style.top = `${item.y}px`;
-          const image = document.createElement("img");
-          image.src = clayIcon(item.icon);
-          image.draggable = false;
-          image.alt = "";
-          el.append(image);
           const name = bus ? `${props.route_no} ${props.village === 1 ? "마을버스" : "버스"}` : String(props.name);
           const status = props.closing === 1 ? "곧 마감" : "영업 중";
           const closingTime = props.closes_at ? `${props.closes_at}까지` : "";
           el.setAttribute("aria-label", bus || civic ? name : [name, status, closingTime].filter(Boolean).join(" · "));
           const caption = document.createElement("span");
           caption.textContent = bus ? `${props.village === 1 ? "마을 " : ""}${props.route_no}` :
-            item.icon === "school" ? "학교" : item.icon === "community_center" ? "주민센터" :
-            props.closing === 1 ? status : closingTime || status;
+            civic ? name : name + " · " + (props.closing === 1 ? status : closingTime || status);
           el.append(caption);
           el.onclick = () => showLiveDetail(item.record);
           occupied.push(item);
@@ -1001,6 +1062,7 @@ export function CityMap({
 
     const render = () => {
       placeCamera();
+      syncExtras();
       syncLifeScale();
       if (lens) lens.render(0);
       else renderer.render(scene, camera);
@@ -1078,6 +1140,8 @@ export function CityMap({
     };
 
     const showLiveDetail = ({ props }: MarkerRecord) => {
+      const nearby = markersRef.current.find(marker=>marker.id===props.id || marker.id===`civic:${props.kind}:${props.name}`);
+      if (nearby && onMarkerRef.current) { onMarkerRef.current(nearby); return; }
       selectedMark = `${props.kind}:${props.id}`;
       if (props.kind === "school" || props.kind === "community_center") {
         setDetail({
@@ -1120,6 +1184,19 @@ export function CityMap({
         const hit = hits.find((item) => item.instanceId != null);
         if (hit) {
           setDetail(waterDetail(gaugeDetail));
+          return;
+        }
+      }
+      for (const mesh of extras.values()) {
+        if (!mesh.visible) continue;
+        const hit = raycaster.intersectObject(mesh,false)[0];
+        const marker = hit?.instanceId != null && mesh.userData.markers[hit.instanceId];
+        if (marker && onMarkerRef.current) { onMarkerRef.current(marker); return; }
+      }
+      if (visible("civic") && groups.civic) {
+        const hit = raycaster.intersectObject(groups.civic,true)[0];
+        if (hit?.instanceId != null) {
+          showLiveDetail(hit.object.userData.records[hit.instanceId]);
           return;
         }
       }
@@ -1698,8 +1775,17 @@ export function CityMap({
           civicPlaces.map(([kind, name, addr, lon, lat, note]) => ({
             lon, lat, props: { kind, id: name, name, addr, note },
           })),
-          terrain, projector, 16,
+          terrain, projector, 1,
         );
+        const campuses = new THREE.Group();
+        for (const kind of ["school", "community_center"]) {
+          const records = civicRecords.filter(item => item.props.kind === kind);
+          const mesh = markerMesh(records,0xffffff,kind==="school"?50:32,mobile,1,kind);
+          mesh.userData.records = records;
+          campuses.add(mesh);
+        }
+        groups.civic = campuses;
+        root.add(campuses);
         target.y = (terrain.elevation_stats_m.min + terrain.elevation_stats_m.max) * 0.28;
         home.y = target.y;
         const northWest = projector.xz(terrain.bounds.west, terrain.bounds.north);
@@ -1821,6 +1907,12 @@ export function CityMap({
       if (gaugeMesh) {
         gaugeMesh.geometry.dispose();
         gaugeMesh = null;
+      }
+      for (const mesh of [...extras.values(), ...(groups.civic?.children??[])]) {
+        if (!(mesh instanceof THREE.InstancedMesh)) continue;
+        mesh.geometry.dispose();
+        mesh.material.dispose();
+        mesh.dispose();
       }
       if (scenery) {
         for (const mesh of scenery.models) {
@@ -2000,8 +2092,6 @@ export function CityMap({
 
   return (
     <div className={`map-wrap weather-${weather} ${variant !== "city" ? "home-scene" : ""} ${villageOpen ? "village-open" : ""} ${toolsOpen ? "tools-open" : ""} ${detail ? "detail-open" : ""}`}>
-      {variant !== "city" ? <div className={`weather-layer weather-${weather}`} aria-hidden /> : null}
-      {variant === "register" ? <img className="home-pin" src={clayIcon("home")} alt="" /> : null}
       <div ref={containerRef} className="map-canvas" />
       <div ref={labelRef} className="map-labels" />
       {status ? <p className="map-status">{status}</p> : null}

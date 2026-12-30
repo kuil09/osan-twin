@@ -1,11 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { SearchData } from "@/lib/search-data";
 import { LifeContent } from "@/components/LifeContent";
 import { EVENT_CATEGORIES, FACILITY_TYPES, facilityDate, labelOf } from "@/lib/labels";
 import { safeHttpUrl } from "@/lib/format";
+
+import { sites } from "@/lib/map/sites";
+import { siteStatus } from "@/lib/map/site-status";
+
+const normalize = (value: string) => value.toLowerCase().replace(/\s+/g, "");
+const siteNames = new Set(sites.map(site => normalize(site.name)));
 
 const KIND_LABEL: Record<string, string> = {
   event: "동네 일정",
@@ -28,15 +34,27 @@ export function SearchView({
 }: SearchData & { embedded?: boolean }) {
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
-  const q = query.trim();
+  const q = normalize(query);
+  const [clock, setClock] = useState(() => new Date());
+  useEffect(() => {
+    const refresh = () => { if (!document.hidden) setClock(new Date()); };
+    const timer = window.setInterval(refresh, 30_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, []);
 
   const results = useMemo(() => {
     if (q.length < 1) return null;
-    const hit = (text: string) => text.includes(q);
+    const hit = (text: string) => normalize(text).includes(q);
     return {
-      local: local.filter((item) => hit(item.text)).slice(0, 30),
-      facilities: facilities.filter((item) => hit(`${item.n ?? ""} ${item.addr ?? ""} ${item.hd ?? ""} ${labelOf(FACILITY_TYPES, item.t)}`)).slice(0, 20),
-      stores: stores.filter((row) => hit(`${row[0]} ${row[1]} ${row[4]}`)).slice(0, 20),
+      sites: sites.filter(site => hit(site.name) || hit(site.address) || hit(site.category))
+        .sort((a, b) => Number(hit(b.name)) - Number(hit(a.name))),
+      local: local.filter((item) => hit(item.text) && !(item.kind === "place" && siteNames.has(normalize(item.title)))).slice(0, 30),
+      facilities: facilities.filter((item) => !siteNames.has(normalize(item.n ?? "")) && hit(`${item.n ?? ""} ${item.addr ?? ""} ${item.hd ?? ""} ${labelOf(FACILITY_TYPES, item.t)}`)).slice(0, 20),
+      stores: stores.filter((row) => !siteNames.has(normalize(row[0])) && hit(`${row[0]} ${row[1]} ${row[4]}`)).slice(0, 20),
       apts: apts.filter((item) => hit(`${item.name} ${item.address} ${item.haengjeong_dong}`)).slice(0, 20),
       events: events.filter((item) => hit(`${item.title} ${item.dongs.join(" ")}`)).slice(0, 20),
       welfare: welfare.filter((item) => hit(`${item.title} ${item.ministry} ${item.summary}`)).slice(0, 20),
@@ -51,6 +69,18 @@ export function SearchView({
       {!results ? <p className="muted" style={{ marginTop: 16 }}>검색어를 입력하면 결과가 나타납니다.</p> : null}
       {results ? (
         <div className="grid" style={{ marginTop: 16 }}>
+          {results.sites.length > 0 && (
+            <ResultCard title={`지도에서 찾기 ${results.sites.length}건`}>
+              {results.sites.map(site => (
+                <a className="item site-hit" key={site.id} href={`/#site-${site.id}`}
+                  onClick={event => event.currentTarget.closest("dialog")?.close()}>
+                  <strong>{site.name}</strong>
+                  <span className="small muted">{site.category} · {site.address}</span>
+                  <span className="small">{[siteStatus(site, clock), site.hours?.replace(/(\d{2})(\d{2})/g, "$1:$2").replace("-", "–")].filter(Boolean).join(" · ")}</span>
+                </a>
+              ))}
+            </ResultCard>
+          )}
           <ResultCard title={`동네 생활 ${results.local.length}건`}>
             {results.local.map((item) => (
               <div className="item" key={item.id}>

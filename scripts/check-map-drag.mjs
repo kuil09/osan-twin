@@ -10,13 +10,12 @@ try {
   await page.goto(new URL("/map", base).href, { waitUntil: "domcontentloaded" });
   const marker = page.locator(".home-clay-marker").first();
   await marker.waitFor();
-  const image = marker.locator("img");
-  await image.evaluate(el => el.decode());
-  assert.match(await image.getAttribute("src"), /^\/clay\//);
+  assert.equal(await page.locator(".map-labels img, .home-pin, .weather-layer").count(),0);
+  assert.ok((await marker.innerText()).trim());
   const anchor = page.locator('[data-name="오산대역"]');
   const start = await anchor.evaluate(el => parseFloat(el.style.left));
   for (const surface of ["canvas", "marker"]) {
-    const box = await image.boundingBox();
+    const box = await marker.boundingBox();
     const x = surface === "canvas" ? 390 : box.x + box.width / 2;
     const y = surface === "canvas" ? 550 : box.y + box.height / 2;
     await page.mouse.move(x, y);

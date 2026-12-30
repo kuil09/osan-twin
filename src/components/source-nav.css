@@ -34,3 +34,10 @@
 .source-groups ul { list-style: none; margin: 0; padding: 0 0 12px 18px; }
 .source-groups li { padding: 6px 0; overflow-wrap: anywhere; }
 .source-groups li span { display: block; margin-top: 3px; }
+.site-hit { display: grid; gap: 3px; text-decoration: none; color: var(--ink); }
+.site-hit strong { color: var(--clay-deep); }
+.site-hit:is(:hover, :focus-visible) strong { text-decoration: underline; }
+.home-shell .site-panel { max-height: 41%; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+.site-panel .home-title h2 { margin: 4px 0; }
+.site-panel .home-title button { flex-shrink: 0; background: var(--card); color: var(--ink); border-radius: 18px; border: 1px solid var(--line); padding: 10px 14px; }
+.site-panel p { margin: 6px 0; }

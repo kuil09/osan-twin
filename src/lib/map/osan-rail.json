@@ -1,0 +1,84 @@
+{
+  "source": "한국철도도감 오산역 일반열차 시간표",
+  "url": "https://k-raildex.com/stations/stn-osan/?tt=train#timetable",
+  "asOf": "2026-11-01",
+  "rows": [
+    {
+      "day": "daily",
+      "direction": "down",
+      "time": "06:54",
+      "destination": "부산",
+      "service": "ITX-새마을 1003"
+    },
+    {
+      "day": "daily",
+      "direction": "down",
+      "time": "07:24",
+      "destination": "부산",
+      "service": "무궁화호 1151"
+    },
+    {
+      "day": "daily",
+      "direction": "up",
+      "time": "07:27",
+      "destination": "서울",
+      "service": "ITX-새마을 1122"
+    },
+    {
+      "day": "daily",
+      "direction": "up",
+      "time": "07:56",
+      "destination": "서울",
+      "service": "무궁화호 1174"
+    },
+    {
+      "day": "daily",
+      "direction": "down",
+      "time": "08:01",
+      "destination": "부산",
+      "service": "무궁화호 1153"
+    },
+    {
+      "day": "daily",
+      "direction": "up",
+      "time": "08:04",
+      "destination": "용산",
+      "service": "무궁화호 1472"
+    },
+    {
+      "day": "daily",
+      "direction": "down",
+      "time": "12:52",
+      "destination": "목포",
+      "service": "ITX-새마을 1405"
+    },
+    {
+      "day": "daily",
+      "direction": "down",
+      "time": "18:43",
+      "destination": "제천",
+      "service": "무궁화호 1181"
+    },
+    {
+      "day": "daily",
+      "direction": "up",
+      "time": "19:30",
+      "destination": "서울",
+      "service": "ITX-새마을 1016"
+    },
+    {
+      "day": "daily",
+      "direction": "up",
+      "time": "19:40",
+      "destination": "용산",
+      "service": "무궁화호 1464"
+    },
+    {
+      "day": "daily",
+      "direction": "down",
+      "time": "20:21",
+      "destination": "대전",
+      "service": "ITX-새마을 1121"
+    }
+  ]
+}

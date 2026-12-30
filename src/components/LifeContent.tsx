@@ -1,3 +1,4 @@
+import { AskTalk } from "./AskTalk";
 type Content = {
   id: string;
   title: string;
@@ -73,6 +74,7 @@ export function LifeContent({ item }: { item: Content }) {
         </button>
       )}
       {phone && <a href={`tel:${phone}`}>전화 문의</a>}
+      <AskTalk question={`오산시 ‘${item.title}’에 대해 ${school ? "행사 시각과 참석 전 확인할 점" : "참여 대상, 일정과 신청 방법"}을 알려 주세요. 공식 안내에 없는 내용은 추측하지 마세요.`} />
       {notice && (
         <a href={notice} target="_blank" rel="noreferrer">
           {show ? "예매 안내" : item.id === "ev-008" ? "설문 참여 안내" : "자세한 안내"}

@@ -171,12 +171,10 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
   -webkit-user-select: none;
   cursor: grab;
 }
-.map-life img, .home-clay-marker img { -webkit-user-drag: none; }
 .map-life {
   position: absolute; transform: translate(-50%, -62%); display: grid; justify-items: center;
   background: none; border: 0; padding: 0; pointer-events: auto;
 }
-.map-life img { width: 36px; height: 36px; object-fit: contain; filter: drop-shadow(0 2px 1px #60341344); }
 .map-life span {
   margin-top: -3px; padding: 2px 5px; background: #fffaf2; color: #46291b;
   white-space: nowrap; font-size: 11px; line-height: 1.15; font-weight: 800;
@@ -412,7 +410,6 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
   }
   .map-status { top: 52%; }
   .map-label { font-size: 0.82rem; padding: 4px 9px; }
-  .map-life img { width: 32px; height: 32px; }
 }
 .legend { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
 .switch { display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: 0.9rem; }
@@ -474,10 +471,6 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
   position: absolute; top: 68px; left: 12px; z-index: 8;
   display: flex; gap: 8px; align-items: center; padding: 6px 12px;
 }
-.home-pin {
-  position: absolute; left: 50%; top: 46%; width: 54px; height: 54px;
-  transform: translate(-50%, -100%); z-index: 7; pointer-events: none;
-}
 .home-sheet {
   position: absolute; left: 0; right: 0; bottom: 0; z-index: 9;
   background: #fffaf4; border-radius: 24px 24px 0 0; padding: 10px 16px 16px;
@@ -512,31 +505,9 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 .home-sheet { overflow-x: hidden; }
 .search-hits { position: absolute; top: 64px; left: 56px; right: 12px; z-index: 9; background: #fffaf4; border-radius: 14px; padding: 6px; }
 .search-hits button { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 8px; }
-.weather-layer { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
-.weather-layer.weather-cloud { background: rgba(90, 110, 130, 0.08); }
-.weather-layer.weather-rain { background: linear-gradient(rgba(70, 100, 130, 0.18), rgba(70, 100, 130, 0.08)); }
-.weather-layer.weather-snow { background: rgba(230, 236, 242, 0.22); }
 .weather-rain .map-canvas { filter: saturate(0.72) brightness(0.78); }
 .weather-cloud .map-canvas { filter: saturate(0.9) brightness(0.96); }
 .weather-snow .map-canvas { filter: brightness(1.06) saturate(0.86); }
-.weather-layer.weather-rain::before,
-.weather-layer.weather-snow::before {
-  content: "";
-  position: absolute; inset: 0;
-  background-repeat: repeat;
-  opacity: 0.55;
-}
-.weather-layer.weather-rain::before {
-  background-image: repeating-linear-gradient(112deg, transparent 0 14px, rgba(220, 232, 242, 0.55) 14px 15px);
-  animation: rain-fall 0.7s linear infinite;
-}
-.weather-layer.weather-snow::before {
-  background-image: radial-gradient(circle, rgba(255,255,255,0.9) 0 1.4px, transparent 1.8px);
-  background-size: 28px 34px;
-  animation: snow-fall 4.5s linear infinite;
-}
-@keyframes rain-fall { from { background-position: 0 0; } to { background-position: 18px 42px; } }
-@keyframes snow-fall { from { background-position: 0 0; } to { background-position: 12px 48px; } }
 .home-scene .map-detail, .home-scene .map-status { display: none; }
 .home-scene .map-labels { pointer-events: none; }
 .home-clay-marker {
@@ -544,18 +515,6 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
   border: 0; background: transparent; padding: 0;
   pointer-events: auto; display: flex; flex-direction: column; align-items: center;
   width: 72px;
-}
-.home-clay-marker img {
-  width: 40px; height: 40px; object-fit: contain;
-  filter: drop-shadow(0 2px 1px rgba(70, 40, 20, 0.25));
-}
-.home-clay-marker.home img { width: 36px; height: 36px; }
-.home-clay-marker.open img,
-.home-clay-marker.pharmacy img,
-.home-clay-marker.clinic img,
-.home-clay-marker.stop img,
-.home-clay-marker.bus img {
-  width: 46px; height: 46px;
 }
 .home-clay-marker span {
   margin-top: -2px; padding: 2px 6px; border-radius: 999px;
@@ -626,9 +585,26 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 }
 .home-clay-marker.open span, .map-life.open-now span { background: #15664f; color: white; }
 .home-clay-marker.closing-soon span, .map-life.closing-soon span { background: #a6361b; color: white; }
-.home-clay-marker.open img { filter: drop-shadow(0 2px 3px #11533a60); }
 .week-hours .week-row { grid-template-columns: repeat(auto-fit,minmax(78px,1fr)); }
 .week-hours .week-row small { display: block; font-size: .68rem; }
 .arrival-row { padding: 10px 0; border-bottom: 1px solid var(--line); }
 .arrival-row .arrival-dest { flex: 1; font-size: .83rem; overflow-wrap: anywhere; }
 .arrival-row em { font-size: .78rem; color: var(--muted); }
+
+.map-labels button.map-sign { cursor: pointer; pointer-events: auto; touch-action:none; }
+.map-sign.mart-open { background:#15664f; }
+.map-sign.mart-other { background:#694d35; }
+.home-clay-marker.news-count { width:max-content; max-width:146px; }
+.home-clay-marker.news-count span { max-width:none; background:#943923; color:#fff; padding:5px 9px; box-shadow:0 2px 5px #53281838; }
+.map-life span { max-width:95px; overflow:hidden; text-overflow:ellipsis; }
+.home-clay-marker, .map-life { transform:translate(-50%, -100%); }
+.home-shell .site-panel.station-panel { height:55%; max-height:55%; }
+.traffic-view .slow, .map-sign.road-speed.slow { background:#ad3a28; color:#fff; }
+.traffic-view .medium, .map-sign.road-speed.medium { background:#f9ca76; color:#512d19; }
+.traffic-view .fast, .map-sign.road-speed.fast { background:#1b705d; color:white; }
+.road-row,.speed-legend { display:flex; gap:8px; align-items:center; padding:10px 0; }
+.road-row { justify-content:space-between; border-bottom:1px solid var(--line); }
+.road-row strong,.speed-legend span { border-radius:10px; padding:4px 8px; font-size:.82rem; }
+.talk-help { margin:12px 0; border-top:1px solid var(--line); padding:10px 0; }
+.talk-help summary { cursor:pointer; font-weight:700; }
+.talk-help :is(button,a) {display:inline-block; padding:9px; border-radius:12px; background:#f7e7d6; color:var(--ink); border:none; margin-right:5px; }

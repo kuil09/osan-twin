@@ -301,12 +301,14 @@ function addRibbon(
   terrain: TerrainGrid,
   fallback: number,
   style: RibbonStyle = "plain",
+  heights?: Map<LonLat, number>,
 ) {
   if (line.length < 2) return;
   const half = width / 2;
-  const pts = line.map(([lon, lat]) => {
+  const pts = line.map(point => {
+    const [lon, lat] = point;
     const { x, z } = projector.xz(lon, lat);
-    return { x, z, y: groundY(terrain, lon, lat, fallback) + lift };
+    return { x, z, y: heights?.get(point) ?? groundY(terrain, lon, lat, fallback) + lift };
   });
   const directions = pts.slice(1).map((p, i) => {
     const dx = p.x - pts[i].x;
@@ -352,32 +354,30 @@ function addRibbon(
         strip(radius, -radius, 0.22, 0.22, paint, Math.max(0, x / len), Math.min(1, (x + size) / len));
       }
     }
-    if (style === "motorway") {
-      // Paint each dash into the deck. An overlapping decal 22 cm above the
-      // asphalt loses depth precision at city-scale camera distances.
-      for (const sign of [-1, 1]) {
-        strip(sign * 0.08, sign * 0.82, 0, 0, color);
-        strip(sign * 0.82, sign * 0.94, 0, 0.25, [1, 0.74, 0.23]);
-        strip(sign * 0.94, sign, 0.25, -lift - 1, [0.67, 0.25, 0.13]);
-      }
+    // Split the centre strip so dashes and sleepers share the surface
+    // rather than competing with it for depth at city-scale distances.
+    function inlay(halfPeriod: number, radius: number, paint: RibbonPoint) {
       let start = 0;
-      for (let tick = Math.floor(distance / 17); start < len; tick++) {
-        const end = Math.min(len, (tick + 1) * 17 - distance);
-        strip(0.08, -0.08, 0, 0, tick % 2 ? color : [1, 0.96, 0.8], start / len, end / len);
+      for (let tick = Math.floor(distance / halfPeriod); start < len; tick++) {
+        const end = Math.min(len, (tick + 1) * halfPeriod - distance);
+        strip(radius, -radius, 0, 0, tick % 2 ? color : paint, start / len, end / len);
         start = end;
       }
-    } else if (style === "express" || style === "avenue") {
-      const express = style === "express";
-      strip(0.78, -0.78, 0, 0, color);
+    }
+    if (style === "motorway" || style === "express" || style === "avenue") {
+      const express = style !== "avenue";
       for (const sign of [-1, 1]) {
-        strip(sign * 0.78, sign * 0.91, 0, 0.45, express ? [1, 0.74, 0.23] : [1, 0.88, 0.61]);
-        strip(sign * 0.91, sign, 0.45, -lift + 0.5, express ? [0.67, 0.25, 0.13] : [0.55, 0.36, 0.28]);
+        strip(sign * 0.08, sign * 0.82, 0, 0, color);
+        strip(sign * 0.82, sign * 0.94, 0, 0.25, express ? [1, 0.74, 0.23] : [1, 0.88, 0.61]);
+        strip(sign * 0.94, sign, 0.25, -lift - 1, express ? [0.67, 0.25, 0.13] : [0.55, 0.36, 0.28]);
       }
-      stitch(express ? 34 : 26, express ? 17 : 12, 0.08, [1, 0.96, 0.8]);
+      inlay(express ? 17 : 13, 0.08, [1, 0.96, 0.8]);
     } else if (style === "rail") {
-      strip(1, -1, 0, 0, color);
-      stitch(12, 3, 1.16, [0.61, 0.4, 0.25]);
-      for (const sign of [-1, 1]) strip(sign * 0.46, sign * 0.7, 0.55, 0.55, [0.8, 0.77, 0.68]);
+      for (const sign of [-1, 1]) {
+        strip(sign * 0.46, sign * 0.7, 0, 0, [0.8, 0.77, 0.68]);
+        strip(sign * 0.7, sign, 0, 0, color);
+      }
+      inlay(7, 0.46, [0.61, 0.4, 0.25]);
     } else {
       strip(1, -1, 0, 0, color);
       if (style === "stream") stitch(68, 21, 0.21, [0.53, 0.88, 0.94]);
@@ -554,41 +554,39 @@ export function buildWater(
   return builder.geometry();
 }
 
-// Directed motorway features split at ramp connections. Join only matching
-// endpoints of the same route so miters and lane markings cross tile seams.
-function motorwayRuns(lines: LonLat[][]) {
-  const pending = lines.slice();
+// Merge compatible runs at unambiguous endpoints only. Neither proximity
+// nor an apparent intersection in plan view establishes connectivity.
+function roadRuns(lines: LonLat[][]) {
+  const ends = new Map<string, LonLat[][]>();
+  for (const line of lines) {
+    for (const point of [line[0], line[line.length - 1]]) {
+      const key = point.join(",");
+      const matches = ends.get(key) ?? [];
+      matches.push(line);
+      ends.set(key, matches);
+    }
+  }
+  const unused = new Set(lines);
   const runs: LonLat[][] = [];
-  const same = (a: LonLat, b: LonLat) => a[0] === b[0] && a[1] === b[1];
-  while (pending.length) {
-    const run = pending.pop()!.slice();
-    for (;;) {
-      const after = pending.findIndex(line => same(run[run.length - 1], line[0]));
-      if (after !== -1) {
-        run.push(...pending.splice(after, 1)[0].slice(1));
-        continue;
+  for (const line of lines) {
+    if (!unused.delete(line)) continue;
+    const run = line.slice();
+    for (let side = 0; side < 2; side++) {
+      run.reverse();
+      for (;;) {
+        const key = run[run.length - 1].join(",");
+        const options = ends.get(key)!;
+        if (options.length !== 2) break;
+        const next = options.find(candidate => unused.has(candidate));
+        if (!next) break;
+        unused.delete(next);
+        const ordered = next[0].join(",") === key ? next : next.slice().reverse();
+        run.push(...ordered.slice(1));
       }
-      const before = pending.findIndex(line => same(line[line.length - 1], run[0]));
-      if (before === -1) break;
-      run.unshift(...pending.splice(before, 1)[0].slice(0, -1));
     }
     runs.push(run);
   }
   return runs;
-}
-
-function drapeMotorway(line: LonLat[], projector: Projector) {
-  const result = [line[0]];
-  for (let i = 1; i < line.length; i++) {
-    const a = line[i - 1], b = line[i];
-    const from = projector.xz(...a), to = projector.xz(...b);
-    const steps = Math.ceil(Math.hypot(to.x - from.x, to.z - from.z) / 20);
-    for (let n = 1; n < steps; n++) {
-      result.push([a[0] + (b[0] - a[0]) * n / steps, a[1] + (b[1] - a[1]) * n / steps]);
-    }
-    if (steps) result.push(b);
-  }
-  return result;
 }
 
 export function buildRoads(
@@ -596,46 +594,110 @@ export function buildRoads(
   terrain: TerrainGrid,
   projector: Projector,
 ) {
-  const roads = new Builder();
-  const rails = new Builder();
-  const motorways = new Map<string, LonLat[][]>();
+  const roads = new Builder(collection.features.length * 32), rails = new Builder(collection.features.length * 3);
   const fallback = terrain.elevation_stats_m.min;
-  const roadColor: [number, number, number] = [0.93, 0.88, 0.78];
-  const railColor: [number, number, number] = [0.45, 0.34, 0.28];
+  const groups = new Map<string, { lines: LonLat[][]; rail: boolean; style: RibbonStyle;
+    color: RibbonPoint; width: number; lift: number }>();
   for (const feature of collection.features) {
     const props = feature.properties ?? {};
     const rail = props.st === "rail";
-    if (!rail && props.c === "motorway") {
-      const route = String(props.n ?? "");
-      const lines = motorways.get(route) ?? [];
-      lines.push(...asLines(feature.geometry).filter(line => line.length > 1));
-      motorways.set(route, lines);
-      continue;
-    }
+    const motorway = props.c === "motorway";
     const express = props.c === "trunk";
     const primary = props.c === "primary";
     const avenue = primary || props.c === "secondary";
-    const style = rail ? "rail" : express ? "express" : avenue ? "avenue" : "plain";
-    const width = rail ? 7 : express ? 32 : primary ? 24 : avenue ? 17 : ROAD_WIDTH[String(props.c ?? "")] ?? 4;
-    const lift = rail ? 1.6 : express ? 5.2 : primary ? 3.4 : avenue ? 2.2 : 0.65;
-    const target = rail ? rails : roads;
-    const color: RibbonPoint = rail ? railColor : express ? [0.055, 0.14, 0.23]
-      : primary ? [0.14, 0.24, 0.32] : avenue ? [0.26, 0.34, 0.39] : roadColor;
-    for (const line of asLines(feature.geometry)) {
-      for (const part of clipLine(line, terrain.bounds)) {
-        addRibbon(target, part, width, lift, color, projector, terrain, fallback, style);
-      }
+    const style: RibbonStyle = rail ? "rail" : motorway && props.n ? "motorway" : express ? "express" : avenue ? "avenue" : "plain";
+    const width = rail ? 7 : motorway ? (props.n ? 14 : 8) : express ? 32 : primary ? 24 : avenue ? 17 : ROAD_WIDTH[String(props.c ?? "")] ?? 4;
+    const lift = rail ? 3 : motorway ? (props.n ? 6 : 3.5) : express ? 5.2 : primary ? 4 : avenue ? 3.5 : 2.7;
+    const color: RibbonPoint = rail ? [0.45, 0.34, 0.28] : express || motorway ? [0.055, 0.14, 0.23]
+      : primary ? [0.14, 0.24, 0.32] : avenue ? [0.26, 0.34, 0.39] : [0.93, 0.88, 0.78];
+    const key = `${props.st}/${props.c}/${props.n ?? ""}`;
+    const group = groups.get(key) ?? { lines: [] as LonLat[][], rail, style, width, lift, color };
+    group.lines.push(...asLines(feature.geometry).filter(line => line.length > 1));
+    groups.set(key, group);
+  }
+  // Match the actual terrain triangles (a,d,b and b,d,e), not the
+  // bilinear heightfield, which can differ by metres on a saddle.
+  const { bounds, cols, rows, values_dm } = terrain;
+  const origin = projector.xz(bounds.west, bounds.north);
+  const corner = projector.xz(bounds.east, bounds.south);
+  function surface(x: number, z: number) {
+    const u = Math.min(cols - 1, Math.max(0, (x - origin.x) * (cols - 1) / (corner.x - origin.x)));
+    const v = Math.min(rows - 1, Math.max(0, (z - origin.z) * (rows - 1) / (corner.z - origin.z)));
+    const c = Math.min(Math.floor(u), cols - 2), r = Math.min(Math.floor(v), rows - 2);
+    const i = r * cols + c, fx = u - c, fz = v - r;
+    return (fx + fz <= 1
+      ? values_dm[i] * (1 - fx - fz) + values_dm[i + 1] * fx + values_dm[i + cols] * fz
+      : values_dm[i + cols + 1] * (fx + fz - 1) + values_dm[i + 1] * (1 - fz) + values_dm[i + cols] * (1 - fx)) / 10;
+  }
+  const heights = new Map<LonLat, number>();
+  const nodes = new Map<string, { point: LonLat; width: number; color: RibbonPoint; rail: boolean; count: number }>();
+  // Intern the original endpoints before joining. A through route can
+  // continue across a junction while sharing its height with a branch.
+  for (const { lines, rail, width, color } of groups.values()) {
+    for (const line of lines) for (const point of [line[0], line[line.length - 1]]) {
+      const key = `${rail}/${point}`;
+      const node = nodes.get(key) ?? { point, width, color, rail, count: 0 };
+      if (width > node.width) Object.assign(node, { width, color });
+      node.count++;
+      nodes.set(key, node);
     }
   }
-  // These are carriageway centerlines, not the centerline of both directions.
-  // The two Gyeongbu lines are only ~16 m apart. Keep slip roads underneath.
-  for (const [name, lines] of motorways) {
-    for (const line of name ? motorwayRuns(lines) : lines) {
-      for (const part of clipLine(line, terrain.bounds)) {
-        addRibbon(roads, drapeMotorway(part, projector), name ? 14 : 8, name ? 6 : 3.5,
-          [0.055, 0.14, 0.23], projector, terrain, fallback, name ? "motorway" : "plain");
+  for (const group of groups.values()) {
+    const { width, lift, rail } = group;
+    const runs = roadRuns(group.lines);
+    group.lines = [];
+    for (const run of runs) for (const part of clipLine(run, terrain.bounds)) {
+      const samples: LonLat[] = [];
+      for (let i = 0; i < part.length; i++) {
+        const point = nodes.get(`${rail}/${part[i]}`)?.point ?? part[i];
+        if (i) {
+          const prev = part[i - 1];
+          const a = projector.xz(...prev), b = projector.xz(...point);
+          const steps = Math.ceil(Math.hypot(a.x - b.x, a.z - b.z) / 46);
+          if (!steps) continue;
+          for (let n = 1; n < steps; n++) samples.push([
+            prev[0] + (point[0] - prev[0]) * n / steps, prev[1] + (point[1] - prev[1]) * n / steps,
+          ]);
+        }
+        samples.push(point);
       }
+      const clearance = (x: number, z: number) => {
+        const half = width / 2;
+        return Math.max(surface(x, z) + lift, Math.max(
+          surface(x - half, z - half), surface(x - half, z + half),
+          surface(x + half, z - half), surface(x + half, z + half),
+        ) + 2);
+      };
+      const points = samples.map(point => projector.xz(...point));
+      const deck = points.map(({ x, z }) => clearance(x, z));
+      for (let i = 1; i < samples.length; i++) {
+        const a = points[i - 1], b = points[i];
+        let raise = 0;
+        const checks = Math.ceil(Math.hypot(a.x - b.x, a.z - b.z) / 7);
+        for (let step = 1; step < checks; step++) {
+          const t = step / checks;
+          const required = clearance(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t);
+          raise = Math.max(raise, required - (deck[i - 1] * (1 - t) + deck[i] * t));
+        }
+        deck[i - 1] += raise;
+        deck[i] += raise;
+      }
+      samples.forEach((point, i) => heights.set(point, Math.max(deck[i], heights.get(point) ?? -Infinity)));
+      group.lines.push(samples);
     }
+  }
+  for (const { lines, width, lift, color, rail, style } of groups.values()) {
+    for (const line of lines) addRibbon(rail ? rails : roads, line, width, lift, color, projector, terrain, fallback, style, heights);
+  }
+  for (const { point, width, color, rail, count } of nodes.values()) {
+    if (count < 2 || !heights.has(point)) continue;
+    const { x, z } = projector.xz(...point);
+    const y = heights.get(point)!;
+    const radius = width * .48;
+    const edge = (angle: number): RibbonPoint => [x + Math.cos(angle) * radius, y, z + Math.sin(angle) * radius];
+    for (let i = 0; i < 8; i++) (rail ? rails : roads).addTri(
+      [x, y + .1, z], edge(i * Math.PI / 4), edge((i + 1) * Math.PI / 4), color,
+    );
   }
   return { roads: roads.geometry(), rails: rails.geometry() };
 }
