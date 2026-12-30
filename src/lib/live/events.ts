@@ -98,10 +98,11 @@ async function scrapeBoard(
   defaultCat: string,
   maxItems: number,
   cutoff: string,
+  timeoutMs = 20000,
 ): Promise<{ items: TwinEvent[]; status: string }> {
   let html = "";
   try {
-    html = await fetchText(url, 20000);
+    html = await fetchText(url, timeoutMs);
   } catch {
     return { items: [], status: "fetch_failed" };
   }
@@ -295,6 +296,11 @@ function dedupeOfficial(items: TwinEvent[]) {
     }
   }
   return [...byTitle.values()];
+}
+
+/** Fetch only the city notice board, without triggering the full news refresh. */
+export function fetchCityNotices(timeoutMs: number) {
+  return scrapeBoard(...BOARDS[0], cutoffIso(), timeoutMs);
 }
 
 export type EventsPayload = {
