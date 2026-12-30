@@ -46,31 +46,33 @@ export type MarkerRecord = {
   props: Record<string, string | number>;
 };
 
+// Linear colours of the roof caps, with warmer cream mixed into the walls.
 const BUILDING_COLORS: Record<string, [number, number, number]> = {
-  apartments: [0.9, 0.7, 0.48],
-  commercial: [0.88, 0.5, 0.38],
-  retail: [0.9, 0.54, 0.4],
-  school: [0.62, 0.76, 0.48],
-  kindergarten: [0.68, 0.78, 0.5],
-  university: [0.6, 0.74, 0.46],
-  industrial: [0.68, 0.58, 0.5],
-  warehouse: [0.66, 0.56, 0.48],
-  hospital: [0.92, 0.72, 0.66],
-  medical: [0.92, 0.72, 0.66],
-  religious: [0.74, 0.58, 0.78],
-  church: [0.74, 0.58, 0.78],
-  civic: [0.78, 0.68, 0.56],
-  public: [0.78, 0.68, 0.56],
-  office: [0.8, 0.68, 0.58],
-  residential: [0.92, 0.76, 0.56],
-  house: [0.93, 0.78, 0.58],
+  apartments: [0.98, 0.34, 0.09],
+  commercial: [0.89, 0.28, 0.19],
+  retail: [0.94, 0.36, 0.24],
+  school: [0.30, 0.64, 0.39],
+  kindergarten: [0.94, 0.62, 0.16],
+  university: [0.26, 0.55, 0.42],
+  industrial: [0.35, 0.50, 0.62],
+  warehouse: [0.39, 0.53, 0.61],
+  hospital: [0.94, 0.40, 0.39],
+  medical: [0.94, 0.40, 0.39],
+  religious: [0.55, 0.37, 0.69],
+  church: [0.55, 0.37, 0.69],
+  civic: [0.22, 0.52, 0.54],
+  public: [0.22, 0.52, 0.54],
+  library: [0.24, 0.56, 0.53],
+  office: [0.34, 0.51, 0.69],
+  residential: [0.86, 0.39, 0.24],
+  house: [0.84, 0.32, 0.19],
 };
 
 const LANDUSE_COLORS: Record<string, [number, number, number]> = {
-  landuse_park: [0.55, 0.72, 0.46],
-  landuse_village_green: [0.62, 0.76, 0.5],
-  natural_wood: [0.42, 0.6, 0.38],
-  landuse_forest: [0.38, 0.56, 0.36],
+  landuse_park: [0.38, 0.73, 0.33],
+  landuse_village_green: [0.5, 0.77, 0.36],
+  natural_wood: [0.27, 0.58, 0.29],
+  landuse_forest: [0.21, 0.48, 0.26],
   landuse_grass: [0.66, 0.76, 0.48],
   landuse_farmland: [0.86, 0.76, 0.42],
   landuse_farmyard: [0.82, 0.7, 0.42],
@@ -286,6 +288,9 @@ function orientLonLat(ring: Ring, projector: Projector, wantPositive: boolean) {
   return clean.slice().reverse();
 }
 
+type RibbonStyle = "express" | "avenue" | "rail" | "stream" | "boundary" | "plain";
+type RibbonPoint = [number, number, number];
+
 function addRibbon(
   builder: Builder,
   line: LonLat[],
@@ -295,6 +300,7 @@ function addRibbon(
   projector: Projector,
   terrain: TerrainGrid,
   fallback: number,
+  style: RibbonStyle = "plain",
 ) {
   if (line.length < 2) return;
   const half = width / 2;
@@ -302,21 +308,68 @@ function addRibbon(
     const { x, z } = projector.xz(lon, lat);
     return { x, z, y: groundY(terrain, lon, lat, fallback) + lift };
   });
-  for (let i = 0; i < pts.length - 1; i += 1) {
+  const directions = pts.slice(1).map((p, i) => {
+    const dx = p.x - pts[i].x;
+    const dz = p.z - pts[i].z;
+    const len = Math.hypot(dx, dz);
+    return { x: -dz / (len || 1), z: dx / (len || 1), len };
+  });
+  // Share a bounded miter at every bend so the raised edges follow the road.
+  const joints = pts.map((_, i) => {
+    const a = directions[i - 1] ?? directions[i];
+    const b = directions[i] ?? a;
+    const k = half / Math.max(0.65, 1 + a.x * b.x + a.z * b.z);
+    return { x: (a.x + b.x) * k, z: (a.z + b.z) * k };
+  });
+  let distance = 0;
+  for (let i = 0; i < directions.length; i += 1) {
     const a = pts[i];
     const b = pts[i + 1];
-    const dx = b.x - a.x;
-    const dz = b.z - a.z;
-    const len = Math.hypot(dx, dz);
+    const { len } = directions[i];
     if (len < 0.4) continue;
-    const nx = (-dz / len) * half;
-    const nz = (dx / len) * half;
-    const aL: [number, number, number] = [a.x + nx, a.y, a.z + nz];
-    const aR: [number, number, number] = [a.x - nx, a.y, a.z - nz];
-    const bL: [number, number, number] = [b.x + nx, b.y, b.z + nz];
-    const bR: [number, number, number] = [b.x - nx, b.y, b.z - nz];
-    builder.addTri(aL, bL, bR, color);
-    builder.addTri(aL, bR, aR, color);
+    const u = joints[i];
+    const v = joints[i + 1];
+    function point(t: number, side: number, height: number): RibbonPoint {
+      return [
+        a.x + (b.x - a.x) * t + side * (u.x + (v.x - u.x) * t),
+        a.y + (b.y - a.y) * t + height,
+        a.z + (b.z - a.z) * t + side * (u.z + (v.z - u.z) * t),
+      ];
+    }
+    function strip(left: number, right: number, y1: number, y2: number,
+      paint: RibbonPoint, start = 0, end = 1) {
+      const al = point(start, left, y1);
+      const ar = point(start, right, y2);
+      const bl = point(end, left, y1);
+      const br = point(end, right, y2);
+      builder.addTri(al, bl, br, paint);
+      builder.addTri(al, br, ar, paint);
+    }
+    // Carry the phase over segment boundaries on winding roads and rivers.
+    function stitch(period: number, size: number, radius: number, paint: RibbonPoint) {
+      for (let x = -(distance % period); x < len; x += period) {
+        if (x + size <= 0) continue;
+        strip(radius, -radius, 0.22, 0.22, paint, Math.max(0, x / len), Math.min(1, (x + size) / len));
+      }
+    }
+    if (style === "express" || style === "avenue") {
+      const express = style === "express";
+      strip(0.78, -0.78, 0, 0, color);
+      for (const sign of [-1, 1]) {
+        strip(sign * 0.78, sign * 0.91, 0, 0.45, express ? [1, 0.74, 0.23] : [1, 0.88, 0.61]);
+        strip(sign * 0.91, sign, 0.45, -lift + 0.5, express ? [0.67, 0.25, 0.13] : [0.55, 0.36, 0.28]);
+      }
+      stitch(express ? 34 : 26, express ? 17 : 12, 0.08, [1, 0.96, 0.8]);
+    } else if (style === "rail") {
+      strip(1, -1, 0, 0, color);
+      stitch(12, 3, 1.16, [0.61, 0.4, 0.25]);
+      for (const sign of [-1, 1]) strip(sign * 0.46, sign * 0.7, 0.55, 0.55, [0.8, 0.77, 0.68]);
+    } else {
+      strip(1, -1, 0, 0, color);
+      if (style === "stream") stitch(68, 21, 0.21, [0.53, 0.88, 0.94]);
+      if (style === "boundary") stitch(54, 32, 0.42, [1, 0.75, 0.55]);
+    }
+    distance += len;
   }
 }
 
@@ -387,7 +440,7 @@ export function buildTerrain(terrain: TerrainGrid, projector: Projector) {
       const y = values_dm[r * cols + c] / 10;
       positions.push(x, y, z);
       const t = (y - min) / Math.max(1, max - min);
-      colors.push(0.78 + t * 0.08, 0.64 + t * 0.06, 0.46 + t * 0.04);
+      colors.push(0.60 - t * 0.42, 0.73 - t * 0.18, 0.33 - t * 0.19);
     }
   }
   for (let r = 0; r < rows - 1; r += 1) {
@@ -457,13 +510,18 @@ export function buildWater(
       .filter((feature) => feature.geometry.type === "Polygon" || feature.geometry.type === "MultiPolygon")
       .map((feature) => String(feature.properties?.name ?? "")),
   );
-  const water: [number, number, number] = [0.42, 0.66, 0.76];
-  const stream: [number, number, number] = [0.38, 0.62, 0.74];
+  const water: [number, number, number] = [0.15, 0.58, 0.77];
+  const stream: [number, number, number] = [0.12, 0.52, 0.73];
   for (const feature of collection.features) {
     const name = String(feature.properties?.name ?? "");
     if (feature.geometry.type === "Polygon" || feature.geometry.type === "MultiPolygon") {
       for (const poly of asPolys(feature.geometry)) {
-        addDrapedPolygon(builder, poly, projector, terrain, 0.7, water, fallback);
+        addDrapedPolygon(builder, poly, projector, terrain, 1, water, fallback);
+        for (const edge of [poly.outer, ...poly.holes]) {
+          for (const part of clipLine(edge, terrain.bounds)) {
+            addRibbon(builder, part, 4, 1.35, [0.46, 0.83, 0.85], projector, terrain, fallback);
+          }
+        }
       }
       continue;
     }
@@ -475,7 +533,7 @@ export function buildWater(
     const width = feature.properties?.type === "water_river" ? 14 : 7;
     for (const line of asLines(feature.geometry)) {
       for (const part of clipLine(line, terrain.bounds)) {
-        addRibbon(builder, part, width, 0.85, stream, projector, terrain, fallback);
+        addRibbon(builder, part, width, 1.2, stream, projector, terrain, fallback, "stream");
       }
     }
   }
@@ -495,12 +553,18 @@ export function buildRoads(
   for (const feature of collection.features) {
     const props = feature.properties ?? {};
     const rail = props.st === "rail";
-    const width = ROAD_WIDTH[String(props.c ?? "")] ?? (rail ? 4.5 : 4);
+    const express = props.c === "motorway" || props.c === "trunk";
+    const primary = props.c === "primary";
+    const avenue = primary || props.c === "secondary";
+    const style = rail ? "rail" : express ? "express" : avenue ? "avenue" : "plain";
+    const width = rail ? 7 : express ? 32 : primary ? 24 : avenue ? 17 : ROAD_WIDTH[String(props.c ?? "")] ?? 4;
+    const lift = rail ? 1.6 : express ? 5.2 : primary ? 3.4 : avenue ? 2.2 : 0.65;
     const target = rail ? rails : roads;
-    const color = rail ? railColor : roadColor;
+    const color: RibbonPoint = rail ? railColor : express ? [0.055, 0.14, 0.23]
+      : primary ? [0.14, 0.24, 0.32] : avenue ? [0.26, 0.34, 0.39] : roadColor;
     for (const line of asLines(feature.geometry)) {
       for (const part of clipLine(line, terrain.bounds)) {
-        addRibbon(target, part, width, rail ? 0.55 : 0.5, color, projector, terrain, fallback);
+        addRibbon(target, part, width, lift, color, projector, terrain, fallback, style);
       }
     }
   }
@@ -515,6 +579,7 @@ export function buildBuildings(
   // Four walls, bevels and a roof typically need about 20 triangles per building.
   const builder = new Builder(collection.features.length * 24);
   const records: BuildingRecord[] = [];
+  const wallStarts: number[] = [];
   for (const feature of collection.features) {
     const props = feature.properties ?? {};
     const id = records.length;
@@ -534,11 +599,11 @@ export function buildBuildings(
       rg_use: props.rg_use ? String(props.rg_use) : "",
       rg_year: rgYear != null && Number.isFinite(rgYear) ? rgYear : null,
     });
-    const color = BUILDING_COLORS[String(props.c ?? "")] ?? [0.9, 0.78, 0.62];
-    const roof: [number, number, number] = [
-      Math.min(1, color[0] + 0.04),
-      Math.min(1, color[1] + 0.03),
-      Math.min(1, color[2] + 0.02),
+    const roof = BUILDING_COLORS[records[id].c] ?? [0.79, 0.27, 0.15];
+    const color: [number, number, number] = [
+      0.58 + roof[0] * 0.40,
+      0.46 + roof[1] * 0.40,
+      0.34 + roof[2] * 0.40,
     ];
     for (const poly of asPolys(feature.geometry)) {
       const outerLon = ringWithoutClose(poly.outer);
@@ -547,7 +612,7 @@ export function buildBuildings(
       const top = base + (Number.isFinite(height) ? height : 6);
       const outer = orient(projectRing(poly.outer, projector), true);
       const holes = poly.holes.map((hole) => orient(projectRing(hole, projector), false));
-      const chamfer = Math.min(1.8, Math.max(0.55, (Number.isFinite(height) ? height : 6) * 0.06));
+      const chamfer = Math.min(2.1, Math.max(0.7, (top - base) * 0.13));
       const inset = holes.length === 0 ? insetRing(outer, chamfer) : null;
       const wallTop = inset ? top - chamfer : top;
 
@@ -555,6 +620,7 @@ export function buildBuildings(
         for (let i = 0; i < ring.length; i += 1) {
           const a = ring[i];
           const b = ring[(i + 1) % ring.length];
+          wallStarts.push(builder.tri.length * 3);
           builder.addTri([a.x, y0, a.z], [b.x, y0, b.z], [b.x, y1, b.z], color, id);
           builder.addTri([a.x, y0, a.z], [b.x, y1, b.z], [a.x, y1, a.z], color, id);
         }
@@ -568,8 +634,8 @@ export function buildBuildings(
           const b = outer[(i + 1) % outer.length];
           const ia = inset[i];
           const ib = inset[(i + 1) % inset.length];
-          builder.addTri([a.x, wallTop, a.z], [b.x, wallTop, b.z], [ib.x, top, ib.z], color, id);
-          builder.addTri([a.x, wallTop, a.z], [ib.x, top, ib.z], [ia.x, top, ia.z], color, id);
+          builder.addTri([a.x, wallTop, a.z], [b.x, wallTop, b.z], [ib.x, top, ib.z], roof, id);
+          builder.addTri([a.x, wallTop, a.z], [ib.x, top, ib.z], [ia.x, top, ia.z], roof, id);
         }
       }
 
@@ -585,11 +651,70 @@ export function buildBuildings(
       }
     }
   }
+  const geometry = builder.geometry();
+  const positions = geometry.getAttribute("position");
+  const colors = geometry.getAttribute("color");
+  // One byte per axis. Wall quads are stored as ABC, ACD. All other faces
+  // keep zero UVs, so their roof clay is untouched by the window pattern.
+  const uv = new THREE.BufferAttribute(new Uint8Array(positions.count * 2), 2);
+  for (const i of wallStarts) {
+    const width = Math.hypot(positions.getX(i + 1) - positions.getX(i), positions.getZ(i + 1) - positions.getZ(i));
+    const height = positions.getY(i + 2) - positions.getY(i);
+    const cols = Math.min(255, Math.round(width / 4.8));
+    const rows = Math.min(255, Math.round(height / 4));
+    if (cols && rows) {
+      uv.setXY(i + 1, cols, 0);
+      uv.setXY(i + 2, cols, rows);
+      uv.setXY(i + 4, cols, rows);
+      uv.setXY(i + 5, 0, rows);
+    }
+    // Baked contact shading at street level, also on phones without shadows.
+    const r = colors.getX(i) * 0.69;
+    const g = colors.getY(i) * 0.63;
+    const b = colors.getZ(i) * 0.60;
+    colors.setXYZ(i, r, g, b);
+    colors.setXYZ(i + 1, r, g, b);
+    colors.setXYZ(i + 3, r, g, b);
+  }
+  geometry.setAttribute("uv", uv);
   return {
-    geometry: builder.geometry(),
+    geometry,
     pick: Uint32Array.from(builder.tri),
     records,
   };
+}
+
+// Keep claymation's shader and its lighting. Fade the moulded windows before
+// they fall below a few pixels, preventing shimmer when panning across town.
+export function buildingClay(material: THREE.MeshPhysicalMaterial) {
+  const compile = material.onBeforeCompile;
+  const key = material.customProgramCacheKey();
+  material.customProgramCacheKey = () => key + "-facade";
+  material.onBeforeCompile = function (shader, renderer) {
+    compile.call(this, shader, renderer);
+    shader.vertexShader = "varying vec2 vFacade;\n" + shader.vertexShader.replace(
+      "#include <begin_vertex>", "#include <begin_vertex>\nvFacade = uv;",
+    );
+    shader.fragmentShader = "varying vec2 vFacade;\n" + shader.fragmentShader.replace(
+      "#include <color_fragment>", `#include <color_fragment>
+      vec2 pixel = fwidth(vFacade);
+      float footprint = max(pixel.x, pixel.y);
+      float detailFade = 1.0 - smoothstep(0.13, 0.42, footprint);
+      if (footprint > 0.0 && detailFade > 0.0) {
+        vec2 cell = fract(vFacade) - vec2(0.5, 0.53);
+        vec2 corner = max(abs(cell) - vec2(0.175, 0.16), 0.0);
+        float radius = length(corner);
+        float aa = max(0.006, footprint * 0.5);
+        float rim = 1.0 - smoothstep(0.128 - aa, 0.128 + aa, radius);
+        float glass = 1.0 - smoothstep(0.078 - aa, 0.078 + aa, radius);
+        vec3 frame = mix(vec3(1.0, 0.92, 0.75), vec3(0.52, 0.34, 0.22), smoothstep(0.0, 0.24, cell.y));
+        vec3 pane = mix(vec3(0.29, 0.57, 0.65), vec3(0.055, 0.16, 0.24), cell.y + 0.5);
+        pane += 0.32 * (1.0 - smoothstep(0.025, 0.075 + aa, length(cell - vec2(-0.12, 0.10))));
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(frame, pane, glass), rim * detailFade);
+      }`,
+    );
+  };
+  return material;
 }
 
 export function buildDongs(
@@ -608,7 +733,7 @@ export function buildDongs(
       rings.push(projectRing(poly.outer, projector));
       for (const line of [poly.outer]) {
         for (const part of clipLine(line, expandBounds(terrain.bounds, 0.01))) {
-          addRibbon(builder, part, 8, 1.4, color, projector, terrain, fallback);
+          addRibbon(builder, part, 9, 1.4, color, projector, terrain, fallback, "boundary");
         }
       }
     }
@@ -649,7 +774,7 @@ export function buildFlood(
   for (const cell of cells) {
     const [lat, lon, level] = cell;
     const dLon = 60 / (111320 * Math.cos((lat * Math.PI) / 180));
-    const color: [number, number, number] = level === 2 ? [0.28, 0.48, 0.7] : [0.45, 0.66, 0.78];
+    const color: [number, number, number] = level === 2 ? [0.06, 0.22, 0.75] : [0.16, 0.62, 0.9];
     const ring: Ring = [
       [lon - dLon / 2, lat - dLat / 2],
       [lon + dLon / 2, lat - dLat / 2],

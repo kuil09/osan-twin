@@ -1,6 +1,34 @@
 import { readDataJson } from "@/lib/data";
+import { publicHref } from "@/lib/incoming";
+import { loadNeighborhood, type LifeRecord } from "@/lib/local-data";
+
+type Reference = { title: string; url?: string | null; source?: string; checked_at?: string };
+
+function references(records: LifeRecord[]): Reference[] {
+  return records.flatMap(item => [
+    item,
+    ...(item.extra_url ? [{ title: item.title + " 관련 기사", url: item.extra_url }] : []),
+    ...item.positions.filter(position => position.url).map(position => ({
+      title: [item.title, position.who, position.stance].filter(Boolean).join(" · "),
+      url: position.url,
+    })),
+  ]);
+}
 
 export default async function SourcesPage() {
+  const local = await loadNeighborhood();
+  const groups: Array<[string, Reference[]]> = [
+    ["전철역 위치", [
+      {title:"오산역", url:"https://k-raildex.com/stations/stn-osan/"},
+      {title:"오산대역", url:"https://ko.wikipedia.org/wiki/오산대역"},
+      {title:"세마역", url:"https://ko.wikipedia.org/wiki/세마역"},
+    ]],
+    ["기관과 공공데이터", local.sources.map(item => ({ ...item, title: item.name }))],
+    ["행사·공지와 모집", references(local.events)],
+    ["지원 사업과 생활 안내", references([...local.programs, ...local.waste])],
+    ["동네 시설과 가게", references([...local.places, ...local.businesses])],
+    ["도로 공사와 개발 계획", references([...local.roads, ...local.changes])],
+  ];
   const manifest = await readDataJson<{ generated_at_kst: string; city: string; files: Array<{ file: string; size_mb: number }> }>("manifest.json");
 
   return (
@@ -10,15 +38,38 @@ export default async function SourcesPage() {
         이 앱은 오산시청 공식 서비스가 아닙니다. 공개 자료로 만든 독립 프로젝트이며, 자료 묶음 생성 시각은 {manifest.generated_at_kst}입니다.
       </p>
 
+      <section className="card source-groups">
+        <h2>주제별 자료</h2>
+        {groups.map(([title, entries]) => (
+          <details key={title}>
+            <summary>{title} · {entries.length}건</summary>
+            <ul>
+              {entries.map((entry, index) => {
+                const href = publicHref(entry.url);
+                const note = [entry.source, entry.checked_at && `${entry.checked_at.slice(0, 10)} 확인`].filter(Boolean).join(" · ");
+                return (
+                  <li key={index}>
+                    {href ? <a href={href} target="_blank" rel="noreferrer">{entry.title}</a> : entry.title}
+                    {note && <span className="small muted">{note}</span>}
+                  </li>
+                );
+              })}
+            </ul>
+          </details>
+        ))}
+      </section>
       <section className="card">
         <h2>필수 출처 표시</h2>
         <ul>
-          <li>© OpenStreetMap contributors — 수계, 토지이용, 일부 시설. ODbL.</li>
-          <li>© Overture Maps Foundation — 건물, 도로, 장소. ODbL / CDLA-Permissive-2.0.</li>
+          <li>© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> — 수계, 토지이용, 일부 시설. ODbL.</li>
+          <li>© <a href="https://overturemaps.org/">Overture Maps Foundation</a> — 건물, 도로, 장소. ODbL / CDLA-Permissive-2.0.</li>
           <li>국토교통부 건축HUB 건축물대장 — 공공누리 등 해당 자료의 이용 조건.</li>
           <li>© DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA — Copernicus DEM GLO-30 지형.</li>
-          <li>Weather & Air Quality data by Open-Meteo.com — CC BY 4.0.</li>
+          <li>Weather & Air Quality data by <a href="https://open-meteo.com/">Open-Meteo.com</a> — CC BY 4.0.</li>
           <li>기상청 초단기실황·초단기예보·단기예보 — 공공누리 등 기상청 자료 이용 조건.</li>
+          <li><a href="https://www.gbis.go.kr/">경기도 버스정보</a> · 버스 도착과 위치</li>
+          <li><a href="https://www.its.go.kr/">국가교통정보센터</a> · 도로별 속도와 돌발 상황</li>
+          <li><a href="https://www.e-gen.or.kr/">국립중앙의료원 응급의료포털</a> · 병의원과 약국 운영시간</li>
           <li>한강홍수통제소 오산시(탑동대교) 수위 — 공공누리 등 해당 자료의 이용 조건.</li>
           <li>공공데이터포털, 행정안전부, 국토교통부, 경기도 버스정보, 국립중앙의료원, 한국도로교통공단, 소상공인시장진흥공단, 건강보험심사평가원, 한국사회보장정보원 — 공공누리 제1유형 등 각 자료의 이용 조건.</li>
           <li>행정동 경계: vuski/admdongkor, 통계청 SGIS 기반, MIT.</li>

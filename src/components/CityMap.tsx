@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import type { FeatureCollection } from "geojson";
 import { clayIcon, type ClayIcon } from "@/lib/clay-icons";
 import * as THREE from "three";
+import { busGeometry, pinGeometry } from "@/lib/map/miniatures";
 import { clay } from "claymation/kit";
+import { miniatureScene } from "@/lib/map/landmarks";
 import { clayLens } from "claymation/post";
 import {
   BUILDING_CLASSES,
@@ -15,6 +17,7 @@ import {
   labelOf,
 } from "@/lib/labels";
 import {
+  buildingClay,
   buildBuildings,
   buildDongs,
   buildFlood,
@@ -181,17 +184,21 @@ const markerDummy = new THREE.Object3D();
 function writeInstances(mesh: THREE.InstancedMesh, records: MarkerRecord[], scale: number) {
   records.forEach((record, index) => {
     markerDummy.position.set(record.x, record.y, record.z);
+    markerDummy.rotation.y = Number(record.props.heading ?? 0);
     markerDummy.scale.setScalar(scale);
     markerDummy.updateMatrix();
     mesh.setMatrixAt(index, markerDummy.matrix);
   });
   mesh.count = records.length;
   mesh.instanceMatrix.needsUpdate = true;
+  mesh.boundingSphere = null;
 }
 
-function markerMesh(records: MarkerRecord[], color: number, radius: number, mobile: boolean, scale = 1) {
-  const geometry = new THREE.SphereGeometry(radius, mobile ? 8 : 12, mobile ? 6 : 8);
-  const material = clay(color, {
+function markerMesh(records: MarkerRecord[], color: number, radius: number, mobile: boolean, scale = 1, category?: string) {
+  const kind = category ?? String(records[0]?.props.kind ?? (color === 0x8d3a32 ? "accident" : "pin"));
+  const geometry = pinGeometry(color, mobile, kind).scale(radius, radius, radius);
+  const material = clay(0xffffff, {
+    vertexColors: true,
     detail: 0.4,
     prints: 0,
     scale: 0.4,
@@ -302,7 +309,7 @@ export function CityMap({
     const mobile = window.innerWidth < 860;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const renderer = new THREE.WebGLRenderer({
-      antialias: !mobile,
+      antialias: !mobile || window.devicePixelRatio <= 1,
       alpha: false,
       powerPreference: "high-performance",
       preserveDrawingBuffer: mobile,
@@ -313,7 +320,7 @@ export function CityMap({
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 0.91;
     renderer.domElement.className = "map-canvas";
     renderer.domElement.style.touchAction = "none";
     renderer.domElement.style.cursor = "grab";
@@ -328,7 +335,7 @@ export function CityMap({
     const target = new THREE.Vector3(0, 40, 0);
     const orbit = { theta: -0.42, phi: mobile ? 0.9 : 0.98, radius: mobile ? 4100 : 5400 };
 
-    const key = new THREE.DirectionalLight(0xffe1c2, 2.7);
+    const key = new THREE.DirectionalLight(0xffefdb, 2.38);
     key.position.set(-4200, 6200, 2800);
     key.castShadow = false;
     const shadowSpan = 7200;
@@ -341,8 +348,8 @@ export function CityMap({
     key.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
     key.shadow.bias = -0.00025;
     key.shadow.normalBias = 1.6;
-    const fill = new THREE.HemisphereLight(0xfff1df, 0xc49a78, 0.72);
-    const rim = new THREE.DirectionalLight(0xffd2b0, 0.55);
+    const fill = new THREE.HemisphereLight(0xfff8ec, 0xc79d8b, 0.85);
+    const rim = new THREE.DirectionalLight(0xffedd7, 0.52);
     rim.position.set(3600, 2400, -4200);
     scene.add(key, fill, rim);
 
@@ -424,8 +431,8 @@ export function CityMap({
     };
 
     const vehicleMesh = (records: MarkerRecord[], color: number, scale: number) => {
-      const geometry = new THREE.BoxGeometry(mobile ? 44 : 30, mobile ? 20 : 14, mobile ? 28 : 18);
-      const material = clay(color, { detail: 0.35, prints: 0, scale: 0.5, boil: 0, shine: 0.35 });
+      const geometry = busGeometry(color, mobile);
+      const material = clay(0xffffff, { vertexColors: true, detail: 0.35, prints: 0, scale: 0.5, boil: 0, shine: 0.35 });
       const mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, records.length));
       writeInstances(mesh, records, scale);
       mesh.frustumCulled = false;
@@ -456,19 +463,20 @@ export function CityMap({
       );
       if (!records.length) return;
       if (gaugeMesh) {
-        root.remove(gaugeMesh);
-        gaugeMesh.geometry.dispose();
+        writeInstances(gaugeMesh, records, 1);
+      } else {
+        gaugeMesh = markerMesh(records, 0x2f6f8c, mobile ? 22 : 18, mobile);
+        root.add(gaugeMesh);
       }
       gaugePoint = { x: records[0].x, y: records[0].y, z: records[0].z };
-      gaugeMesh = markerMesh(records, 0x2f6f8c, mobile ? 22 : 18, mobile);
       gaugeMesh.visible = layersRef.current.water;
       gaugeDetail = pendingGauge;
       const nextDetail = waterDetail(pendingGauge);
       setDetail((current) => current?.title === nextDetail.title ? nextDetail : current);
-      root.add(gaugeMesh);
       requestPresent(1);
     };
 
+    let drawnPlaces: OpenPlace[] | undefined;
     const drawLive = () => {
       if (!pendingLive || !terrainGrid || !projector) return;
       const now = performance.now();
@@ -490,8 +498,11 @@ export function CityMap({
         const t = Math.min(1, Math.max(0, (now - motion.started) / 1400));
         if (t < 1) busAnimUntil = Math.max(busAnimUntil, motion.started + 1400);
         const eased = t * t * (3 - 2 * t);
+        const from = projector!.xz(motion.fromLon, motion.fromLat);
+        const to = projector!.xz(motion.toLon, motion.toLat);
         return [{
           ...bus,
+          heading: Math.atan2(from.z - to.z, to.x - from.x),
           lat: motion.fromLat + (motion.toLat - motion.fromLat) * eased,
           lon: motion.fromLon + (motion.toLon - motion.fromLon) * eased,
         }];
@@ -502,6 +513,7 @@ export function CityMap({
           lat: bus.lat,
           props: {
             kind: "bus",
+            heading: bus.heading,
             id: bus.id,
             route_id: bus.route_id,
             route_no: bus.route_no,
@@ -519,12 +531,36 @@ export function CityMap({
       const village = busRecords.filter((record) => record.props.village === 1);
       busRecords = [...city, ...village];
       const scale = lifeScale();
-      const cityMesh = vehicleMesh(city, 0xc4654a, scale.bus);
-      const villageMesh = vehicleMesh(village, 0x2f8f74, scale.bus);
-      const group = new THREE.Group();
-      group.add(cityMesh, villageMesh);
-      replaceMesh("buses", group);
-
+      // Keep instance buffers while buses interpolate. Picking depends on
+      // stable city/village and open/closing child order.
+      const updatePair = (kind: LayerKey, batches: MarkerRecord[][], size: number,
+        create: (items: MarkerRecord[], index: number) => THREE.InstancedMesh) => {
+        const group = groups[kind] ?? new THREE.Group();
+        batches.forEach((items, index) => {
+          const mesh = group.children[index] as THREE.InstancedMesh | undefined;
+          if (mesh && mesh.instanceMatrix.count >= items.length) {
+            writeInstances(mesh, items, size);
+          } else {
+            if (mesh) {
+              group.remove(mesh);
+              mesh.dispose();
+              mesh.geometry.dispose();
+              if (!Array.isArray(mesh.material)) mesh.material.dispose();
+            }
+            const next = create(items, index);
+            group.add(next);
+            if (index === 0 && group.children.length === 2) group.children.reverse();
+          }
+        });
+        if (!groups[kind]) replaceMesh(kind, group);
+      };
+      updatePair("buses", [city, village], scale.bus, (items, index) =>
+        vehicleMesh(items, index ? 0x329b78 : 0xe9704f, scale.bus));
+      if (drawnPlaces === pendingLive.places) {
+        requestPresent(1);
+        return;
+      }
+      drawnPlaces = pendingLive.places;
       const placeColor = { pharmacies: mobile ? 0xe0a03a : 0xd7a15a, clinics: 0xa34a38, libraries: 0x4f8eaa } as const;
       (["pharmacies", "clinics", "libraries"] as const).forEach((kind) => {
         const source = pendingLive!.places.filter((place) => place.kind === (kind === "pharmacies" ? "pharmacy" : kind === "clinics" ? "clinic" : "library"));
@@ -550,12 +586,9 @@ export function CityMap({
         const open = records.filter((record) => record.props.closing !== 1);
         const closing = records.filter((record) => record.props.closing === 1);
         placeRecords[kind] = [...open, ...closing];
-        const group = new THREE.Group();
-        group.add(
-          markerMesh(open, placeColor[kind], mobile ? 16 : 10, mobile, scale.place),
-          markerMesh(closing, 0xc45c4a, mobile ? 17 : 12, mobile, scale.place),
-        );
-        replaceMesh(kind, group);
+        updatePair(kind, [open, closing], scale.place, (items, index) =>
+          markerMesh(items, index ? 0xc45c4a : placeColor[kind],
+            index ? (mobile ? 17 : 12) : (mobile ? 16 : 10), mobile, scale.place, kind));
       });
       lastLifeScale = "";
       requestPresent(1);
@@ -574,7 +607,9 @@ export function CityMap({
       const visibleStops = route.stops.filter((stop) => stop.in_osan && sampleTerrain(terrainGrid!, stop.lon, stop.lat) != null);
       const parts = clipLine((route.geometry?.coordinates ?? []) as LonLat[], bounds);
       const group = new THREE.Group();
-      const lineMaterial = clay(0x8d4332, { detail: 0.2, prints: 0, scale: 0.4, boil: 0, shine: 0.3 });
+      const segments: THREE.Matrix4[] = [];
+      const segment = new THREE.Object3D();
+      const lineMaterial = clay(route.is_village ? 0x16856b : 0xe65736, { detail: 0.2, prints: 0, scale: 0.4, boil: 0, shine: 0.3 });
       const addSegment = (startLon: number, startLat: number, endLon: number, endLat: number) => {
         const inset = (lon: number, lat: number): LonLat => {
           const bounds = terrainGrid!.bounds;
@@ -601,11 +636,11 @@ export function CityMap({
         const direction = new THREE.Vector3().subVectors(to, from);
         const length = direction.length();
         if (length < 1) return;
-        const segment = new THREE.Mesh(new THREE.CylinderGeometry(mobile ? 6 : 4, mobile ? 6 : 4, length, 6), lineMaterial);
-        segment.frustumCulled = false;
+        segment.scale.set(1, length + 1, 1);
         segment.position.copy(from).add(to).multiplyScalar(0.5);
         segment.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
-        group.add(segment);
+        segment.updateMatrix();
+        segments.push(segment.matrix.clone());
       };
       for (const part of parts) {
         for (let index = 1; index < part.length; index += 1) {
@@ -617,6 +652,10 @@ export function CityMap({
           addSegment(visibleStops[index - 1].lon, visibleStops[index - 1].lat, visibleStops[index].lon, visibleStops[index].lat);
         }
       }
+      const width = mobile ? 6 : 4;
+      const cord = new THREE.InstancedMesh(new THREE.CylinderGeometry(width, width, 1, 10), lineMaterial, segments.length);
+      segments.forEach((matrix, i) => cord.setMatrixAt(i, matrix));
+      group.add(cord);
       group.add(markerMesh(
         markersFromPoints(
           visibleStops.map((stop) => ({ lon: stop.lon, lat: stop.lat, props: { name: stop.name } })),
@@ -680,6 +719,7 @@ export function CityMap({
     };
 
     const markerButtons = new WeakMap<HomeMarker, HTMLButtonElement>();
+    let scenery: ReturnType<typeof miniatureScene> | undefined;
     const drawLabels = () => {
       if (!detailRef.current) selectedMark = "";
       const width = container.clientWidth;
@@ -687,7 +727,34 @@ export function CityMap({
       const nodes: HTMLElement[] = [];
       const occupied: Array<{ x: number; y: number }> = [];
       const minTop = mobile ? 132 : 34;
+      const drawSigns = (stationsOnly = false) => {
+        if (!scenery) return;
+        const variant = variantRef.current;
+        const bottom = height - (variant === "home" ? 102 : variant === "register" ? 245 : 42);
+        const displayed = new Set<string>();
+        for (const pin of scenery.pins) {
+          if (stationsOnly !== (pin.kind === "station")) continue;
+          if (pin.kind === "civic" ? !layersRef.current.buildings : !layersRef.current.roads) continue;
+          if (displayed.has(pin.name) || (pin.kind === "avenue" && orbit.radius > 5600)) continue;
+          const v = pin.point.clone().project(camera);
+          if (Math.abs(v.z) > 1) continue;
+          const x = (1 + v.x) * width / 2;
+          const y = (1 - v.y) * height / 2 - 13;
+          if (x < 56 || x > width-56 || y < (variant === "home" ? 175 : minTop) || y > bottom) continue;
+          if (occupied.some(o=>Math.abs(o.x-x)<104 && Math.abs(o.y-y)<49)) continue;
+          const sign = document.createElement("span");
+          sign.className = `map-sign ${pin.kind}`;
+          sign.dataset.name = pin.name;
+          sign.textContent = pin.name;
+          sign.style.left = `${x}px`;
+          sign.style.top = `${y}px`;
+          nodes.push(sign);
+          occupied.push({x,y});
+          displayed.add(pin.name);
+        }
+      };
       const padX = Math.min(72, width * 0.18);
+      if (variantRef.current === "city") drawSigns(true);
       if (variantRef.current !== "city" || markersRef.current.length) {
         if (!projector || !terrainGrid) {
           if (variantRef.current !== "city") {
@@ -766,11 +833,14 @@ export function CityMap({
             nodes.push(button);
           }
           if (variantRef.current !== "city") {
+            drawSigns(true);
+            drawSigns();
             labelHost.replaceChildren(...nodes);
             return;
           }
         }
       }
+      drawSigns();
       const placeLabel = (el: HTMLElement, rawX: number, rawY: number) => {
         el.style.left = `${THREE.MathUtils.clamp(rawX, padX, Math.max(padX, width - padX))}px`;
         el.style.top = `${THREE.MathUtils.clamp(rawY, minTop, Math.max(minTop, height - 18))}px`;
@@ -1094,7 +1164,7 @@ export function CityMap({
           const props = storeRecords[hit.instanceId].props;
           setDetail({
             title: String(props.n ?? "상호 없음"),
-            lines: [`업종: ${props.c ?? "정보 없음"}`, `행정동: ${props.d ?? "정보 없음"}`, "출처: 소상공인시장진흥공단 상가(상권)정보"],
+            lines: [`업종: ${props.c ?? "정보 없음"}`, `행정동: ${props.d ?? "정보 없음"}`],
           });
           return;
         }
@@ -1619,13 +1689,17 @@ export function CityMap({
         root.add(roadMesh, railMesh);
         groups.roads = roadMesh;
         groups.rail = railMesh;
+        scenery = miniatureScene(landuse, roads, terrain, projector);
+        railMesh.add(...scenery.props);
+        landuseMesh.add(scenery.groves);
 
         const built = buildBuildings(buildingsJson, terrain, projector);
         buildingPick = built.pick;
         buildingRecords = built.records;
-        buildings = new THREE.Mesh(built.geometry, clayMat(0xffffff, { detail: 0.95, scale: 0.32, mobile, shine: 0.38 }));
+        buildings = new THREE.Mesh(built.geometry, buildingClay(clayMat(0xffffff, { detail: 0.95, scale: 0.32, mobile, shine: 0.38 })));
         buildings.castShadow = true;
         buildings.receiveShadow = true;
+        buildings.add(...scenery.civic);
         root.add(buildings);
         groups.buildings = buildings;
 
@@ -1699,6 +1773,13 @@ export function CityMap({
       if (gaugeMesh) {
         gaugeMesh.geometry.dispose();
         gaugeMesh = null;
+      }
+      if (scenery) {
+        for (const mesh of [...scenery.props, ...scenery.civic, scenery.groves]) {
+          mesh.geometry.dispose();
+          mesh.material.dispose();
+          mesh.dispose();
+        }
       }
       renderer.dispose();
       renderer.domElement.remove();
@@ -1988,7 +2069,7 @@ export function CityMap({
         <button className="chip-btn" type="button" aria-label="확대" onClick={() => apiRef.current?.zoomBy(0.82)}>+</button>
         <button className="chip-btn" type="button" aria-label="축소" onClick={() => apiRef.current?.zoomBy(1.22)}>−</button>
       </div>
-      <p className="map-credit">© OpenStreetMap · © Overture Maps · Copernicus DEM · claymation</p>
+      <p className="map-credit">© OpenStreetMap · © Overture Maps · Copernicus DEM</p>
       {detail && !(compactUi && villageOpen && detail.tag === "노선") ? (
         <aside className="map-panel map-detail">
           <div className="map-detail-head">
@@ -1999,7 +2080,7 @@ export function CityMap({
           {detail.lines.map((line) => (
             <p key={line} className="small">{line}</p>
           ))}
-          {detail.href ? <p><a href={detail.href} target="_blank" rel="noreferrer">출처 보기</a></p> : null}
+          {detail.href?.startsWith("/dong/") ? <p><a href={detail.href}>동네 자세히 보기</a></p> : null}
         </aside>
       ) : null}
     </div>

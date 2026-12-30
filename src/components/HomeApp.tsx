@@ -663,7 +663,7 @@ export function HomeApp({
               )) : <p className="small muted">{arrivalStatus === "limited" ? "버스정보 조회 한도로 실시간 예측이 일시 중단됐습니다." :
                 arrivalStatus === "stale" ? "이전 도착정보입니다. 실시간 예측을 기다리고 있습니다." :
                 arrivalStatus === "unavailable" ? "현재 도착정보를 받을 수 없습니다." : "도착정보 없음"}</p>}
-              {arrivalAt ? <p className="small muted">{formatClock(arrivalAt)} · 경기도 버스정보</p> : null}
+              {arrivalAt ? <p className="small muted">{formatClock(arrivalAt)}</p> : null}
             </>
           ) : null}
           {sheet === "place" && place ? (
@@ -693,8 +693,6 @@ export function HomeApp({
               {place.child_ok ? <p className="small">아이 동반</p> : null}
               <p className="small muted">{place.addr || "주소 없음"}</p>
               {place.tel ? <p className="small">{place.tel}</p> : null}
-              {place.url ? <p className="small"><a href={place.url} target="_blank" rel="noreferrer">출처 보기</a></p> : null}
-              <p className="small muted">{place.source}</p>
               {communityEnabled && <div className="report-row">
                 <button type="button" onClick={() => void sendReport("closed", place.id)}>오늘 문 닫음</button>
                 <button type="button" onClick={() => void sendReport("construction", place.id)}>공사 중</button>
@@ -752,12 +750,8 @@ export function HomeApp({
               {(life.positions ?? []).map((position, index) => (
                 <p key={index} className="small">
                   {joinBits([position.who, position.stance, position.reason])}
-                  {position.url ? <> · <a href={position.url} target="_blank" rel="noreferrer">출처</a></> : null}
                 </p>
               ))}
-              {life.url ? <p className="small"><a href={life.url} target="_blank" rel="noreferrer">출처 보기</a></p> : <p className="small muted">{life.source}</p>}
-              {life.extra_url ? <p className="small"><a href={life.extra_url} target="_blank" rel="noreferrer">관련 기사</a></p> : null}
-              {life.url ? <p className="small muted">{life.source}</p> : null}
             </>
           ) : null}
           {feed ? (
@@ -771,29 +765,28 @@ export function HomeApp({
                   <span className="small muted">{joinBits([
                     item.kind === "change" ? joinBits([item.affected, item.deadline && `의견 마감 ${dayText(item.deadline)}`]) : lifeWhen(item),
                     item.kind === "program" ? "오산시 지원" : item.place || item.dong,
-                    item.source,
                   ])}</span>
                 </button>
               ))}
               {sheet === "news" && (nearby?.events ?? []).slice(0, 4).map((event) => (
-                <p key={event.title} className="today-row"><span><SheetIcon name="news" />{event.title}</span><span className="small muted">{joinBits([event.source, eventWhen(event.published_at)])}</span></p>
+                <p key={event.title} className="today-row"><span><SheetIcon name="news" />{event.title}</span><span className="small muted">{eventWhen(event.published_at)}</span></p>
               ))}
             </>
           ) : null}
           {sheet === "today" ? (
             <>
               <h2><SheetIcon name="today" />지금 주변</h2>
-              <p className="small muted">{weather.label} · {formatClock(weather.observed_at)} · {weather.source === "kma" ? "기상청" : "Open-Meteo"}</p>
+              <p className="small muted">{weather.label} · {formatClock(weather.observed_at)}{weather.source === "kma" ? "" : " · 추정"}</p>
               {nearby?.stop ? <button className="today-row" type="button" onClick={() => setSheet("bus")}>{nearby.stop.name} · {nearby.stop.dist_m}m</button> : null}
-              {raining && water ? <p className="today-row">{water.name} · {water.level}m<span className="small muted"> · {water.source} · {water.stale ? "오래된 값 · " : ""}{formatDateTime(water.observedAt)} 관측</span></p> : null}
+              {raining && water ? <p className="today-row">{water.name} · {water.level}m<span className="small muted"> · {water.stale ? "오래된 값 · " : ""}{formatDateTime(water.observedAt)} 관측</span></p> : null}
               {incidents.map((item, index) => (
                 <p key={index} className="today-row">돌발 · {item.distance}m · {joinBits([item.road, item.message])}</p>
               ))}
-              {incidents.length ? <p className="small muted">{incidentAt} · 국가교통정보센터</p> : null}
+              {incidents.length ? <p className="small muted">{incidentAt}</p> : null}
               {traffic.length ? traffic.map((item) => (
                 <p key={item.road} className="today-row">{item.road} · {item.speed}km/h</p>
               )) : null}
-              {trafficAt && traffic.length ? <p className="small muted">{home.dong || "오산시"} 경유 도로 평균 · {trafficAt} · 국가교통정보센터</p> : null}
+              {trafficAt && traffic.length ? <p className="small muted">{home.dong || "오산시"} 경유 도로 평균 · {trafficAt}</p> : null}
               {openPlaces.slice(0, 6).map((item) => (
                 <button key={item.id} className="today-row" type="button" onClick={() => openPlace(item)}>
                   {joinBits([item.name, item.dist_m != null ? `${item.dist_m}m` : "", item.closes_at ? `${item.closes_at}까지` : "영업 중"])}
@@ -835,7 +828,7 @@ export function HomeApp({
                 <button type="button" onClick={() => void sendReport("closed")}>오늘 문 닫음</button>
                 <button type="button" onClick={() => void sendReport("construction")}>공사 중</button>
               </div>}
-              {nearby ? <p className="small muted">영업 여부는 현재 한국 시간 기준 · 국립중앙의료원</p> : null}
+              {nearby ? <p className="small muted">영업 여부는 현재 한국 시간 기준</p> : null}
             </>
           ) : null}
         </section>

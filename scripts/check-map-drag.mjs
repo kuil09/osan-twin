@@ -13,7 +13,7 @@ try {
   const image = marker.locator("img");
   await image.evaluate(el => el.decode());
   assert.match(await image.getAttribute("src"), /^\/clay\//);
-  const anchor = page.locator('[data-dong="신장2동"]');
+  const anchor = page.locator('[data-name="오산대역"]');
   const start = await anchor.evaluate(el => parseFloat(el.style.left));
   for (const surface of ["canvas", "marker"]) {
     const box = await image.boundingBox();
@@ -23,11 +23,11 @@ try {
     await page.mouse.down();
     await page.mouse.move(x + 90, y, { steps: 5 });
     await page.waitForFunction(initial =>
-      parseFloat(document.querySelector('[data-dong="신장2동"]')?.style.left) > initial + 35, start);
+      parseFloat(document.querySelector('[data-name="오산대역"]')?.style.left) > initial + 35, start);
     await page.mouse.move(x, y, { steps: 5 });
     await page.mouse.up();
     await page.waitForFunction(initial =>
-      Math.abs(parseFloat(document.querySelector('[data-dong="신장2동"]')?.style.left) - initial) < 2, start);
+      Math.abs(parseFloat(document.querySelector('[data-name="오산대역"]')?.style.left) - initial) < 2, start);
     assert.equal(await page.locator(".map-detail").count(), 0);
     console.log(surface, "drag OK");
   }

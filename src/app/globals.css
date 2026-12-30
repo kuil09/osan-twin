@@ -587,3 +587,31 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
   * { scroll-behavior: auto !important; }
   .clay-logo canvas, .clay-weather canvas { animation: none; }
 }
+
+.map-sign {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  padding: 3px 8px;
+  background: #3269a2;
+  border: 2px solid #fff6dc;
+  border-radius: 9px;
+  box-shadow: 0 2px 0 #533a3070, inset 0 2px 1px #fff3;
+  color: white;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.map-sign.highway { background: #13745e; }
+.map-sign.station { background: #233e72; font-size: 13px; border-radius: 16px; }
+.map-sign.station::before {
+  content: "1";
+  display: inline-block;
+  width: 16px;
+  margin-right: 4px;
+  text-align: center;
+  background: #ffda81;
+  color: #253d67;
+  border-radius: 50%;
+}
+.map-sign.civic { background: #9a4831; }

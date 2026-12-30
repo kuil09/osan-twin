@@ -1,0 +1,26 @@
+.shell .bottom-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (min-width: 860px) {
+  .home-shell .bottom-nav {
+    display: flex;
+    justify-content: flex-end;
+    background: transparent;
+    border: 0;
+    left: auto;
+    right: 12px;
+  }
+  .home-shell .bottom-nav a:not([href="/sources"]) { display: none; }
+  .home-shell .bottom-nav a[href="/sources"] {
+    flex-direction: row;
+    gap: 6px;
+    min-height: 44px;
+    padding: 8px 14px;
+    background: var(--card);
+    box-shadow: var(--shadow);
+  }
+}
+.source-groups { margin-bottom: 16px; }
+.source-groups details + details { border-top: 1px solid var(--line); }
+.source-groups summary { cursor: pointer; padding: 14px 0; font-weight: 700; }
+.source-groups ul { list-style: none; margin: 0; padding: 0 0 12px 18px; }
+.source-groups li { padding: 6px 0; overflow-wrap: anywhere; }
+.source-groups li span { display: block; margin-top: 3px; }

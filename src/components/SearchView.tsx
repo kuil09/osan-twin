@@ -76,7 +76,6 @@ export function SearchView({
                   {KIND_LABEL[item.kind] ?? item.kind}
                   {item.deadline ? ` · 마감 ${item.deadline}` : ""}
                   {item.lat == null ? " · 위치 미확인" : ""}
-                  {item.source ? ` · ${item.source}` : ""}
                 </span>
                 {openId === item.id ? (
                   <>
@@ -84,10 +83,8 @@ export function SearchView({
                     {item.positions.map((position, index) => (
                       <p className="small" key={index}>
                         {[position.who, position.stance, position.reason].filter(Boolean).join(" · ")}
-                        {position.url ? <> · <a href={position.url} target="_blank" rel="noreferrer">출처</a></> : null}
                       </p>
                     ))}
-                    {item.url ? <a className="small" href={item.url} target="_blank" rel="noreferrer">출처 보기</a> : null}
                   </>
                 ) : null}
               </div>
