@@ -194,11 +194,13 @@ async function ensurePlaces() {
   }
 }
 
-function decorate(place: Place, now: Date, kind: "pharmacy" | "clinic") {
+function decorate(place: Place, now: Date, kind: "pharmacy" | "clinic", collected: string) {
   const hours = medicalHours(place.hours);
   const state = openState(hours, now);
   return {
     id: place.id,
+    source: kind === "pharmacy" ? "국립중앙의료원 약국" : "국립중앙의료원 병·의원",
+    checked_at: collected,
     hours, activity: activity(state,kind),
     kind,
     name: place.name,
@@ -227,15 +229,21 @@ export async function getOpenPlaces() {
     return [{
       id: item.id, kind: "restaurant", category: "음식점", name: item.title,
       addr: item.address, tel: item.phone, lat: item.lat, lon: item.lon,
+      checked_at: schedule.checked_at,
       activity: activity(state,"shop"), hours:schedule.hours, breaks:schedule.breaks,
       open: state.open, closing_soon: state.closingSoon, closes_at: state.closesAt,
     }];
   });
-  const pharmacyRows = (pharmacies?.items ?? []).map((item) => decorate(item, now, "pharmacy"));
-  const clinicRows = (clinics?.items ?? []).map((item) => decorate(item, now, "clinic"));
+  // A refresh may succeed for only one directory. Keep the collection
+  // timestamp with its own rows, independently of response generation.
+  const directory = (file: PlaceFile | null, kind: "pharmacy" | "clinic") =>
+    file ? file.items.map(item => decorate(item, now, kind, file.collected_at)) : [];
+  const pharmacyRows = directory(pharmacies, "pharmacy");
+  const clinicRows = directory(clinics, "clinic");
   const libraryRows = events.verified_services.libraries
     .filter((item) => item.lat != null && item.lon != null)
     .map((item) => {
+      const branch = branches.find(b => b.name === item.name);
       const hours = libraryHours(item.hours, now, item.name);
       const state = openState(hours, now);
       return {
@@ -244,7 +252,9 @@ export async function getOpenPlaces() {
         kind: "library" as const,
         name: item.name,
         addr: item.address ?? "",
-        tel: branches.find(b => b.name === item.name)?.phone ?? "",
+        tel: branch?.phone ?? "",
+        source: "오산시 도서관 자료실 운영시간",
+        checked_at: branch?.checkedAt ?? "",
         lat: item.lat as number,
         lon: item.lon as number,
         category: "도서관",

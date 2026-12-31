@@ -39,14 +39,46 @@ test("자료실이 열리거나 쉬는 날 모두 지도와 주변 API에 지점
     assert.equal(new Set(entries.map(r=>r.name)).size,7);
     for(const item of entries){
       assert.equal(item.open,open);
-      const expected=branches.find(r=>r.name===item.name).phone;
+      const branch=branches.find(r=>r.name===item.name);
+      const expected=branch.phone;
+      assert.equal(item.checked_at,branch.checkedAt);
+      assert.ok(item.source);
       assert.match(expected,/^031-8036-\d{4}$/);
       assert.equal(item.tel,expected);
       const nearby=await nearbyAround(item.lat,item.lon,80);
-      assert.equal(nearby.places.find(x=>x.id===item.id)?.tel,expected);
+      const listing=nearby.places.find(x=>x.id===item.id);
+      assert.equal(listing?.tel,expected);
+      assert.equal(listing.checked_at,branch.checkedAt);
+      assert.equal(listing.source,item.source);
     }
     t.mock.timers.tick(86400000);
   }
+});
+
+test("병원·약국 원본 수집일을 다시 조회한 시각이나 홈 목록 생성 시각으로 바꾸지 않는다",async t=>{
+  for (const key of ["DATA_PROXY_BASE","DATA_GO_KR_KEY","GBIS_API_KEY"]) delete process.env[key];
+  const {homeHealth}=await import("../src/lib/home-health.ts");
+  const {hoursBasis}=await import("../src/lib/live/hours.ts");
+  t.mock.timers.enable({apis:["Date"],now:Date.parse("2026-12-31T12:00:00+09:00")});
+  const first=await getOpenPlaces();
+  t.mock.timers.tick(86400000);
+  const second=await getOpenPlaces();
+  assert.notEqual(first.generated_at,second.generated_at);
+  for(const [kind,field] of [["pharmacy","pharmacies"],["clinic","clinics"]]){
+    const file=await readDataJson(field+".json");
+    for(const response of [first,second]){
+      const items=[...response[field],...response.others.filter(p=>p.kind===kind)];
+      assert.equal(items.length,file.items.length);
+      assert.ok(items.every(p=>p.checked_at===file.collected_at && p.source.includes("국립중앙의료원")));
+      const near=homeHealth(items[0],{generated_at:response.generated_at,items},[]);
+      assert.ok(near.length>0);
+      assert.ok(near.every(p=>p.checked_at===file.collected_at && p.source===items[0].source));
+    }
+  }
+  assert.equal(hoursBasis("2026-12-31T15:00:00.000Z"),"운영시간 기준 2027.01.01");
+  assert.equal(hoursBasis("2026-12-31T13:58:24+09:00"),"운영시간 기준 2026.12.31");
+  assert.equal(hoursBasis("2026-12-31"),"운영시간 기준 2026.12.31");
+  for (const value of [undefined,"","invalid","2026-12-31T15:00:00"]) assert.equal(hoursBasis(value),"");
 });
 
 test("음식점은 원본 상가와 통계에 유지하고 지도 상가·건물 전용 표기에서만 뺀다",async()=>{

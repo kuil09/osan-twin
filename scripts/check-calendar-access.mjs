@@ -46,10 +46,44 @@ try {
       assert.doesNotMatch(await panel.innerText(),/집에서 직선/);
       await press("다음 달");
       await press("장기 행사");
-      await panel.locator('[data-entry="ev-001"]').click();
-      await panel.locator(".life-content").waitFor();
-      await page.goBack();
-      await panel.locator('[data-entry="ev-001"]').waitFor();
+      const centers=panel.getByRole("group",{name:"주민자치센터 문화강좌 · 2027년 1기"});
+      await centers.waitFor();
+      assert.equal(await centers.getByRole("button").count(),7);
+      assert.equal(await centers.locator(".cal-line").count(),1);
+      await centers.scrollIntoViewIfNeeded();
+      await shots("centers");
+      for(const [dong,rows,number] of [["대원1동",25,"6248"],["대원2동",8,"6871"],["신장1동",2,"6308"],
+        ["남촌동",17,"6555"],["세마동",18,"6338"],["초평동",18,"6368"],["중앙동",1,"6218"]]){
+        const entry=centers.getByRole("button",{name:dong+" 문화강좌 시간표"});
+        await entry.click();
+        const list=panel.getByRole("region",{name:"강좌 시간표"});
+        await list.waitFor();
+        assert.equal(await list.locator("li").count(),rows);
+        assert.equal(await panel.locator('a[href="tel:031-8036-'+number+'"]').count(),1);
+        assert.equal(await panel.getByRole("link",{name:/전체 강좌 공고/}).count(),1);
+        assert.equal(await panel.evaluate(el=>el.scrollWidth>el.clientWidth+1),false);
+        assert.doesNotMatch(await panel.innerText(),/신청 시작 저장|마감일 저장|미확인/);
+        if(dong==="대원1동"){
+          await list.getByRole("button",{name:"목",exact:true}).click();
+          const music=list.locator("li").filter({hasText:"하모니카"});
+          assert.match(await music.innerText(),/목 13:00–15:00/);
+          assert.doesNotMatch(await music.innerText(),/화 10:00/);
+          await music.scrollIntoViewIfNeeded();
+          await shots("classes");
+        }
+        if(dong==="대원2동"){
+          assert.match(await list.innerText(),/복된우리교회/);
+          assert.match(await list.innerText(),/벧엘교회/);
+          await shots("daewon2");
+        }
+        if(dong==="신장1동"){
+          assert.match(await list.innerText(),/1월 6일 – 4월 23일/);
+          await shots("sample");
+        }
+        await page.goBack();
+        await entry.waitFor();
+        await page.waitForFunction(d=>document.activeElement?.textContent?.includes(d),dong);
+      }
       assert.equal(page.url(),base+"/#calendar/periods");
       await press("공지·소식");
       assert.equal(page.url(),base+"/#calendar/notices");

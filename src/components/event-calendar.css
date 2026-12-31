@@ -146,3 +146,38 @@
   padding: 0; font-weight: 750; font-size: .9rem;
 }
 .cal-explore span { font-size: 1.3rem; }
+
+.cal-term {display:grid;gap:4px;padding:13px 0;border-bottom:1px solid var(--line)}
+.cal-term > strong {font-size:.98rem;letter-spacing:-.025em;word-break:keep-all}
+.cal-centers {display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px;margin-top:5px}
+.cal-centers button {
+  display:flex;align-items:center;justify-content:space-between;min-height:44px;
+  padding:7px 12px;border:1px solid #dec5aa;border-radius:13px;background:#fff5e8;
+  font-size:.91rem;font-weight:700;color:var(--cal-ink);
+}
+.cal-centers button span {color:var(--cal-accent);font-size:1.2rem}
+.cal-centers button:hover,.cal-centers button:focus-visible {background:var(--cal-wash);border-color:var(--cal-accent)}
+.center-timetable {margin:12px 0;max-width:44rem}
+.center-timetable [role=group] {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin:8px 0;gap:4px}
+.life-content .center-timetable button {padding:4px 0;border-radius:10px;min-height:44px;margin:0;color:#513421}
+.life-content .center-timetable button[aria-pressed=true] {background:#176552;color:white}
+.center-timetable ul {list-style:none;margin:4px 0 10px;padding:0;border-top:1px solid var(--line)}
+.center-timetable li {display:grid;gap:2px;padding:10px 0;border-bottom:1px solid var(--line);word-break:keep-all}
+.center-timetable .course-head {display:flex;gap:8px;align-items:baseline;justify-content:space-between}
+.course-head span {white-space:nowrap;color:var(--muted);font-size:.87rem}
+.center-timetable .course-time {font-size:.94rem;font-weight:700;font-variant-numeric:tabular-nums;color:#176552}
+.center-timetable small {font-size:.88rem;line-height:1.5;color:var(--muted)}
+.life-content .center-timetable a {justify-self:start;margin:4px 0 0;padding:9px 11px}
+
+.home-shell .home-page .home-sheet.detail-sheet:has(.life-content .center-timetable) {
+  height:min(760px,calc(100% - 112px - env(safe-area-inset-bottom)));
+  max-height:calc(100% - 112px - env(safe-area-inset-bottom));
+}
+.home-shell .register-page .home-sheet.detail-sheet:has(.center-timetable) {
+  height:min(760px,calc(100% - 20px - env(safe-area-inset-bottom)));
+  max-height:calc(100% - 20px - env(safe-area-inset-bottom));
+}
+.home-page:has(.center-timetable) :is(.home-top,.daily-brief) {visibility:hidden}
+.home-page .home-sheet .center-timetable h3 {margin:0}
+.center-actions {display:flex;gap:6px;flex-wrap:wrap}
+.life-content .center-actions a {margin:0;font-size:.85rem;min-height:44px;display:flex;align-items:center;padding:6px 9px}

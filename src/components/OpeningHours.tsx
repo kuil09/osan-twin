@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { DAY_MS, seoulDay } from "@/lib/service-day";
-import { activity, hourText, openState, type HoursMap, type Activity } from "@/lib/live/hours";
+import { activity, hourText, hoursBasis, openState, type HoursMap, type Activity } from "@/lib/live/hours";
 import type { Site } from "@/lib/map/sites";
 import { siteActivity, siteSchedule, nextClosure } from "@/lib/map/site-status";
 import { isCityLibrary, libraryBreak, libraryClass, libraryDay, libraryNotes } from "@/lib/map/libraries";
@@ -24,7 +24,7 @@ export function useLocalClock() {
   return now;
 }
 
-type Place = { kind:string; tel?:string; name?:string; hours?:HoursMap; breaks?:HoursMap; hours_text?:string|null; activity?:Activity };
+type Place = { kind:string; checked_at?:string; tel?:string; name?:string; hours?:HoursMap; breaks?:HoursMap; hours_text?:string|null; activity?:Activity };
 export function OpeningHours({site,place,initialDate}: {site?:Site;place?:Place;initialDate?:string}) {
   const now = useLocalClock();
   const today = seoulDay(now);
@@ -50,6 +50,7 @@ export function OpeningHours({site,place,initialDate}: {site?:Site;place?:Place;
   const live = site ? siteActivity(site,now)
     : library ? activity(openState({[today.day]:days[0].hours},now,{[today.day]:libraryBreak(library)}),kind) : place?.hours
     ? activity(openState(place.hours,now,place.breaks),kind) : place?.activity;
+  const basis = place?.hours ? hoursBasis(place.checked_at) : "";
   const next = site && kind!=="vet" && nextClosure(site,now);
   const nextDay = next ? seoulDay(new Date(next.date+"T12:00:00+09:00")) : null;
   if (!days.some(d => d.hours || d.off) && !live?.text) {
@@ -72,6 +73,7 @@ export function OpeningHours({site,place,initialDate}: {site?:Site;place?:Place;
       {!day.hours && !day.off && (place?.tel || site?.phone) && <small>이날 {verb}시간은 방문 전에 전화로 문의해 주세요.</small>}
       {day.pause && <small>휴게 {hourText(day.pause)}</small>}
     </div>
+    {basis && <small>{basis}</small>}
     {site?.hoursCaution && <small>{site.hoursCaution}</small>}
     {kind === "market" && <small>점포마다 영업시간과 쉬는 날이 달라요.</small>}
     {clinic && day.hours && <small>접수는 진료 종료 전에 마감될 수 있어요.</small>}

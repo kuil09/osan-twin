@@ -1,10 +1,12 @@
 import { seoulDay } from "@/lib/service-day";
 
-export type Milestone = { day:string; label:string; title:string; summary:string; at?:string };
+export type Milestone = { day:string; booking?:boolean; label:string; title:string; summary:string; at?:string };
 export type Session = { at:string; minutes?:number; label?:string };
 export type Waitlist = { day:string; opens:string; closes:string };
 export type DatedNotice = {
   enrollment?:string;
+  community_term?:string;
+  event_booking?:boolean;
   // One source and one listing. The outer dates only bound its visibility.
   period_parts?:{label:string; start:string; end:string; restricted?:boolean}[];
   sessions?:Session[];
@@ -39,7 +41,7 @@ function localTime(stamp:number|null) {
 export function onMilestone<T extends DatedNotice>(item:T, point:Milestone) {
   return {
     ...item, title:point.title, summary:point.summary, start:point.day, end:point.day,
-    event_label:point.label, event_at:point.at, highlights:undefined, period_parts:undefined,
+    event_label:point.label, event_at:point.at, event_booking:point.booking, highlights:undefined, period_parts:undefined,
     sessions:undefined,session_day:undefined,waitlist:undefined,waiting:undefined,
     milestones:item.milestones?.filter(other=>other.day>point.day),
     apply_from:undefined,apply_at:undefined,deadline:undefined,deadline_at:undefined,
@@ -158,7 +160,7 @@ export function eventDates(source:EventInfo & {kind?:string}, now = new Date()) 
   }
   const period = item.session_day ? day(item.session_day) :
     [day(item.start),item.end!==item.start && day(item.end)].filter(Boolean).join(" ~ ");
-  const when = item.kind === "business" && item.deadline ? "공고 " : show ? "공연 " : /수강생|교육생|강좌|교실|특강/.test(item.title) ? "수업 " : "";
+  const when = item.community_term ? "운영 기간 " : item.kind === "business" && item.deadline ? "공고 " : show ? "공연 " : /수강생|교육생|강좌|교실|특강/.test(item.title) ? "수업 " : "";
   const action = item.waiting ? "대기 신청" : show ? "예매" : item.kind === "change" ? "의견" : "신청";
   const { expired, time, opening, upcoming } = applicationTiming(item,now);
   const start = day(item.apply_from) + (opening ? " "+opening : "");

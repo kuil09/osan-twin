@@ -1,6 +1,6 @@
 # 동네 공사 안내 대조 기록
 
-2026년 12월 31일에 오산시의회 공개 회의록과 사업 자료를 대조했다. 아래 쪽수는 회의록에서 담당 부서가 인용한 감사 자료의 쪽수다. 날짜는 한국 시간 기준이다.
+2026년 12월 31일에 오산시의회 공개 회의록과 사업 자료를 대조했다. 아래 쪽수는 회의록에서 담당 부서와 공사가 인용한 감사 자료 또는 예산안의 쪽수다. 날짜는 한국 시간 기준이다.
 
 | 대상 | 주민이 참고할 일정과 한계 | 표시 마지막 날 | 확인 근거 |
 | --- | --- | --- | --- |
@@ -11,6 +11,12 @@
 | 세교동 마을회관 주변 | 2027년 소방도로 준공 목표. 개통 구간은 추후 확인 | 2027-03-31 | [도로사업 554쪽](https://www.osancouncil.go.kr/council/viewer/minutes/4108.do) |
 | 부산동 산5 일원 | 배수지 2027년 착공, 2029년 준공 목표. 가정별 급수 중단 일정은 별도 공지 필요 | 2027-03-31 | [수도과 사업 보고](https://www.osancouncil.go.kr/council/viewer/minutes/3421.do) · [후속 예산 심사](https://www.osancouncil.go.kr/council/viewer/minutes/4121.do) |
 | 양산동~국도 1호선 | 제304회 보고보다 최근인 제307회 답변을 반영해 2027년 6월 완공 목표로 정정. 실제 개통은 별도 확인 | 2027-06-30 | [도로사업 553쪽](https://www.osancouncil.go.kr/council/viewer/minutes/4108.do) |
+
+## 신장1동 죽미체육공원 X-게임장
+
+- 2026년 12월 3일 [제308회 예산결산특별위원회](https://www.osancouncil.go.kr/council/viewer/minutes/4121.do)에서 오산도시공사가 2027년도 예산안 157쪽의 X-게임장 바닥 균열·들뜸 보수비 1억 2,200만 원을 설명했다. [심사보고서 9쪽](https://www.osancouncil.go.kr/council/viewer/minutes/pdf.do?group=appendix&uid=2791#page=9)의 공사 전출금 수정 목록에는 이 항목이 없다. 공사일이나 이용 제한을 확정하지 않고 2027년 3월 31일까지만 계획으로 표시한다.
+- [시설 현황](https://www.osansports.or.kr/fmcs/120)과 [찾아오는 길](https://www.osansports.or.kr/fmcs/122)에서 수청로 204-26과 대표 전화를 확인했다. 공원 대표점과 [공원 목록](../src/lib/map/parks.ts)의 두 구역 대표점이 모두 신장1동 경계 안에 있다. 현재 시설 연결은 다목적체육관을 가리키므로 X-게임장 보수 구역의 위경도는 비워 둔다.
+- [다목적체육관 휴관](https://www.osansports.or.kr/fmcs/34?action=read&action-value=b72f321604bcb74d0245e452fbdcd669)과 [재개관 안내](https://www.osansports.or.kr/fmcs/34?action=read&action-value=70de32094ed31a14dd69b46282ffbcb1)는 체육관 이용 일정으로만 유지한다.
 
 ## 표시와 재확인
 

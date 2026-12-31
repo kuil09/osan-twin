@@ -107,6 +107,7 @@ export async function nearbyAround(lat: number, lon: number, radiusM = HOME_RADI
     if (library.lat == null || library.lon == null) continue;
     const dist = haversineM(lat, lon, library.lat, library.lon);
     if (dist > radius) continue;
+    const branch = branches.find(b => b.name === library.name);
     const hours = libraryHours(library.hours, now, library.name);
     const state = openState(hours, now);
     places.push({
@@ -114,7 +115,7 @@ export async function nearbyAround(lat: number, lon: number, radiusM = HOME_RADI
       kind: "library", hours, activity: activity(state,"library"),
       name: library.name,
       addr: library.address ?? "",
-      tel: branches.find(b => b.name === library.name)?.phone,
+      tel: branch?.phone,
       lat: library.lat,
       lon: library.lon,
       dist_m: Math.round(dist),
@@ -122,7 +123,7 @@ export async function nearbyAround(lat: number, lon: number, radiusM = HOME_RADI
       closing_soon: state.closingSoon,
       closes_at: state.closesAt,
       source: "오산시 도서관 자료실 운영시간",
-      checked_at: events.generated_at_kst,
+      checked_at: branch?.checkedAt ?? "",
     });
   }
 
@@ -136,7 +137,7 @@ export async function nearbyAround(lat: number, lon: number, radiusM = HOME_RADI
       const state = openState(schedule.hours,now,schedule.breaks);
       Object.assign(listing, {
         open:state.open, closing_soon:state.closingSoon, closes_at:state.closesAt,
-        hours:schedule.hours, activity:activity(state,"shop"), breaks:schedule.breaks,
+        hours:schedule.hours, activity:activity(state,"shop"), breaks:schedule.breaks, checked_at:schedule.checked_at,
       });
     }
     lifePlaces.push(listing);

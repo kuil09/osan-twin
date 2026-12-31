@@ -1,7 +1,7 @@
 {
   "generated_at": "2026-12-31T06:30:00+09:00",
   "verification": "입장은 해당 URL 본문에 그 내용이 있는 경우만 남김. 확인되지 않은 좌표와 의견제출 안내는 null.",
-  "count": 14,
+  "count": 15,
   "items": [
     {
       "id": "chg-001",
@@ -362,6 +362,31 @@
       "url_kind": "permalink",
       "checked_at": "2026-12-31",
       "extra_url": "https://www.osancouncil.go.kr/council/viewer/minutes/3421.do"
+    },
+    {
+      "id": "chg-jukmi-x-games",
+      "what": "죽미체육공원 X-게임장 바닥 보수 계획",
+      "category": "체육시설 정비 계획",
+      "status": "오산도시공사는 죽미체육공원 X-게임장의 갈라지고 들뜬 바닥을 보수하기 위해 2027년 예산안에 공사비 1억 2,200만 원을 편성했어요.",
+      "impact": "시의회 예산안 설명에는 공사 날짜와 이용 제한 기간이 나와 있지 않아요. 방문 전 공원에 X-게임장 이용 가능 여부를 문의하세요.",
+      "contact": "죽미체육공원 031-378-9833",
+      "affected_groups": [
+        "죽미체육공원 X-게임장 이용자"
+      ],
+      "positions": [],
+      "public_comment_deadline": null,
+      "how_to_comment": null,
+      "place": "죽미체육공원 X-게임장",
+      "address": "경기도 오산시 수청로 204-26 (죽미체육공원)",
+      "dong": "신장1동",
+      "lat": null,
+      "lon": null,
+      "visible_until": "2027-03-31",
+      "source": "오산시의회 제308회 예산결산특별위원회 · 오산도시공사 2027년도 예산안 157쪽 설명",
+      "url": "https://www.osancouncil.go.kr/council/viewer/minutes/4121.do",
+      "url_kind": "permalink",
+      "checked_at": "2026-12-31",
+      "extra_url": "https://www.osansports.or.kr/fmcs/120"
     }
   ],
   "removed": [

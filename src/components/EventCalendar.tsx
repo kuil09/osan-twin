@@ -103,18 +103,50 @@ export default function EventCalendar({state,items,select,selectGroup,showPeriod
     const period=view==="periods";
     const [venue,...distance]=where.split(" · ");
     const redundant=venue && (item.title.includes(venue) ||
-      venue.split(/,\s*/).every(place=>item.title.includes(place.replace(/도서관$/, ""))));
-    const subtitle=(period || view==="notices") && redundant ? distance.join(" · ") : where;
+      venue.split(/,\s*/).every(place=>{
+        const short=place.replace(/도서관$/, "").replace(/(초등|중|고등)학교$/,(_,type:string)=>type[0]);
+        return short.length>=2 && item.title.includes(short);
+      }));
+    const subtitle=redundant ? distance.join(" · ") : where;
     return <button className="today-row cal-row" key={item.id} data-entry={item.id} type="button"
       onClick={event=>{event.currentTarget.focus({preventScroll:true});open(item)}}>
       <Image unoptimized alt="" width={32} height={32} src={clayIcon(lifeIcon(item))} />
       <span className="cal-content">
         {period ? periodSummary(item) : !!labels.length && <span className="cal-line" data-action={action}>{labels.join(" · ")}</span>}
-        <strong>{period || view==="notices" ? courseTitle(item) : item.title}</strong>
+        <strong>{item.event_booking && item.place ? item.place : period || view==="notices" ? courseTitle(item) : item.title}</strong>
         {subtitle && <small>{subtitle}</small>}
       </span>
       <span className="cal-arrow" aria-hidden="true">›</span>
     </button>;
+  }
+  function periodRows(list:LifeItem[]) {
+    // A joint term shares dates but each administrative office is a separate
+    // map target and has its own courses, fees, contact and notice.
+    const terms = new Map<string,LifeItem[]>();
+    const rows:LifeItem[][]=[];
+    for(const item of list) {
+      const key=item.community_term && [item.community_term,item.start,item.end].join("/");
+      const group=key && terms.get(key);
+      if(group) { group.push(item); continue; }
+      const entries=[item];
+      if(key) terms.set(key, entries);
+      rows.push(entries);
+    }
+    return rows.map(entries=>{
+      const firstEntry=entries[0];
+      if(entries.length===1) return row(firstEntry,[]);
+      const title="주민자치센터 문화강좌 · "+firstEntry.community_term;
+      return <div className="cal-term" role="group" key={firstEntry.id} aria-label={title}>
+        <span className="cal-line">{formatRange(firstEntry,first.slice(0,4),today)}</span>
+        <strong>{title}</strong>
+        <div className="cal-centers">
+          {entries.map(item=><button key={item.id} data-entry={item.id} type="button" aria-label={item.dong+" 문화강좌 시간표"}
+            onClick={event=>{event.currentTarget.focus({preventScroll:true});open(item)}}>
+            {item.dong}<span aria-hidden="true">›</span>
+          </button>)}
+        </div>
+      </div>;
+    });
   }
   const entryRow=(e:AgendaEntry<LifeItem>)=>row(e.item,e.labels,e.action);
   if (view==="notices") return <div className="cal-body cal-notices" ref={panel}>
@@ -146,7 +178,7 @@ export default function EventCalendar({state,items,select,selectGroup,showPeriod
       </div>}
       {sections.map(({caption,list})=>list.length ? <section className="cal-periods" key={caption}>
         <h4>{caption}<small>{list.length}건</small></h4>
-        {list.map(item=>row(item,[]))}
+        {periodRows(list)}
       </section> : null)}
       {!visible.length && <p className="cal-empty" role="status">{periods.length ?
         "이달에는 선택한 유형의 일정이 없어요. 전체를 눌러 다른 일정을 볼 수 있어요." :

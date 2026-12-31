@@ -4,7 +4,7 @@ import { activity, hourText, openState, type HoursMap } from "./live/hours";
 import { seoulDay } from "./service-day";
 
 type TimePlace = {kind:string; hours?:HoursMap; breaks?:HoursMap; open:boolean|null; activity?:NearbyPlace["activity"]};
-type PublicPlace = Omit<NearbyPlace,"kind"|"dist_m"|"source"|"checked_at"> & {kind:"clinic"|"pharmacy"|"library"};
+type PublicPlace = Omit<NearbyPlace,"kind"|"dist_m"> & {kind:"clinic"|"pharmacy"|"library"};
 export type MedicalBatch = {generated_at?:string; items:PublicPlace[]};
 const medical = (p:TimePlace) => p.kind==="clinic" || p.kind==="pharmacy";
 
@@ -17,7 +17,7 @@ export function homeHealth(home:{lat:number;lon:number}, batch:MedicalBatch|null
     if (!medical(item)) continue;
     const dist = homeDistance(home,item);
     if (dist>HOME_RADIUS_M) {rows.delete(item.id);continue}
-    rows.set(item.id,{...item,dist_m:Math.round(dist),source:"국립중앙의료원",checked_at:batch?.generated_at ?? ""});
+    rows.set(item.id,{...item,dist_m:Math.round(dist)});
   }
   return [...rows.values()].sort((a,b)=>(a.dist_m ?? Infinity)-(b.dist_m ?? Infinity));
 }

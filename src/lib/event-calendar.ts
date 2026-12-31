@@ -103,7 +103,7 @@ export function agendaFor<T extends CalendarItem>(items:T[], date:string, now:Da
     const actions=validMilestones(item);
     for (const point of actions) {
       const dated=onMilestone(item,point);
-      add(point.day,milestoneLabel(dated),2,dated);
+      add(point.day,milestoneLabel(dated),point.booking ? 1 : 2,dated);
     }
     if ((end && end<today) || (!end && start && start<today && !due)) continue;
     if (!start && !end && !from && !due && !points.length && !actions.length) { notices.push(item); continue; }
@@ -125,7 +125,7 @@ export function agendaFor<T extends CalendarItem>(items:T[], date:string, now:Da
       for (const day of end && end!==start ? [start,end] : [start]) {
         const slots=eventSessions(item,day);
         if (!slots.length) {
-          add(day,label,2);
+          add(day,label,item.event_booking ? 1 : 2);
           continue;
         }
         const times=slots.map(slot=>[slot.label,slot.time].filter(Boolean).join(" ")).join(" · ");

@@ -77,12 +77,12 @@ export function tomorrowNotice<T extends LocalItem>(home:Home, events:T[], date:
     const label=item.waiting ? ["대기 신청",times.opening+"–"+times.time] : due ? [action+" 마감",times.time] : opening ? [action+" 시작",times.opening] :
       item.event_label ? [milestoneLabel(item)] :
       first ? [first.label ?? (item.category?.includes("공연") ? "공연" : "내일 일정"),first.time] : special ? [special.label] :
-      restriction ? [restriction.label+" 시작"] : course ? ["수업 시작"] :
+      restriction ? [restriction.label+" 시작"] : course ? [item.community_term ? "강좌 운영 시작" : "수업 시작"] :
       [item.kind==="road" ? "통제 시작" : item.category?.includes("학사일정") ? "학교 일정" : "내일 일정"];
     // Nearby changes affect the next trip directly. An unrelated sign-up
     // deadline elsewhere in the same district should not displace them.
-    const disrupted=rank===0 && (item.event_label || restriction);
-    const priority=disrupted ? -1 : due ? 0 : opening ? 1 : 2;
+    const disrupted=rank===0 && ((item.event_label && !item.event_booking) || restriction);
+    const priority=disrupted ? -1 : due ? 0 : opening || item.event_booking ? 1 : 2;
     const title=course && !due && !opening ? courseTitle(item) : item.title;
     return [{item:title===item.title?item:{...item,title},rank,distance,exact:!!(item.event_label || first || special || restriction || course),priority,label:label.filter(Boolean).join(" ")}];
   });

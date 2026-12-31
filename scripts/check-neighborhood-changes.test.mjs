@@ -93,3 +93,24 @@ test("준공 목표와 보상 협의·굴착·실제 민원 이전 및 단수는
   assert.equal(yangsan.visible_until, "2027-06-30");
   assert.ok(roads.every(r => r.visible_until && r.visible_until >= r.checked_at));
 });
+
+test("죽미 X-게임장 예산안은 다목적체육관 휴관과 구분하고 공원 연락처만 연결한다", () => {
+  const venues = JSON.parse(readFileSync(new URL("../src/lib/map/municipal-culture.json", import.meta.url),"utf8"));
+  const park = venues.find(row => row.name === "죽미체육공원");
+  const rows = changes.items.filter(row => row.what.includes(park.name));
+  assert.equal(rows.length,1);
+  const [row] = rows;
+  assert.equal(row.id,"chg-jukmi-x-games");
+  assert.equal(row.dong,"신장1동");
+  assert.equal(row.place,park.name+" X-게임장");
+  assert.ok(row.address.startsWith(park.address));
+  assert.equal(row.extra_url,park.homepage);
+  assert.ok(row.contact.includes(park.phone));
+  assert.match(row.url,/minutes\/4121\.do$/);
+  assert.match(row.status,/2027년 예산안.*1억 2,200만 원/);
+  assert.match(row.impact,/공사 날짜와 이용 제한 기간.*나와 있지 않아요/);
+  assert.doesNotMatch(row.status + row.impact,/휴관|재개관|다목적체육관|착공일/);
+  assert.deepEqual([row.lat,row.lon,row.public_comment_deadline],[null,null,null]);
+  assert.equal(row.visible_until,"2027-03-31");
+  assert.equal(row.checked_at,"2026-12-31");
+});

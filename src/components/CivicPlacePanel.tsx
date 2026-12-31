@@ -6,7 +6,7 @@ import type { HomeMarker } from "./CityMap";
 import civicLinks from "@/lib/map/civic-links.json";
 import { haversineM } from "@/lib/format";
 
-export function CivicPlacePanel({ marker, home, compact }: { compact?:boolean; marker: HomeMarker; home: {lat:number;lon:number} }) {
+export function CivicPlacePanel({ marker, home, compact, excludeNotices }: { compact?:boolean; excludeNotices?:{url?:string|null}[]; marker: HomeMarker; home: {lat:number;lon:number} }) {
   const [name, address, note] = marker.lines ?? [marker.label, "", ""];
   const school = marker.id.startsWith("civic:school:");
   const city = hasFacilityDetails(name);
@@ -27,6 +27,6 @@ export function CivicPlacePanel({ marker, home, compact }: { compact?:boolean; m
       </a>)}
       {links.length===1 && links[0].menu && <a target="_blank" rel="noopener noreferrer" href={links[0].menu}>{links[0].label} ↗</a>}
     </div>
-    {city && <FacilityDetails name={name}/>}
+    {city && <FacilityDetails name={name} excludeNotices={excludeNotices}/>}
   </section>;
 }

@@ -60,9 +60,12 @@ try {
   await sheet.getByRole("link",{name:/매표·관람 시간/}).waitFor();
   await page.goBack();
   for(const [dayOfMonth,topic,time] of [["15","2월 자유놀이","09:00"],["28","공연","14:00"]]){
+    assert.match(await day(dayOfMonth).getAttribute("aria-label"), /접수/);
+    assert.equal(await day(dayOfMonth).locator(".cal-action").count(),1);
     await day(dayOfMonth).click();
     await family.getByText(new RegExp(topic+" 예매 시작 "+time)).first().waitFor();
     assert.equal(await family.count(),1);
+    assert.equal(await family.locator(".cal-line[data-action=true]").count(),1);
     await family.click();
     await sheet.getByRole("link",{name:/예약·취소 방법/}).waitFor();
     await save(/예매 시작 .*일정 저장/,"202701"+dayOfMonth+(dayOfMonth==="15"?"T000000Z":"T050000Z"));

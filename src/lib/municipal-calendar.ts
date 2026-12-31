@@ -14,7 +14,7 @@ const januaryClosures = (...dates: string[]) =>
 function januaryTicket(date: string, time: string, program: string) {
   const day = "2027-01-" + date;
   return {
-    day, at: day + "T" + time + ":00+09:00", label: program + " 예매 시작",
+    day, booking: true, at: day + "T" + time + ":00+09:00", label: program + " 예매 시작",
     title: "오산아이드림센터 " + program + " 예매 시작",
     summary: program==="2월 자유놀이" ? "참여하는 어린이 수만큼 예매하세요. 당일에는 남은 자리만 현장에서 발권해요." :
       program==="공연" ? "공연은 1월 29일과 30일에 열려요. 관람할 날짜를 골라 예매하세요." :

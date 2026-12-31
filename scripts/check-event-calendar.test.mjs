@@ -271,3 +271,36 @@ test("선착순 문의는 실제 시작 시각부터 개강 전까지만, 달력
   }
   assert.deepEqual(agendaFor([{...library,title:"수강생 모집 결과"}],january,now).inquiries,[]);
 });
+
+test("주민자치센터 강좌는 동별 한 건, 운영 기간과 실제 수업·접수는 분리한다", async () => {
+  const centers=events.filter(e=>e.community_term);
+  const {default:courses}=await import("../src/lib/community-courses.json",{with:{type:"json"}});
+  assert.equal(centers.length,7);
+  assert.equal(new Set(centers.map(e=>e.dong)).size,7);
+  assert.equal(new Set(centers.map(e=>e.url)).size,7);
+  assert.deepEqual(Object.keys(courses).sort(),centers.map(e=>e.id).sort());
+  assert.equal(Object.values(courses).flatMap(t=>t.rows).length,89);
+  for(const entry of centers) {
+    assert.equal(entry.place,entry.dong+" 주민자치센터");
+    assert.ok(entry.lat && entry.lon && entry.source && entry.checked_at);
+    assert.ok(entry.url.startsWith("https://www.osan.go.kr/"));
+    assert.match(entry.contact,/031-8036-\d{4}/);
+    const {rows}=courses[entry.id];
+    assert.equal(new Set(rows.map(r=>r.name)).size,rows.length);
+    for (const row of rows) {
+      assert.match(row.when,/^[월화수목금].*\d\d:\d\d–\d\d:\d\d$/);
+      if(row.code){
+        assert.match(row.code,/^LFT\d{7}$/);
+        assert.ok(entry.start<=row.first && row.first<=row.last && row.last<=entry.end);
+      }
+    }
+  }
+  for(const month of ["01","02","03","04"]){
+    const agenda=agendaFor(centers,"2027-"+month+"-01",now);
+    assert.equal(agenda.periods.length,7);
+    assert.deepEqual(agenda.days,[]);
+    assert.deepEqual(agenda.inquiries,[]);
+    assert.deepEqual(agenda.notices,[]);
+  }
+  assert.equal(agendaFor(centers,january,new Date("2027-04-24T00:00:00+09:00")).periods.length,0);
+});

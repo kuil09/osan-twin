@@ -20,7 +20,7 @@ import { buildInSlices, yieldMapTask } from "@/lib/map/build-tasks";
 import { hostBuildingMask } from "@/lib/map/host-buildings";
 import { handleMapKey, placeMapCamera } from "@/lib/map/camera";
 import { layoutFacilities } from "@/lib/map/facility-layout";
-import type { Activity, HoursMap } from "@/lib/live/hours";
+import { hoursBasis, type Activity, type HoursMap } from "@/lib/live/hours";
 import type { NearbyPlace } from "@/lib/nearby";
 import { type ClayIcon } from "@/lib/clay-icons";
 import * as THREE from "three";
@@ -93,6 +93,8 @@ export type MapVehicle = {
 };
 
 type OpenPlace = {
+  source: string;
+  checked_at: string;
   activity: Activity;
   open: boolean | null;
   hours?: HoursMap;
@@ -115,7 +117,7 @@ function livePlaceDetail(place: OpenPlace): Detail {
     layer: place.kind === "library" ? "libraries" : place.kind === "pharmacy" ? "pharmacies" : "clinics",
     href: place.kind === "library" ? officialMapUrl(municipalEntries(place.name).main?.homepage) : undefined,
     title:place.name,
-    lines:[...new Set([place.category,place.addr].filter(Boolean))],
+    lines:[...new Set([place.category,place.addr,hoursBasis(place.checked_at)].filter(Boolean))],
     tel:place.tel,
     activityText:place.activity?.text,
     tag:place.closing_soon && place.open ? "곧 마감" : undefined,
@@ -784,7 +786,7 @@ export function CityMap({
       liveLabels = drawnPlaces.filter(p => p.name !== "오산시보건소").map(p => ({
         id:p.id, label:p.name, kind:p.kind, lat:p.lat, lon:p.lon,
         open: Boolean(p.open), closingSoon:p.closing_soon, image:"", activity:p.activity,
-        place:{...p, dist_m:null, source:"", checked_at:""},
+        place:{...p, dist_m:null},
       }));
       const placeColor = { pharmacies: mobile ? 0xe0a03a : 0xd7a15a, clinics: 0xa34a38, libraries: 0x4f8eaa } as const;
       placeLayers.forEach((kind) => {
@@ -1593,7 +1595,7 @@ export function CityMap({
         if (data) {
           const kind = data.kind;
           onMarkerRef.current({ id:data.id, kind, label:data.name, image:"",lat:data.lat,lon:data.lon,
-            place:{ ...data,kind,dist_m:null,source:"",checked_at:"" } });
+            place:{ ...data,kind,dist_m:null } });
           return;
         }
       }

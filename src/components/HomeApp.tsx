@@ -37,6 +37,7 @@ import { DailyBrief } from "./DailyBrief";
 import { pollNearby } from "@/lib/live/poll-nearby";
 import { Traffic, TrafficBar, useTraffic, IncidentRows } from "./Traffic";
 import { courseTitle, milestoneTime, applicationTiming, currentApplication, eventSessions, waitlistFor, changeIsCurrent, isApplication, eventDates as lifeWhen, referenceLabel, type DatedNotice, type ApplicationDates } from "@/lib/life-timing";
+import { currentArticle, currentEvents, currentVenue } from "@/lib/current-articles";
 import { LifeContent } from "./LifeContent";
 import type { Activity, HoursMap } from "@/lib/live/hours";
 import type { WeatherView } from "@/lib/live/openmeteo";
@@ -321,15 +322,15 @@ export function HomeApp({
   const roadFeed = useTraffic(ready);
   type Sheet = Section | "site" | "weather" | "civic" | "vehicle" | "traffic" | "cameras" | "health" | "place" | "bus" | "life" | "venue" | "venueItem";
   const [civic, setCivic] = useState<HomeMarker | null>(null);
-  const [venueNews, setVenueNews] = useState<VenueNews | null>(null);
+  const [savedVenue, setVenueNews] = useState<(VenueNews & {markerId:string}) | null>(null);
   const [place, setPlace] = useState<NearbyPlace | null>(null);
-  const [life, setLife] = useState<LifeItem | null>(null);
+  const [savedLife, setLife] = useState<LifeItem | null>(null);
   const [clockTick, updateClock] = useState(0);
   useEffect(() => {
     const now = Date.now();
     const midnight = Date.parse(seoulDay(new Date(now+DAY_MS)).date+"T00:00:00+09:00");
     const boundaries = [midnight, weatherTime(weather.observed_at)+3*60*60_000, weatherTime(air?.time)+3*60*60_000];
-    for (const item of [...(nearby?.local_events ?? registerNearby?.local_events ?? publicSchedule?.local_events ?? []), ...(nearby?.changes ?? []), ...(life ? [life] : [])]) {
+    for (const item of [...(nearby?.local_events ?? registerNearby?.local_events ?? publicSchedule?.local_events ?? []), ...(nearby?.changes ?? []), ...(savedLife ? [savedLife] : [])]) {
       const milestone=milestoneTime(item);
       if (milestone!=null) boundaries.push(milestone);
       if (item.bid_closes_at) boundaries.push(Date.parse(item.bid_closes_at));
@@ -348,8 +349,8 @@ export function HomeApp({
     const timer = setTimeout(advance, Math.min(next-now+10,2_147_000_000));
     document.addEventListener("visibilitychange", visible);
     return () => {clearTimeout(timer);document.removeEventListener("visibilitychange", visible)};
-  }, [nearby,publicSchedule,registerNearby,life,clockTick,weather.observed_at,air?.time]);
-  const selection = {selectedSite, life, place, civic, venueNews, camera,vehicle,healthKind,healthDate,busDate,weatherDate,placeDate,calendar};
+  }, [nearby,publicSchedule,registerNearby,savedLife,clockTick,weather.observed_at,air?.time]);
+  const selection = {selectedSite, life:savedLife, place, civic, venueNews:savedVenue, camera,vehicle,healthKind,healthDate,busDate,weatherDate,placeDate,calendar};
   const {sheet, setSheet:openPanel, previous, back, depth, ownsEntry} = usePanelStack<Sheet, typeof selection>(selection, value => {
     setSite(value.selectedSite);
     setLife(value.life);
@@ -440,10 +441,16 @@ export function HomeApp({
   const publicOpen=(!home || editing) && (sheet==="news" || sheet==="life" || !!publicSite);
   const wantsSchedule=publicOpen && (!publicSite || hasFacilityDetails(publicSite.name));
   useEffect(()=>{
-    if (!wantsSchedule || registerNearby) return;
-    return pollJson<PublicSchedule>("/api/calendar",60_000,result=>{
+    if (!wantsSchedule) return;
+    const watch=()=>pollJson<PublicSchedule>("/api/calendar",60_000,result=>{
       setPublicSchedule(previous=>Array.isArray(result?.local_events) ? result : previous ?? null);
     });
+    if (!registerNearby) return watch();
+    // The pin preview stops polling while the public sheet is open.
+    // Reuse it for the first minute, then refresh without coordinates.
+    let stop:(()=>void)|undefined;
+    const timer=window.setTimeout(()=>{ stop=watch(); },60_000);
+    return ()=>{ window.clearTimeout(timer); stop?.(); };
   },[wantsSchedule,publicRetry,registerNearby]);
 
   useEffect(() => {
@@ -451,6 +458,7 @@ export function HomeApp({
     const lat = pin.lat, lon = pin.lon;
     return pollNearby<NearbyPayload>({ lat, lon }, data => {
       setPinFailure(undefined);
+      setPublicSchedule(undefined);
       setPreviewNearby({lat, lon, data});
     }, 280, (retry,asOf)=>setPinFailure({lat,lon,retry,asOf}));
   }, [ready, publicOpen, trafficOpen, home, editing, candidate.inside, pin.lat, pin.lon]);
@@ -504,10 +512,13 @@ export function HomeApp({
   };
 
   const now=new Date();
+  const scheduleData=publicOpen ? publicSchedule ?? registerNearby : nearby;
+  const scheduleItems=scheduleData?.local_events && currentEvents(scheduleData.local_events,now);
+  const life=currentArticle(savedLife,scheduleItems,now);
   const changes=(nearby?.changes ?? []).filter(item=>changeIsCurrent(item,now));
   const roads=(nearby?.life?.roads ?? []).filter(item=>changeIsCurrent(item,now));
   const lifeItems = [
-    ...(nearby?.local_events ?? []),
+    ...(scheduleItems ?? []),
     ...(nearby?.life?.programs ?? []),
     ...roads,
     ...(nearby?.life?.businesses ?? []),
@@ -548,7 +559,8 @@ export function HomeApp({
         <button type="button" key={view} aria-pressed={calendar.view===view} onClick={()=>changeView(view)}>{label}</button>)}
     </div>;
   const expiredChange=life && (life.kind==="change" || life.kind==="road") && !changeIsCurrent(life,now);
-  const article=(sheet === "life" || sheet === "venueItem") && life ? (
+  const article=(sheet === "life" || sheet === "venueItem") && savedLife ? (
+    !life ? <p role="status">일정이 끝났거나 공지가 변경되었어요. 목록에서 최신 안내를 확인해 주세요.</p> :
     expiredChange ? <>
       <h2 className="article-title"><SheetIcon name={lifeIcon(life)} /><span>{life.bid_closes_at ? life.title : "지난 사업 안내"}</span></h2>
       {life.bid_closes_at && <p className="small muted">{lifeWhen(life,now)}</p>}
@@ -557,7 +569,10 @@ export function HomeApp({
     </> :
     <>
       <h2 className="article-title"><SheetIcon name={lifeIcon(life)} /><span>{courseTitle(life)}</span></h2>
-      <p className="small muted date-lines">{joinBits([lifeWhen(life), life.kind === "business" ? life.dong : life.place || life.dong])}</p>
+      <p className="small muted date-lines">{joinBits([
+        life.event_booking && life.event_label ? lifeWhen(life,now).replace(life.event_label+" ","") : lifeWhen(life,now),
+        life.community_term ? "" : life.kind === "business" ? life.dong : life.place && life.title.includes(life.place) ? "" : life.place || life.dong,
+      ])}</p>
       <LifeContent item={life} />
       {life.address ? <p className="small muted">{life.address}</p> : null}
       {life.affected && <p className="small"><strong>영향을 받는 주민</strong><br />{life.affected}</p>}
@@ -574,10 +589,6 @@ export function HomeApp({
     </>
   ) : null;
 
-  // On first visit, reuse an already-loaded public event list when possible.
-  // Direct links start without asking for a location or creating a home.
-  const scheduleData=publicOpen ? registerNearby ?? publicSchedule : nearby;
-  const scheduleItems=scheduleData?.local_events;
   const retrySchedule=()=>{setPublicSchedule(undefined);setPublicRetry(n=>n+1)};
   const schedule=sheet==="news" && (scheduleItems || calendar.view==="notices"
     ? <EventCalendar state={calendar} showPeriods={()=>changeView("periods",true)}
@@ -747,7 +758,9 @@ export function HomeApp({
   const venueGroups = groupVenueNews(lifeItems.filter(item => item.kind !== 'business' || !isDining(item)), markers, [
     ...openPlaces, ...(nearby?.places ?? []), ...(nearby?.life_places ?? []),
   ], sites);
+  const venueNews=currentVenue(savedVenue,venueGroups,!!scheduleItems,now);
   const siteArticles = site && [...venueGroups.values()].find(group=>group.venue && group.name===site.name)?.items;
+  const venueCivic = venueNews && markers.find(m=>m.label===venueNews.name && m.id.startsWith("civic:"));
   const venuePlace = venueNews && [...openPlaces, ...(nearby?.places ?? []), ...(nearby?.life_places ?? [])]
     .find(p => p.name===venueNews.name && p.lat===venueNews.lat && p.lon===venueNews.lon);
   for (const marker of markers) {
@@ -780,7 +793,7 @@ export function HomeApp({
     }
     const news = venueGroups.get(marker.id);
     if (news) {
-      setVenueNews(news);
+      setVenueNews({...news,markerId:marker.id});
       setSheet("venue");
       return;
     }
@@ -805,7 +818,7 @@ export function HomeApp({
     apply: {
       title: "모집·지원", icon: "recruitment",
       description: "",
-      items: (nearby?.local_events ?? []).map(item=>currentApplication(item,now)).filter(item=>isApplication(item,now)).sort((a,b)=>(a.deadline||a.apply_from||"").localeCompare(b.deadline||b.apply_from||"")),
+      items: (scheduleItems ?? []).map(item=>currentApplication(item,now)).filter(item=>isApplication(item,now)).sort((a,b)=>(a.deadline||a.apply_from||"").localeCompare(b.deadline||b.apply_from||"")),
     },
     changes: {
       title: "동네 변화", icon: "development",
@@ -941,9 +954,9 @@ export function HomeApp({
               <h2><SheetIcon name="news" />{venueNews.name}</h2>
               {venueNews.items.some(item=>changeIsCurrent(item,now))
                 ? <VenueArticles items={venueNews.items.filter(item=>changeIsCurrent(item,now))} open={openArticle} />
-                : <p role="status">이곳의 공고가 마감됐어요.</p>}
-              {markers.some(m=>m.label===venueNews.name && m.id.startsWith("civic:school:")) ?
-                <CivicPlacePanel marker={markers.find(m=>m.label===venueNews.name && m.id.startsWith("civic:school:"))!} home={home} compact /> :
+                : <p role="status">이곳에 현재 표시할 소식이 없어요.</p>}
+              {venueCivic ?
+                <CivicPlacePanel marker={venueCivic} home={home} compact excludeNotices={venueNews.items}/> :
                 <FacilityDetails name={venueNews.name} excludeNotices={venueNews.items}/>}
               {venuePlace && <button type="button" className="today-row" onClick={()=>openPlace(venuePlace)}>
                 {venuePlace.kind==="library" ? "도서관 이용시간·길찾기" : "장소 정보·길찾기"} ›

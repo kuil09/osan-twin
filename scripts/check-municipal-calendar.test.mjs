@@ -225,11 +225,15 @@ test("두 가족 시설은 1월 휴관일과 회차를 구분하고 티켓 판�
     const [point] = entries(day);
     assert.equal(entries(day).length, 1);
     assert.deepEqual(point.labels,[program + " 예매 시작 " + time]);
+    assert.equal(point.action, true);
+    assert.equal(point.event, false);
     assert.equal(point.item.event_at, "2027-01-" + day + "T" + time + ":00+09:00");
     assert.equal(point.item.deadline_at, undefined);
     assert.equal(isApplication(point.item, now), false);
     assert.equal(point.item.id, "family-idream-453");
   }
+  assert.equal(entries("29")[0].action,false);
+  assert.equal(entries("29")[0].event,true);
   assert.deepEqual(entries("29")[0].labels, ["공연일"]);
   assert.deepEqual(entries("30")[0].labels, ["공연일"]);
   assert.deepEqual(entries("31")[0].labels, ["자전거 1·2부"]);
