@@ -22,6 +22,8 @@ export type LifePosition = {
 };
 
 export type LifeRecord = {
+  bid_closes_at?: string;
+  visible_until?: string;
   highlights?: {day:string;label:string}[];
   published_at?: string;
   profile?: PlaceProfile;
@@ -109,6 +111,11 @@ type RawPlace = {
 };
 
 type RawChange = {
+  published_at?: string;
+  bid_closes_at?: string;
+  visible_until?: string;
+  address?: string;
+  place?: string;
   id: string;
   what: string;
   contact?: string;
@@ -387,11 +394,23 @@ export async function loadNeighborhood(today = seoulToday(), notices: Notice[] =
     }),
   );
 
-  const changes = (changesFile?.items ?? []).map((item) =>
+  // Procurement dates belong to vendors. Never convert them into an
+  // application deadline, a public comment period or a resident outage.
+  const changes = (changesFile?.items ?? []).filter(item =>
+    (!item.published_at || item.published_at <= today) &&
+    (!item.visible_until || today <= item.visible_until) &&
+    (!item.bid_closes_at || reference.getTime() < Date.parse(item.bid_closes_at))
+  ).map((item) =>
     blankRecord({
       id: item.id,
       kind: "change",
       title: item.what,
+      category: item.category ?? undefined,
+      published_at: item.published_at,
+      bid_closes_at: item.bid_closes_at,
+      visible_until: item.visible_until,
+      place: item.place ?? "",
+      address: item.address ?? "",
       contact: item.contact,
       extra_url: publicHref(item.extra_url ?? null, "permalink"),
       summary: [item.status, item.impact].filter(Boolean).join("\n"),

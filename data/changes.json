@@ -1,7 +1,7 @@
 {
   "generated_at": "2026-12-31T06:30:00+09:00",
   "verification": "입장은 해당 URL 본문에 그 내용이 있는 경우만 남김. 확인되지 않은 좌표와 의견제출 안내는 null.",
-  "count": 4,
+  "count": 8,
   "items": [
     {
       "id": "chg-001",
@@ -120,6 +120,109 @@
       "checked_at": "2026-12-31",
       "url_kind": "permalink",
       "impact": "철길을 건너 세교2지구와 원동을 오가는 새 길이에요. 준공 목표와 실제 통행 시작일은 다를 수 있어요."
+    },
+    {
+      "id": "chg-kapt-20261222142336274",
+      "what": "오산센트럴푸르지오 승강기 로프 교체업체 선정 공고",
+      "category": "공동주택 업체 선정",
+      "status": "승강기 20대의 메인 로프 교체를 위해 업체 입찰을 받고 있습니다. 입주자대표회의가 1월 19일에 업체를 선정할 예정입니다.",
+      "impact": "승강기 운행을 멈추는 날짜는 공고에 없습니다. 동별 작업 시간은 관리사무소 안내를 확인하세요.",
+      "affected_groups": [
+        "오산센트럴푸르지오 입주민"
+      ],
+      "positions": [],
+      "public_comment_deadline": null,
+      "how_to_comment": null,
+      "place": "오산센트럴푸르지오",
+      "address": "경기도 오산시 현충로 107-30 (오산동)",
+      "lat": 37.160095,
+      "lon": 127.082025,
+      "dong": "중앙동",
+      "coord_source": "data/apt_profiles.json",
+      "coord_precision": "단지 대표점",
+      "source": "공동주택관리정보시스템 K-apt",
+      "url": "https://www.k-apt.go.kr/bid/bidDetail.do?bidNum=20261222142336274",
+      "url_kind": "permalink",
+      "published_at": "2026-12-22",
+      "bid_closes_at": "2027-01-04T17:00:00+09:00",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "chg-kapt-20261229094226838",
+      "what": "e편한세상 오산세교 소방시설 점검업체 선정 공고",
+      "category": "공동주택 업체 선정",
+      "status": "소방시설 점검업체를 선정하는 단계입니다. 종합정밀점검은 3월, 작동기능점검은 9월에 예정돼 있습니다.",
+      "impact": "세대별 방문 일정은 정해지지 않았습니다. 실제 점검 날짜와 방문 시간은 관리사무소 안내를 확인하세요.",
+      "affected_groups": [
+        "e편한세상 오산세교 입주민"
+      ],
+      "positions": [],
+      "public_comment_deadline": null,
+      "how_to_comment": null,
+      "place": "e편한세상 오산세교",
+      "address": "경기도 오산시 세마문학로 50 (지곶동)",
+      "lat": 37.168408,
+      "lon": 127.026017,
+      "dong": "세마동",
+      "coord_source": "data/apt_profiles.json",
+      "coord_precision": "단지 대표점",
+      "source": "공동주택관리정보시스템 K-apt",
+      "url": "https://www.k-apt.go.kr/bid/bidDetail.do?bidNum=20261229094226838",
+      "url_kind": "permalink",
+      "published_at": "2026-12-29",
+      "bid_closes_at": "2027-01-11T17:00:00+09:00",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "chg-eum-649947",
+      "what": "오산원동주공아파트 재건축 정비구역 변경",
+      "category": "재건축 정비계획",
+      "status": "오산시가 2026년 12월 17일 원동 299-8번지 일대 재건축 정비계획 변경을 고시했습니다. 정비구역 면적은 16,095㎡에서 15,303㎡로 792㎡ 줄었습니다.",
+      "impact": "변경된 경계는 고시문에 첨부된 지형도면에서 확인할 수 있습니다. 이 고시에는 이주일이나 철거일이 정해져 있지 않습니다.",
+      "contact": "오산시 주택과 031-8036-7774",
+      "affected_groups": [
+        "원동주공 입주민과 토지 소유자"
+      ],
+      "positions": [],
+      "public_comment_deadline": null,
+      "how_to_comment": null,
+      "place": "원동주공",
+      "address": "경기도 오산시 밀머리로1번길 3 (원동)",
+      "lat": 37.141911,
+      "lon": 127.07482,
+      "dong": "대원1동",
+      "coord_source": "data/apt_profiles.json",
+      "coord_precision": "단지 대표점",
+      "source": "오산시 고시 제2026-301호 · 토지이음",
+      "url": "https://www.eum.go.kr/web/gs/gv/gvGosiDet.jsp?seq=649947",
+      "url_kind": "permalink",
+      "published_at": "2026-12-17",
+      "checked_at": "2026-12-31"
+    },
+    {
+      "id": "chg-eum-647331",
+      "what": "오산역 환승주차장 연결도로 준공 예정일 변경",
+      "category": "도로 실시계획 변경",
+      "status": "오산시가 2026년 12월 18일 가수동·오산동 일대 오산역 환승주차장 연결도로의 실시계획 변경을 고시했습니다. 준공 예정일이 2026년 12월 31일에서 2028년 7월 31일로 바뀌었습니다.",
+      "impact": "실제 개통일과 차량 통제 시간은 별도 교통 안내를 확인하세요. 도로별 사업 구간은 고시문에서 볼 수 있습니다.",
+      "contact": "오산시 도로사업 문의 031-8036-7869",
+      "affected_groups": [
+        "오산역 환승주차장 이용자와 인근 주민"
+      ],
+      "positions": [],
+      "public_comment_deadline": null,
+      "how_to_comment": null,
+      "place": "오산역 환승주차장 연결도로",
+      "address": "경기도 오산시 가수동·오산동 일원",
+      "dong": "가수동·오산동",
+      "lat": null,
+      "lon": null,
+      "visible_until": "2028-07-31",
+      "source": "오산시 고시 제2026-278호 · 토지이음",
+      "url": "https://www.eum.go.kr/web/gs/gv/gvGosiDet.jsp?seq=647331",
+      "url_kind": "permalink",
+      "published_at": "2026-12-18",
+      "checked_at": "2026-12-31"
     }
   ],
   "removed": [

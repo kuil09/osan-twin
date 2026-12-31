@@ -36,7 +36,7 @@ import { homeHealth, type MedicalBatch } from "@/lib/home-health";
 import { DailyBrief } from "./DailyBrief";
 import { pollNearby } from "@/lib/live/poll-nearby";
 import { Traffic, TrafficBar, useTraffic, IncidentRows } from "./Traffic";
-import { applicationTiming, isApplication, eventDates as lifeWhen, referenceLabel, type ApplicationDates } from "@/lib/life-timing";
+import { applicationTiming, changeIsCurrent, isApplication, eventDates as lifeWhen, referenceLabel, type ApplicationDates } from "@/lib/life-timing";
 import { LifeContent } from "./LifeContent";
 import type { Activity, HoursMap } from "@/lib/live/hours";
 import type { WeatherView } from "@/lib/live/openmeteo";
@@ -88,6 +88,8 @@ const EventCalendar=dynamic(()=>import("./EventCalendar"), {
 });
 
 export type LifeItem = ApplicationDates & {
+  bid_closes_at?:string;
+  visible_until?:string;
   highlights?: LifeRecord["highlights"];
   published_at?:string;
   brief?: string;
@@ -333,7 +335,8 @@ export function HomeApp({
     const now = Date.now();
     const midnight = Date.parse(seoulDay(new Date(now+DAY_MS)).date+"T00:00:00+09:00");
     const boundaries = [midnight, weatherTime(weather.observed_at)+3*60*60_000, weatherTime(air?.time)+3*60*60_000];
-    for (const item of [...(nearby?.local_events ?? []), ...(life ? [life] : [])]) {
+    for (const item of [...(nearby?.local_events ?? []), ...(nearby?.changes ?? []), ...(life ? [life] : [])]) {
+      if (item.bid_closes_at) boundaries.push(Date.parse(item.bid_closes_at));
       const {opens,at} = applicationTiming(item);
       if(item.apply_from) boundaries.push(opens ?? Date.parse(item.apply_from+"T00:00:00+09:00"));
       if(item.deadline) boundaries.push(at ?? Date.parse(item.deadline+"T00:00:00+09:00")+86_400_000);
@@ -468,13 +471,15 @@ export function HomeApp({
     setSheet("place");
   };
 
+  const now=new Date();
+  const changes=(nearby?.changes ?? []).filter(item=>changeIsCurrent(item,now));
   const lifeItems = [
     ...(nearby?.local_events ?? []),
     ...(nearby?.life?.programs ?? []),
     ...(nearby?.life?.roads ?? []),
     ...(nearby?.life?.businesses ?? []),
     ...(nearby?.life?.waste ?? []),
-    ...(nearby?.changes ?? []),
+    ...changes,
   ];
   if (!ready) return <main className="map-page home-page" />;
 
@@ -664,8 +669,8 @@ export function HomeApp({
     },
     changes: {
       title: "동네 변화", icon: "development",
-      description: "도로 공사와 개발 계획, 가게 인허가·폐업 신고를 모았어요.",
-      items: orderForHome(home,[...(nearby?.changes ?? []), ...(nearby?.life?.roads ?? []), ...(nearby?.life?.businesses ?? [])]),
+      description: "공사와 개발 계획, 아파트 관리 공고, 가게 인허가·폐업 소식을 모았어요.",
+      items: orderForHome(home,[...changes, ...(nearby?.life?.roads ?? []), ...(nearby?.life?.businesses ?? [])]),
     },
   } as const;
   const feedPlace = (item:LifeItem) => {
@@ -807,7 +812,9 @@ export function HomeApp({
           {sheet === "venue" && venueNews ? (
             <>
               <h2><SheetIcon name="news" />{venueNews.name}</h2>
-              <VenueArticles items={venueNews.items} open={openArticle} />
+              {venueNews.items.some(item=>changeIsCurrent(item,now))
+                ? <VenueArticles items={venueNews.items.filter(item=>changeIsCurrent(item,now))} open={openArticle} />
+                : <p role="status">이곳의 공고가 마감됐어요.</p>}
               {markers.some(m=>m.label===venueNews.name && m.id.startsWith("civic:school:")) ?
                 <CivicPlacePanel marker={markers.find(m=>m.label===venueNews.name && m.id.startsWith("civic:school:"))!} home={home} compact /> :
                 <FacilityDetails name={venueNews.name} excludeNotices={venueNews.items}/>}
@@ -821,7 +828,9 @@ export function HomeApp({
 
               <h2 style={{display:"flex",alignItems:"flex-start",lineHeight:1.4}}><SheetIcon name={lifeIcon(life)} /><span>{life.title}</span></h2>
               <p className="small muted date-lines">{joinBits([lifeWhen(life), life.kind === "business" ? life.dong : life.place || life.dong])}</p>
-              <LifeContent item={life} />
+              {life.kind==="change" && !changeIsCurrent(life,now)
+                ? <p role="status">공고가 마감됐어요. 이후 일정은 {life.bid_closes_at ? "관리사무소" : "담당 부서"} 안내를 확인하세요.</p>
+                : <LifeContent item={life} />}
               {life.address ? <p className="small muted">{life.address}</p> : null}
               {life.affected && <p className="small"><strong>영향을 받는 주민</strong><br />{life.affected}</p>}
               {life.comment_how ? <p className="small">{life.comment_how}</p> : null}
@@ -868,7 +877,7 @@ export function HomeApp({
                 <button key={item.id} className="today-row" type="button" onClick={() => { setLife(item); setSheet("life"); }}>
                   <span><SheetIcon name={lifeIcon(item)} />{item.title}</span>
                   <span className="small muted date-lines">{joinBits([
-                    item.kind === "change" ? joinBits([item.affected, item.deadline && `의견 마감 ${dayText(item.deadline)}`]) : lifeWhen(item),
+                    item.kind === "change" ? lifeWhen(item) || item.affected : lifeWhen(item),
                     feedPlace(item),
                   ])}</span>
                 </button>

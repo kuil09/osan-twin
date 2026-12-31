@@ -29,13 +29,20 @@ export function applicationTiming(item: ApplicationDates, now = new Date()) {
   return { expired, at, time:localTime(at), opening:localTime(opens), opens, upcoming };
 }
 
-type EventInfo = ApplicationDates & {
+type ChangeDates = {bid_closes_at?:string;visible_until?:string};
+
+export function changeIsCurrent(item:ChangeDates, now=new Date()) {
+  return (!item.bid_closes_at || Date.parse(item.bid_closes_at)>now.getTime()) &&
+    (!item.visible_until || item.visible_until >= seoulDay(now).date);
+}
+
+type EventInfo = ApplicationDates & ChangeDates & {
   highlights?: {day:string;label:string}[];
   title: string; category?: string; start?:string|null; end?:string|null; published_at?:string;
 };
 
 export function isApplication(item:EventInfo, now = new Date()) {
-  if (item.category?.includes("공연") || item.category?.includes("학사일정")) return false;
+  if (item.bid_closes_at || item.category?.includes("공연") || item.category?.includes("학사일정")) return false;
   if (/결과|선정자|합격자|신청\s*취소|접수\s*(?:종료|마감\s*완료)|모집\s*완료/.test(item.title)) return false;
   if (applicationTiming(item,now).expired) return false;
   const today=seoulDay(now).date;
@@ -50,6 +57,11 @@ export function isApplication(item:EventInfo, now = new Date()) {
 export function eventDates(item:EventInfo & {kind?:string}, now = new Date()) {
   const show = item.category?.includes("공연");
   const day = (s?:string|null) => s?.slice(0,10).replaceAll("-", ".") || "";
+  if (item.bid_closes_at) {
+    const at=Date.parse(item.bid_closes_at);
+    if (Number.isFinite(at)) return (at>now.getTime() ? "업체 입찰 마감 " : "업체 입찰 종료 ") +
+      day(seoulDay(new Date(at)).date)+" "+localTime(at);
+  }
   const period = [day(item.start),item.end!==item.start && day(item.end)].filter(Boolean).join(" ~ ");
   const when = item.kind === "business" && item.deadline ? "공고 " : show ? "공연 " : /수강생|교육생|강좌|교실|특강/.test(item.title) ? "수업 " : "";
   const action = show ? "예매" : item.kind === "change" ? "의견" : "신청";
@@ -82,6 +94,7 @@ export function referenceLabel(url: string | null | undefined) {
   if (hostname.endsWith(".osancouncil.go.kr") || hostname === "osancouncil.go.kr") {
     return pathname.includes("/minutes/") ? "시의회 회의록" : "시의회 자료";
   }
+  if (hostname==="www.k-apt.go.kr" && pathname==="/bid/bidDetail.do") return "공동주택 입찰 공고";
   if (hostname.endsWith(".eum.go.kr") || hostname === "eum.go.kr") {
     if (searchParams.get("seq") === "626159") return "지정 고시·총괄도";
     if (searchParams.get("seq") === "626161") return "세부 지형도면 열람";
