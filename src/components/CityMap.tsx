@@ -172,7 +172,7 @@ const LAYER_LABELS: Array<[LayerKey, string]> = [
   ["dong", "행정동 경계"],
   ["civic", "학교·주민센터"],
   ["facilities", "기타 시설"],
-  ["stores", "전체 상가"],
+  ["stores", "생활 상가"],
   ["accidents", "사고다발지역"],
   ["flood", "침수 참고"],
 ];
@@ -180,7 +180,7 @@ const LAYER_LABELS: Array<[LayerKey, string]> = [
 async function loadJson<T>(file: string) {
   // Keep archive decoding independent of the hosting layer's HTTP compression.
   const archive = typeof DecompressionStream !== "undefined";
-  const response = await fetch(`/api/data/${file}${archive ? "?format=gzip" : ""}`);
+  const response = await fetch(`/api/data/${file}?view=map${archive ? "&format=gzip" : ""}`);
   if (!response.ok) throw new Error(`${file} 불러오기 실패`);
   if (archive && response.body) {
     return new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json() as Promise<T>;
@@ -272,6 +272,7 @@ export function CityMap({
   busMode = "city",
   nearbyRoutes = [],
   markers = [],
+  activeId,
   roadFeed,
   onCenterChange,
   onMarker,
@@ -282,6 +283,7 @@ export function CityMap({
   busMode?: "city" | "nearby" | "off";
   nearbyRoutes?: string[];
   markers?: HomeMarker[];
+  activeId?: string;
   roadFeed?: RoadFeed|null;
   onCenterChange?: (point: { lat: number; lon: number }) => void;
   onMarker?: (marker: HomeMarker) => void;
@@ -301,6 +303,8 @@ export function CityMap({
   variantRef.current = variant;
   const onCenterChangeRef = useRef(onCenterChange);
   onCenterChangeRef.current = onCenterChange;
+  const activeRef = useRef(activeId);
+  activeRef.current = activeId;
   const markersRef = useRef(markers);
   markersRef.current = markers;
   const onMarkerRef = useRef(onMarker);
@@ -539,6 +543,7 @@ export function CityMap({
     };
 
     let drawnPlaces: OpenPlace[] | undefined;
+    let liveLabels: HomeMarker[] = [];
     const drawLive = () => {
       if (!pendingLive || !terrainGrid || !projector) return;
       const now = performance.now();
@@ -623,6 +628,13 @@ export function CityMap({
         return;
       }
       drawnPlaces = pendingLive.places;
+      // The entire city already has meshes. Keep the corresponding labels in
+      // the same snapshot, independent of the short home recommendations.
+      liveLabels = drawnPlaces.filter(p => p.name !== "오산시보건소").map(p => ({
+        id:p.id, label:p.name, kind:p.kind, lat:p.lat, lon:p.lon,
+        open: Boolean(p.open), closingSoon:p.closing_soon, image:"", activity:p.activity,
+        place:{...p, dist_m:null, source:"", checked_at:""},
+      }));
       const placeColor = { pharmacies: mobile ? 0xe0a03a : 0xd7a15a, clinics: 0xa34a38, libraries: 0x4f8eaa } as const;
       placeLayers.forEach((kind) => {
         const source = pendingLive!.places.filter((place) => place.kind === placeIcons[kind] && place.name !== "오산시보건소");
@@ -631,7 +643,7 @@ export function CityMap({
             lon: place.lon,
             lat: place.lat,
             props: {
-              kind,
+              kind, radius:kind==="libraries"?19:13,
               id: place.id,
               name: place.name,
               addr: place.addr,
@@ -652,7 +664,7 @@ export function CityMap({
         placeRecords[kind] = [...open, ...closing];
         updatePair(kind, [open, closing], scale.place, (items, index) =>
           markerMesh(items, index ? 0xc45c4a : placeColor[kind],
-            kind === "libraries" ? 29 : 20, mobile, scale.place, kind));
+            kind === "libraries" ? 19 : 13, mobile, scale.place, kind));
       });
       lastLifeScale = "";
       requestPresent(1);
@@ -882,7 +894,7 @@ export function CityMap({
       const displayedNames = new Set<string>();
       const occupied: Array<{ x: number; y: number }> = [];
       const minTop = mobile ? 132 : 34;
-      const drawSigns = (stationsOnly = false) => {
+      const drawSigns = (stationsOnly = false, priority = false) => {
         if (!scenery) return;
         const variant = variantRef.current;
         const bottom = height - (variant === "home" ? 102 : variant === "register" ? 245 : 42);
@@ -895,9 +907,14 @@ export function CityMap({
           if (Math.abs(v.z) > 1) continue;
           const x = (1 + v.x) * width / 2;
           const y = (1 - v.y) * height / 2 - 13;
-          if (x < 75 || x > width-75 || y < (variant === "home" ? 195 : minTop) || y > bottom) continue;
-          if (occupied.some(o=>Math.abs(o.x-x)<140 && Math.abs(o.y-y)<50)) continue;
           const site = siteByName.get(pin.name);
+          if (priority && (!site || ["vet","grocery","post","education"].includes(site.model))) continue;
+          const ceiling = variant === "home" ? mobile ? 181 : x<504 ? 203 : 72 : minTop;
+          if (x < 18 || x > width-18 || y < ceiling-42 || y > bottom+10) continue;
+          const signX = THREE.MathUtils.clamp(x, 70, width-70);
+          const signY = [0,-25,-47,23].map(delta=>y+delta).find(cy=>cy>=ceiling && cy<=bottom &&
+            !occupied.some(o=>Math.abs(o.x-signX)<138 && Math.abs(o.y-cy)<52));
+          if (signY == null) continue;
           const sign = document.createElement(site ? "button" : "span");
           if (site) {
             sign.onclick = () => { location.href = "/#site-" + site.id; };
@@ -912,10 +929,11 @@ export function CityMap({
             sign.textContent=pin.name+" · 평균 "+speed+" km/h";
             sign.classList.add("road-speed",speedTone(speed));
           }
-          sign.style.left = `${x}px`;
-          sign.style.top = `${y}px`;
+          sign.style.left = signX+"px";
+          sign.style.top = signY+"px";
           nodes.push(sign);
-          occupied.push({x,y});
+          occupied.push({x:signX,y:signY});
+          displayedNames.add(pin.name);
           displayed.add(pin.name);
         }
       };
@@ -930,14 +948,21 @@ export function CityMap({
           }
         } else {
           const rank = (marker: HomeMarker) => {
-            if (marker.kind === "home") return -2;
+            if (marker.kind === "home") return -3;
+            if (marker.id === activeRef.current) return -2;
             if (marker.newsCount) return -1;
             if (marker.kind === "stop" || marker.kind === "bus") return 1;
+            if (marker.id.startsWith("civic:")) return 1;
             if (marker.open || marker.kind === "pharmacy" || marker.kind === "clinic") return 2;
             return 3;
           };
           const projected = [];
-          for (const marker of markersRef.current) {
+          const labels = markersRef.current;
+          const homeIds = new Set(labels.map(item => item.id));
+          const candidates = variantRef.current === "city" ? labels :
+            labels.concat(liveLabels.filter(item => !homeIds.has(item.id) && (item.activity?.text ||
+              item.id === activeRef.current || orbit.radius < 1050)));
+          for (const marker of candidates) {
             const ground = sampleTerrain(terrainGrid, marker.lon, marker.lat);
             if (ground == null) continue;
             const xz = projector.xz(marker.lon, marker.lat);
@@ -953,12 +978,24 @@ export function CityMap({
             projected.push({ marker, rawX, rawY, distance: Math.hypot(xz.x - target.x, xz.z - target.z) });
           }
           projected.sort((a, b) => rank(a.marker) - rank(b.marker) || a.distance - b.distance);
-          const top = variantRef.current === "home" ? 174 : variantRef.current === "register" ? 125 : minTop + 36;
+          const top = variantRef.current === "home" ? (mobile ? 164 : 84) : variantRef.current === "register" ? 125 : minTop + 36;
           const bottom = height - (variantRef.current === "home" ? 92 : variantRef.current === "register" ? 230 : 18);
-          const offsets = [[0, 0], [0, -36], [0, 36], [-44, 0], [44, 0], [0, -68], [0, 68]];
+          const offsets = [[0, 0], [0, -26], [-35, 0], [35, 0], [0, 28], [0,-52], [-48,-32], [48,-32], [-48,32], [48,32]];
+          let liveCount = 0, landmarksPlaced = false;
+          const addImportantSites = () => {
+            if (landmarksPlaced || variantRef.current === "city") return;
+            drawSigns(true);
+            drawSigns(false,true);
+            landmarksPlaced = true;
+          };
+          const labelLimit = Math.max(mobile ? 4 : 6, Math.floor(width*height / (orbit.radius < 680 ? 41400 : orbit.radius < 1300 ? 73000 : 107000)));
           for (const { marker, rawX, rawY } of projected) {
             const isHome = marker.kind === "home";
-            if (displayedNames.has(marker.label) && !isHome) continue;
+            const active = activeRef.current === marker.id;
+            if (rank(marker) >= 0) addImportantSites();
+            const medical = marker.kind === "pharmacy" || marker.kind === "clinic" || marker.kind === "library";
+            if (displayedNames.has(marker.label) && !isHome && !active) continue;
+            if (!active && medical && liveCount >= labelLimit) continue;
             const inset = marker.newsCount ? 79 : marker.activity?.text ? 73 : marker.label ? 52 : 22;
             const clampX = (x: number) => THREE.MathUtils.clamp(x, inset, Math.max(inset, width - inset));
             const placement = isHome ? offsets[0] : offsets.find(([dx, dy]) => {
@@ -966,9 +1003,11 @@ export function CityMap({
               const y = rawY + dy;
               if (y < top || y > bottom || Math.abs(x - rawX) > 52) return false;
               if (variantRef.current === "register" && Math.abs(x - width / 2) < 72 && Math.abs(y - height * 0.46) < 63) return false;
-              return !occupied.some(other => Math.abs(other.x - x) < 146 && Math.abs(other.y - (y - 28)) < 67);
+              if (variantRef.current === "home" && !mobile && x < 489 && y < 222) return false;
+              return !occupied.some(other => Math.abs(other.x - x) < (marker.activity?.text ? 135 : 137) && Math.abs(other.y - (y - 23)) < (marker.activity?.text ? 49 : 53));
             });
             if (!placement) continue;
+            if (medical) liveCount++;
             const drawX = isHome ? rawX : clampX(rawX + placement[0]);
             const drawY = rawY + placement[1];
             occupied.push({ x: drawX, y: drawY - 28 });
@@ -1017,6 +1056,7 @@ export function CityMap({
               });
               markerButtons.set(marker, button);
             }
+            button.classList.toggle("selected-place",active);
             button.style.left = `${drawX}px`;
             button.style.top = `${drawY}px`;
             if (marker.label && marker.kind !== "home") displayedNames.add(marker.label);
@@ -1025,7 +1065,7 @@ export function CityMap({
           }
           if (homeButton) homeButton.hidden = !homeVisible;
           if (variantRef.current !== "city") {
-            drawSigns(true);
+            addImportantSites();
             drawSigns();
             textLabels.replaceChildren(...nodes);
             return;
@@ -1307,9 +1347,8 @@ export function CityMap({
         }
       }
       if (visible("buildings") && scenery) {
-        const siteMeshes = scenery.models.filter(mesh => mesh.userData.siteIds);
-        const hit = raycaster.intersectObjects(siteMeshes, false).find(h=>h.instanceId != null && h.object.userData.siteIds[h.instanceId]);
-        const id = hit?.instanceId != null && hit.object.userData.siteIds[hit.instanceId];
+        const hit = raycaster.intersectObjects(scenery.models, false)[0];
+        const id = hit?.object.userData.siteId ?? (hit?.instanceId != null && hit.object.userData.siteIds?.[hit.instanceId]);
         if (id) { location.href = "/#site-" + id; return; }
       }
       for (const mesh of extras.values()) {
@@ -1898,14 +1937,14 @@ export function CityMap({
         projector = createProjector(terrain);
         civicRecords = markersFromPoints(
           civicPlaces.map(([kind, name, addr, lon, lat, note]) => ({
-            lon, lat, props: { kind, id: name, name, addr, note },
+            lon, lat, props: { kind, id: name, name, addr, note, radius:kind==="school"?32:22, primary:1 },
           })),
           terrain, projector, 1,
         );
         const campuses = new THREE.Group();
         for (const kind of ["school", "community_center"]) {
           const records = civicRecords.filter(item => item.props.kind === kind);
-          const mesh = markerMesh(records,0xffffff,kind==="school"?50:32,mobile,1,kind);
+          const mesh = markerMesh(records,0xffffff,kind==="school"?32:22,mobile,1,kind);
           mesh.userData.records = records;
           campuses.add(mesh);
         }
@@ -1948,9 +1987,9 @@ export function CityMap({
         root.add(roadMesh, railMesh);
         groups.roads = roadMesh;
         groups.rail = railMesh;
-        scenery = miniatureScene(landuse, roads, terrain, projector);
+        scenery = miniatureScene(landuse, roads, terrain, projector, mobile);
         railMesh.add(...scenery.props);
-        landuseMesh.add(scenery.groves);
+        landuseMesh.add(...scenery.groves);
 
         const built = buildBuildings(buildingsJson, terrain, projector);
         buildingPick = built.pick;
@@ -1959,7 +1998,7 @@ export function CityMap({
         buildings = new THREE.Mesh(built.geometry, buildingClay(clayMat(0xffffff, { detail: 0.95, scale: 0.32, mobile, shine: 0.38 })));
         buildings.castShadow = true;
         buildings.receiveShadow = true;
-        buildings.add(...scenery.civic, ...scenery.models);
+        buildings.add(...scenery.models);
         root.add(buildings);
         groups.buildings = buildings;
 
@@ -2046,7 +2085,7 @@ export function CityMap({
           materials.forEach(material => material.dispose());
           if (mesh instanceof THREE.InstancedMesh) mesh.dispose();
         }
-        for (const mesh of [...scenery.props, ...scenery.civic, scenery.groves]) {
+        for (const mesh of [...scenery.props, ...scenery.groves]) {
           mesh.geometry.dispose();
           mesh.material.dispose();
           mesh.dispose();
@@ -2064,7 +2103,7 @@ export function CityMap({
 
   useEffect(() => {
     apiRef.current?.redraw();
-  }, [detail, toolsOpen, villageOpen, villageOnly, selectedRoute, markers]);
+  }, [detail, toolsOpen, villageOpen, villageOnly, selectedRoute, markers, activeId]);
 
   useEffect(() => {
     if (variant === "city" || !focus) return;
@@ -2093,7 +2132,7 @@ export function CityMap({
     type Places = Partial<Record<PlaceLayer | "others", OpenPlace[]>>;
     const stopPlaces = pollJson<Places>("/api/places", 60_000, places => {
       publishLive({
-        places: places ? [...placeLayers.flatMap(kind => places[kind] ?? []), ...(places.others ?? [])] : [],
+        places: places ? [...placeLayers.flatMap(kind => places[kind] ?? []), ...(places.others ?? []).filter(p => Object.values(placeIcons).includes(p.kind))] : [],
       });
     });
     type Water = {

@@ -1,5 +1,7 @@
 "use client";
 
+import { isDining } from "@/lib/public-exposure";
+
 import { useEffect, useState } from "react";
 import { clayIcon, lifeIcon } from "@/lib/clay-icons";
 import dynamic from "next/dynamic";
@@ -44,7 +46,8 @@ export function CityMapLoader() {
       if (stop) return;
       const next: HomeMarker[] = [];
       for (const item of payload.places) {
-        if (item.lat == null || item.lon == null) continue;
+        if (item.id === 'pl-001') continue;
+        if (item.lat == null || item.lon == null || isDining(item)) continue;
         next.push({
           id: item.id,
           kind: "life",
@@ -57,7 +60,7 @@ export function CityMapLoader() {
         });
       }
       for (const item of [...payload.events, ...payload.changes, ...payload.programs, ...payload.roads, ...payload.waste, ...payload.businesses]) {
-        if (item.lat == null || item.lon == null) continue;
+        if (item.lat == null || item.lon == null || isDining(item)) continue;
         next.push({
           id: item.id,
           kind: "event",

@@ -1,3 +1,4 @@
+import type { MarkerRecord } from "./meshes";
 import * as THREE from "three";
 import { sampleTerrain, type Projector, type TerrainGrid } from "./project";
 
@@ -99,13 +100,18 @@ export function stadium(terrain: TerrainGrid, project: Projector) {
     new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.84 }),
   );
   mesh.position.copy(origin);
-  mesh.scale.setScalar(1.38);
-  return {
-    mesh,
-    pin: {
-      name: "오산종합운동장",
-      point: origin.clone().add(new THREE.Vector3(0, 66, 0)),
-      kind: "civic" as const,
-    },
+  const record: MarkerRecord = { x, y: origin.y, z, props: {
+    id:"osan-stadium", name:"오산종합운동장", kind:"stadium", radius:66, halfDepth:108, primary:1,
+  } };
+  const pin = { name:"오산종합운동장", point:origin.clone(), kind:"civic" as const };
+  mesh.userData.siteId = record.props.id;
+  const sync = () => {
+    const scale = Number(record.props.layoutScale ?? 1);
+    mesh.scale.setScalar(scale);
+    mesh.position.set(Number(record.props.drawX ?? x),origin.y,Number(record.props.drawZ ?? z));
+    pin.point.copy(mesh.position);
+    pin.point.y += 48*scale;
   };
+  sync();
+  return { mesh, pin, record, sync };
 }

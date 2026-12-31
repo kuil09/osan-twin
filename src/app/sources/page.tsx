@@ -1,4 +1,4 @@
-import { publicCatalog } from "@/lib/public-exposure";
+import schedules from "@/lib/live/restaurant-hours.json";
 import civicLinks from "@/lib/map/civic-links.json";
 import catalog from "@/lib/osan-catalog.json";
 import parking from "@/lib/map/parking.json";
@@ -52,7 +52,7 @@ export default async function SourcesPage() {
       {title:"도서관 운영 변경 공지",url:"https://www.osanlibrary.go.kr/intro/menu/10050/bbs/20001/bbsPostList.do"},
     ]],
     ["학교와 행정복지센터", civicLinks.map(place=>({title:place.name,url:place.url,checked_at:"2026-12-31"}))],
-    ["오산시 생활정보", publicCatalog(catalog.items).map(i=>({title:i.name,url:i.url,checked_at:catalog.asOf}))],
+    ["오산시 생활정보", catalog.items.filter(i=>i.id!=='15139670').map(i=>({title:i.name,url:i.url,checked_at:catalog.asOf}))],
     ["시청 공지와 공개 활동", [{title:"오산시청 공지사항",url:"https://www.osan.go.kr/portal/bbs/list.do?ptIdx=111&mId=0301010000"}, ...civic.map(i=>({title:i.role+" · "+i.title,url:i.url}))]],
     ["지도에서 찾을 수 있는 장소", sites.flatMap(site => [
       { title: site.name + (site.referenceDate ? " · "+site.referenceDate+" 기준" : ""), url: site.url, checked_at: site.checkedAt ?? "2026-12-31" },
@@ -65,6 +65,9 @@ export default async function SourcesPage() {
       {title:"롯데마트 오산점 정기휴점", url:"https://m.culture.lottemart.com/cu/gus/course/courseinfo/courseview.do?cls_cd=20260441011056"},
       {title:"마켓다원 업종과 사업 내용", url:"https://m.jobkorea.co.kr/company/44790419"},
     ]],
+    ["음식점 영업시간", schedules.map(item => ({
+      ...item, title: local.places.find(place => place.id === item.id)?.title ?? item.id,
+    }))],
     ["지도 속 주요 시설과 문화유산", [
       {title:"오산종합운동장 시설 규격",url:"https://www.osuc.or.kr/cms/content/view/229"},
       {title:"오산종합운동장 위치",url:"https://www.kkgin.com/find/gym/오산시종합운동장_ecfe1b04b0/"},

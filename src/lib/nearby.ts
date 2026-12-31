@@ -1,4 +1,5 @@
 import { isLocalShop } from "@/lib/public-exposure";
+import schedules from "@/lib/live/restaurant-hours.json";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { readDataJson } from "@/lib/data";
@@ -142,6 +143,8 @@ export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong
   const lifePlaces: NearbyPlace[] = neighborhood.places.filter(isLocalShop).map((shop) => {
     const dist =
       shop.lat != null && shop.lon != null ? Math.round(haversineM(lat, lon, shop.lat, shop.lon)) : null;
+    const schedule = schedules.find(item => item.id === shop.id);
+    const state = schedule && openState(schedule.hours, now, schedule.breaks);
     return {
       id: shop.id,
       kind: "shop" as const,
@@ -151,9 +154,12 @@ export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong
       lat: shop.lat,
       lon: shop.lon,
       dist_m: dist,
-      open: null,
-      closing_soon: false,
-      closes_at: null,
+      open: state?.open ?? null,
+      closing_soon: state?.closingSoon ?? false,
+      closes_at: state?.closesAt ?? null,
+      hours: schedule?.hours,
+      activity: state ? activity(state,"shop") : undefined,
+      breaks: schedule?.breaks,
       hours_text: shop.hours_text,
       traits: shop.traits,
       child_ok: shop.child_ok,

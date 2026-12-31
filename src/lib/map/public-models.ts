@@ -1,3 +1,9 @@
+import { station } from "./station";
+import { heritage } from "./heritage";
+import { services } from "./services";
+import { civicBuildings } from "./civic-models";
+import { parkModel } from "./park-model";
+import { marketStalls } from "./osaek";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { sampleTerrain, type TerrainGrid, type Projector } from "./project";
@@ -19,33 +25,37 @@ type Anchor = {
   recolor: boolean;
 };
 type Part = [Anchor, number, number, number, number, number, number, number, number, number, number];
-const models = new Set(["arboretum", "health", "post", "education", "museum", "memorial", "sports", "mart", "grocery", "vet"]);
+// Nominal model units to metres. Real facility anchors never move with zoom.
+// Cap the size of each model independently of its parent brand or label length.
+const scales: Record<string, number> = {
+  market:.36, arboretum:.45, health:.28, post:.20, education:.24, museum:.22,
+  memorial:.33, sports:.27, mart:.30, grocery:.16, vet:.11, station:.37,
+  city_hall:.60, police:.48, fire:.30, camping:.34, park:.30, shrine:.27, fortress:.29, dolmen:.15,
+};
 
 // Symbolic landmarks. All sites share one instanced draw per primitive.
 export function publicModels(terrain: TerrainGrid, project: Projector, sites: ReadonlyArray<Site>) {
-  const pins: { name: string; point: THREE.Vector3; kind: "civic" }[] = [];
-  const blocks: Part[] = [], beads: Part[] = [], rings: Part[] = [];
+  const pins: { name: string; point: THREE.Vector3; kind: "civic" | "station" }[] = [];
+  const blocks: Part[] = [], beads: Part[] = [], rings: Part[] = [], cones: Part[] = [];
   const cream = 0xfff1cb, navy = 0x203a56, sky = 0x83dbea, blue = 0x2673bf;
   const red = 0xe94435, gold = 0xffba2e, teal = 0x0a958c, pine = 0x237750, grass = 0x83c957;
   const anchors: Anchor[] = [];
   const siteRecords: MarkerRecord[] = [];
   for (const site of sites) {
     const { id, name, lon, lat, model } = site;
-    if (!models.has(model) || !Number.isFinite(lon) || !Number.isFinite(lat)) continue;
+    if (!scales[model] || !Number.isFinite(lon) || !Number.isFinite(lat)) continue;
     const y = sampleTerrain(terrain, lon, lat);
     if (y == null) continue;
     const { x, z } = project.xz(lon, lat);
     const garden = model === "arboretum" || model === "memorial";
-    // The plinth spans 186 units. Match its actual half-width to the collision radius.
-    const radius = model === "vet" ? 19 : model === "grocery" ? 30 : model === "mart" ? 34 :
-      93 * (model === "health" || model === "sports" || model === "museum" ? .57 : .74);
-    const scale = model === "arboretum" ? 1 : radius / 93;
-    const record = { x, y, z, props: { id, kind: model, name, addr: site.address, radius } };
-    if (!garden) siteRecords.push(record);
+    const scale = scales[model];
+    const primary = ["market","mart","station","city_hall","shrine","fortress","camping","park","police","fire"].includes(model);
+    const record = { x, y, z, props: { id, kind: model, name, addr: site.address, radius: 0, halfDepth: 0, primary: Number(primary) } };
+    siteRecords.push(record);
     const pin = new THREE.Vector3();
-    pins.push({ name, point: pin, kind: "civic" });
+    pins.push({ name, point: pin, kind: model === "station" ? "station" : "civic" });
     const anchor: Anchor = {
-      site, record, pin, height: scale * (model === "memorial" ? 184 : 165),
+      site, record, pin, height: 0,
       x, z, scale: 0, tone: "", moved: false, recolor: false,
     };
     anchors.push(anchor);
@@ -61,6 +71,12 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
       bead(dx - h * .15, 31 + h * .8, dz + 2, h * .31, h * .4, h * .34, 0x96d54a);
     };
     const sides = [-1, 1];
+    if (model === "station") { station(box, bead); continue; }
+    if (model === "shrine" || model === "fortress" || model === "dolmen") { heritage(model, box, bead); continue; }
+    if (model === "park") { parkModel(site, box, bead, add(cones)); continue; }
+    if (model === "city_hall" || model === "police") { civicBuildings(model === "city_hall", box, bead); continue; }
+    if (model === "fire" || model === "camping") { services(model, box, bead, add(cones)); continue; }
+    if (model === "market") { marketStalls(box, bead); continue; }
     if (garden) {
       bead(0, 7, 0, 258, 41, 207, pine);
       bead(0, 17, 0, 251, 36, 201, grass);
@@ -212,6 +228,17 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
     const mesh = new THREE.InstancedMesh(geometry(), new THREE.MeshStandardMaterial({ roughness: .8 }), parts.length);
     mesh.userData.siteIds = parts.map(([anchor]) => anchor.site.id);
     const matrix = new THREE.Matrix4(), size = new THREE.Vector3(), color = new THREE.Color(), rotation = new THREE.Euler();
+    // Bounds of the actual rotated parts include overhanging awnings and steps.
+    mesh.geometry.computeBoundingBox();
+    const local = new THREE.Box3();
+    for (const [a, dx, dy, dz, w, h, d, , roll, yaw, pitch] of parts) {
+      matrix.makeRotationFromEuler(rotation.set(pitch, yaw, roll)).scale(size.set(w,h,d)).setPosition(dx,dy,dz);
+      local.copy(mesh.geometry.boundingBox!).applyMatrix4(matrix);
+      const p = a.record.props;
+      p.radius = Math.max(Number(p.radius), -local.min.x, local.max.x);
+      p.halfDepth = Math.max(Number(p.halfDepth), -local.min.z, local.max.z);
+      a.height = Math.max(a.height, local.max.y + 3);
+    }
     updates.push(() => {
       let moved = false, recolor = false;
       parts.forEach(([a, dx, dy, dz, w, h, d, paint, roll, yaw, pitch], i) => {
@@ -242,6 +269,7 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
   }
   batch(blocks, () => new RoundedBoxGeometry(1, 1, 1, 1, .16));
   batch(beads, () => new THREE.SphereGeometry(.5, 14, 10));
+  batch(cones, () => new THREE.ConeGeometry(.5,1,12));
   batch(rings, () => new THREE.TorusGeometry(.5, .023, 6, 24));
   function syncSites(at: Date) {
     let dirty = false;
@@ -250,7 +278,7 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
       const drawX = Number(props.drawX ?? x), drawZ = Number(props.drawZ ?? z);
       const scale = Number(props.layoutScale ?? 1);
       const { model } = a.site;
-      const tone = model === "mart" || model === "grocery" || model === "vet"
+      const tone = model === "market" || model === "mart" || model === "grocery" || model === "vet"
         ? siteActivity(a.site, at).tone : "unknown";
       a.moved = a.x !== drawX || a.z !== drawZ || a.scale !== scale;
       a.recolor = a.tone !== tone;

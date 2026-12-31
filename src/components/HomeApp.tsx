@@ -1,5 +1,7 @@
 "use client";
 
+import { isDining } from "@/lib/public-exposure";
+
 import { useEffect, useMemo, useState } from "react";
 import { clayIcon, lifeIcon, placeIcon, type ClayIcon } from "@/lib/clay-icons";
 import dynamic from "next/dynamic";
@@ -200,7 +202,6 @@ function groupVenueNews(items: LifeItem[], markers: HomeMarker[], places: Nearby
   const groups = new Map<string, VenueNews>();
   const anchors = [
     ...sites,
-    { name: "오산 종합운동장", lat: 37.1573642158621, lon: 127.07412366465 },
     ...markers.filter(m => m.kind !== "home" && m.kind !== "stop").map(m => ({
       name: m.lines?.[0] || places.find(p => p.id === m.id)?.name || m.label,
       lat: m.lat, lon: m.lon,
@@ -239,7 +240,7 @@ function mapPlaces(payload: NearbyPayload | null) {
   const picked: NearbyPlace[] = [];
   const seen = new Set<string>();
   const take = (item: NearbyPlace | undefined) => {
-    if (!item || item.lat == null || item.lon == null || seen.has(item.id) || picked.length >= 12) return;
+    if (!item || (item.kind === "shop" && isDining(item)) || item.lat == null || item.lon == null || seen.has(item.id) || picked.length >= 12) return;
     if (picked.some(other => other.name.replace(/\s/g, "") === item.name.replace(/\s/g, "") &&
       haversineM(other.lat!, other.lon!, item.lat!, item.lon!) < 120)) return;
     seen.add(item.id);
@@ -283,7 +284,7 @@ function SitePanel({ site, onBack }: { site: Site; onBack: () => void }) {
       <p className="small muted">{site.category} · {site.address}</p>
       <OpeningHours site={site} />
       {site.note && <p className="small">{site.note}</p>}
-      {site.model === "station" && <StationTimes />}
+      {site.id === "osan-station" && <StationTimes />}
       {site.model === "camping" && <Camping />}
       {site.phone && <a href={`tel:${site.phone}`}>{site.phone}</a>}
     </section>
@@ -680,7 +681,7 @@ export function HomeApp({
       open: Boolean(place.open), closingSoon: place.closing_soon,
     });
   }
-  const venueGroups = groupVenueNews(lifeItems, markers, [
+  const venueGroups = groupVenueNews(lifeItems.filter(item => item.kind !== 'business' || !isDining(item)), markers, [
     ...openPlaces, ...(nearby?.places ?? []), ...(nearby?.life_places ?? []),
   ]);
   for (const [id, group] of venueGroups) {
@@ -763,6 +764,7 @@ export function HomeApp({
         busMode="nearby"
         nearbyRoutes={(nearby?.routes ?? []).map((route) => route.id)}
         markers={markers}
+        activeId={sheet === 'place' ? place?.id : undefined}
         onMarker={onMarker}
       />
       <nav className="home-dock" aria-label="동네 정보">

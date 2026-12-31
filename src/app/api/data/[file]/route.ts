@@ -1,3 +1,4 @@
+import { readMapDataText } from "@/lib/map/map-data";
 import { NextResponse } from "next/server";
 import { promisify } from "node:util";
 import { gzip } from "node:zlib";
@@ -11,10 +12,13 @@ export async function GET(request: Request, context: { params: Promise<{ file: s
   if (!isDataFile(file)) {
     return NextResponse.json({ error: "허용되지 않은 파일입니다." }, { status: 404 });
   }
-  const archive = new URL(request.url).searchParams.get("format") === "gzip";
+  const params = new URL(request.url).searchParams;
+  const archive = params.get("format") === "gzip";
+  const map = params.get("view") === "map";
+  const read = map ? readMapDataText : readDataText;
   const body = archive
-    ? await cached("gzip:" + file, 300_000, async () => compress(await readDataText(file), { level: 4 }))
-    : await readDataText(file);
+    ? await cached((map ? "map:gzip:" : "gzip:") + file, 300_000, async () => compress(await read(file), { level: 4 }))
+    : await read(file);
   const type = file.endsWith(".geojson") ? "application/geo+json" : "application/json";
   return new NextResponse(body, {
     headers: {

@@ -18,11 +18,13 @@ function footprint(record: MarkerRecord) {
   const kind = String(record.props.kind ?? "");
   const [size, w, d] = shapes[aliases[kind] ?? kind] ?? [21, 1.2, 1.2];
   const radius = Number(record.props.radius) || size;
+  const measured = Number(record.props.halfDepth);
+  const primary = record.props.primary === 1;
   const address = String(record.props.addr ?? "").split(/[(,]/)[0].replace(/\s/g, "");
   return {
-    record, address, x: record.x, z: record.z, scale: 1,
+    record, address, primary, x: record.x, z: record.z, scale: 1, budget: drift,
     // Front-to-back spacing compensates for the oblique camera.
-    width: radius * w * 1.09, depth: radius * d * 1.26,
+    width: radius * (measured ? 1 : w) * 1.10, depth: (measured || radius * d) * 1.22,
   };
 }
 type Footprint = ReturnType<typeof footprint>;
@@ -37,7 +39,8 @@ export function layoutFacilities(records: MarkerRecord[]): void {
     return id === other ? 0 : id < other ? -1 : 1;
   });
   const extent = tiles.reduce((r, t) => Math.max(r, t.width, t.depth), 1);
-  const cell = 2 * (extent + drift);
+  const sharedBudget = 26;
+  const cell = 2 * (extent + sharedBudget);
   const grid = new Map<string, Footprint[]>();
   const pairs: [Footprint, Footprint][] = [];
   const crowded: [Footprint, Footprint][] = [];
@@ -52,11 +55,15 @@ export function layoutFacilities(records: MarkerRecord[]): void {
         if (!bucket) continue;
         for (const other of bucket) {
           const dx = Math.abs(tile.x - other.x), dz = Math.abs(tile.z - other.z);
-          if (dx > tile.width + other.width + 2 * drift || dz > tile.depth + other.depth + 2 * drift) continue;
+          if (dx > tile.width + other.width + 2 * sharedBudget || dz > tile.depth + other.depth + 2 * sharedBudget) continue;
           const pair: [Footprint, Footprint] = [other, tile];
           pairs.push(pair);
           if (dx < 14 + 2 * drift && dz < 15 + 2 * drift) crowded.push(pair);
           const sameAddress = tile.address && tile.address === other.address;
+          if ((tile.primary || other.primary) && (sameAddress || Math.max(dx,dz)<10)) {
+            tile.budget = tile.primary ? 13 : sharedBudget;
+            other.budget = other.primary ? 13 : sharedBudget;
+          }
           if (!group && Math.max(dx, dz) < (sameAddress ? 15 : 1)) group = membership.get(other);
         }
       }
@@ -75,7 +82,7 @@ export function layoutFacilities(records: MarkerRecord[]): void {
 
   function move(tile: Footprint, x: number, z: number) {
     const dx = x - tile.record.x, dz = z - tile.record.z;
-    const ratio = drift / Math.max(drift, Math.hypot(dx, dz));
+    const ratio = tile.budget / Math.max(tile.budget, Math.hypot(dx, dz));
     tile.x = tile.record.x + dx * ratio;
     tile.z = tile.record.z + dz * ratio;
   }
@@ -91,6 +98,23 @@ export function layoutFacilities(records: MarkerRecord[]): void {
       const count = Math.min(rows, group.length - col * rows);
       move(tile, tile.x + (col - (cols - 1) / 2) * step, tile.z + (row - (count - 1) / 2) * step);
     });
+  }
+
+  // Give a civic building or a large store and its tenants separate room.
+  // The wider displacement allowance applies only to shared address points.
+  for (let pass=0;pass<6;pass++) {
+    for (const [a,b] of pairs) {
+      if (!(a.primary || b.primary)) continue;
+      const dx=b.x-a.x, dz=b.z-a.z;
+      const overlapX=(a.width+b.width)*.88-Math.abs(dx);
+      const overlapZ=(a.depth+b.depth)*.88-Math.abs(dz);
+      if (overlapX<=0 || overlapZ<=0) continue;
+      const sx=overlapX<overlapZ ? Math.sign(dx || 1)*overlapX : 0;
+      const sz=overlapX>=overlapZ ? Math.sign(dz || 1)*overlapZ : 0;
+      const fraction=a.budget/(a.budget+b.budget);
+      move(a,a.x-sx*fraction,a.z-sz*fraction);
+      move(b,b.x+sx*(1-fraction),b.z+sz*(1-fraction));
+    }
   }
 
   // Resolve very close neighbours within the displacement budget before

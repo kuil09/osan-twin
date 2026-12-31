@@ -667,3 +667,5 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 .visit-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .visit-actions a { padding: 10px 13px; border-radius: 14px; font-size: .88rem; font-weight: 700; color: #235549; background: #e9f1e7; }
 .visit-actions a:first-child { color: white; background: #215f56; }
+
+.map-labels button.selected-place { outline: 2px solid #ffba38; outline-offset: 2px; }

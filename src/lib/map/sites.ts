@@ -1,3 +1,6 @@
+import { landmarks } from "./site-directory";
+import { parks, peacePark } from "./parks";
+import { osaek } from "./osaek";
 import groceries from "./local-groceries.json";
 import branches from "./branches.json";
 import vets from "./vets.json";
@@ -44,7 +47,7 @@ export const campsite: Site = {
 };
 
 export const sites: Site[] = [
-  campsite,
+  campsite, osaek,
   {
     id: "mulhyanggi-arboretum", model: "arboretum", category: "수목원",
     name: "물향기수목원", address: "경기도 오산시 청학로 211",
@@ -53,14 +56,7 @@ export const sites: Site[] = [
     url: "https://forest.gg.go.kr/forest/10320",
     coordSource: "https://mapcarta.com/W43549099",
   },
-  {
-    id: "jukmiryeong-peace-park", model: "memorial", category: "역사공원",
-    name: "죽미령평화공원", address: "경기도 오산시 경기대로 742",
-    lat: 37.18369, lon: 127.05175,
-    note: "공원은 상시 개방해요. 유엔군 초전기념관과 스미스 평화관, 평화놀이터가 있어요. 전시관은 09~18시 운영하며 17시에 입장을 마감해요.",
-    url: "https://kor.clubrichtour.co.kr/bbs/board.php?bo_table=datagokr_Kor&wr_id=33731",
-    coordSource: "https://www.data.go.kr/data/15012890/standard.do",
-  },
+  peacePark, ...parks, ...landmarks,
   {
     id: "osan-art-museum", model: "museum", category: "미술관",
     name: "오산시립미술관", address: "경기도 오산시 현충로 100",
