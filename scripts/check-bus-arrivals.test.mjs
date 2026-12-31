@@ -269,3 +269,47 @@ test("#71 운행중 예측만 사용하고 시간 보정 뒤에도 같은 차량
   assert.deepEqual(await get(),[["8834","2",undefined],["8834-1","7","예약버스"]]);
   assert.equal(calls,1);
 });
+
+test("#76 날짜별 차이만 적용해도 신정 전후·주말의 실제 저장 운행표와 일치한다",async()=>{
+  const {stops}=await loadRelayStops();
+  for(const ymd of ["2026-12-30","2026-12-31","2027-01-01","2027-01-02","2027-01-03"]){
+    const at=new Date(ymd+"T20:30:00+09:00");
+    // Check all platforms across the public holiday boundary and a sample for other day types.
+    for(const {station_id:id} of ymd==="2026-12-31" ? stops : stops.slice(0,12)){
+      const {routes,next_schedule:next}=await stationTimetable(id,at,true);
+      const tomorrow=await stationTimetable(id,new Date(+at+86400000));
+      assert.equal(next.date,tomorrow.schedule_date);
+      assert.equal(next.day,tomorrow.schedule_day);
+      assert.equal(next.collected,tomorrow.schedule_at);
+      assert.deepEqual(routes.map(r=>({...r,...next.changes.find(c=>c.id===r.id)})),tomorrow.routes,id);
+      if(ymd==="2026-12-30")assert.deepEqual(next.changes,[]);
+    }
+  }
+});
+
+test("#12 한도 임박 시 유효한 예측을 보존하고 소진 시에도 내일 운행표에 추가 요청이 없다",async t=>{
+  process.env.DATA_PROXY_BASE="https://budget-schedule.invalid";
+  process.env.OSAN_LIVE_BUSES="1";
+  delete process.env.OSAN_DISABLE_LIVE_BUSES;
+  const clock=Date.parse("2026-12-31T20:30:00+09:00");
+  t.mock.method(Date,"now",()=>clock);
+  let calls=0;
+  t.mock.method(globalThis,"fetch",async()=>{
+    calls++;
+    return Response.json(sample,{headers:{
+      "X-GBIS-Budget-Limit":"850","X-GBIS-Budget-Used":calls===1?"849":"850",
+      "X-Age":"0","X-Stale":calls===1?"0":"1","X-GBIS-Refresh-Seconds":"510",
+    }});
+  });
+  for(const id of ["223000268","223000267"]){
+    const live=id==="223000268";
+    const response=await getStationArrivals(id,"localhost");
+    assert.equal(response.status,live?"ok":"limited");
+    assert.equal(response.arrivals.length,live?1:0);
+    assert.equal(response.schedule_day,"평일");
+    assert.equal(response.next_schedule.day,"공휴일");
+    assert.equal(response.next_schedule.date,"2027-01-01");
+    await getStationArrivals(id,"localhost");
+  }
+  assert.equal(calls,2);
+});

@@ -19,6 +19,7 @@ registerHooks({
 });
 
 const { drapeFacilities, miniatureScene } = await import("../src/lib/map/landmarks.ts");
+const { placeMapCamera } = await import("../src/lib/map/camera.ts");
 const { sampleTerrain } = await import("../src/lib/map/project.ts");
 const { layoutFacilities } = await import("../src/lib/map/facility-layout.ts");
 const { createProjector, markersFromPoints } = await import("../src/lib/map/meshes.ts");
@@ -128,6 +129,7 @@ for (const mobile of [false, true]) {
     }
     scene.syncSites(new Date("2026-12-31T12:00:00+09:00"));
     const { boxes, parts } = measure([...scene.models, ...markerMeshes(markers, mobile)]);
+    checkGroves(scene,records,boxes,mobile,t);
     const duplicates = ids => ids.filter((id, i) => ids.indexOf(id) !== i);
     const missing = expected.filter(id => !boxes.has(id));
     const extra = [...boxes.keys()].filter(id => !expected.includes(id));
@@ -182,4 +184,81 @@ for (const mobile of [false, true]) {
     drapeFacilities(moved, terrain, projector);
     for (const r of moved) assert.equal(r.props.drawY, r.y);
   });
+}
+
+
+function checkGroves(scene, records, facilities, mobile, t) {
+  const width=mobile?390:1280, height=mobile?788:735;
+  const entire=new THREE.OrthographicCamera(-20000,20000,20000,-20000,1,50000);
+  entire.position.set(0,20000,0);
+  entire.up.set(0,0,-1);
+  entire.lookAt(0,0,0);
+  entire.updateMatrixWorld();
+
+  // A tree is identified by its full transform and tint, not its index in
+  // a compacted buffer. Include rotated crowns, not just trunk centres.
+  const readTrees=()=>{
+    const trees=new Map(), matrix=new THREE.Matrix4(), color=new THREE.Color();
+    for(const mesh of scene.groves){
+      for(let i=0;i<mesh.count;i++){
+        mesh.getMatrixAt(i,matrix);
+        mesh.getColorAt(i,color);
+        const key=[mesh.name,...matrix.elements,...color.toArray()].join(",");
+        assert.ok(!trees.has(key));
+        trees.set(key,mesh.geometry.boundingBox.clone().applyMatrix4(matrix));
+      }
+    }
+    return trees;
+  };
+  const original=readTrees();
+  const collisions=trees=>{
+    const pairs=[];
+    for(const tree of trees.values()) for(const [id,box] of facilities) {
+      if(tree.intersectsBox(box)) pairs.push(id);
+    }
+    return pairs;
+  };
+  const versions=()=>scene.groves.map(m=>[m.instanceMatrix.version,m.instanceColor.version]);
+  scene.reserveGroves(records);
+  scene.syncGroves(entire,height,20000);
+  const unblocked=readTrees();
+  const before=collisions(original), after=collisions(unblocked);
+  assert.deepEqual(after,[]);
+  assert.ok(unblocked.size > original.size*.95);
+  t.diagnostic(`숲 ${original.size} → ${unblocked.size}, 시설 경계 겹침 ${before.length} → ${after.length}`);
+
+  const camera=new THREE.PerspectiveCamera(38,width/height,2,40000);
+  const {x,z}=projector.xz(127.07219722,37.13439722);
+  const target=new THREE.Vector3(x,0,z);
+  const clip=new THREE.Frustum(), pv=new THREE.Matrix4();
+  const lod=new Set();
+  for(const [radius,theta] of [[180,-.42],[595,-.42],[mobile?920:1280,-.42],
+    [mobile?4100:5400,-.42],[16000,-.42],[595,1.8],[595,-.42]]){
+    const orbit={radius,theta,phi:mobile ? .9 : .98};
+    if (theta>0) camera.setViewOffset(width,height,mobile ? 0 : 180,mobile ? 120 : 0,width,height);
+    else camera.clearViewOffset();
+    placeMapCamera(camera,target,orbit,terrain,projector);
+    clip.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    const expected=new Set([...unblocked].filter(([,box])=>clip.intersectsBox(box)).map(([key])=>key));
+    scene.syncGroves(camera,height,radius);
+    assert.deepEqual(new Set(readTrees().keys()),expected);
+    const version=versions();
+    scene.syncGroves(camera,height,radius);
+    assert.deepEqual(versions(),version,"같은 카메라에서는 버퍼 재업로드 금지");
+    const total=scene.groves.reduce((n,m)=>n+m.instanceMatrix.count*m.geometry.drawRange.count/3,0);
+    const visible=scene.groves.reduce((n,m)=>n+m.count*m.geometry.drawRange.count/3,0);
+    lod.add(total);
+    if(radius<=1280) assert.ok(visible<total*.2);
+    t.diagnostic(`반경 ${radius} · 가시 나무 ${expected.size} · 삼각형 ${total} → ${visible}`);
+  }
+  assert.equal(lod.size,3);
+  // Switching off obstacles restores every original transform, including
+  // after an empty frustum, without a camera movement to force refresh.
+  scene.syncGroves(entire,height,20000);
+  scene.reserveGroves([]);
+  scene.syncGroves(entire,height,20000);
+  assert.deepEqual(new Set(readTrees().keys()),new Set(original.keys()));
+  scene.reserveGroves(records);
+  scene.syncGroves(entire,height,20000);
+  assert.deepEqual(new Set(readTrees().keys()),new Set(unblocked.keys()));
 }

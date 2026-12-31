@@ -312,6 +312,7 @@ export function HomeApp({
   const [medical, setMedical] = useState<MedicalBatch|null>(null);
   const [healthKind,setHealthKind] = useState<HealthKind>("clinic");
   const [healthDate,setHealthDate] = useState("");
+  const [busDate,setBusDate] = useState("");
   const [weatherDate,setWeatherDate] = useState("");
   const [placeDate,setPlaceDate] = useState("");
   const health = useMemo(()=>home && nearby ? homeHealth(home,medical,nearby.places) : [],[home,medical,nearby]);
@@ -358,7 +359,7 @@ export function HomeApp({
     document.addEventListener("visibilitychange", visible);
     return () => {clearTimeout(timer);document.removeEventListener("visibilitychange", visible)};
   }, [nearby,life,clockTick]);
-  const selection = {selectedSite, life, place, civic, venueNews, camera,vehicle,healthKind,healthDate,weatherDate,placeDate};
+  const selection = {selectedSite, life, place, civic, venueNews, camera,vehicle,healthKind,healthDate,busDate,weatherDate,placeDate};
   const {sheet, setSheet:openPanel, previous, back, depth, ownsEntry} = usePanelStack<Sheet, typeof selection>(selection, value => {
     setSite(value.selectedSite);
     setLife(value.life);
@@ -369,6 +370,7 @@ export function HomeApp({
     setVehicle(value.vehicle);
     setHealthDate(value.healthDate);
     setHealthKind(value.healthKind);
+    setBusDate(value.busDate);
     setWeatherDate(value.weatherDate);
     setPlaceDate(value.placeDate);
   });
@@ -465,8 +467,9 @@ export function HomeApp({
     setRecenter(n => n + 1);
   };
 
-  const openDaily = (section:"health"|"weather",date="") => {
+  const openDaily = (section:"health"|"weather"|"bus",date="") => {
     if (section==="health") { setHealthKind("clinic"); setHealthDate(date); }
+    else if (section==="bus") setBusDate(date);
     else setWeatherDate(date);
     setSheet(section);
   };
@@ -649,7 +652,7 @@ export function HomeApp({
     }
     if (marker.place) { openPlace(marker.place); return; }
     if (marker.kind === "stop" || marker.kind === "bus") {
-      setSheet("bus");
+      openDaily("bus");
       return;
     }
     const found = [...(nearby?.open_places ?? []), ...(nearby?.places ?? []), ...(nearby?.life_places ?? [])].find((item) => item.id === marker.id);
@@ -779,12 +782,12 @@ export function HomeApp({
             {vehicle.next_stop && vehicle.next_stop!==vehicle.station_name && (
               <p>경로상 다음 정류장 · <strong>{vehicle.next_stop}</strong></p>
             )}
-            {busStop && <button type="button" className="today-row" onClick={()=>setSheet("bus")}>
+            {busStop && <button type="button" className="today-row" onClick={()=>openDaily("bus")}>
               <strong>집 앞 버스 보기 ›</strong>
               <span className="small">{busStop.name} 정류장 · 도착 정보와 운행표</span>
             </button>}
           </section>}
-          {sheet === "bus" && <BusPanel data={bus} stop={busStop} stops={nearby?.stops} onSelect={s => setStopId(s.station_id)} />}
+          {sheet === "bus" && <BusPanel key={busDate} initialDate={busDate} data={bus} stop={busStop} stops={nearby?.stops} onSelect={s => setStopId(s.station_id)} />}
           {sheet === "place" && place ? (
             <>
               <PlaceDetails place={place} icon={markerImage(place)} initialDate={placeDate}/>
@@ -891,7 +894,7 @@ export function HomeApp({
               <a href="#site-malgeumteo-camping" className="today-row">맑음터공원 캠핑장 예약·요금</a>
               <button type="button" className="today-row" onClick={() => openDaily("weather")}>{todayWeatherLabel(weather)}</button>
               <WaterLevelPanel />
-              {busStop && <button className="today-row" type="button" onClick={() => setSheet("bus")}>버스 · {busStop.name} {busStop.direction && busStop.direction + " 방향"} · {distanceText(busStop.dist_m)}</button>}
+              {busStop && <button className="today-row" type="button" onClick={() => openDaily("bus")}>버스 · {busStop.name} {busStop.direction && busStop.direction + " 방향"} · {distanceText(busStop.dist_m)}</button>}
               <IncidentRows lat={home.lat} lon={home.lon} />
               <button className="today-row" type="button" onClick={() => openDaily("health")}>집 근처 병의원·약국 운영시간</button>
               <WasteGuide address={home.address}/>

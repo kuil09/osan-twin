@@ -14,17 +14,22 @@ const aliases: Record<string, string> = {
 };
 const drift = 10;
 
-function footprint(record: MarkerRecord) {
+export function facilityClearance(record: MarkerRecord) {
   const kind = String(record.props.kind ?? "");
   const [size, w, d] = shapes[aliases[kind] ?? kind] ?? [21, 1.2, 1.2];
   const radius = Number(record.props.radius) || size;
   const measured = Number(record.props.halfDepth);
+  return {
+    // Front-to-back spacing compensates for the oblique camera.
+    width: radius * (measured ? 1 : w) * 1.10, depth: (measured || radius * d) * 1.22,
+  };
+}
+function footprint(record: MarkerRecord) {
   const primary = record.props.primary === 1;
   const address = String(record.props.addr ?? "").split(/[(,]/)[0].replace(/\s/g, "");
   return {
     record, address, primary, x: record.x, z: record.z, scale: 1, budget: drift,
-    // Front-to-back spacing compensates for the oblique camera.
-    width: radius * (measured ? 1 : w) * 1.10, depth: (measured || radius * d) * 1.22,
+    ...facilityClearance(record),
   };
 }
 type Footprint = ReturnType<typeof footprint>;

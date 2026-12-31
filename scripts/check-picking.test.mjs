@@ -164,7 +164,7 @@ test("축소 시 숨긴 의료시설 아래 10층·4층 건물의 원래 삼각�
   const original = positions.slice();
   const groups = { buildings, clinics: new THREE.Group(), pharmacies: new THREE.Group(), libraries: new THREE.Group() };
   const layersRef = { current: { buildings: true, clinics: true, pharmacies: true, libraries: true, civic: true } };
-  let updates = 0;
+  let updates = 0, groveUpdates = 0;
   const mask = hostBuildingMask(geometry, pick);
   const snippet = source.slice(source.indexOf("function syncExtras("), source.indexOf("const markerButtons ="));
   const sync = runInNewContext(ts.transpileModule("(" + snippet + ")", {
@@ -173,7 +173,9 @@ test("축소 시 숨긴 의료시설 아래 10층·4층 건물의 원래 삼각�
     THREE, groups, layersRef, terrainGrid: terrain, projector, markersRef: { current: [] },
     lastLayoutNear: undefined, lastMarkers: undefined, lastPlaces: undefined, lastVariant: "", lastLayers: undefined,
     lastSiteMinute: -1, drawnPlaces: [], variantRef: { current: "city" }, extras: new Map(),
-    scenery: { siteRecords: structuredClone(scene.siteRecords), syncSites() {} }, facilityById: new Map(),
+    scenery: { siteRecords: structuredClone(scene.siteRecords), syncSites() {},
+      reserveGroves(batch) { groveUpdates++; scene.reserveGroves(batch); },
+    }, facilityById: new Map(),
     civicRecords: structuredClone(civic), placeLayers, placeRecords: structuredClone(placeRecords),
     layoutFacilities, drapeFacilities, maskHosts(batch) { updates++; mask(batch); },
   });
@@ -209,6 +211,7 @@ test("축소 시 숨긴 의료시설 아래 10층·4층 건물의 원래 삼각�
     assert.deepEqual(points.map(selected), records.map(r => near ? undefined : r.rg_fl));
     if (!near) assert.deepEqual(positions, original);
   }
+  assert.equal(groveUpdates, 5, "나무 가림은 시설이 바뀔 때만 갱신");
   assert.equal(updates, 5, "마스크는 줌 경계가 바뀔 때만 갱신");
   layersRef.current = { ...layersRef.current, clinics: false, pharmacies: false };
   sync(true);

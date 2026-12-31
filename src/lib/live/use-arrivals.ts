@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { ArrivalItem } from "./arrivals";
-import type { StationRoute } from "./bus-schedule";
+import type { NextSchedule, StationRoute } from "./bus-schedule";
 
 type Feed = {
   station_id: string;
@@ -11,6 +11,8 @@ type Feed = {
   refresh_at?: string | null;
   arrivals: ArrivalItem[];
   routes?: StationRoute[];
+  schedule_date?: string;
+  next_schedule?: NextSchedule;
   schedule_day?: string;
   schedule_at?: string;
   timetable_url?: string;
@@ -107,6 +109,8 @@ export function useArrivals(stationId?: string) {
     arrivalStatus: current?.status ?? (stationId ? "loading" : ""),
     arrivalAt: current?.checked_at ?? null,
     routes: current?.routes ?? [],
+    scheduleDate: current?.schedule_date,
+    tomorrow: current?.next_schedule,
     scheduleDay: current?.schedule_day,
     scheduleAt: current?.schedule_at,
     timetableUrl: current?.timetable_url ?? "https://gbis.go.kr/gbis2014/schBus.action",

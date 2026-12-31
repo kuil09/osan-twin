@@ -53,3 +53,21 @@
 }
 .bus-line > strong > small { color: inherit; font-size: .72rem; font-weight: 500; }
 .bus-eta .bus-vehicle { color: #124847; font-weight: 750; }
+.bus-dates {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  margin-block: 8px 12px;
+}
+.bus-dates button {
+  min-height: 44px;
+  padding: 5px 3px;
+  cursor: pointer;
+  border-radius: 12px;
+  border: 1px solid #225c65;
+  background: transparent;
+  color: #225c65;
+  font: inherit;
+  font-weight: 700;
+}
+.bus-dates button[aria-pressed=true] { background: #225c65; color: #fff; }

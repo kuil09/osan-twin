@@ -126,7 +126,8 @@ export function miniatureScene(
   pins.unshift(...additions.pins,sports.pin);
   const models = [...additions.meshes, sports.mesh];
   return {
-    pins, props, groves, models, libraryMesh: additions.libraryMesh,
+    pins, props, groves: groves.meshes, models, libraryMesh: additions.libraryMesh,
+    reserveGroves: groves.reserve, syncGroves: groves.update,
     siteRecords: [...additions.siteRecords, sports.record],
     syncSites(now: Date) { additions.syncSites(now); sports.sync(); },
   };

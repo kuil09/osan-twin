@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { clay } from "claymation/kit";
+import { facilityClearance } from "./facility-layout";
+import type { MarkerRecord } from "./meshes";
 
 type TreePoint = { x: number; y: number; z: number; radius: number; paint: number };
 type Species = "pine" | "maple" | "broadleaf";
@@ -116,7 +118,19 @@ export function createGroves(points: readonly TreePoint[], mobile: boolean) {
     batches[kind].push(point);
   }
   const matrix = new THREE.Matrix4(), scale = new THREE.Vector3(), tint = new THREE.Color();
-  const viewport = new THREE.Vector2();
+  // Keep the source matrices immutable. Compact only the visible subset
+  // into the GPU buffers, preserving the original species and tint order.
+  const cells = new Map<number, THREE.Box3[]>();
+  const blocked = new Set<THREE.Box3>();
+  const cell = 96;
+  function visitCells(x0:number,z0:number,x1:number,z1:number,visit:(key:number)=>void) {
+    for(let i=Math.floor(x0/cell);i<=Math.floor(x1/cell);i++)
+      for(let j=Math.floor(z0/cell);j<=Math.floor(z1/cell);j++) visit(i*65536+j);
+  }
+  const frustum = new THREE.Frustum();
+  const projection = new THREE.Matrix4(), previous = new THREE.Matrix4();
+  let dirty = true;
+  const batchesInView: Array<(pixels:number)=>void> = [];
   const meshes: THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshPhysicalMaterial>[] = [];
   for (const kind of Object.keys(batches) as Species[]) {
     const batch = batches[kind];
@@ -140,15 +154,83 @@ export function createGroves(points: readonly TreePoint[], mobile: boolean) {
       tint.setHex(paint === 0x60af4a ? 0xb1f5cb : paint === 0x93c548 ? 0xfff5af : 0xffffff);
       mesh.setColorAt(i, tint.multiplyScalar(0.89 + 0.11 * t));
     });
-    // Project an average tree near the centre of the map. Change only the
-    // index count at zoom thresholds, never the per-instance GPU data.
-    mesh.onBeforeRender = (renderer, _scene, camera) => {
-      const altitude = Math.max(1, camera.matrixWorld.elements[13] - 40);
-      const down = Math.max(0.1, camera.matrixWorld.elements[9]);
-      const pixels = 5.5 * renderer.getSize(viewport).height * camera.projectionMatrix.elements[5] * down / altitude;
+    const boxes = batch.map((_,i)=>{
+      mesh.getMatrixAt(i,matrix);
+      const box = geometry.boundingBox!.clone().applyMatrix4(matrix);
+      visitCells(box.min.x,box.min.z,box.max.x,box.max.z,key=>{
+        const bucket = cells.get(key) ?? [];
+        bucket.push(box);
+        cells.set(key,bucket);
+      });
+      return box;
+    });
+    const matrixData = mesh.instanceMatrix;
+    const tintData = mesh.instanceColor!;
+    const transforms = matrixData.array.slice();
+    const tints = tintData.array.slice();
+    const ids = Uint32Array.from(batch,(_,i)=>i);
+    matrixData.setUsage(THREE.DynamicDrawUsage);
+    tintData.setUsage(THREE.DynamicDrawUsage);
+    // Three caches a single bounding sphere for the first visible subset.
+    // Per-tree frustum checks below supersede that stale aggregate bound.
+    mesh.frustumCulled = false;
+    batchesInView.push(pixels=>{
       geometry.setDrawRange(0, pixels < 7 ? silhouette : pixels < 23 ? crown : full);
-    };
+      let count = 0, start = batch.length;
+      for (let i=0;i<boxes.length;i++) {
+        if (!frustum.intersectsBox(boxes[i]) || blocked.has(boxes[i])) continue;
+        if (ids[count] !== i) {
+          ids[count] = i;
+          start = Math.min(start,count);
+          for(let j=0;j<16;j++) matrixData.array[16*count+j] = transforms[16*i+j];
+          for(let j=0;j<3;j++) tintData.array[3*count+j] = tints[3*i+j];
+        }
+        count++;
+      }
+      mesh.count = count;
+      mesh.visible = count > 0;
+      if (start >= count) return;
+      for(const data of [matrixData,tintData]) {
+        data.clearUpdateRanges();
+        data.addUpdateRange(start*data.itemSize,(count-start)*data.itemSize);
+        data.needsUpdate = true;
+      }
+    });
     meshes.push(mesh);
   }
-  return meshes;
+
+  function reserve(records: readonly MarkerRecord[]) {
+    blocked.clear();
+    dirty = true;
+    for (const record of records) {
+      const {props} = record;
+      const x = Number(props.drawX ?? record.x), z = Number(props.drawZ ?? record.z);
+      const scale = Number(props.layoutScale ?? 1);
+      const {width,depth} = facilityClearance(record);
+      const left = x-width*scale, right = x+width*scale, near = z-depth*scale, far = z+depth*scale;
+      visitCells(left,near,right,far,key=>{
+        const bucket = cells.get(key);
+        if (!bucket) return;
+        for (const box of bucket) {
+          if (box.max.x >= left && box.min.x <= right && box.max.z >= near && box.min.z <= far) blocked.add(box);
+        }
+      });
+    }
+  }
+
+  // Must run before WebGLRenderer uploads instance attributes. onBeforeRender
+  // is too late for a one-frame pan or a final frame following a layer toggle.
+  let lastHeight = 0, lastRadius = 0;
+  function update(camera: THREE.Camera, height:number, radius:number) {
+    projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    if (!dirty && lastHeight === height && lastRadius === radius && projection.equals(previous)) return;
+    previous.copy(projection);
+    lastHeight = height;
+    lastRadius = radius;
+    dirty = false;
+    frustum.setFromProjectionMatrix(projection);
+    const pixels = 5.5 * height * camera.projectionMatrix.elements[5] / Math.max(1,radius);
+    for (const sync of batchesInView) sync(pixels);
+  }
+  return {meshes,reserve,update};
 }

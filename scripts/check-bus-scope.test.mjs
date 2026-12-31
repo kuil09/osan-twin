@@ -155,3 +155,38 @@ test("#71 도착 예측에 공급된 저상·예약 구분과 운행표 시각�
   assert.match(html,/기점 출발/);
   assert.equal(html.match(/08:00/g).length,1);
 });
+
+test("#76 내일 준비에는 내일 운행표만, 오늘에는 도착 예정과 오늘의 기점 출발 시각을 표시한다",async t=>{
+  const {stationTimetable}=await import("../src/lib/live/bus-schedule.ts");
+  const {DailyBrief}=await import("../src/components/DailyBrief.tsx");
+  let now=Date.parse("2026-12-31T20:30:00+09:00");
+  t.mock.method(Date,"now",()=>now);
+  const stop=(await loadRelayStops()).stops.find(s=>s.station_id==="223000268");
+  const brief=renderToStaticMarkup(createElement(DailyBrief,{
+    stop:stop.name,routeNumbers:["7","53"],home:stop,events:[],places:[],weather:{source:"snapshot"},
+    arrivalAt:at(0),arrivalStatus:"ok",arrival:{route_name:"7",predict_min:"0"},
+  }));
+  assert.match(brief,/내일 버스 시간표/);
+  assert.doesNotMatch(brief,/곧 도착/);
+  const schedule=await stationTimetable(stop.station_id,new Date(now),true);
+  const view=(initialDate,status="ok")=>renderToStaticMarkup(createElement(BusPanel,{
+    stop:{...stop,dist_m:22},initialDate,data:{
+      arrivalStatus:status,arrivalAt:at(0),scheduleDate:schedule.schedule_date,
+      timetableUrl:schedule.timetable_url,scheduleDay:schedule.schedule_day,scheduleAt:schedule.schedule_at,
+      routes:schedule.routes,tomorrow:schedule.next_schedule,
+      arrivals:status==="ok"?[{route_name:"7",predict_min:"0"}]:[],
+    },
+  }));
+  assert.match(view(""),/곧 도착.*12월 31일.*평일.*22:15/);
+  for(const status of ["ok","limited","stale","unavailable"]){
+    const plan=view("2027-01-01",status);
+    assert.match(plan,/1월 1일.*신정.*공휴일/);
+    assert.doesNotMatch(plan,/곧 도착|도착 예정|22:15|경기버스에서 도착 시간 보기|한도/);
+    assert.match(plan,/23[–분]/);
+    assert.match(plan,/운행표에서 53번 확인/);
+  }
+  now=Date.parse("2027-01-01T00:00:01+09:00");
+  assert.match(view("2027-01-01","limited"),/경기버스에서 도착 시간 보기.*신정.*공휴일/);
+  assert.doesNotMatch(view("2027-01-02","limited"),/22:15|23:30|신정|곧 도착/);
+  assert.match(view("2027-01-02","limited"),/경기버스에서 노선 번호와 이용할 요일/);
+});

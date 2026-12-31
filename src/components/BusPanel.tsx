@@ -1,9 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { clayIcon } from "@/lib/clay-icons";
 import { formatClock } from "@/lib/format";
+import { DAY_MS, seoulDay } from "@/lib/service-day";
 import type { StationRoute } from "@/lib/live/bus-schedule";
 import type { useArrivals } from "@/lib/live/use-arrivals";
 import "./bus-panel.css";
@@ -29,6 +30,7 @@ export function platformRoutes(stop?: BusStop | null) {
 
 type Props = {
   data: ReturnType<typeof useArrivals>;
+  initialDate?: string;
   stop?: BusStop | null;
   stops?: BusStop[];
   onSelect: (stop: BusStop) => void;
@@ -46,9 +48,8 @@ function TimetableRow({ route }: { route: StationRoute }) {
         {min && max ? <span>{min === max ? min : min + "–" + max}분 간격</span> : null}
       </div>
       {next && destination && next !== destination && <small>다음 정류장 · {next}</small>}
-      {!first && !last && <small>{/학통/.test(route.route_no)
-        ? "등하교 노선은 학교 일정에 따라 운행 여부를 확인하세요."
-        : "이 방향의 출발 시각을 확인하지 못했어요."}</small>}
+      {!first && !last && /학통/.test(route.route_no) &&
+        <small>학교 일정에 따라 운행하는 등하교 노선이에요.</small>}
       {origin && (first || last) && (
         <div className="bus-departure">
           <span>{origin} 출발</span>
@@ -65,10 +66,42 @@ function TimetableRow({ route }: { route: StationRoute }) {
   );
 }
 
-export function BusPanel({ data, stop, stops = [], onSelect }: Props) {
+function useBusDates() {
+  const [now,setNow] = useState(Date.now);
+  const today = seoulDay(new Date(now));
+  const tomorrow = seoulDay(new Date(now+DAY_MS));
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const midnight = Date.parse(tomorrow.date+"T00:00:00+09:00");
+    const timer = window.setTimeout(tick, Math.max(1,midnight-Date.now()+1));
+    document.addEventListener("visibilitychange", tick);
+    window.addEventListener("pageshow", tick);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", tick);
+      window.removeEventListener("pageshow", tick);
+    };
+  }, [tomorrow.date]);
+  return {today,tomorrow};
+}
+
+export function BusPanel({ data, stop, stops = [], onSelect, initialDate }: Props) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [choosing, setChoosing] = useState(false);
-  const { arrivals, arrivalStatus, arrivalAt, routes, scheduleDay, scheduleAt, timetableUrl } = data;
+  const { today, tomorrow } = useBusDates();
+  const [selected,setSelected] = useState(initialDate);
+  const planning = selected === tomorrow.date;
+  const date = planning ? tomorrow : today;
+  const { arrivals, arrivalStatus, arrivalAt, timetableUrl } = data;
+  // Use the actual service date, even if the relay is unavailable across midnight.
+  const next = data.tomorrow?.date === date.date ? data.tomorrow : undefined;
+  const sameDay = data.scheduleDate ? data.scheduleDate === date.date : !planning;
+  const routes = next ? data.routes.map(route => {
+    const change = next.changes.find(r=>r.id===route.id);
+    return change ? {...route,...change} : route;
+  }) : sameDay ? data.routes : [];
+  const scheduleDay = next?.day ?? (sameDay ? data.scheduleDay : "");
+  const scheduleAt = next?.collected ?? data.scheduleAt;
   if (!stop) return <h2>가까운 정류장을 찾고 있어요</h2>;
   const stationName = (s: BusStop) => (
     <span>
@@ -82,6 +115,10 @@ export function BusPanel({ data, stop, stops = [], onSelect }: Props) {
   return (
     <section className="bus-panel" aria-label="우리 집 주변 버스">
       <h2><Image unoptimized className="sheet-icon" src={clayIcon("bus_stop")} alt="" width={30} height={30} />집 앞 버스</h2>
+      <div className="bus-dates" role="group" aria-label="버스 이용일">
+        <button type="button" aria-pressed={!planning} onClick={() => setSelected(today.date)}>오늘 도착·운행표</button>
+        <button type="button" aria-pressed={planning} onClick={() => setSelected(tomorrow.date)}>내일 운행표</button>
+      </div>
       {stops.length > 1 ? (
         <div className="bus-picker">
           <button ref={trigger} type="button" aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
@@ -106,7 +143,7 @@ export function BusPanel({ data, stop, stops = [], onSelect }: Props) {
         <a href={`https://map.kakao.com/link/to/${encodeURIComponent(stop.name)},${stop.lat},${stop.lon}`} target="_blank" rel="noopener noreferrer">정류장 길찾기 ↗</a>
       </div>
 
-      <div aria-live="polite">
+      {!planning && <div aria-live="polite">
         {arrivals.length > 0 ? (
           <div className="bus-eta">
             <div className="bus-meta"><b>이 정류장 도착 예정</b><span>경기버스 {formatClock(arrivalAt)} 기준</span></div>
@@ -129,9 +166,9 @@ export function BusPanel({ data, stop, stops = [], onSelect }: Props) {
               "새 도착 시간을 확인할 수 없어요."} 경기버스에서 정류장 이름과 방향을 확인하세요.</p>
             <a className="bus-check" href={timetableUrl} target="_blank" rel="noopener noreferrer">경기버스에서 도착 시간 보기 ↗</a>
           </>}
-      </div>
+      </div>}
 
-      <h3>{scheduleDay} 경유 노선 {routes.length || stop.routes.length}개</h3>
+      <h3 aria-live="polite">{date.month}월 {date.dayOfMonth}일({date.name}) {date.holiday} {scheduleDay} · 경유 노선 {routes.length || stop.routes.length}개</h3>
       {routes.length ? (
         <>
           <small>첫차와 막차는 기점이나 회차지에서 출발하는 시각이에요. 이 정류장의 도착 시각과 다를 수 있어요.</small>
@@ -141,7 +178,11 @@ export function BusPanel({ data, stop, stops = [], onSelect }: Props) {
             <a href={timetableUrl} target="_blank" rel="noopener noreferrer">노선 검색 ↗</a>
           </div>
         </>
-      ) : <p>{stop.routes.map(r => r.route_no).join(" · ")}</p>}
+      ) : <>
+        <p>{stop.routes.map(r => r.route_no).join(" · ")}</p>
+        <p>{arrivalStatus === "loading" ? "운행표를 불러오고 있어요." : "경기버스에서 노선 번호와 이용할 요일을 확인하세요."}</p>
+        {planning && <a className="bus-check" href={timetableUrl} target="_blank" rel="noopener noreferrer">경기버스 노선 검색 ↗</a>}
+      </>}
     </section>
   );
 }

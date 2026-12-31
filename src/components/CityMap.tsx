@@ -908,6 +908,7 @@ export function CityMap({
         layoutFacilities(records);
         drapeFacilities(records, terrainGrid, projector);
         maskHosts?.(records);
+        scenery.reserveGroves(records);
         facilityById.clear();
         for (const r of records) {
           facilityById.set(String(r.props.id), r);
@@ -1365,6 +1366,7 @@ export function CityMap({
       placeCamera();
       const near = inNeighborhood();
       syncExtras(near);
+      if (layersRef.current.landuse) scenery?.syncGroves(camera,container.clientHeight,orbit.radius);
       syncLifeScale();
       if (homeFocusRef.current && projector && focusRef.current && variantRef.current === "home") {
         const point = projector.xz(focusRef.current.lon, focusRef.current.lat);

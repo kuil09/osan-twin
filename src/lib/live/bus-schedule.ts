@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { isBoardingStop, loadRelayStops, type RelayStop } from "@/lib/osan-stops";
-import { seoulDay } from "@/lib/service-day";
+import { DAY_MS, seoulDay } from "@/lib/service-day";
 import { cached } from "@/lib/live/cache";
 
 import holidayFile from "./bus-holidays.json";
@@ -116,16 +116,46 @@ async function atStop(line: Line, station: string, prefix: string): Promise<Stat
   return info;
 }
 
-export async function stationTimetable(stationId: string, at = new Date()) {
+function scheduleClass(at:Date) {
+  const {date, weekday, holiday} = seoulDay(at);
+  const prefix = holiday ? "holiday" : weekday === 7 ? "sun_" : weekday === 6 ? "sat_" : "";
+  const day = holiday ? "공휴일" : prefix === "sun_" ? "일요일" : prefix === "sat_" ? "토요일" : "평일";
+  return {date, prefix, day};
+}
+
+export type NextSchedule = {
+  date:string;
+  day:string;
+  collected:string;
+  changes:Pick<StationRoute,"id"|"first"|"last"|"interval_min"|"interval_max">[];
+};
+
+export async function stationTimetable(stationId: string, at = new Date(), includeTomorrow = false) {
   const file = await loadRelayStops();
   const stop = file.stops.find(item => item.station_id === stationId);
   if (!stop) return null;
-  const { weekday, holiday } = seoulDay(at);
-  const prefix = holiday ? "holiday" : weekday === 7 ? "sun_" : weekday === 6 ? "sat_" : "";
+  const {date, prefix, day} = scheduleClass(at);
+  const collected = (key:string) => key === "holiday" ? holidayFile.checked_at : file.collected_at;
+  const rows = (key:string) => Promise.all(stop.routes.map(line => atStop(line, stationId, key)));
+  const routes = await rows(prefix);
+  // The nearby map only needs directions. Send date overrides with the
+  // selected stop's arrival response, never another live request for tomorrow.
+  let next_schedule:NextSchedule | undefined;
+  if (includeTomorrow) {
+    const next = scheduleClass(new Date(at.getTime()+DAY_MS));
+    const changes:NextSchedule["changes"] = [];
+    if (next.prefix !== prefix) {
+      const upcoming = await rows(next.prefix);
+      upcoming.forEach(({id,first,last,interval_min,interval_max},i)=>{
+        const old = routes[i];
+        if (first!==old.first || last!==old.last || interval_min!==old.interval_min || interval_max!==old.interval_max)
+          changes.push({id,first,last,interval_min,interval_max});
+      });
+    }
+    next_schedule = {date:next.date, day:next.day, collected:collected(next.prefix), changes};
+  }
   return {
-    routes: await Promise.all(stop.routes.map(line => atStop(line, stationId, prefix))),
-    schedule_at: holiday ? holidayFile.checked_at : file.collected_at,
-    schedule_day: holiday ? "공휴일" : prefix === "sun_" ? "일요일" : prefix === "sat_" ? "토요일" : "평일",
+    routes, schedule_date:date, schedule_at:collected(prefix), schedule_day:day, next_schedule,
     timetable_url: "https://gbis.go.kr/gbis2014/schBus.action",
   };
 }

@@ -25,7 +25,7 @@ type Props<E, P> = {
   places: P[];
   loaded: boolean;
   failure?: {pending?: boolean; retry: () => void; previous:boolean};
-  onDay: (sheet:"weather"|"health",date:string)=>void;
+  onDay: (sheet:"weather"|"health"|"bus",date:string)=>void;
   onEvent: (item: E) => void;
   onSheet: (sheet: "bus" | "today" | "traffic" | "news" | "health" | "weather") => void;
 };
@@ -123,7 +123,7 @@ export function DailyBrief<E extends Event, P extends Pharmacy>(props: Props<E, 
           <span className="brief-full">{first?.train === tomorrow.train ? first.text : `1호선 ${calendar} 시간표 보기`}</span>
         </a>
       ) : stop ? (
-        <button type="button" className="brief-main" onClick={() => onSheet("bus")}
+        <button type="button" className="brief-main" onClick={() => props.onDay("bus",dateForPanel)}
           title={[stop, direction, routes.join(" · ")].filter(Boolean).join(" / ")}>
           <span className="brief-full brief-stop">
             <b>{stop}{!stop.endsWith("정류장") && " 정류장"}</b>
@@ -137,7 +137,7 @@ export function DailyBrief<E extends Event, P extends Pharmacy>(props: Props<E, 
         </button>
       )}
       <div className="brief-links">
-        {night && stop && <button type="button" onClick={() => onSheet("bus")}>버스 시간표</button>}
+        {night && stop && <button type="button" onClick={() => props.onDay("bus",dateForPanel)}>내일 버스 시간표</button>}
         {(!night || event) && <a href={stationLink}>오산역 시간표</a>}
         <button type="button" className="brief-health" onClick={() => props.onDay("health",dateForPanel)}>
           <strong>{night ? "내일 병의원·약국" : "병의원·약국 목록"} 보기 ›</strong>
