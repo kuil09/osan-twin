@@ -12,7 +12,7 @@ registerHooks({
       // Echo the validated arguments without refreshing any live sources.
       return { url: "data:text/javascript,export async function nearbyAround(...args){return args}", shortCircuit: true };
     }
-    if (specifier === "@/lib/live/local-refresh") return {url:"data:text/javascript,export function kickLocalRefresh(){}",shortCircuit:true};
+    if (specifier === "@/lib/live/local-refresh") return {url:"data:text/javascript,export function kickLocalRefresh(){};export async function prepareLocalNotices(){}",shortCircuit:true};
     if (specifier === "next/server") return {url:"data:text/javascript,export const NextResponse=Response;export function after(){}",shortCircuit:true};
     if (!specifier.startsWith("@/") && !specifier.startsWith(".")) return next(specifier, context);
     const url = specifier.startsWith("@/") ? new URL(specifier.slice(2), src) : new URL(specifier, context.parentURL);

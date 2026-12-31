@@ -299,6 +299,48 @@ function markerMesh(records: MarkerRecord[], color: number, radius: number, mobi
   return mesh;
 }
 
+// Three r181 sets the same DFG lookup texture on every physical material.
+// Uploading that singleton registers a dispose listener for each renderer,
+// retaining its canvas after navigation. Give this map one local texture
+// handle with the same pixels. Never dispose the shared original.
+function mapLightingTexture(root: THREE.Group) {
+  let local: THREE.Texture | undefined;
+  const prepared = new WeakSet<THREE.Material>();
+  const prepare = (material: THREE.Material) => {
+    if (!(material instanceof THREE.MeshStandardMaterial) || prepared.has(material)) return;
+    prepared.add(material);
+    const compile = material.onBeforeCompile;
+    const cacheKey = material.customProgramCacheKey();
+    material.customProgramCacheKey = () => cacheKey;
+    material.onBeforeCompile = function (shader, renderer) {
+      compile.call(this, shader, renderer);
+      if (!shader.uniforms.dfgLUT) return;
+      // WebGLRenderer supplies the LUT *after* onBeforeCompile, on each draw.
+      shader.uniforms.dfgLUT = {
+        get value() { return local; },
+        set value(shared: THREE.Texture | undefined) { if (shared) local ??= shared.clone(); },
+      };
+    };
+  };
+  // Watch additions, including asynchronous layers, without walking the
+  // full scene every frame. Only map-owned objects are instrumented.
+  function attach(object: THREE.Object3D) {
+    object.addEventListener("childadded", added);
+    if (object instanceof THREE.Mesh) {
+      if (Array.isArray(object.material)) object.material.forEach(prepare);
+      else prepare(object.material);
+    }
+  }
+  function added(event: { child: THREE.Object3D }) {
+    event.child.traverse(attach);
+  }
+  attach(root);
+  return () => {
+    root.removeEventListener("childadded", added);
+    local?.dispose();
+  };
+}
+
 // Only pass map-owned subtrees. Instance buffers live on the mesh, not
 // on its geometry. A building and its cutaway can share the same material.
 function disposeMapMeshes(branch: THREE.Object3D) {
@@ -546,6 +588,7 @@ export function CityMap({
 
     const root = new THREE.Group();
     scene.add(root);
+    const releaseLightingTexture = mapLightingTexture(root);
 
     const lens = createTiltShift(renderer, scene, camera, { mobile, reduced });
     const focusProjection = new THREE.Vector3();
@@ -2436,6 +2479,7 @@ export function CityMap({
       // The district texture, traffic overlay and post-process target have
       // dedicated owners. Release the remaining map batches exactly once.
       disposeMapMeshes(root);
+      releaseLightingTexture();
       gaugeMesh = null;
       renderer.dispose();
       renderer.domElement.remove();

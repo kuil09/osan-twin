@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import { readDataJson, type EventsFile } from "@/lib/data";
 import { loadNeighborhood, regionalNews } from "@/lib/local-data";
-import { kickLocalRefresh, refreshedNotices } from "@/lib/live/local-refresh";
+import { prepareLocalNotices, kickLocalRefresh, refreshedNotices } from "@/lib/live/local-refresh";
 
 export const dynamic = "force-dynamic";
 
@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   after(kickLocalRefresh);
   const [{today,events}, news] = await Promise.all([
-    loadNeighborhood(undefined,refreshedNotices()),
+    prepareLocalNotices().then(()=>loadNeighborhood(undefined,refreshedNotices())),
     readDataJson<EventsFile>("events.json").catch(()=>null),
   ]);
   return Response.json({

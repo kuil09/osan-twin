@@ -18,7 +18,7 @@ registerHooks({
   },
 });
 const {boardsFor,listNotices,noticeKey,readFields}=await import("../src/lib/live/notice-feed.ts");
-const {collectNotices,kickLocalRefresh}=await import("../src/lib/live/local-refresh.ts");
+const {collectNotices,kickLocalRefresh,prepareLocalNotices,refreshedNotices}=await import("../src/lib/live/local-refresh.ts");
 const {loadNeighborhood}=await import("../src/lib/local-data.ts");
 const {GET}=await import("../src/app/api/life/route.ts");
 const now=new Date("2026-12-31T12:00:00+09:00");
@@ -249,4 +249,121 @@ test("육아종합지원센터의 센터 공지와 보육·교육 뉴스는 원�
   assert.deepEqual(state.items,[item]);
   assert.equal(state.sources.child,undefined);
   assert.equal(state.sources["child-center"].titles,1);
+});
+
+const {GET:calendar}=await import("../src/app/api/calendar/route.ts");
+const {POST:nearby}=await import("../src/app/api/nearby/route.ts");
+
+function coldWorker(t,read) {
+  t.mock.timers.enable({apis:["Date","setTimeout"],now:+now});
+  const env=process.env.DATABASE_URL;
+  process.env.DATABASE_URL="test-only";
+  const reset=()=>{
+    delete globalThis.osanNextNoticeCheck;
+    delete globalThis.osanNoticeState;
+    delete globalThis.osanNoticeRead;
+  };
+  reset();
+  globalThis.jobs=[];
+  const queries=[];
+  globalThis.fakeNoticeSql=async (query,args)=>{
+    queries.push([query,args]);
+    if(query.includes("boards-lease"))return [];
+    return [{payload:JSON.stringify(await read())}];
+  };
+  const fetch=t.mock.method(globalThis,"fetch",async()=>{throw Error("unexpected fetch");});
+  t.after(()=>{
+    reset();
+    delete globalThis.jobs;
+    delete globalThis.fakeNoticeSql;
+    if(env===undefined)delete process.env.DATABASE_URL;
+    else process.env.DATABASE_URL=env;
+    assert.equal(fetch.mock.callCount(),0);
+  });
+  return queries;
+}
+
+const hr=3600_000;
+const fixture=age=>({
+  refreshed_at:new Date(+now-age).toISOString(),sources:{},seen:{},
+  items:listNotices(board,row(909090),now.toISOString(),today),
+});
+const runAfter=()=>Promise.all(globalThis.jobs.splice(0).map(run=>run()));
+const found=events=>events.some(item=>item.id==="notice-library-909090");
+
+test("첫 달력·집 주변·생활 요청은 저장 공지를 함께 읽고 기존 6시간 만료를 연장하지 않는다",async t=>{
+  const saved=fixture(5*hr);
+  const queries=coldWorker(t,()=>saved);
+  // Public junction, never passed to the shared SQL read.
+  const point=()=>new Request("https://example.invalid/api/nearby",{
+    method:"POST",body:new URLSearchParams({lat:"37.14331667",lon:"127.07816389"}),
+  });
+  const responses=await Promise.all([calendar(),nearby(point()),GET()]);
+  assert.equal(responses[1].headers.get("cache-control"),"no-store");
+  for(const response of responses){
+    const json=await response.json();
+    assert.ok(found(json.local_events??json.events));
+  }
+  await runAfter();
+  t.mock.timers.tick(hr-1);
+  await prepareLocalNotices();
+  await kickLocalRefresh();
+  assert.deepEqual(queries,[["select payload from local_refresh where id = $1",["sources"]]]);
+  t.mock.timers.tick(1);
+  await prepareLocalNotices();
+  assert.equal(queries.length,1); // Warm stale response does not wait for SQL.
+  await kickLocalRefresh();
+  assert.equal(queries.length,3);
+  assert.match(queries[2][0],/boards-lease/);
+});
+
+test("느린 DB는 첫 250ms만 함께 대기하고 정적 응답 뒤 같은 읽기를 이어받는다",async t=>{
+  const pending=Promise.withResolvers();
+  const queries=coldWorker(t,()=>pending.promise);
+  let ready=0;
+  const first=prepareLocalNotices().then(()=>ready++);
+  t.mock.timers.tick(249);
+  const second=prepareLocalNotices().then(()=>ready++);
+  await Promise.resolve();
+  assert.equal(ready,0);
+  t.mock.timers.tick(1);
+  await Promise.all([first,second]);
+  assert.equal(ready,2);
+  const fallback=await (await calendar()).json();
+  assert.ok(fallback.local_events.length>0 && !found(fallback.local_events));
+  const after=runAfter();
+  pending.resolve(fixture(hr));
+  await after;
+  assert.ok(found((await (await calendar()).json()).local_events));
+  await runAfter();
+  assert.equal(queries.length,1);
+});
+
+test("DB 장애 시 정적 응답과 5분 재시도 제한, 복구 시 24시간 미만 자료만 허용한다",async t=>{
+  let saved;
+  const queries=coldWorker(t,()=>{
+    if(!saved)throw Error("offline");
+    return saved;
+  });
+  const fallback=await (await GET()).json();
+  assert.ok(fallback.events.length>0 && !found(fallback.events));
+  await runAfter();
+  saved=fixture(24*hr-300001);
+  t.mock.timers.tick(299999);
+  await prepareLocalNotices();
+  await kickLocalRefresh();
+  assert.equal(queries.length,1);
+  t.mock.timers.tick(1);
+  await prepareLocalNotices();
+  assert.ok(found(refreshedNotices()));
+  assert.equal(queries.length,2);
+  await kickLocalRefresh();
+  assert.match(queries[2][0],/boards-lease/);
+  t.mock.timers.tick(1);
+  assert.deepEqual(refreshedNotices(),[]);
+  t.mock.timers.tick(60000);
+  await prepareLocalNotices();
+  assert.deepEqual(refreshedNotices(),[]);
+  await kickLocalRefresh();
+  assert.equal(queries.length,5);
 });

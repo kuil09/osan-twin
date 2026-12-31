@@ -7,17 +7,18 @@ import { civicPlaces } from "@/lib/map/civic-places";
 import { boardsFor, currentNotices, listNotices, manualNotices, noticeKey, readFields, type Notice, type Venue } from "./notice-feed";
 
 const TTL = 6 * 60 * 60 * 1000;
+const MAX_SNAPSHOT_AGE = 24 * 60 * 60 * 1000;
+const COLD_WAIT_MS = 250;
 type Health = { status:string; titles:number; last_success_at?:string; last_failure_at?:string };
 type Refresh = {
   refreshed_at:string; seen:Record<string,string>; sources:Record<string,Health>; items:Notice[]; turn?:number;
   expired?:Record<string,string>;
 };
 const memory = globalThis as unknown as {
+  osanNoticeRead?:{result:Promise<boolean>; ready:Promise<void>};
   osanNoticeState?:Refresh; osanNoticeJob?:Promise<void>; osanNextNoticeCheck?:number;
 };
 
-// The first response reads only the in-process snapshot. Neither a slow board
-// nor the optional database is on the critical path for a home request.
 // Pre-migration snapshots include the centre's news board under "child".
 // Do not show its rows or report its last success as a centre notice check.
 function activeSources(saved?:Record<string,Health>) {
@@ -25,8 +26,14 @@ function activeSources(saved?:Record<string,Health>) {
   delete sources.child;
   return sources;
 }
+function usableSnapshot() {
+  const state=memory.osanNoticeState;
+  if(!state)return;
+  const age=Date.now()-Date.parse(state.refreshed_at);
+  if(age>=0 && age<MAX_SNAPSHOT_AGE)return state;
+}
 export function refreshedNotices() {
-  return (memory.osanNoticeState?.items ?? []).filter(row=>!/^notice-child-\d+$/.test(row.id));
+  return (usableSnapshot()?.items ?? []).filter(row=>!/^notice-child-\d+$/.test(row.id));
 }
 // A listing sighting never replaces a verified record’s content review date.
 export function refreshHealth() {
@@ -137,8 +144,50 @@ const shared = unstable_cache(async()=>{
   return next;
 },["osan-public-notices-v1"],{revalidate:TTL/1000});
 
+// Only this single, position-independent SELECT may run before the response.
+// The lease, public boards and optional Next Data Cache remain in after().
+async function loadSnapshot() {
+  const rows=await sql<{payload:string}>("select payload from local_refresh where id = $1",["sources"]);
+  if(!rows[0]?.payload)return false;
+  const saved=JSON.parse(rows[0].payload) as Refresh;
+  const timestamp=Date.parse(saved.refreshed_at);
+  const age=Date.now()-timestamp;
+  const items=saved.items??[];
+  if(!Number.isFinite(age) || age<0 || !Array.isArray(items) ||
+    items.some(row=>typeof row?.id!=="string" || typeof row.title!=="string" || typeof row.url!=="string")) {
+    throw Error("Invalid local snapshot");
+  }
+  // Keep rotation and expiry metadata even when the snapshot is too old to
+  // present. Never carry an abandoned snapshot forward into a new generation.
+  memory.osanNoticeState={...saved,items:age<MAX_SNAPSHOT_AGE ? items : []};
+  if(age>=TTL)return false;
+  memory.osanNextNoticeCheck=timestamp+TTL;
+  return true;
+}
+
+function snapshotRead() {
+  if(memory.osanNoticeRead)return memory.osanNoticeRead;
+  const result=loadSnapshot();
+  // All simultaneous visitors share the same deadline. On timeout the read
+  // continues for after(), including its normal failure backoff.
+  const ready=new Promise<void>(resolve=>{
+    const timer=setTimeout(resolve,COLD_WAIT_MS);
+    const done=()=>{clearTimeout(timer);resolve();};
+    result.then(done,done);
+  });
+  memory.osanNoticeRead={result,ready};
+  return memory.osanNoticeRead;
+}
+
+export async function prepareLocalNotices() {
+  if(!process.env.DATABASE_URL?.trim() || usableSnapshot() || memory.osanNoticeJob ||
+      (memory.osanNextNoticeCheck??0)>Date.now())return;
+  await snapshotRead().ready;
+}
+
 async function refresh() {
   if(!process.env.DATABASE_URL?.trim()) {
+    memory.osanNextNoticeCheck=Date.now()+TTL;
     const state=await shared();
     const old=memory.osanNoticeState;
     // A stale-while-revalidate hit may return the preceding generation.
@@ -149,15 +198,7 @@ async function refresh() {
   }
   // Separate the lease from the payload: losing a worker must never overwrite
   // a successful snapshot with an empty one. No paid or credentialed APIs.
-  const rows=await sql<{payload:string}>("select payload from local_refresh where id = $1",["sources"]);
-  if(rows[0]?.payload){
-    const saved=JSON.parse(rows[0].payload) as Refresh;
-    memory.osanNoticeState={...saved,items:saved.items??[]};
-    if(Date.now()-Date.parse(saved.refreshed_at)<TTL){
-      memory.osanNextNoticeCheck=Date.parse(saved.refreshed_at)+TTL;
-      return;
-    }
-  }
+  if(await snapshotRead().result)return;
   const lease=await sql(`insert into local_refresh (id,payload,updated_at) values ('boards-lease','{}',now())
     on conflict (id) do update set updated_at=now()
     where local_refresh.updated_at <= now()-interval '6 hours' returning id`);
@@ -167,6 +208,7 @@ async function refresh() {
     memory.osanNextNoticeCheck=Date.now()+60_000;
     return;
   }
+  memory.osanNextNoticeCheck=Date.now()+TTL;
   const next=await collectNotices(memory.osanNoticeState,new Date());
   memory.osanNoticeState=next;
   await sql(`insert into local_refresh (id,payload,updated_at) values ($1,$2,now())
@@ -175,12 +217,11 @@ async function refresh() {
 
 export function kickLocalRefresh() {
   if(memory.osanNoticeJob)return memory.osanNoticeJob;
-  if((memory.osanNextNoticeCheck??0)>Date.now())return Promise.resolve();
-  memory.osanNextNoticeCheck=Date.now()+TTL;
+  if(!memory.osanNoticeRead && (memory.osanNextNoticeCheck??0)>Date.now())return Promise.resolve();
   memory.osanNoticeJob=refresh().catch(()=>{
     // Back off database reads after an outage. Only the DB lease holder
     // can contact boards, so this does not bypass the six-hour source cap.
     if(process.env.DATABASE_URL?.trim())memory.osanNextNoticeCheck=Date.now()+5*60_000;
-  }).finally(()=>{memory.osanNoticeJob=undefined;});
+  }).finally(()=>{memory.osanNoticeRead=undefined;memory.osanNoticeJob=undefined;});
   return memory.osanNoticeJob;
 }

@@ -46,7 +46,7 @@ try {
   await page.addInitScript(clock => {
     window.clockMs = clock;
     Date.now = () => window.clockMs;
-    const m = window.lifecycle = {live:{},created:0,deleted:0,frames:[],lost:0};
+    const m = window.lifecycle = {refs:[],live:{},created:0,deleted:0,frames:[],lost:0};
     const gl = WebGL2RenderingContext.prototype;
     const wrap = (name, after) => {
       const original = gl[name];
@@ -89,8 +89,18 @@ try {
     const {nodes,jsEventListeners} = await cdp.send("Memory.getDOMCounters");
     const {usedSize,backingStorageSize} = await cdp.send("Runtime.getHeapUsage");
     const state = await page.evaluate(() => {
-      const {live,created,deleted,lost} = window.lifecycle;
-      return {live,created,deleted,lost,canvases:document.querySelectorAll("canvas.map-canvas").length};
+      const {live,created,deleted,lost,refs} = window.lifecycle;
+      const canvases = document.querySelectorAll("canvas.map-canvas");
+      // A detached canvas can still be retained by a module-level listener.
+      // Never store a strong reference or return the DOM nodes to Playwright.
+      for (const canvas of canvases) {
+        if (!refs.some(ref => ref.canvas.deref() === canvas)) {
+          refs.push({canvas:new WeakRef(canvas),gl:new WeakRef(canvas.getContext("webgl2"))});
+        }
+      }
+      return {live,created,deleted,lost,canvases:canvases.length,mounts:refs.length,
+        retainedCanvas:refs.filter(ref => ref.canvas.deref()).length,
+        retainedGL:refs.filter(ref => ref.gl.deref()).length};
     });
     const metrics = {phase,nodes,jsEventListeners,heapKiB:Math.round(usedSize/1024),
       backingKiB:Math.round(backingStorageSize/1024),...state};
@@ -171,6 +181,28 @@ try {
   for (const [i,sample] of water.entries()) {
     assert.deepEqual(sample.live,i%2 ? warm.live : water[0].live,sample.phase);
   }
+  // Exercise real client-side history navigation within this same JS heap.
+  // A fresh document or missing instrumentation must not look like a pass.
+  let last = unmounted;
+  for (let i=2; i<=6; i++) {
+    await page.goBack({waitUntil:"commit"});
+    await center.waitFor();
+    const ready = await snapshot("remount-"+i);
+    assert.equal(ready.mounts,i);
+    assert.equal(ready.canvases,1);
+    assert.ok(ready.live.Buffer>0 && ready.live.Program>0,"No rendered map after back");
+    await page.locator('a[href="/sources"]').first().click();
+    await page.locator("canvas.map-canvas").waitFor({state:"detached"});
+    last = await snapshot("unmount-"+i);
+    assert.equal(last.live.Buffer,0);
+  }
+  // Allow final navigation tasks to drain, then collect once more before
+  // inspecting weak references. GL counters alone cannot detect DOM leaks.
+  last = await snapshot("settled");
+  assert.equal(last.mounts,6);
+  assert.equal(last.retainedCanvas,0,"Detached map canvas retained");
+  assert.equal(last.retainedGL,0,"Map WebGL2 context retained");
+  for (const [kind,value] of Object.entries(last.live)) assert.equal(value,0,kind);
   assert.deepEqual(errors,[]);
   await page.close();
 } finally {
