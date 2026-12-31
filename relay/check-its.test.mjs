@@ -25,6 +25,7 @@ function fixture(t, handler, prior, time=start) {
     },
     advance:ms=>{now+=ms},
     calls:()=>send.mock.callCount(),
+    state:()=>structuredClone(state),
   };
 }
 
@@ -117,4 +118,81 @@ test("KST 자정에 포트별 예산 분리, stale 및 미래 관측은 반환�
   assert.equal(a.refresh.upstreamCallsThisMonth,1);
   assert.deepEqual(a.items,[]);
   assert.equal(a.observedAt,null);
+});
+
+function legacy(error = "upstream redirect 302", overrides = {}) {
+  return {month:"2027-03",calls:6,lastAttemptAt:start,failures:5,
+    nextAttemptAt:start+360*minute,lastError:error,...overrides};
+}
+
+test("이전 302의 6시간 대기를 완료 60분으로 이관하고 동시 요청은 한 번만 차감",async t=>{
+  const f=fixture(t,()=>ok([speed("20270301010100")]),legacy());
+  f.advance(60*minute-1);
+  assert.equal((await f.read()).stale,true);
+  assert.equal(f.calls(),0);
+  assert.equal(f.state().nextAttemptAt,start+60*minute);
+  f.advance(1);
+  const [a,b]=await Promise.all([f.read(),f.read()]);
+  assert.deepEqual(a,b);
+  assert.equal(f.calls(),1);
+  assert.equal(a.refresh.upstreamCallsThisMonth,7);
+  assert.equal(a.count,1);
+  assert.equal(f.state().nextAttemptAt,0);
+  assert.equal(f.state().failures,0);
+  f.advance(5*minute-1);
+  await f.read();
+  assert.equal(f.calls(),1);
+});
+
+test("이전 2포트 전송 오류는 지연된 완료 시각도 유지하고 4번째 실패는 새 정책대로 40분 대기",async t=>{
+  const before=legacy("https:9443 HTTP 503; https:443 timeout",{
+    failures:3,nextAttemptAt:start+240*minute+3_000,
+  });
+  const f=fixture(t,()=>new Response(null,{status:503}),before);
+  f.advance(60*minute+2999);
+  await f.read("events");
+  assert.equal(f.calls(),0);
+  assert.equal(f.state().lastAttemptAt,start);
+  f.advance(1);
+  await f.read("events");
+  assert.equal(f.calls(),2);
+  assert.equal(f.state().calls,8);
+  assert.equal(f.state().failures,4);
+  const deadline=start+100*minute+3000;
+  assert.equal(f.state().nextAttemptAt,deadline);
+  f.advance(40*minute-1);
+  await f.read("events");
+  assert.equal(f.calls(),2);
+  assert.equal(f.state().nextAttemptAt,deadline);
+});
+
+for (const [name,prior] of [
+  ["429",legacy("upstream error HTTP 429")],
+  ["복합 429",legacy("https:9443 HTTP 302; https:443 HTTP 429")],
+  ["불명 상태",legacy("unrecognized")],
+  ["신규 대기",legacy("https:9443 HTTP 503",{nextAttemptAt:start+60*minute+2_000})],
+  ["누락된 시도 시각",legacy(undefined,{lastAttemptAt:undefined})],
+  ["시도 전 완료",legacy(undefined,{nextAttemptAt:start+360*minute-1})],
+  ["미래 시도",legacy(undefined,{lastAttemptAt:start+90*minute,nextAttemptAt:0})],
+]) {
+  test("이관 제외 · "+name,async t=>{
+    const f=fixture(t,()=>ok([]),prior);
+    f.advance(60*minute);
+    await f.read("events");
+    assert.equal(f.calls(),0);
+    assert.deepEqual(f.state(),prior);
+  });
+}
+
+test("기존 대기 만료 시에도 일할 한도와 월 사용량을 보존한다",async t=>{
+  const f=fixture(t,()=>ok([]),legacy("upstream timeout",{
+    failures:2,nextAttemptAt:start+120*minute,calls:31,
+  }));
+  f.advance(60*minute);
+  const result=await f.read("events");
+  assert.equal(result.refresh.pacedCap,31);
+  assert.equal(result.refresh.upstreamCallsThisMonth,31);
+  assert.equal(f.calls(),0);
+  assert.equal(f.state().nextAttemptAt,start+60*minute);
+  assert.equal(f.state().lastAttemptAt,start);
 });

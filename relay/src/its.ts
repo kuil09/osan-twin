@@ -82,6 +82,25 @@ function rollMonth(st: State, now: number) {
   }
 }
 
+// Legacy workers scheduled 1/2/4/6h from completion. Reconstruct that
+// timestamp only for a known transport failure and a matching old delay.
+// Rate limits, mixed quota errors and new 5–60 minute timers stay untouched.
+function migrateBackoff(st: State, now: number) {
+  const attempt = st.lastAttemptAt;
+  if (attempt == null || !Number.isSafeInteger(attempt) || attempt <= 0 ||
+      !Number.isSafeInteger(st.nextAttemptAt) || now >= st.nextAttemptAt ||
+      !Number.isSafeInteger(st.failures) || st.failures < 2) return;
+  const previousDelay = st.failures === 2 ? 2 * HOUR : st.failures === 3 ? 4 * HOUR : 6 * HOUR;
+  const completed = st.nextAttemptAt - previousDelay;
+  // The oldest transport tried up to three endpoints, each capped at 15s.
+  if (completed < attempt || completed > now || completed - attempt > MINUTE) return;
+  const error = st.lastError ?? "";
+  const legacy = /^upstream (?:redirect 30[12378]|error HTTP 5\d\d|timeout|connection failed)$/;
+  const transport = /^https:(?:9443|443) (?:HTTP (?:30[12378]|5\d\d)|timeout|connection failed)$/;
+  if (!legacy.test(error) && !error.split("; ").every(part => transport.test(part))) return;
+  st.nextAttemptAt = completed + ERROR_BACKOFF_MAX;
+}
+
 function measurement(value: unknown) {
   if (typeof value !== "string" && typeof value !== "number") return NaN;
   const digits = String(value);
@@ -251,11 +270,14 @@ export class ItsCache {
       calls: 0,
     };
     rollMonth(st, now);
+    const previousDeadline = st.nextAttemptAt;
+    migrateBackoff(st, now);
+    if (st.nextAttemptAt !== previousDeadline) await this.state.storage.put("state", st);
     const key = (this.env as unknown as { ITS_API_KEY?: string }).ITS_API_KEY?.trim() ?? "";
     const last = Math.max(st.lastAttemptAt ?? 0, st.lastSuccessAt ?? 0,
       Date.parse(st.snapshot?.fetchedAt ?? "") || 0);
     let refreshError: string | undefined;
-    if ((last > now || now - last >= REFRESH) && now >= st.nextAttemptAt) {
+    if (now - last >= REFRESH && now >= st.nextAttemptAt) {
       if (!key) {
         refreshError = "ITS credential is not configured";
       } else if (st.calls >= pacedCap(now)) {
