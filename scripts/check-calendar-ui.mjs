@@ -81,6 +81,7 @@ try {
       await page.goBack();
       await row("ev-001").waitFor();
       assert.equal(await control("장기 행사").getAttribute("aria-pressed"),"true");
+      assert.ok(await row("ev-001").evaluate(el=>el===document.activeElement));
       assert.ok(Math.abs(y-await panel.evaluate(n=>n.scrollTop))<=3);
       await control("공지·소식").click();
       await row("parking-cheonghak-564396").waitFor();
@@ -104,6 +105,17 @@ try {
       await day("2027-01-01").waitFor();
       await control("이전 달").click();
       await day("2026-12-31").waitFor();
+      // A notice can disappear while its detail is open across the end date.
+      await control("다음 달").click();
+      await control("장기 행사").click();
+      await row("ev-001").click();
+      await page.locator(".life-content").waitFor();
+      await page.clock.setFixedTime(new Date("2027-04-24T09:00:00+09:00"));
+      await page.locator(".sheet-back").click();
+      await panel.waitFor();
+      assert.equal(await row("ev-001").count(),0);
+      assert.ok(await control("장기 행사").evaluate(el=>el===document.activeElement));
+      assert.equal(await panel.evaluate(n=>n.scrollTop),0);
       assert.deepEqual(errors,[]);
       assert.equal(calls.filter(p=>p.includes("nearby")).length,1);
       console.log(width,"달력, 신정·마감·공연, 장기 행사, 게시 공지, 월 이동, 상세 복귀 OK");

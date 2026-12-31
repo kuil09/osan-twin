@@ -87,4 +87,14 @@
   padding: 0 8px 9px;
 }
 .body li small { width: 100%; }
-.body li.near { background: #e4eed9; border-radius: 12px; border-color: transparent; }
+.near {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: 5px 10px;
+  border-radius: 12px;
+  background: #e4eed9;
+  margin-bottom: 8px;
+}
+.links + p { margin-top: 12px; }

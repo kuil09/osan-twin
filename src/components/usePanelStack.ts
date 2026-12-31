@@ -2,10 +2,13 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
+// The calendar unmounts when an article opens. A stable identifier lets
+// Back find the new button without retaining an entire detached calendar.
+type Trigger = HTMLElement | { entry:string };
 type Entry<T extends string, D> = {
   panel:T | null;
   selected?: D;
-  trigger?: HTMLElement;
+  trigger?: Trigger;
   y?:number;
   expanded?:number[];
 };
@@ -19,7 +22,7 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
   const [step, setStep] = useState({index:0});
   const currentRef = useRef(current);
   const restoreRef = useRef(restore);
-  const focusReturn = useRef<HTMLElement | undefined>(undefined);
+  const focusReturn = useRef<Trigger | undefined>(undefined);
   const restoring = useRef(false);
   const mounted = useRef(false);
   useLayoutEffect(() => {
@@ -65,7 +68,8 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
     }
     curr.selected = currentRef.current;
     const index = replace ? at.current : at.current + 1;
-    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+    const trigger = active?.dataset.entry ? { entry:active.dataset.entry } : active;
     entries.current.splice(index,Infinity,{ panel,trigger:replace ? curr.trigger : trigger });
     // A direct #calendar or #site link can open during hydration, before
     // the framework starts wrapping pushState. Keep its existing route
@@ -114,7 +118,15 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
       pane.tabIndex = -1;
     }
     const previous = focusReturn.current;
-    if (previous?.isConnected) previous.focus({preventScroll:true});
+    focusReturn.current = undefined;
+    if (pane && previous && "entry" in previous) {
+      const button = Array.from(pane.querySelectorAll<HTMLButtonElement>("button[data-entry]"))
+        .find(row=>row.dataset.entry===previous.entry);
+      const tab = pane.querySelector<HTMLButtonElement>('.calendar-switch button[aria-pressed="true"]');
+      const target = button ?? tab ?? pane;
+      if (!button && tab) pane.scrollTop = 0;
+      target.focus({preventScroll:true});
+    } else if (previous instanceof HTMLElement && previous.isConnected) previous.focus({preventScroll:true});
     else (pane ?? document.querySelector<HTMLElement>(".map-canvas canvas"))?.focus({preventScroll:true});
     restoring.current = false;
   },[step]);

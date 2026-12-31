@@ -1,4 +1,4 @@
-import { bagPrices, stickerValues, wasteCheckedAt, wasteContacts, wasteSources as links } from "@/lib/waste";
+import { bagPrices, stickerValues, wasteCheckedAt, wasteContacts, wastePhones, wasteSources as links } from "@/lib/waste";
 import styles from "./WasteGuide.module.css";
 
 const bags = [
@@ -14,33 +14,76 @@ function LinkOut({ href, children }: { href: string; children: string }) {
   return <a href={href} target="_blank" rel="noopener noreferrer">{children}<span aria-hidden> ↗</span></a>;
 }
 
+function Phone({ label, number }: { label: string; number: string }) {
+  return <a href={"tel:" + number.replaceAll("-", "")}>{label} {number}</a>;
+}
+
 export function WasteGuide({ address, expanded = false }: { address?: string; expanded?: boolean }) {
   const { dong, companies } = wasteContacts(address);
   return (
     <details className={styles.guide} open={expanded}>
       <summary>
         <strong>생활쓰레기와 재활용</strong>
-        <span>일몰 후 배출 · 봉투 가격 · {dong || "동별"} 수거 문의</span>
+        <span>{dong || "동별"} 수거 문의 · 배출 방법 · 봉투 가격</span>
       </summary>
       <div className={styles.body}>
         <section>
-          <h4>해가 진 뒤 집이나 건물 앞에 내놓으세요</h4>
-          <p>일반쓰레기와 음식물은 각각 전용 봉투에 담아 입구를 묶으세요. 공동주택에서는 단지 내 분리수거장 안내를 따라 주세요.</p>
-          <p><b>생수·음료 투명 페트병</b><br />내용물을 비우고 라벨을 떼세요. 납작하게 눌러 뚜껑을 닫고 일반 플라스틱과 따로 배출하세요.</p>
-          <div className={styles.links}>
-            <LinkOut href={links.disposal}>오산시 배출 방법</LinkOut>
-            <LinkOut href={links.recycling}>페트병 분리배출</LinkOut>
-          </div>
+          <h4>일몰 후 내 집이나 건물 앞에 내놓으세요</h4>
+          <p>정해진 수거일에 맞춰 가로수·전신주 아래를 피해 주세요. 공동주택은 단지 내 배출 장소와 일정을 따르세요.</p>
+          {dong && <div className={styles.near}>
+            <strong>{dong} 수거 문의</strong>
+            <Phone label={companies[0].name} number={companies[0].phone} />
+          </div>}
+          <details open={expanded}>
+            <summary>{dong ? "전체 수거 권역과 연락처" : "주소로 수거업체 찾기"}</summary>
+            <p>지번 주소나 도로명 주소의 괄호 안에 있는 동을 찾으세요. 수거일은 담당 업체에 문의하세요.</p>
+            <ul>
+              {companies.map(({ name, phone, areas }) => (
+                <li key={phone}>
+                  <strong>{name}</strong>
+                  <Phone label="전화" number={phone} />
+                  <small>{areas.join(" · ")}</small>
+                </li>
+              ))}
+            </ul>
+            <div className={styles.links}>
+              <LinkOut href={links.collectors}>오산시 수거 권역</LinkOut>
+              <LinkOut href={links.disposal}>오산시 배출 방법</LinkOut>
+            </div>
+          </details>
         </section>
         <section>
-          <h4>가구와 가전은 따로 신청하세요</h4>
-          <p>가구는 ‘빼기’에서 품목과 규격을 골라 결제한 뒤 예약번호를 붙이세요. 판매소에서 금액에 맞는 스티커를 사서 붙여도 됩니다.</p>
-          <p>폐가전은 무상 방문수거 대상인지 먼저 확인하세요.</p>
+          <h4>일반쓰레기와 음식물</h4>
+          <p>일반쓰레기는 종량제봉투에 담아 입구를 묶으세요. 음식물은 물기와 이물질을 제거하세요.</p>
+          <p><b>단독주택</b>은 음식물 전용봉투에 담아 묶고, <b>아파트 RFID 수거기</b>에는 봉투 없이 음식물만 넣으세요.</p>
           <div className={styles.links}>
-            <LinkOut href={links.bulky}>대형폐기물 신고</LinkOut>
-            <LinkOut href={links.appliances}>폐가전 수거 예약</LinkOut>
+            <LinkOut href={links.food}>음식물 배출 안내</LinkOut>
+            <Phone label="청소행정팀" number={wastePhones.food} />
           </div>
         </section>
+        <details>
+          <summary>재활용품 · 투명봉투나 끈으로 분리</summary>
+          <p>종류별로 투명봉투에 담거나 끈으로 묶으세요. 종이팩은 헹궈서 펼친 뒤 묶고 플라스틱은 이물질을 씻어 내세요.</p>
+          <p><b>생수·음료 투명 페트병</b>은 내용물을 비우고 라벨을 떼세요. 납작하게 눌러 뚜껑을 닫고 일반 플라스틱과 따로 배출하세요.</p>
+          <div className={styles.links}>
+            <LinkOut href={links.sorting}>재활용품 배출 안내</LinkOut>
+            <LinkOut href={links.recycling}>페트병 분리배출</LinkOut>
+          </div>
+        </details>
+        <details>
+          <summary>대형폐기물 신고 · 폐가전 무상수거</summary>
+          <p>가구 등은 종량제봉투 판매소에서 품목에 맞는 스티커를 사서 붙이세요. ‘빼기’로 신청하면 품목·날짜·시간을 선택해 결제한 뒤 예약번호를 붙여 신청 장소에 내놓으세요.</p>
+          <div className={styles.links}>
+            <LinkOut href={links.bulky}>빼기 신청</LinkOut>
+            <LinkOut href={links.bulkyGuide}>오산시 신청 안내</LinkOut>
+            <Phone label="취소 문의 · 자원순환과" number={wastePhones.cancel} />
+          </div>
+          <p>대형 폐가전이나 중소형 폐가전 5개 이상은 무상 방문수거 대상인지 확인하세요.</p>
+          <div className={styles.links}>
+            <LinkOut href={links.appliances}>폐가전 수거 예약</LinkOut>
+            <Phone label="폐가전 문의" number={wastePhones.appliances} />
+          </div>
+        </details>
         <details>
           <summary>종량제봉투와 스티커 가격</summary>
           <table>
@@ -65,20 +108,7 @@ export function WasteGuide({ address, expanded = false }: { address?: string; ex
             <LinkOut href={links.sellers}>봉투 판매소</LinkOut>
           </div>
         </details>
-        <details open={Boolean(dong) || expanded}>
-          <summary>{dong ? dong + " 수거 문의와 다른 동 연락처" : "법정동별 수거업체 5곳"}</summary>
-          <ul>
-            {companies.map(({ name, phone, areas }, i) => (
-              <li key={phone} className={dong && i === 0 ? styles.near : undefined}>
-                <strong>{name}</strong>
-                <a aria-label={name + " 전화 걸기 " + phone} href={"tel:" + phone.replaceAll("-", "")}>{phone}</a>
-                <small>{areas.join(" · ")}</small>
-              </li>
-            ))}
-          </ul>
-          <LinkOut href={links.collectors}>오산시 수거업체 현황</LinkOut>
-        </details>
-        <small>오산시·오산도시공사 자료 기준 · {wasteCheckedAt} 확인</small>
+        <small>오산시·오산도시공사 자료를 요약했어요. {wasteCheckedAt} 확인</small>
       </div>
     </details>
   );

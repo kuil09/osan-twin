@@ -84,7 +84,7 @@ export default function EventCalendar({state,items,select,selectGroup,open,locat
     // The full street address remains available in the selected notice.
     const where=location(item).replace(/ \(경기도? 오산시 [^)]*\)/g,"");
     return <button className="today-row cal-row" key={item.id} data-entry={item.id} type="button"
-      onClick={()=>open(item)}>
+      onClick={event=>{event.currentTarget.focus({preventScroll:true});open(item)}}>
       <Image unoptimized alt="" width={32} height={32} src={clayIcon(lifeIcon(item))} />
       <span className="cal-content">
         {!!labels.length && <span className="cal-line" data-action={action}>{labels.join(" · ")}</span>}
@@ -120,7 +120,7 @@ export default function EventCalendar({state,items,select,selectGroup,open,locat
       </div>}
       {sections.map(({caption,list})=>list.length ? <section className="cal-periods" key={caption}>
         <h4>{caption}<small>{list.length}건</small></h4>
-        {list.map(item=>row(item,[formatRange(item,first.slice(0,4))]))}
+        {list.map(item=>row(item,[formatRange(item,first.slice(0,4),today)]))}
       </section> : null)}
       {!visible.length && <p className="cal-empty" role="status">{periods.length ?
         "이달에는 선택한 유형의 일정이 없어요. 전체를 눌러 다른 일정을 볼 수 있어요." :

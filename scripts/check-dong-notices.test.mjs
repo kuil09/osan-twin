@@ -36,7 +36,11 @@ test("운암초 겨울 도서관 개방은 독서교실 모집과 구분하고 �
     return row;
   });
   const [library,care,snacks,paper]=rows;
-  assert.deepEqual([library.start,library.end],["2027-01-06","2027-02-18"]);
+  assert.deepEqual([library.start,library.end],["2027-01-06","2027-02-26"]);
+  assert.deepEqual(library.period_parts,[
+    {label:"평일 이용",start:"2027-01-06",end:"2027-02-18"},
+    {label:"이용 제한",start:"2027-02-19",end:"2027-02-26"},
+  ]);
   assert.match(library.summary,/평일 09:00~12:00.*공휴일.*2월 8~9일.*12월 28일/);
   assert.ok(!isApplication(library,new Date("2026-12-31T10:00:00+09:00")));
   assert.equal(care.deadline,"2026-12-30");
@@ -48,10 +52,10 @@ test("운암초 겨울 도서관 개방은 독서교실 모집과 구분하고 �
   assert.equal(paper.end,"2026-12-29");
   assert.match(paper.summary,/대상 학생에게만.*예정/);
   assert.deepEqual(currentNotices(rows,"2026-12-30"),[library,care,snacks]);
-  for (const day of ["2026-12-31","2027-01-06","2027-02-18"]) {
+  for (const day of ["2026-12-31","2027-01-06","2027-02-18","2027-02-19","2027-02-26"]) {
     assert.deepEqual(currentNotices(rows,day),[library]);
   }
-  assert.deepEqual(currentNotices(rows,"2027-02-19"),[]);
+  assert.deepEqual(currentNotices(rows,"2027-02-27"),[]);
 });
 
 test("학교 일정의 행정동은 지도 대표점의 행정동과 일치한다", () => {

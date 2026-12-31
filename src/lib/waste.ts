@@ -1,15 +1,26 @@
 // Compact projection of data/osan_life.json.waste_rules. Tests check the full snapshot.
 export const wasteSources = {
   disposal: "https://www.osan.go.kr/depart/contents.do?mId=0602010000",
-  collectors: "https://www.data.go.kr/data/15097809/fileData.do?recommendDataYn=Y",
+  food: "https://www.osan.go.kr/depart/contents.do?mId=0602020000",
+  sorting: "https://www.osan.go.kr/depart/contents.do?mId=0602030000",
+  placement: "https://www.osan.go.kr/depart/contents.do?mId=0602040200",
+  bulkyGuide: "https://www.osan.go.kr/depart/contents.do?mId=0601010000",
+  collectors: "https://www.osan.go.kr/depart/contents.do?mId=0601050000",
+  bulkyCollectors: "https://www.data.go.kr/data/15097809/fileData.do?recommendDataYn=Y",
   fees: "https://www.osuc.or.kr/brd/board/339/L/menu/211",
   sellers: "https://www.osuc.or.kr/brd/board/340/L/menu/214",
   recycling: "https://www.wasteguide.or.kr/front/dischargeMethod/dictionaryView.do?niIdx=633",
-  bulky: "https://bbegi.com/",
+  bulky: "https://www.bbegi.com/",
   appliances: "https://www.15990903.or.kr/portal/reserve/reserve.do",
 };
 
 export const wasteCheckedAt = "2026-12-31";
+
+export const wastePhones = {
+  food: "031-8036-6711",
+  cancel: "031-8036-6736",
+  appliances: "1599-0903",
+};
 
 export const bagPrices: Record<string, Record<string, number>> = {
   일반용_분홍색: { "3L": 100, "5L": 140, "10L": 260, "20L": 480, "30L": 720, "50L": 1200, "75L": 2000 },

@@ -4,7 +4,7 @@ import libraries from "./map/municipal-libraries.json";
 import welfare from "./map/municipal-welfare.json";
 
 type Schedule = Pick<LifeRecord, "place" | "title" | "summary"> &
-  Partial<Pick<LifeRecord, "start" | "end" | "highlights" | "waitlist" | "apply_from" | "apply_at" |
+  Partial<Pick<LifeRecord, "start" | "end" | "period_parts" | "highlights" | "waitlist" | "apply_from" | "apply_at" |
     "deadline" | "deadline_at" | "audience" | "category" | "address" | "phone" | "contact">> &
   ({ post: string } | { id: string; url: string; category: string });
 
@@ -99,6 +99,10 @@ const schedules: Schedule[] = [
     title: "오산종합사회복지관 겨울방학 배움놀이터와 어린이식당",
     apply_from: "2026-12-07", deadline: "2026-12-21", deadline_at: "2026-12-21T18:00:00+09:00",
     start: "2027-01-11", end: "2027-02-26",
+    period_parts: [
+      {label:"배움놀이터", start:"2027-01-11", end:"2027-02-26"},
+      {label:"어린이식당", start:"2027-01-11", end:"2027-02-05"},
+    ],
     audience: "2026학년도 초등학교 1~6학년 중 방학에 돌봄이 필요한 아동",
     summary: "참여 신청은 12월 21일 오후 6시 마감입니다. 선정된 어린이의 일정은 프로그램별로 다릅니다.\n배움놀이터는 1월 11일부터 2월 26일까지 오전 9시 30분과 10시 40분에 50분씩 진행합니다. 월요일 외부 체험은 시간과 장소가 달라질 수 있습니다.\n어린이식당은 1월 11일부터 2월 5일까지 오전 11시 30분부터 낮 12시 30분까지 운영합니다.",
   },

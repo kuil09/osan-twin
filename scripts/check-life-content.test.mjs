@@ -285,3 +285,19 @@ test("도로와 동네 사업의 표시 마지막 날은 한국 자정까지 유
     assert.match(detail(row), /www\.osancouncil\.go\.kr\/council\/viewer/);
   }
 });
+
+test("서로 다른 기간은 상세에서 분리하고 전체 기간을 하나의 일정으로 저장하지 않는다",async t=>{
+  const {eventDates}=await import("../src/lib/life-timing.ts");
+  t.mock.timers.enable({apis:["Date"],now:Date.parse("2027-02-19T00:00:00+09:00")});
+  for(const [id,dates] of [
+    ["welfare-osan-6435","배움놀이터 2027.01.11 – 2027.02.26\n어린이식당 종료 2027.01.11 – 2027.02.05"],
+    ["school-sedam-e-1336933","평일 이용 종료 2026.12.31 – 2027.02.17\n휴관 2027.02.18 – 2027.02.26"],
+    ["letter-unam-e-1352493","평일 이용 종료 2027.01.06 – 2027.02.18\n이용 제한 2027.02.19 – 2027.02.26"],
+  ]){
+    const item=event(id);
+    assert.ok(eventDates(item).endsWith(dates));
+    const html=detail(item);
+    assert.doesNotMatch(html,/일정 저장|마감일 저장|신청 안내/);
+    assert.equal(html.split(item.url.replaceAll("&","&amp;")).length,2);
+  }
+});

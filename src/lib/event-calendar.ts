@@ -1,4 +1,4 @@
-import { applicationTiming, eventSessions, waitlistFor, onMilestone, validMilestones, milestoneLabel, type DatedNotice, type ApplicationDates } from "./life-timing";
+import { periodLines, applicationTiming, eventSessions, waitlistFor, onMilestone, validMilestones, milestoneLabel, type DatedNotice, type ApplicationDates } from "./life-timing";
 import { DAY_MS, seoulDay } from "./service-day";
 
 export type CalendarItem = ApplicationDates & DatedNotice & {
@@ -39,13 +39,16 @@ export function monthDays(day:string) {
   return Array.from({length:total},(_,i)=>seoulDay(new Date(Date.parse(first)+i*DAY_MS)));
 }
 
-export function formatRange(item:CalendarItem, currentYear:string) {
+export function formatRange(item:CalendarItem, currentYear:string, today=seoulDay(new Date()).date) {
   const short=(value:string)=> {
     const d=seoulDay(new Date(value));
-    return (value.slice(0,4)===currentYear ? "" : value.slice(0,4)+".")+d.month+"."+d.dayOfMonth+"("+d.name+")";
+    return (value.slice(0,4)===currentYear ? "" : value.slice(0,4)+".")+d.month+"."+d.dayOfMonth+(item.period_parts?.length ? "" : "("+d.name+")");
   };
   const start=dateOnly(item.start),end=dateOnly(item.end);
   if ((item.start && !start) || (item.end && !end) || (start && end && start>end)) return "";
+  if (item.period_parts?.length) {
+    return periodLines(item,today,short).join("\n");
+  }
   if (!start) return end ? short(end)+"까지" : "";
   if (!end) return short(start)+"부터";
   return short(start)+(start!==end ? " – "+short(end) : "");

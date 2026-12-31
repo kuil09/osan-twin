@@ -207,3 +207,35 @@ test("기간 중의 임시 변경은 해당 날짜만 안내하고 신청 마감
     assert.equal(entry.item.end,day);
   }
 });
+
+test("기간이 다른 한 공지는 월별 한 건으로 남고 식당·개방 종료일 다음날부터 종료로 표시한다",async()=>{
+  const ids=["welfare-osan-6435","school-sedam-e-1336933","letter-unam-e-1352493"];
+  const month="2027-02-01";
+  const labels=[
+    ["2027-02-05","어린이식당","1.11 – 2.5","배움놀이터 1.11 – 2.26"],
+    ["2027-02-17","평일 이용","2026.12.31 – 2.17","휴관 2.18 – 2.26"],
+    ["2027-02-18","평일 이용","1.6 – 2.18","이용 제한 2.19 – 2.26"],
+  ];
+  for(const [i,id] of ids.entries()){
+    const item=event(id);
+    const [last,label,range,other]=labels[i];
+    const next=offsetDate(last,1);
+    const before=agendaFor(events,month,new Date(last+"T23:59:59.999+09:00"));
+    const after=agendaFor(events,month,new Date(next+"T00:00:00+09:00"));
+    assert.ok(formatRange(item,"2027",before.today).split("\n").includes(label+" "+range));
+    assert.deepEqual(formatRange(item,"2027",after.today).split("\n").sort(),[label+" 종료 "+range,other].sort());
+    for(const agenda of [agendaFor(events,january,now),before,after]) {
+      assert.deepEqual(agenda.periods.filter(row=>row.url===item.url),[item]);
+      assert.equal(rows(agenda,id).length,0);
+      assert.equal(agenda.notices.filter(row=>row.id===id).length,0);
+    }
+  }
+  const final=await loadNeighborhood("2027-02-26");
+  const ended=await loadNeighborhood("2027-02-27");
+  const stale=agendaFor(events,month,new Date("2027-02-27T00:00:00+09:00"));
+  for(const id of ids){
+    assert.deepEqual(final.events.filter(i=>i.id===id),[event(id)]);
+    assert.ok(!ended.events.some(i=>i.id===id));
+    assert.ok(!stale.periods.some(i=>i.id===id));
+  }
+});

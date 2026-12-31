@@ -1,8 +1,9 @@
 import type { HomeMarker } from "@/components/CityMap";
 import { isDining, isLocalShop } from "../public-exposure";
 import { clayIcon, lifeIcon } from "../clay-icons";
+import { eventDates, type DatedNotice } from "../life-timing";
 
-type LifeItem = {
+type LifeItem = DatedNotice & {
   kind: string;
   category?: string;
   id: string;
@@ -20,6 +21,7 @@ type LifeItem = {
 };
 
 function when(item: LifeItem) {
+  if (item.period_parts?.length) return eventDates(item);
   return [item.start, item.end && item.end !== item.start ? item.end : "", item.deadline ? `마감 ${item.deadline}` : ""]
     .filter(Boolean)
     .join(" · ");

@@ -4,6 +4,8 @@ export type Milestone = { day:string; label:string; title:string; summary:string
 export type Session = { at:string; minutes?:number; label?:string };
 export type Waitlist = { day:string; opens:string; closes:string };
 export type DatedNotice = {
+  // One source and one listing. The outer dates only bound its visibility.
+  period_parts?:{label:string; start:string; end:string}[];
   sessions?:Session[];
   session_day?:string;
   waitlist?:Waitlist;
@@ -36,7 +38,7 @@ function localTime(stamp:number|null) {
 export function onMilestone<T extends DatedNotice>(item:T, point:Milestone) {
   return {
     ...item, title:point.title, summary:point.summary, start:point.day, end:point.day,
-    event_label:point.label, event_at:point.at, highlights:undefined,
+    event_label:point.label, event_at:point.at, highlights:undefined, period_parts:undefined,
     sessions:undefined,session_day:undefined,waitlist:undefined,waiting:undefined,
     milestones:item.milestones?.filter(other=>other.day>point.day),
     apply_from:undefined,apply_at:undefined,deadline:undefined,deadline_at:undefined,
@@ -126,6 +128,11 @@ export function isApplication(source:EventInfo, now = new Date()) {
   return !!item.apply_from;
 }
 
+export function periodLines(item:DatedNotice, today:string, format:(date:string)=>string) {
+  return (item.period_parts??[]).map(({label,start,end})=>
+    label+(end<today ? " 종료" : "")+" "+format(start)+" – "+format(end));
+}
+
 export function eventDates(source:EventInfo & {kind?:string}, now = new Date()) {
   const item=currentApplication(source,now);
   const show = item.category?.includes("공연");
@@ -154,7 +161,8 @@ export function eventDates(source:EventInfo & {kind?:string}, now = new Date()) 
     const slot=applicationTiming(waiting,now);
     labels.push("대기 신청 "+day(waiting.apply_from)+" "+slot.opening+" ~ "+slot.time);
   }
-  if (period) labels.push(item.event_label ? period+" · "+milestoneLabel(item) : when+period);
+  if (item.period_parts?.length) labels.push(...periodLines(item,seoulDay(now).date,day));
+  else if (period) labels.push(item.event_label ? period+" · "+milestoneLabel(item) : when+period);
   if (!period && item.highlights?.length) {
     const dates = new Map<string, Set<string>>();
     for (const point of item.highlights) {

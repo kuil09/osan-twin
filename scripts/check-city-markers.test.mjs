@@ -6,7 +6,9 @@ import { readFileSync } from "node:fs";
 
 registerHooks({
   resolve(id,ctx,next) {
-    if (id === "../public-exposure" || id === "../clay-icons") return next(id + ".ts",ctx);
+    if (id.endsWith(".json")) return {...next(id,ctx),importAttributes:{type:"json"}};
+    if (id === "@/lib/service-day") return next(new URL("../src/lib/service-day.ts",import.meta.url).href,ctx);
+    if (["../public-exposure","../clay-icons","../life-timing"].includes(id)) return next(id + ".ts",ctx);
     return next(id,ctx);
   },
 });
@@ -45,4 +47,13 @@ test("정류장과 시장·문화유산의 이름이 같아도 표찰과 접근�
     assert.equal(markerCaption({kind:"stop",label}),"정류장 · "+label);
     assert.equal(markerCaption({kind:"life",label}),label);
   }
+});
+
+test("도서관 마커는 하나이며 이용 기간과 제한 기간을 따로 안내한다", t=>{
+  t.mock.timers.enable({apis:["Date"],now:Date.parse("2027-02-19T00:00:00+09:00")});
+  const source=JSON.parse(readFileSync(new URL("../src/lib/live/verified-notices.json",import.meta.url),"utf8"));
+  const school=source.find(row=>row.id==="letter-unam-e-1352493");
+  const rows=cityMarkers({places:[],events:[school],changes:[],programs:[],roads:[],waste:[],businesses:[]});
+  assert.equal(rows.length,1);
+  assert.equal(markerDetail(rows[0]).lines[0],"평일 이용 종료 2027.01.06 – 2027.02.18\n이용 제한 2027.02.19 – 2027.02.26");
 });
