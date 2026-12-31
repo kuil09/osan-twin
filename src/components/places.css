@@ -50,3 +50,16 @@
   .home-shell .home-page .home-sheet.site-panel {max-height:calc(100% - 52px);height:auto}
   .home-shell .home-page .home-sheet.station-panel {height:min(800px,calc(100% - 52px))}
 }
+@media(max-width:819px) and (min-height:540px) {
+  .home-shell .home-page:has(.home-top) .home-sheet.detail-sheet {
+    max-height:min(62%,calc(100% - 215px - env(safe-area-inset-top)));
+  }
+  .home-shell .home-page:has(.home-top) .home-sheet.detail-sheet.dock-sheet {
+    max-height:min(62%,calc(100% - 309px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  }
+}
+@media(max-height:539px) and (max-width:819px) {
+  .home-page:has(.detail-sheet) .daily-brief {display:none}
+  .home-page .register-sheet {max-height:50%}
+  .home-page .detail-sheet.dock-sheet {max-height:calc(100% - 109px)}
+}

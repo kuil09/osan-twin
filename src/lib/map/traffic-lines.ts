@@ -24,7 +24,12 @@ export function trafficStyle(road: string, speed: number) {
 // Mirror live/its.ts including the shorter lifetime from 06:00 KST.
 function expiresAt(feed: RoadFeed | null, now: number) {
   if (!feed?.fetchedAt || feed.stale || feed.unavailable || !feed.roads.length) return 0;
-  const stamp = Date.parse(feed.fetchedAt);
+  return itsExpiresAt(feed.fetchedAt, now);
+}
+
+// Both ITS relay feeds use the same daytime/nighttime cadence.
+export function itsExpiresAt(fetchedAt: string, now: number) {
+  const stamp = Date.parse(fetchedAt);
   if (!Number.isFinite(stamp) || stamp > now) return 0;
   const hour = 3600_000;
   const kst = new Date(now + 9 * hour);

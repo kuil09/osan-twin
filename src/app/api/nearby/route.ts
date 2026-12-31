@@ -11,7 +11,19 @@ function coordinate(params: URLSearchParams, key: "lat" | "lon") {
 }
 
 export async function GET(request: Request) {
-  const { searchParams } = new URL(request.url);
+  return responseFor(new URL(request.url).searchParams);
+}
+
+// Keep residential coordinates out of URLs, referrers and ordinary access logs.
+export async function POST(request: Request) {
+  if (request.headers.get("content-type")?.split(";")[0] !== "application/x-www-form-urlencoded" ||
+      Number(request.headers.get("content-length")) > 128) return new Response(null,{status:400});
+  const body = await request.text();
+  if (body.length > 128) return new Response(null,{status:400});
+  return responseFor(new URLSearchParams(body));
+}
+
+async function responseFor(searchParams: URLSearchParams) {
   const lat = coordinate(searchParams, "lat");
   const lon = coordinate(searchParams, "lon");
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {

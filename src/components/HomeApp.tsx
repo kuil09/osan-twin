@@ -10,10 +10,12 @@ import { PlaceDetails, ShopList, VisitLink, MarketDays } from "./PlaceDetails";
 import { WasteGuide } from "./WasteGuide";
 import { paragraphs, distanceText, roadAddress } from "@/lib/place-format";
 import { seoulDay } from "@/lib/service-day";
+import { isUsageEvent } from "@/lib/usage";
+import { recordUsage } from "./PrivacyChoices";
 import { usePanelStack } from "./usePanelStack";
 import { clayIcon, lifeIcon, placeIcon, type ClayIcon } from "@/lib/clay-icons";
 import dynamic from "next/dynamic";
-import { formatClock, formatDateTime, haversineM } from "@/lib/format";
+import { formatClock, formatDateTime, haversineM, safeHttpUrl } from "@/lib/format";
 import { civicPlaces } from "@/lib/map/civic-places";
 import { OsanCatalog } from "./OsanCatalog";
 import { Neighborhood } from "./Neighborhood";
@@ -24,7 +26,8 @@ import { BusPanel, type BusStop } from "./BusPanel";
 import { useArrivals } from "@/lib/live/use-arrivals";
 import { WeatherPanel, airSummary, type Dust } from "./WeatherPanel";
 import { DailyBrief } from "./DailyBrief";
-import { Traffic, TrafficBar, useTraffic } from "./Traffic";
+import { pollNearby } from "@/lib/live/poll-nearby";
+import { Traffic, TrafficBar, useTraffic, IncidentRows } from "./Traffic";
 import { LifeContent } from "./LifeContent";
 import type { Activity, HoursMap } from "@/lib/live/hours";
 import type { WeatherView } from "@/lib/live/openmeteo";
@@ -179,23 +182,30 @@ function joinBits(parts: Array<string | null | undefined | false>) {
   return parts.filter((part) => Boolean(part && String(part).trim())).join(" · ");
 }
 
-function eventWhen(iso: string | null | undefined) {
-  if (!iso) return "";
-  if (/^\d{4}-\d{2}-\d{2}$/.test(iso) || iso.includes("T00:00")) return iso.slice(5, 10).replace("-", ".");
-  if (iso.includes("T04:30")) return "";
-  return formatClock(iso);
+function eventWhen(iso: string | null | undefined, today: string) {
+  if (!iso || iso.includes("T04:30")) return "";
+  const dateOnly = iso.length === 10;
+  const stamp = new Date(iso);
+  if (Number.isNaN(stamp.getTime())) return "";
+  const day = dateOnly ? iso : seoulDay(stamp).date;
+  const time = !dateOnly && formatClock(iso);
+  const date = day === today ? "오늘" : dayText(day.slice(0, 4) === today.slice(0, 4) ? day.slice(5) : day);
+  return time && time !== "00:00" ? date + " " + time : date;
 }
 
 function dayText(value: string | null | undefined) {
-  if (!value) return "";
-  return value.slice(0, 10).replaceAll("-", ".");
+  return value?.slice(0, 10).replaceAll("-", ".") ?? "";
 }
 
 function lifeWhen(item: LifeItem) {
+  const show = item.category?.includes("공연");
+  const period = [item.start, item.end !== item.start && item.end].filter(Boolean).map(date => dayText(String(date))).join(" ~ ");
+  const when = show ? "공연 " : /수강생|교육생/.test(item.title) ? "수업 " : "";
+  const action = show ? "예매" : item.kind === "change" ? "의견" : "신청";
+  const closed = item.deadline && item.deadline.slice(0, 10) < seoulDay(new Date()).date;
   return joinBits([
-    item.start ? dayText(item.start) : "",
-    item.end && item.end !== item.start ? `~${dayText(item.end)}` : "",
-    item.deadline ? `마감 ${dayText(item.deadline)}` : "",
+    period && when + period,
+    item.deadline && action + (closed ? " 마감됨 " : " 마감 ") + dayText(item.deadline),
   ]);
 }
 
@@ -310,6 +320,7 @@ export function HomeApp({
   const [editing, setEditing] = useState(false);
   const [nearHome, setNearHome] = useState(true);
   const [recenter, setRecenter] = useState(0);
+  const [saveError, setSaveError] = useState(false);
   const [ready, setReady] = useState(false);
   const [home, setHome] = useState<HomePlace | null>(null);
   const [pin, setPin] = useState({ lat: fallback.lat, lon: fallback.lon });
@@ -324,8 +335,6 @@ export function HomeApp({
   const { arrivals, arrivalAt, arrivalStatus } = bus;
   const [camera, setCamera] = useState<typeof trafficCameras.items[number]>();
   const roadFeed = useTraffic(ready);
-  const [incidents, setIncidents] = useState<{ road: string; message: string; distance: number }[]>([]);
-  const [incidentAt, setIncidentAt] = useState("");
   const [water, setWater] = useState<{ stale: boolean; level: string; name: string; observedAt: string; source: string } | null>(null);
   const [reports, setReports] = useState<Report[]>([]);
   const [posts, setPosts] = useState<OwnerPost[]>([]);
@@ -337,7 +346,7 @@ export function HomeApp({
   const [pendingPosts, setPendingPosts] = useState<OwnerPost[]>([]);
   const [postText, setPostText] = useState("");
   const selection = {selectedSite, life, place, civic, venueNews, camera};
-  const {sheet, setSheet, previous, back, depth, ownsEntry} = usePanelStack<Sheet, typeof selection>(selection, value => {
+  const {sheet, setSheet:openPanel, previous, back, depth, ownsEntry} = usePanelStack<Sheet, typeof selection>(selection, value => {
     setSite(value.selectedSite);
     setLife(value.life);
     setPlace(value.place);
@@ -345,6 +354,11 @@ export function HomeApp({
     setVenueNews(value.venueNews);
     setCamera(value.camera);
   });
+  const setSheet = useCallback((next:Sheet|null,hash?:string,adopt?:boolean) => {
+    if (isUsageEvent(next)) recordUsage(next);
+    if (next === "site" && adopt && hash?.startsWith("#site-osan-station")) recordUsage("station");
+    openPanel(next,hash,adopt);
+  }, [openPanel]);
   const site = sheet === "site" ? selectedSite : undefined;
   const closeSite = useCallback(() => setSheet(null),[setSheet]);
   useEffect(() => {
@@ -390,25 +404,17 @@ export function HomeApp({
 
   useEffect(() => {
     if ((home && !editing) || !candidate.inside) return;
-    let stop = false;
-    const refresh = () => {
-      if (document.hidden) return;
-      void fetch(`/api/nearby?lat=${pin.lat}&lon=${pin.lon}`).then(async (response) => {
-        if (!response.ok || stop) return;
-        const next = await response.json() as NearbyPayload;
-        if (!stop) setPreviewNearby({lat:pin.lat,lon:pin.lon,data:next});
-      }).catch(() => {});
-    };
-    const timer = window.setTimeout(refresh, 280);
-    const interval = window.setInterval(refresh, 60_000);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      stop = true;
-      window.clearTimeout(timer);
-      window.clearInterval(interval);
-      document.removeEventListener("visibilitychange", refresh);
-    };
+    const lat = pin.lat, lon = pin.lon;
+    return pollNearby<NearbyPayload>({ lat, lon }, data => setPreviewNearby({lat, lon, data}), 280);
   }, [home, editing, candidate.inside, pin.lat, pin.lon]);
+
+  useEffect(() => {
+    if (!home || editing) return;
+    return pollNearby<NearbyPayload>(home, payload => {
+      setNearby(payload);
+      setPlace(previous => previous && ([...payload.places, ...payload.open_places, ...payload.life_places].find(item => item.id === previous.id) ?? previous));
+    });
+  }, [home, editing]);
 
   const refreshReports = async () => {
     const response = await fetch("/api/reports");
@@ -420,23 +426,11 @@ export function HomeApp({
     let stop = false;
     const controller = new AbortController();
     const read = async (url: string) => {
-      const response = await fetch(url, { signal: controller.signal });
+      const response = await fetch(url, { signal:controller.signal });
       if (!response.ok) return null;
       const payload = await response.json();
       return stop ? null : payload;
     };
-    const refresh = () => {
-      if (document.hidden) return;
-      void read(`/api/nearby?lat=${home.lat}&lon=${home.lon}&dong=${encodeURIComponent(home.dong)}`)
-        .then((payload: NearbyPayload | null) => {
-          if (!payload) return;
-          setNearby(payload);
-          setPlace(previous => previous && ([...payload.places, ...payload.open_places, ...payload.life_places].find(item => item.id === previous.id) ?? previous));
-        }).catch(() => {});
-    };
-    refresh();
-    const refreshTimer = window.setInterval(refresh, 60_000);
-    document.addEventListener("visibilitychange", refresh);
     const stopWeather = pollJson<{weather: WeatherView; openmeteo?:{air_current?: Dust}}>("/api/live", 900_000, payload => {
       if (!payload || stop) return;
       setWeather(payload.weather);
@@ -446,9 +440,7 @@ export function HomeApp({
     if (localReview) void read("/api/posts?review=1").then(payload => { if (payload) setPendingPosts(payload.posts); }).catch(() => {});
     return () => {
       stop = true;
-      window.clearInterval(refreshTimer);
       stopWeather();
-      document.removeEventListener("visibilitychange", refresh);
       controller.abort();
     };
   }, [home, communityEnabled, localReview]);
@@ -456,22 +448,6 @@ export function HomeApp({
   useEffect(() => {
     if (!home) return;
     let stop = false;
-    setIncidents([]);
-    const stamp = (feed: { stale?: boolean; fetched_at: string | null }) =>
-      (feed.stale ? "이전 자료 · " : "") + formatDateTime(feed.fetched_at);
-    void fetch("/api/its?only=events").then(async (response) => {
-      if (!response.ok || stop) return;
-      const payload = await response.json() as {
-        events: { items: Array<{ road: string; message: string; lat: number; lon: number }>; fetched_at: string | null } | null;
-      };
-      if (stop) return;
-      if (payload.events) {
-        setIncidents(payload.events.items.map(item => ({
-          ...item, distance: Math.round(haversineM(home.lat, home.lon, item.lat, item.lon)),
-        })).filter(item => item.distance <= 2000).sort((a, b) => a.distance - b.distance).slice(0, 6));
-        setIncidentAt(stamp(payload.events));
-      }
-    }).catch(() => {});
     const stopWater = pollJson<{
         feeds: Array<{ id: string; status: string; data?: { stale?: boolean; currentLevel?: number; observedAt?: string; gauge?: { name?: string }; gauges?: Array<{ name?: string; wl_m?: string; obs_time?: string }> } }>;
     }>("/api/feeds?only=water", 600_000, payload => {
@@ -511,7 +487,10 @@ export function HomeApp({
   const saveHome = () => {
     if (!candidate.inside) return;
     const next = { name: candidate.name, address: candidate.address, dong: candidate.dong, lat: candidate.lat, lon: candidate.lon };
-    localStorage.setItem(HOME_KEY, JSON.stringify(next));
+    try {
+      localStorage.setItem(HOME_KEY, JSON.stringify(next));
+      setSaveError(false);
+    } catch { setSaveError(true); return; }
     setHome(next);
     setStopId("");
     setEditing(false);
@@ -610,6 +589,8 @@ export function HomeApp({
             {libraryDist != null ? <span>도서관 {libraryDist}m</span> : null}
           </div>
           <p className="small">아침엔 집 앞 버스와 날씨를, 잠들기 전엔 내일 일정과 신청 마감을 확인하세요.</p>
+          <p className="small muted">이 기기에 집을 저장해요. 주변을 안내할 때 좌표를 앱 서버로 보내요.</p>
+          {saveError && <p role="alert">저장할 수 없어요. 브라우저에서 사이트 데이터 저장을 허용해 주세요.</p>}
           <button className="home-save" type="button" onClick={saveHome} disabled={!candidate.inside}>{!candidate.inside ? "오산시 안으로 지도를 옮겨 주세요" : editing ? "이 위치로 변경" : "집 등록"}</button>
         </section>}
       </main>
@@ -886,6 +867,9 @@ export function HomeApp({
               {(life.positions ?? []).map((position, index) => (
                 <p key={index} className="small">
                   {joinBits([position.who, position.stance, position.reason])}
+                  {position.url && safeHttpUrl(position.url) && position.url !== life.url &&
+                    !life.positions.slice(0, index).some(other => other.url === position.url) &&
+                    <> <a href={position.url} rel="noreferrer" target="_blank">관련 기사 읽기 ↗</a></>}
                 </p>
               ))}
             </>
@@ -905,9 +889,18 @@ export function HomeApp({
                   ])}</span>
                 </button>
               ))}
-              {sheet === "news" && (nearby?.events ?? []).slice(0, 4).map((event) => (
-                <p key={event.title} className="today-row"><span><SheetIcon name="news" />{event.title}</span><span className="small muted">{eventWhen(event.published_at)}</span></p>
-              ))}
+              {sheet === "news" && (nearby?.events ?? []).slice(0, 4).map(event => {
+                const url = safeHttpUrl(event.url);
+                const content = <>
+                  <span><SheetIcon name="news" />{event.title}</span>
+                  <span className="small muted">{joinBits([
+                    eventWhen(event.published_at, today), event.source,
+                    url && (event.source.startsWith("오산시청") ? "공고 읽기 ↗" : "기사 읽기 ↗"),
+                  ])}</span>
+                </>;
+                return url ? <a key={url} className="today-row" href={url} target="_blank" rel="noreferrer">{content}</a>
+                  : <p key={event.title} className="today-row">{content}</p>;
+              })}
             </>
           ) : null}
           {sheet === "today" ? (
@@ -919,10 +912,7 @@ export function HomeApp({
               <button type="button" className="today-row" onClick={() => setSheet("weather")}>오늘과 내일 날씨 · {weather.label}</button>
               {busStop && <button className="today-row" type="button" onClick={() => setSheet("bus")}>버스 · {busStop.name} {busStop.direction && busStop.direction + " 방향"} · {distanceText(busStop.dist_m)}</button>}
               {raining && water ? <p className="today-row">{water.name} · {water.level}m<span className="small muted"> · {water.stale ? "오래된 값 · " : ""}{formatDateTime(water.observedAt)} 관측</span></p> : null}
-              {incidents.map((item, index) => (
-                <p key={index} className="today-row">돌발 · {item.distance}m · {joinBits([item.road, item.message])}</p>
-              ))}
-              {incidents.length ? <p className="small muted">{incidentAt}</p> : null}
+              <IncidentRows lat={home.lat} lon={home.lon} />
               <button className="today-row" type="button" onClick={() => setSheet("health")}>집 근처 병의원·약국 운영시간</button>
               <WasteGuide address={home.address}/>
               {!!nearby && <ShopList items={nearby.life_places} onOpen={openPlace} />}

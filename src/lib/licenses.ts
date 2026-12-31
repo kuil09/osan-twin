@@ -1,0 +1,55 @@
+// Source-specific notices travel with the public file as well as its download link.
+// "license" covers the named layer or field only. Other sources retain their terms.
+export const odbl = "https://opendatacommons.org/licenses/odbl/1-0/";
+export const osm = "https://www.openstreetmap.org/copyright";
+export const overture = "https://docs.overturemaps.org/attribution/";
+export const boundaryTerms = "https://creativecommons.org/licenses/by/4.0/";
+export const demTerms = "https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf";
+
+export const boundaryCredit = "본 데이터는 통계청 통계지리정보서비스(SGIS, https://sgis.kostat.go.kr)에서 공공누리 제1유형으로 개방한 행정동 경계를 가공한 것이며(가공: vuski/admdongkor, https://github.com/vuski/admdongkor), CC BY 4.0으로 배포됩니다.";
+export const demCredit = "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved";
+export const demNotice = "법률 또는 위임에 따라 코페르니쿠스 사업을 담당하는 기관은 Copernicus WorldDEM-30의 어떠한 사용에 대해서도 책임을 지지 않습니다. 재배포 시에도 원문 제6조의 출처 표시와 면책 등 의무를 지켜야 합니다.";
+
+const osmCredit = `© OpenStreetMap contributors (${osm})`;
+const overtureCredit = `${osmCredit}, Overture Maps Foundation (${overture})`;
+
+export const mapDownloads = [
+  ["buildings.geojson", "건물 윤곽·높이"],
+  ["roads.geojson", "도로·철도"],
+  ["landuse.geojson", "토지 이용"],
+  ["water.geojson", "하천·수계"],
+  ["dong_stats.json", "행정동 경계·통계"],
+  ["terrain.json", "지형 격자"],
+] as const;
+
+type DataNotice = { attribution: string; license: string; notice: string };
+
+export function dataNotice(file: string): DataNotice | undefined {
+  switch (file) {
+    case "buildings.geojson":
+      return {
+        attribution: `${overtureCredit}, 국토교통부 건축HUB 건축물대장, 소상공인시장진흥공단 상가정보, 국토교통부 실거래 자료. ${demCredit}`,
+        license: odbl,
+        notice: `오산시 건물 윤곽을 추출하고 높이·층수와 지형 고도를 결합했습니다. 지형 이용 조건 ${demTerms} ${demNotice}`,
+      };
+    case "roads.geojson":
+      return { attribution: `${overtureCredit}, TomTom`, license: odbl, notice: "오산시 도로·철도 구간을 추출하고 길이와 행정동 정보를 추가했습니다." };
+    case "water.geojson":
+    case "landuse.geojson":
+      return { attribution: osmCredit, license: odbl, notice: "오산시 범위의 지형지물을 추출하고 행정동 정보를 추가했습니다." };
+    case "dong_stats.json":
+      return { attribution: boundaryCredit, license: boundaryTerms, notice: "오산시 행정동 8곳을 추출하고 인구와 시설 통계를 결합했습니다. CC BY 4.0은 경계에 적용됩니다." };
+    case "terrain.json":
+      return { attribution: demCredit, license: demTerms, notice: "30m 원자료를 60m 격자로 변환했습니다. " + demNotice };
+    case "scenario_flood.json":
+      return {
+        attribution: `${demCredit} · ${osmCredit} (ODbL 1.0, ${odbl})`,
+        license: demTerms,
+        notice: "지형과 수계를 이용한 침수 취약성 추정치입니다. 지형 자료에 적용되는 조건입니다. " + demNotice,
+      };
+    case "city_stats.json":
+      return { attribution: osmCredit, license: odbl, notice: "OSM에서 오산 관련 노선을 선별한 bus_routes_osm 항목에 적용됩니다." };
+    case "scenario_traffic.json":
+      return { attribution: overtureCredit, license: odbl, notice: "교통 분석에 사용한 원본 도로망의 이용 조건입니다." };
+  }
+}

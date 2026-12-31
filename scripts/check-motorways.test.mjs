@@ -14,7 +14,7 @@ registerHooks({
   },
 });
 
-const { buildRoads, createProjector } = await import("../src/lib/map/meshes.ts");
+const { buildBuildings, buildRoads, createProjector } = await import("../src/lib/map/meshes.ts");
 const read = name => JSON.parse(readFileSync(new URL("../data/" + name, import.meta.url), "utf8"));
 const terrain = read("terrain.json");
 const network = read("roads.geojson");
@@ -149,4 +149,96 @@ test("실제 도로 표면과 실측 색선의 양방향 두 경로가 지형 �
   t.diagnostic("동탄분기점 교차부 높이 차 " + gaps.map(v => v.toFixed(2)).join(", ") + "m");
   assert.equal(gaps.length, 4);
   assert.ok(gaps.every(v => v > 1));
+});
+
+// Vertical intersections with actual baked triangles. Restrict the scan to
+// the junction and toll canopies instead of raycasting the entire city.
+function localTriangles(geometry, centre, radius) {
+  const p = geometry.attributes.position.array, faces = [];
+  for (let i = 0; i < p.length; i += 9) {
+    if (Math.max(p[i],p[i+3],p[i+6]) < centre.x-radius || Math.min(p[i],p[i+3],p[i+6]) > centre.x+radius ||
+        Math.max(p[i+2],p[i+5],p[i+8]) < centre.z-radius || Math.min(p[i+2],p[i+5],p[i+8]) > centre.z+radius) continue;
+    faces.push(i);
+  }
+  return (x,z) => {
+    const hits = [];
+    for (const i of faces) {
+      const dx=x-p[i], dz=z-p[i+2];
+      const ux=p[i+3]-p[i], uz=p[i+5]-p[i+2], vx=p[i+6]-p[i], vz=p[i+8]-p[i+2];
+      const det=ux*vz-uz*vx;
+      if (Math.abs(det)<1e-7) continue;
+      const u=(dx*vz-dz*vx)/det, v=(ux*dz-uz*dx)/det;
+      if (u >= -1e-6 && v >= -1e-6 && u+v <= 1.000001)
+        hits.push(p[i+1]*(1-u-v)+p[i+4]*u+p[i+7]*v);
+    }
+    return hits.sort((a,b)=>a-b);
+  };
+}
+
+test("오산IC 원동로 연결부가 고가 아래로 이어지고 평행 차도 네 줄의 연석이 분리된다", t => {
+  const { roads, rails, traffic } = buildRoads(network, terrain, project);
+  t.after(() => { traffic.dispose(); roads.dispose(); rails.dispose(); });
+  const ic=project.xz(127.07816389,37.14331667);
+  const roadAt=localTriangles(roads,ic,120);
+  const at=(dx,north)=>roadAt(ic.x+dx,ic.z-north);
+  for (const dx of [-2.6,4.33,11.21,19.17]) assert.equal(at(dx,-32).length,1, "차도 중심 " + dx);
+  for (const dx of [.85,7.77,15.19]) assert.equal(at(dx,-32).length,0, "차도 사이 " + dx);
+  for (const dx of [4.33,11.21]) for (const north of [-36,-27]) {
+    const levels=at(dx,north);
+    assert.equal(levels.length,2);
+    assert.ok(levels[1]-levels[0]>4,"원동로 상부 통과 공간");
+  }
+  const joins = [[127.07754,37.14305],[127.07781,37.14296]];
+  const approaches = network.features.filter(f=>endpoints(f).some(p=>joins.some(q=>String(p)===String(q))));
+  assert.equal(approaches.length,6);
+  for (const f of approaches) {
+    const points=f.geometry.coordinates.map(p=>project.xz(...p));
+    for (let i=1;i<points.length;i++) {
+      const a=points[i-1],b=points[i],len=Math.hypot(a.x-b.x,a.z-b.z);
+      for (let d=.5; d<len; d++) {
+        const x=a.x+(b.x-a.x)*d/len, z=a.z+(b.z-a.z)*d/len;
+        if (Math.hypot(x-ic.x,z-ic.z)<90) assert.ok(roadAt(x,z).some(y=>y>surface(x,z)+1));
+      }
+    }
+  }
+});
+
+test("두 요금소 지붕은 차로를 막는 벽 없이 도로 위에 남는다", t => {
+  const { roads, rails, traffic } = buildRoads(network, terrain, project);
+  const {geometry, pick, records} = buildBuildings(read("buildings.geojson"),terrain,project);
+  t.after(()=>{ geometry.dispose(); traffic.dispose(); roads.dispose(); rails.dispose(); });
+  const pos=geometry.attributes.position;
+  for (let i=0;i<pick.length;i++) {
+    if (records[pick[i]].c!=="roof") continue;
+    for (let j=0;j<3;j++) {
+      const a=i*3+j,b=i*3+(j+1)%3;
+      if (Math.abs(pos.getY(a)-pos.getY(b))>1)
+        assert.ok(Math.hypot(pos.getX(a)-pos.getX(b),pos.getZ(a)-pos.getZ(b))<1,"지붕 아래 긴 외벽");
+    }
+  }
+  for (const [lon,lat,ways] of [[127.0807,37.1431,[835287180,1110934351]],[127.01,37.1888,[188045932,188045936]]]) {
+    const centre=project.xz(lon,lat);
+    const roofAt=localTriangles(geometry,centre,65),roadAt=localTriangles(roads,centre,65);
+    for (const id of ways) {
+      let samples=0,min=Infinity;
+      for (const f of network.features.filter(f=>f.properties.osm===id)) {
+        const points=f.geometry.coordinates.map(p=>project.xz(...p));
+        for (let i=1;i<points.length;i++) {
+          const a=points[i-1],b=points[i],len=Math.hypot(a.x-b.x,a.z-b.z);
+          for (let d=.5; d<len; d++) {
+            const x=a.x+(b.x-a.x)*d/len,z=a.z+(b.z-a.z)*d/len;
+            if (Math.hypot(x-centre.x,z-centre.z)>60) continue;
+            const roof=roofAt(x,z)[0];
+            if (roof==null) continue;
+            const deck=roadAt(x,z).at(-1);
+            assert.ok(Number.isFinite(deck));
+            min=Math.min(min,roof-deck);
+            samples++;
+          }
+        }
+      }
+      t.diagnostic(id+" 지붕 아래 "+samples+"개 표본, 최소 모형 간격 "+min.toFixed(2)+"m");
+      assert.ok(samples>8 && min>3);
+    }
+  }
 });

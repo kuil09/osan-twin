@@ -15,7 +15,7 @@ export function Neighborhood({ lat, lon }: { lat: number; lon: number }) {
   const [expanded, setExpanded] = useState(false);
   return (
     <details className="city-list" onToggle={event => setExpanded(event.currentTarget.open)}>
-      <summary>가까운 생활시설 · 주차장, 공원, 화장실 등</summary>
+      <summary>가까운 생활시설 · 주차장, 공원 등</summary>
       {expanded && <NearbyList key={`${lat},${lon}`} lat={lat} lon={lon} />}
     </details>
   );
@@ -27,7 +27,8 @@ function NearbyList({ lat, lon }: { lat: number; lon: number }) {
   const [category, setCategory] = useState("parking_lot");
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`/api/neighborhood?lat=${lat}&lon=${lon}`, { signal: controller.signal })
+    fetch("/api/neighborhood", { signal: controller.signal, method:"POST", cache:"no-store", credentials:"omit",
+      referrerPolicy:"no-referrer", body:new URLSearchParams({lat:String(lat),lon:String(lon)}) })
       .then(response => {
         if (!response.ok) throw new Error();
         return response.json();

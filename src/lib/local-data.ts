@@ -1,3 +1,4 @@
+import civicLinks from "@/lib/map/civic-links.json";
 import { placeProfile, roadAddress, type PlaceProfile } from "./place-format";
 import {
   articleTime,
@@ -22,6 +23,7 @@ export type LifeRecord = {
   audience?: string;
   benefit?: string;
   contact?: string;
+  how_to_apply?: string;
   category?: string;
   id: string;
   kind: "event" | "program" | "waste" | "road" | "business" | "place" | "change";
@@ -182,6 +184,20 @@ export function homePoint(pilot: PilotArea | null) {
   return null;
 }
 
+// Public representative or academic office numbers checked against the
+// matching civic-links school homepage footers on 2026-12-31.
+const schoolPhones: Record<string, string> = {
+  "운암초등학교": "대표 031-376-1595",
+  "성호초등학교": "대표 031-374-2046",
+  "오산초등학교": "교무실 031-374-2304",
+  "대호초등학교": "교무실 031-378-3182",
+  "원동초등학교": "교무실 031-372-3430",
+  "운암중학교": "교무실 031-376-2691",
+  "오산중학교": "대표 031-371-9000",
+  "성호중학교": "교무실 031-374-0146",
+  "운암고등학교": "교무실 031-370-5303",
+};
+
 export async function loadNeighborhood(today = seoulToday()) {
   const [pilot, eventsFile, lifeFile, placesFile, changesFile, sourcesFile] = await Promise.all([
     readIncoming<PilotArea>("pilot.json"),
@@ -194,8 +210,10 @@ export async function loadNeighborhood(today = seoulToday()) {
 
   const events = (eventsFile?.items ?? [])
     .filter((item) => scheduleCurrent(item, today))
-    .map((item) =>
-      blankRecord({
+    .map((item) => {
+      const school = item.category?.includes("학사일정")
+        ? civicLinks.find(entry => entry.name === item.place?.split(" (")[0]) : undefined;
+      return blankRecord({
         id: item.id,
         kind: "event",
         category: item.category,
@@ -203,28 +221,33 @@ export async function loadNeighborhood(today = seoulToday()) {
         summary: item.summary ?? "",
         audience: item.audience ?? "",
         benefit: item.benefit ?? "",
-        contact: item.contact ?? "",
+        contact: item.contact || (school && schoolPhones[school.name]) || "",
         place: item.place ?? "",
         lat: coord(item.lat),
         lon: coord(item.lon),
         dong: item.dong ?? "",
         source: item.source ?? "",
-        url: item.url_kind === "api_query" && item.url?.startsWith("https://open.neis.go.kr/hub/SchoolSchedule?")
-          ? "https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN17220190722175038389180&infSeq=1"
-          : publicHref(item.url, item.url_kind),
+        url: school ? publicHref(school.url) : publicHref(item.url, item.url_kind),
+        extra_url: school?.label === "학사일정" ? publicHref(school.menu) : null,
         checked_at: item.checked_at ?? eventsFile?.generated_at ?? "",
         start: item.start ?? null,
         end: item.end ?? null,
         deadline: item.deadline ?? null,
-      }),
-    );
+      });
+    });
 
   const programs = (lifeFile?.support_programs ?? []).map((item) =>
     blankRecord({
       id: text(item.id),
       kind: "program",
       title: text(item.name) || text(item.title),
-      summary: [text(item.target), text(item.benefit), text(item.how_to_apply), text(item.contact)].filter(Boolean).join(" "),
+      audience: text(item.target),
+      benefit: text(item.benefit),
+      how_to_apply: text(item.how_to_apply),
+      contact: text(item.contact),
+      // The welfare list also consumes the full plain-text summary.
+      summary: [text(item.target), text(item.benefit), text(item.how_to_apply), text(item.contact)].filter(Boolean).join(" ") ||
+        (item.id === "life-prog-009" ? "충전 전에 오색전 누리집에서 이번 달 인센티브와 한도를 확인하세요." : ""),
       lat: coord(item.lat),
       lon: coord(item.lon),
       dong: text(item.dong),
@@ -256,7 +279,11 @@ export async function loadNeighborhood(today = seoulToday()) {
       id: text(item.id),
       kind: "road",
       title: text(item.title),
-      summary: [text(item.status), text(item.impact), text(item.period)].filter(Boolean).join(" "),
+      summary: [
+        text(item.status), text(item.impact),
+        // These two descriptions already give the dates for each section.
+        item.id === "life-road-001" || item.id === "life-road-004" ? "" : text(item.period),
+      ].filter(Boolean).join("\n"),
       lat: coord(item.lat),
       lon: coord(item.lon),
       dong: text(item.dong),
@@ -274,7 +301,10 @@ export async function loadNeighborhood(today = seoulToday()) {
         id: text(item.id),
         kind: "business",
         title: text(item.title) || text(item.name),
-        summary: [text(item.status), text(item.change), text(item.note), text(item.contact)].filter(Boolean).join(" "),
+        contact: text(item.contact),
+        summary: item.url_kind === "download_page"
+          ? (item.change === "폐업" ? "폐업 신고일 기준입니다." : "인허가일 기준으로 실제 개업일과 다를 수 있습니다.")
+          : [text(item.status) || text(item.change), text(item.note)].filter(Boolean).join("\n"),
         place: text(item.name),
         address: text(item.address),
         lat: coord(item.lat),

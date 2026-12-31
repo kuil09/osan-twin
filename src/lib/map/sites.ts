@@ -23,6 +23,7 @@ export type Site = {
   checkedAt?: string;
   referenceDate?: string;
   hoursSource?: string;
+  alternateHoursSource?: string;
   hoursCaution?: string;
   breakHours?: string;
   weeklyHours?: HoursMap;

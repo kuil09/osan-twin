@@ -67,14 +67,14 @@ function Cameras({camera, onCamera}:CameraProps) {
       aria-label={list.find(camera => camera.id === selected)?.name} onError={() => setFailed(true)} />}
     {failed && <p>이 영상은 아래 경기도 교통지도에서 열어 주세요.</p>}
     {camera && <div className="camera-choice">
-      <span><b>{camera.name}</b><small>{camera.dong} · {camera.provider}</small></span>
+      <span><b>{camera.name}</b><small>{camera.dong}</small></span>
       <button type="button" onClick={async () => {
         try { await navigator.clipboard.writeText(camera.name); setCopied("복사 완료"); }
         catch { setCopied("이름을 길게 눌러 복사"); }
       }}>{copied || "지점명 복사"}</button>
     </div>}
     <a className="traffic-external" href={official} target="_blank" rel="noopener noreferrer">경기도 CCTV 지도 열기</a>
-    <p>새 창에서 <b>{camera?.name ?? "오산"}</b>을 검색하고 {camera ? "해당" : "원하는"} 지점을 선택한 뒤 재생을 누르세요.</p>
+    <p>경기도 지도 검색창에 <b>‘{camera?.name ?? "오산"}’</b> 입력 후 CCTV 지점을 선택해 재생하세요.</p>
     <div className="camera-list" aria-label="오산시 교통 CCTV 지점">
       {trafficCameras.items.map(item => <button key={item.id} type="button"
         aria-pressed={item.id === camera?.id} onClick={() => onCamera?.(item)}>

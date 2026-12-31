@@ -1,9 +1,16 @@
+import { safeHttpUrl } from "@/lib/format";
+import { seoulDay } from "@/lib/service-day";
 import { paragraphs } from "@/lib/place-format";
 type Content = {
   id: string;
   title: string;
   summary: string;
   category?: string;
+  kind?: string;
+  how_to_apply?: string;
+  extra_url?: string | null;
+  checked_at?: string;
+  source?: string;
   place?: string;
   audience?: string;
   benefit?: string;
@@ -18,16 +25,17 @@ function addSchedule(item: Content, day: string, deadline: boolean) {
   const escapeText = (s: string) => s.replace(/[\\;,]/g, "\\$&").replace(/\r?\n/g, "\\n");
   const end = new Date((deadline ? day : item.end || day).slice(0, 10) + "T00:00:00Z");
   end.setUTCDate(end.getUTCDate() + 1);
+  const purpose = deadline ? "deadline" : "schedule";
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
     "PRODID:-//Osan Twin//Local events//KO",
     "BEGIN:VEVENT",
-    "UID:" + item.id + "-" + day + "@osan-twin.vercel.app",
+    "UID:" + item.id + "-" + purpose + "-" + day + "@osan-twin.vercel.app",
     "DTSTAMP:" + new Date().toISOString().replace(/[-:]/g, "").split(".")[0] + "Z",
     "DTSTART;VALUE=DATE:" + day.slice(0, 10).replaceAll("-", ""),
     "DTEND;VALUE=DATE:" + end.toISOString().slice(0, 10).replaceAll("-", ""),
-    "SUMMARY:" + escapeText(item.title + (deadline ? " 마감" : "")),
+    "SUMMARY:" + escapeText(item.title + (deadline ? (item.category?.includes("공연") ? " 예매 마감" : " 마감") : "")),
     "LOCATION:" + escapeText(item.place || ""),
     "DESCRIPTION:" + escapeText(item.summary),
     "END:VEVENT",
@@ -35,50 +43,57 @@ function addSchedule(item: Content, day: string, deadline: boolean) {
     "",
   ];
   const link = document.createElement("a");
-  link.download = item.id + ".ics";
+  link.download = item.id + "-" + purpose + ".ics";
   link.href = URL.createObjectURL(new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" }));
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
+function shortDay(date: string) {
+  return Number(date.slice(5, 7)) + "월 " + Number(date.slice(8, 10)) + "일";
+}
+
 export function LifeContent({ item }: { item: Content }) {
   const school = item.category?.includes("학사일정");
   const show = item.category?.includes("공연");
-  const date = school || show ? item.start : item.deadline;
-  const phone = item.contact?.match(/0?\d{2,4}-\d{3,4}-\d{4}|\d{4}-\d{4}/)?.[0];
-  const notice = !school && item.url && item.id.startsWith("ev-") ? item.url : null;
+  const program = item.kind === "program";
+  const today = seoulDay(new Date()).date;
+  const deadline = item.deadline;
+  const expired = deadline && deadline.slice(0, 10) < today;
+  const date = (school || show) && (item.end || item.start || "") >= today ? item.start : null;
+  const url = safeHttpUrl(item.url);
+  const extra = safeHttpUrl(item.extra_url);
+  const label = school ? "학교 홈페이지" : show ? expired ? "공연 안내" : "예매 안내"
+    : program ? "지원 사업 안내" : item.kind === "road" ? "관련 기사 읽기"
+    : item.kind === "change" ? url?.includes("osan.go.kr/") ? "사업 안내" : "관련 기사 읽기"
+    : item.kind === "business" ? "공고 읽기" : item.id === "ev-008" ? "설문 참여 안내"
+    : /모집|신청|접수/.test(item.title) && !expired ? "신청 안내" : "공지 읽기";
+  const structured = program && (item.audience || item.benefit || item.how_to_apply);
   return (
     <div className="life-content">
-      {paragraphs(item.summary).map((line,i) => <p key={i}>{line}</p>)}
-      {item.audience && (
-        <p>
-          <strong>{show ? "관람 연령" : "참여 대상"}</strong>
-          {item.audience}
-        </p>
-      )}
-      {item.benefit && (
-        <p>
-          <strong>비용과 혜택</strong>
-          {item.benefit}
-        </p>
-      )}
-      {item.contact && (
-        <p>
-          <strong>문의</strong>
-          {item.contact}
-        </p>
-      )}
-      {date && (
-        <button type="button" onClick={() => addSchedule(item, date, !school && !show)}>
-          {school || show ? "일정 저장" : "마감일 저장"}
+      {!structured && paragraphs(item.summary).map((line,i) => <p key={i}>{line}</p>)}
+      {item.audience && <p><strong>{show ? "관람 연령" : program ? "지원 대상" : "참여 대상"}</strong>{item.audience}</p>}
+      {item.benefit && <p><strong>{program ? "지원 내용" : "비용과 혜택"}</strong>{item.benefit}</p>}
+      {item.how_to_apply && <p><strong>이용 방법</strong>{item.how_to_apply}</p>}
+      {item.contact && <p><strong>문의</strong>
+        {item.contact.split(/(0\d{1,3}-\d{3,4}-\d{4}|\d{4}-\d{4})/).map((part, i) =>
+          i % 2 ? <a key={i} href={"tel:" + part} aria-label={part + " 전화 문의"}>{part}</a> : part)}
+      </p>}
+      {deadline && !expired && (
+        <button type="button" onClick={() => addSchedule(item, deadline, true)}>
+          {shortDay(deadline)} {show ? "예매 마감 저장" : "마감일 저장"}
         </button>
       )}
-      {phone && <a href={`tel:${phone}`}>전화 문의</a>}
-      {notice && (
-        <a href={notice} target="_blank" rel="noreferrer">
-          {show ? "예매 안내" : item.id === "ev-008" ? "설문 참여 안내" : "자세한 안내"}
-        </a>
+      {date && (
+        <button type="button" onClick={() => addSchedule(item, date, false)}>
+          {shortDay(date)} {show ? "공연 일정 저장" : "일정 저장"}
+        </button>
       )}
+      {url && <a href={url} target="_blank" rel="noreferrer">{label} ↗</a>}
+      {extra && extra !== url && <a href={extra} target="_blank" rel="noreferrer">{school ? "학사일정" : "관련 기사 더 보기"} ↗</a>}
+      {item.checked_at && <p className="small muted">
+        {school ? "나이스 학사일정" : program ? "오산시청" : item.source?.split(" (file.")[0]} · {item.checked_at.slice(0, 10).replaceAll("-", ".")} 확인
+      </p>}
     </div>
   );
 }

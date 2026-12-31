@@ -33,7 +33,8 @@ export async function GET(request: Request) {
             source: "국가교통정보센터",
           }
         : null,
-      events: events && !events.unavailable && events.items.length
+      // An empty observation clears a prior incident. Reserve null for outages.
+      events: events && !events.unavailable
         ? { fetched_at: events.fetchedAt, stale: events.stale, items: events.items.map(item => ({
             road: String(item.roadName ?? "").trim(),
             message: String(item.message || item.eventDetailType || item.eventType || "").trim(),

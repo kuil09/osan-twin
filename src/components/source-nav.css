@@ -26,3 +26,13 @@
 .site-panel .home-title h2 { margin: 4px 0; }
 .site-panel .home-title button { flex-shrink: 0; background: var(--card); color: var(--ink); border-radius: 18px; border: 1px solid var(--line); padding: 10px 14px; }
 .site-panel p { margin: 6px 0; }
+.brand-stack {display:flex;flex-direction:column;align-items:flex-start;gap:1px}
+.brand-stack strong {font-size:1.12rem;letter-spacing:-.03em;}
+.osm-credit {font-size:.7rem;line-height:1.35;text-decoration:underline;text-underline-offset:2px;color:#694837}
+@media(max-width:355px){.osm-credit {font-size:.65rem}}
+.source-navlinks {display:flex;gap:6px 16px;flex-wrap:wrap;margin:6px 0 16px;font-size:.91rem;}
+.source-navlinks a {padding-block:8px;font-weight:680}
+.source-groups,.usage-choices {scroll-margin-top:80px}
+.source-groups .chip-btn {display:inline-block;white-space:normal}
+.sources-page {word-break:keep-all;overflow-wrap:anywhere}
+.sources-page .license {white-space:pre-wrap}

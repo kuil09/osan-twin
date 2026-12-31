@@ -292,6 +292,25 @@ function orientLonLat(ring: Ring, projector: Projector, wantPositive: boolean) {
 type RibbonStyle = "motorway" | "express" | "avenue" | "rail" | "stream" | "plain";
 type RibbonPoint = [number, number, number];
 
+// At Wondong the two through lanes and two frontage roads are only 6–8 m
+// apart. Taper the diorama strokes, preserving every original centreline.
+// The overpass exists (오산시의회 제308회 회의록 4124). The clearance is
+// symbolic, like the other bridges, and is not a surveyed elevation.
+type IcProfile = "through" | "frontage" | "approach" | "";
+function icProfile(line: LonLat[], kind: string, name: string): IcProfile {
+  if (kind !== "secondary" && kind !== "tertiary") return "";
+  if (name === "동부대로" && kind === "secondary") {
+    if (!line.some(([lon, lat]) => Math.abs(lon-127.07825)<.0006 && Math.abs(lat-37.14303)<.0035)) return "";
+    return line.some(p => p[1] > 37.14349) && line.some(p => p[1] < 37.14267) ? "through" : "frontage";
+  }
+  if (name && name !== "원동로") return "";
+  return line.some(([lon, lat]) => lon >= 127.07754 && lon <= 127.07838 && lat >= 37.14267 && lat <= 37.14349)
+    ? "approach" : "";
+}
+function icScale(lat: number) {
+  return THREE.MathUtils.smoothstep(Math.abs(lat - 37.14303), .0014, .0027) * .65 + .35;
+}
+
 function addRibbon(
   builder: Builder,
   line: LonLat[],
@@ -303,6 +322,7 @@ function addRibbon(
   fallback: number,
   style: RibbonStyle = "plain",
   heights?: Map<LonLat, number>,
+  profile: IcProfile = "",
 ) {
   if (line.length < 2) return;
   const half = width / 2;
@@ -321,7 +341,8 @@ function addRibbon(
   const joints = pts.map((_, i) => {
     const a = directions[i - 1] ?? directions[i];
     const b = directions[i] ?? a;
-    const k = half / Math.max(0.65, 1 + a.x * b.x + a.z * b.z);
+    const scale = profile === "through" || profile === "frontage" ? icScale(line[i][1]) : 1;
+    const k = half * scale / Math.max(0.65, 1 + a.x * b.x + a.z * b.z);
     return { x: (a.x + b.x) * k, z: (a.z + b.z) * k };
   });
   let distance = 0;
@@ -367,10 +388,11 @@ function addRibbon(
     }
     if (style === "motorway" || style === "express" || style === "avenue") {
       const express = style !== "avenue";
+      const overpass = profile === "through" && Math.abs((line[i][1] + line[i+1][1]) / 2 - 37.14303) < .0013;
       for (const sign of [-1, 1]) {
         strip(sign * 0.08, sign * 0.82, 0, 0, color);
         strip(sign * 0.82, sign * 0.94, 0, 0.25, express ? [1, 0.74, 0.23] : [1, 0.88, 0.61]);
-        strip(sign * 0.94, sign, 0.25, -lift - 1, express ? [0.67, 0.25, 0.13] : [0.55, 0.36, 0.28]);
+        strip(sign * 0.94, sign, 0.25, overpass ? -.65 : -lift - 1, express ? [0.67, 0.25, 0.13] : [0.55, 0.36, 0.28]);
       }
       inlay(express ? 17 : 13, 0.08, [1, 0.96, 0.8]);
     } else if (style === "rail") {
@@ -597,7 +619,7 @@ export function buildRoads(
   const roads = new Builder(collection.features.length * 32), rails = new Builder(collection.features.length * 3);
   const fallback = terrain.elevation_stats_m.min;
   const groups = new Map<string, { lines: LonLat[][]; rail: boolean; style: RibbonStyle; road: string;
-    color: RibbonPoint; width: number; lift: number }>();
+    color: RibbonPoint; width: number; lift: number; profile: IcProfile }>();
   // Preserve OSM overpasses when roadRuns merges adjacent ways. Grouping the
   // whole route by name alone would put both decks at the same height at a JC.
   const bridges = new Set<string>();
@@ -607,19 +629,22 @@ export function buildRoads(
     const motorway = props.c === "motorway";
     const express = props.c === "trunk";
     const primary = props.c === "primary";
-    const avenue = primary || props.c === "secondary";
+    const lines = asLines(feature.geometry);
+    const profile = lines.length === 1 ? icProfile(lines[0], props.c, props.n) : "";
+    const approach = profile === "approach";
+    const avenue = primary || props.c === "secondary" || approach;
     const mainline = motorway && props.n && !props.link;
     const style: RibbonStyle = rail ? "rail" : mainline ? "motorway" : express ? "express" : avenue ? "avenue" : "plain";
-    const width = rail ? 7 : motorway ? (mainline ? 14 : 8) : express ? 32 : primary ? 24 : avenue ? 17 : ROAD_WIDTH[String(props.c ?? "")] ?? 4;
+    const width = rail ? 7 : motorway ? (mainline ? 14 : 8) : express ? 32 : primary ? 24 : approach ? 8 : avenue ? 17 : ROAD_WIDTH[String(props.c ?? "")] ?? 4;
     const lift = rail ? 3 : motorway ? (mainline ? 6 : 3.5) : express ? 5.2 : primary ? 4 : avenue ? 3.5 : 2.7;
     const color: RibbonPoint = rail ? [0.45, 0.34, 0.28] : express || motorway ? [0.055, 0.14, 0.23]
       : primary ? [0.14, 0.24, 0.32] : avenue ? [0.26, 0.34, 0.39] : [0.93, 0.88, 0.78];
     // IC ramps can carry a road name, but the mainline measurement doesn't describe them.
-    const key = `${props.st}/${props.c}/${props.n ?? ""}/${props.link ? "ramp" : ""}`;
+    const key = `${props.st}/${props.c}/${props.n ?? ""}/${props.link ? "ramp" : ""}/${profile}`;
     const road = props.st === "road" && !props.link && !["cycleway", "path", "pedestrian", "footway", "steps", "track"].includes(props.c)
       ? String(props.n ?? "").trim() : "";
-    const group = groups.get(key) ?? { lines: [] as LonLat[][], rail, style, width, lift, color, road };
-    for (const line of asLines(feature.geometry)) {
+    const group = groups.get(key) ?? { lines: [] as LonLat[][], rail, style, width, lift, color, road, profile };
+    for (const line of lines) {
       if (line.length < 2) continue;
       group.lines.push(line);
       if (motorway && props.bridge) for (let i = 1; i < line.length; i++) {
@@ -647,8 +672,9 @@ export function buildRoads(
   const nodes = new Map<string, { point: LonLat; width: number; color: RibbonPoint; rail: boolean; count: number }>();
   // Intern the original endpoints before joining. A through route can
   // continue across a junction while sharing its height with a branch.
-  for (const { lines, rail, width, color } of groups.values()) {
+  for (const { lines, rail, width: nominal, color, profile } of groups.values()) {
     for (const line of lines) for (const point of [line[0], line[line.length - 1]]) {
+      const width = profile === "through" || profile === "frontage" ? nominal * icScale(point[1]) : nominal;
       const key = `${rail}/${point}`;
       const node = nodes.get(key) ?? { point, width, color, rail, count: 0 };
       if (width > node.width) Object.assign(node, { width, color });
@@ -712,19 +738,24 @@ export function buildRoads(
         deck[i - 1] += raise;
         deck[i] += raise;
       }
+      if (group.profile === "through") {
+        for (let i = 0; i < samples.length; i++) {
+          deck[i] += 6 * (1 - THREE.MathUtils.smoothstep(Math.abs(samples[i][1] - 37.14303), .00042, .0013));
+        }
+      }
       samples.forEach((point, i) => heights.set(point, Math.max(deck[i], heights.get(point) ?? -Infinity)));
       group.lines.push(samples);
     }
   }
   const traffic = new Builder();
   const spans: TrafficSpan[] = [];
-  for (const { lines, width, lift, color, rail, style, road } of groups.values()) {
-    for (const line of lines) addRibbon(rail ? rails : roads, line, width, lift, color, projector, terrain, fallback, style, heights);
+  for (const { lines, width, lift, color, rail, style, road, profile } of groups.values()) {
+    for (const line of lines) addRibbon(rail ? rails : roads, line, width, lift, color, projector, terrain, fallback, style, heights, profile);
     if (!road || road === "-") continue;
     // A plain strip shares the deck's samples, joint miters and junction heights.
     const start = traffic.tri.length * 3;
     const stripe = Math.min(5, width * .32);
-    for (const line of lines) addRibbon(traffic, line, stripe, lift, color, projector, terrain, fallback, "plain", heights);
+    for (const line of lines) addRibbon(traffic, line, stripe, lift, color, projector, terrain, fallback, "plain", heights, profile);
     const end = traffic.tri.length * 3;
     if (end > start) spans.push({ road, start, end });
   }
@@ -813,6 +844,7 @@ export function buildBuildings(
       rg_year: rgYear != null && Number.isFinite(rgYear) ? rgYear : null,
     });
     const tower = records[id].c === "apartments";
+    const canopy = records[id].c === "roof";
     const [lon, lat] = feature.geometry.type === "Polygon" ? feature.geometry.coordinates[0][0] : [0, 0];
     // Neighbouring blocks share a colour family, independent of data ordering.
     const district = Math.abs(Math.floor(lon * 320) * 7 + Math.floor(lat * 400) * 5);
@@ -827,10 +859,14 @@ export function buildBuildings(
       const outerLon = ringWithoutClose(poly.outer);
       if (outerLon.length < 3) continue;
       const base = footprintBase(terrain, poly.outer, Number.isFinite(ground) ? ground : terrain.elevation_stats_m.min);
-      const summit = base + (Number.isFinite(height) ? height : 6);
+      // A roof spans sloping ground. Measure its symbolic clearance from
+      // the high end, while the posts still extend to the lowest corner.
+      const datum = canopy && props.hs === "estimated_default"
+        ? outerLon.reduce((y, p) => Math.max(y, sampleTerrain(terrain, ...p) ?? base), base) : base;
+      const summit = datum + (Number.isFinite(height) ? height : 6);
       const outer = orient(projectRing(poly.outer, projector), true);
       const holes = poly.holes.map((hole) => orient(projectRing(hole, projector), false));
-      const chamfer = Math.min(tower ? 1.35 : 2.1, Math.max(0.7, (summit - base) * 0.13));
+      const chamfer = canopy ? .35 : Math.min(tower ? 1.35 : 2.1, Math.max(0.7, (summit - base) * 0.13));
       const inset = holes.length === 0 ? insetRing(outer, chamfer) : null;
       const roofRing = inset ?? outer;
       const faces = triangulate(roofRing, inset ? [] : holes);
@@ -863,8 +899,24 @@ export function buildBuildings(
           builder.addTri([a.x, y0, a.z], [b.x, y1, b.z], [a.x, y1, a.z], paint, id);
         }
       };
-      addWalls(outer, base, wallTop);
-      for (const hole of holes) addWalls(hole, base, top);
+      // Open-sided roofs (including both toll plazas) must not extrude
+      // full-height facades across traffic. Keep posts at the outer ends.
+      const underside = canopy ? Math.max(base, wallTop - .55) : base;
+      addWalls(outer, underside, wallTop);
+      for (const hole of holes) addWalls(hole, underside, top);
+      if (canopy) {
+        const centre = outer.reduce((c,p) => ({x:c.x+p.x/outer.length,z:c.z+p.z/outer.length}), {x:0,z:0});
+        const radius = (p: XZ) => Math.hypot(p.x-centre.x,p.z-centre.z);
+        const limit = Math.max(...outer.map(radius)) * .85;
+        for (const p of outer) {
+          if (radius(p) < limit) continue;
+          const f = .8 / Math.max(1, radius(p));
+          const x = p.x + (centre.x-p.x)*f, z = p.z + (centre.z-p.z)*f;
+          addWalls(Array.from({length: 6}, (_,i) => ({
+            x: x + .38*Math.cos(i*Math.PI/3), z: z + .38*Math.sin(i*Math.PI/3),
+          })), base, underside);
+        }
+      }
 
       if (inset) {
         for (let i = 0; i < outer.length; i += 1) {
@@ -883,6 +935,7 @@ export function buildBuildings(
         const c = pts[ic];
         if (!a || !b || !c) continue;
         builder.addTri([a.x, top, a.z], [b.x, top, b.z], [c.x, top, c.z], roof, id);
+        if (canopy) builder.addTri([a.x, underside, a.z], [c.x, underside, c.z], [b.x, underside, b.z], color, id);
       }
     }
   }
