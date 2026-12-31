@@ -15,6 +15,7 @@ import { LifeContent } from "./LifeContent";
 import type { HoursMap } from "@/lib/live/hours";
 import type { WeatherView } from "@/lib/live/openmeteo";
 import { sites, type Site } from "@/lib/map/sites";
+import { pollJson } from "@/lib/live/client-cache";
 import { siteStatus } from "@/lib/map/site-status";
 import type { HomeMarker } from "@/components/CityMap";
 
@@ -528,11 +529,10 @@ export function HomeApp({
         setIncidentAt(stamp(payload.events));
       }
     }).catch(() => {});
-    void fetch("/api/feeds?only=water").then(async (response) => {
-      if (!response.ok || stop) return;
-      const payload = await response.json() as {
+    const stopWater = pollJson<{
         feeds: Array<{ id: string; status: string; data?: { stale?: boolean; currentLevel?: number; observedAt?: string; gauge?: { name?: string }; gauges?: Array<{ name?: string; wl_m?: string; obs_time?: string }> } }>;
-      };
+    }>("/api/feeds?only=water", 600_000, payload => {
+      if (!payload) { setWater(previous => previous && { ...previous, stale: true }); return; }
       const feed = payload.feeds.find((item) => item.id === "hrfco_water" && item.status === "active");
       const level = feed?.data?.currentLevel ?? feed?.data?.gauges?.[0]?.wl_m;
       if (stop || level == null) return;
@@ -543,14 +543,15 @@ export function HomeApp({
         observedAt: feed?.data?.observedAt ?? feed?.data?.gauges?.[0]?.obs_time ?? "",
         source: "한강홍수통제소",
       });
-    }).catch(() => {});
+    });
     return () => {
+      stopWater();
       stop = true;
     };
   }, [home]);
 
   useEffect(() => {
-    if (!place) {
+    if (!place || !communityEnabled) {
       setPosts([]);
       return;
     }
@@ -562,7 +563,7 @@ export function HomeApp({
     return () => {
       stop = true;
     };
-  }, [place]);
+  }, [place, communityEnabled]);
 
   const saveHome = () => {
     const next = { name: candidate.name, address: candidate.address, dong: candidate.dong, lat: candidate.lat, lon: candidate.lon };

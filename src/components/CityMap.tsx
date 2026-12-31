@@ -5,6 +5,7 @@ import type { FeatureCollection } from "geojson";
 import { civicPlaces } from "@/lib/map/civic-places";
 import { sites } from "@/lib/map/sites";
 import { speedTone, useTraffic, type RoadFeed } from "./Traffic";
+import { pollJson } from "@/lib/live/client-cache";
 import { siteStatus } from "@/lib/map/site-status";
 import { type ClayIcon } from "@/lib/clay-icons";
 import * as THREE from "three";
@@ -271,10 +272,6 @@ export function CityMap({
   variantRef.current = variant;
   const onCenterChangeRef = useRef(onCenterChange);
   onCenterChangeRef.current = onCenterChange;
-  const nearbyRoutesRef = useRef(nearbyRoutes);
-  nearbyRoutesRef.current = nearbyRoutes;
-  const busModeRef = useRef(busMode);
-  busModeRef.current = busMode;
   const markersRef = useRef(markers);
   markersRef.current = markers;
   const onMarkerRef = useRef(onMarker);
@@ -1992,135 +1989,94 @@ export function CityMap({
     return () => window.clearTimeout(timer);
   }, [focus?.lat, focus?.lon, variant]);
 
+  // Each endpoint updates only its part of the scene, even if another is offline.
+  const publishLive = (update: { places: OpenPlace[] } | { buses: LiveBus[]; snapshot: boolean }) => {
+    const previous = livePayloadRef.current ?? { buses: [], places: [], snapshot: true };
+    const payload = { ...previous, ...update };
+    livePayloadRef.current = payload;
+    apiRef.current?.setLive(payload);
+  };
+
   useEffect(() => {
-    let stop = false;
-    // Each endpoint updates only its part of the scene, even if the other is offline.
-    const publish = (update: { places: OpenPlace[] } | { buses: LiveBus[]; snapshot: boolean }) => {
-      if (stop) return;
-      const previous = livePayloadRef.current ?? { buses: [], places: [], snapshot: true };
-      const payload = { ...previous, ...update };
-      livePayloadRef.current = payload;
-      apiRef.current?.setLive(payload);
-    };
-    const loadPlaces = async () => {
-      const response = await fetch("/api/places");
-      if (!response.ok) return publish({ places: [] });
-      const places = await response.json() as Partial<Record<PlaceLayer, OpenPlace[]>>;
-      publish({ places: placeLayers.flatMap(kind => places[kind] ?? []) });
-    };
-    const loadBuses = async () => {
-      if (busModeRef.current === "off") return publish({ buses: [], snapshot: true });
-      const params = new URLSearchParams();
-      if (selectedRoute) params.set("routeId", selectedRoute);
-      else if (villageOnly) params.set("village", "1");
-      else if (busModeRef.current === "nearby") {
-        if (!nearbyRoutesRef.current.length) return publish({ buses: [], snapshot: true });
-        params.set("routes", nearbyRoutesRef.current.slice(0, 3).join(","));
-      }
-      const busResponse = await fetch(`/api/buses?${params.toString()}`);
-      if (!busResponse.ok || stop) return publish({ buses: [], snapshot: true });
-      const busFeed = await busResponse.json() as {
-        collected_at: string;
-        mode: string;
-        tag: string | null;
+    type Places = Partial<Record<PlaceLayer | "others", OpenPlace[]>>;
+    const stopPlaces = pollJson<Places>("/api/places", 60_000, places => {
+      publishLive({
+        places: places ? [...placeLayers.flatMap(kind => places[kind] ?? []), ...(places.others ?? [])] : [],
+      });
+    });
+    type Water = {
+      feeds: Array<{ id: string; status: string; data?: {
+        currentLevel?: number;
         stale?: boolean;
-        hide_positions?: boolean;
-        buses: LiveBus[];
-        routes: RouteInfo[];
-      };
-      if (stop) return;
+        status?: string;
+        observedAt?: string;
+        gauge?: { name?: string; latitude?: number; longitude?: number };
+      } }>;
+    };
+    const stopWater = pollJson<Water>("/api/feeds?only=water", 600_000, payload => {
+      const data = payload?.feeds.find(item => item.id === "hrfco_water" && item.status === "active")?.data;
+      const lat = data?.gauge?.latitude;
+      const lon = data?.gauge?.longitude;
+      const previous = gaugePayloadRef.current;
+      const next = typeof data?.currentLevel === "number" && lat != null && lon != null
+        ? {
+            stale: data.stale === true,
+            lat,
+            lon,
+            level: data.currentLevel.toFixed(2),
+            status: data.status ?? "",
+            name: data.gauge?.name ?? "오산시(탑동대교)",
+            observedAt: data.observedAt ?? "",
+          }
+        : previous && { ...previous, stale: true };
+      gaugePayloadRef.current = next;
+      apiRef.current?.setGauge(next);
+    });
+    return () => {
+      stopPlaces();
+      stopWater();
+    };
+  }, []);
+
+  const nearbyKey = nearbyRoutes.slice(0, 3).join(",");
+  useEffect(() => {
+    const empty = { buses: [], snapshot: true };
+    if (busMode === "off") return publishLive(empty);
+    const params = new URLSearchParams();
+    if (selectedRoute) params.set("routeId", selectedRoute);
+    else if (villageOnly) params.set("village", "1");
+    else if (busMode === "nearby") {
+      if (!nearbyKey) return publishLive(empty);
+      params.set("routes", nearbyKey);
+    }
+    type BusFeed = {
+      collected_at: string;
+      mode: string;
+      stale?: boolean;
+      hide_positions?: boolean;
+      buses: LiveBus[];
+      routes: RouteInfo[];
+    };
+    return pollJson<BusFeed>(`/api/buses?${params}`, selectedTago ? 30_000 : 60_000, busFeed => {
+      if (!busFeed) return publishLive(empty);
       setRoutes(busFeed.routes);
       setFeedTime(busFeed.collected_at);
       setFeedStale(Boolean(busFeed.stale || busFeed.mode === "snapshot"));
-      setSelectedTago(Boolean(selectedRoute && busFeed.routes.find((route) => route.id === selectedRoute)?.tago));
+      setSelectedTago(Boolean(selectedRoute && busFeed.routes.find(route => route.id === selectedRoute)?.tago));
       if (selectedRoute && busFeed.collected_at) {
         const stamp = `${formatClock(busFeed.collected_at)}${busFeed.stale || busFeed.mode === "snapshot" ? " 기준" : " 갱신"}`;
-        setDetail((current) => {
+        setDetail(current => {
           if (!current || current.tag !== "노선") return current;
-          const lines = current.lines.filter((line) => !/^\d{2}:\d{2} (갱신|기준)$/.test(line));
+          const lines = current.lines.filter(line => !/^\d{2}:\d{2} (갱신|기준)$/.test(line));
           return { ...current, lines: [...lines, stamp] };
         });
       }
-      publish({
+      publishLive({
         buses: busFeed.hide_positions ? [] : busFeed.buses,
         snapshot: busFeed.mode === "snapshot" || Boolean(busFeed.stale),
       });
-    };
-    const load = () => {
-      if (document.visibilityState !== "visible") return;
-      void loadPlaces().catch(() => publish({ places: [] }));
-      void loadBuses().catch(() => publish({ buses: [], snapshot: true }));
-    };
-    const readWater = async () => {
-      const response = await fetch("/api/feeds?only=water");
-      if (!response.ok || stop) return;
-      const payload = await response.json() as {
-        feeds: Array<{ id: string; status: string; data?: {
-          currentLevel?: number;
-          stale?: boolean;
-          status?: string;
-          observedAt?: string;
-          gauge?: { name?: string; latitude?: number; longitude?: number };
-          gauges?: Array<{ name?: string; wl_m?: string; obs_time?: string }>;
-        } }>;
-      };
-      const feed = payload.feeds.find((item) => item.id === "hrfco_water" && item.status === "active");
-      const data = feed?.data;
-      const lat = data?.gauge?.latitude;
-      const lon = data?.gauge?.longitude;
-      if (typeof data?.currentLevel === "number" && lat != null && lon != null) {
-        return {
-          stale: data.stale === true,
-          lat,
-          lon,
-          level: data.currentLevel.toFixed(2),
-          status: data.status ?? "",
-          name: data.gauge?.name ?? "오산시(탑동대교)",
-          observedAt: data.observedAt ?? "",
-        };
-      }
-    };
-    const loadWater = async () => {
-      const reading = await readWater().catch(() => null);
-      if (stop) return;
-      const previous = gaugePayloadRef.current;
-      const next = reading ?? (previous && { ...previous, stale: true });
-      gaugePayloadRef.current = next;
-      apiRef.current?.setGauge(next);
-      return reading === undefined;
-    };
-    void load();
-    const loadWaterUntilReady = async () => {
-      for (let attempt = 0; attempt < 4 && !stop; attempt += 1) {
-        const retry = await loadWater();
-        if (!retry || gaugePayloadRef.current || stop) return;
-        await new Promise((resolve) => window.setTimeout(resolve, 2000));
-      }
-    };
-    void loadWaterUntilReady();
-    let timer = 0;
-    const startPolling = () => {
-      window.clearInterval(timer);
-      timer = window.setInterval(() => void load(), selectedTago ? 30000 : 60000);
-    };
-    const onVisibility = () => {
-      if (document.visibilityState === "visible") {
-        void load();
-        startPolling();
-      } else {
-        window.clearInterval(timer);
-      }
-    };
-    if (document.visibilityState === "visible") startPolling();
-    document.addEventListener("visibilitychange", onVisibility);
-    const waterTimer = window.setInterval(() => void loadWater(), 10 * 60_000);
-    return () => {
-      stop = true;
-      window.clearInterval(timer);
-      window.clearInterval(waterTimer);
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
-  }, [selectedRoute, selectedTago, villageOnly, busMode, nearbyRoutes.join(",")]);
+    });
+  }, [selectedRoute, selectedTago, villageOnly, busMode, nearbyKey]);
 
   useEffect(() => {
     if (livePayloadRef.current) apiRef.current?.setLive(livePayloadRef.current);
