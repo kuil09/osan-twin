@@ -52,7 +52,7 @@ function NearbyList({ lat, lon }: { lat: number; lon: number }) {
           target="_blank" rel="noopener noreferrer">
           <strong>{item.name} · {item.distance < 1000 ? `${item.distance}m` : `${(item.distance / 1000).toFixed(1)}km`}</strong>
           {item.address && <span className="small">{item.address}</span>}
-          <small>기준일 {item.reference_date ?? "미확인"} · 길찾기 ↗</small>
+          <small>{item.reference_date && `기준일 ${item.reference_date} · `}길찾기 ↗</small>
         </a>
       ))}
       {!selected?.items.length && <p>위치가 확인된 시설이 없어요.</p>}

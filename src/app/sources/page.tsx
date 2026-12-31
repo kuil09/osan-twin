@@ -33,11 +33,16 @@ export default async function SourcesPage() {
     ["오산시 생활정보", catalog.items.map(i=>({title:i.name,url:i.url,checked_at:catalog.asOf}))],
     ["시청 공지와 공개 활동", [{title:"오산시청 공지사항",url:"https://www.osan.go.kr/portal/bbs/list.do?ptIdx=111&mId=0301010000"}, ...civic.map(i=>({title:i.role+" · "+i.title,url:i.url}))]],
     ["지도에서 찾을 수 있는 장소", sites.flatMap(site => [
-      { title: site.name, url: site.url, checked_at: "2026-12-31" },
+      { title: site.name + (site.referenceDate ? " · "+site.referenceDate+" 기준" : ""), url: site.url, checked_at: site.checkedAt ?? "2026-12-31" },
+      ...(site.hoursSource ? [{title:site.name + " 운영시간", url:site.hoursSource, checked_at:site.checkedAt}] : []),
       ...(site.coordSource && site.coordSource !== site.url ? [
-        { title: site.name + " 위치", url: site.coordSource, checked_at: "2026-12-31" },
+        { title: site.name + " 위치" + (site.coordSource.startsWith("https://") ? "" : " · " + site.coordSource), url: site.coordSource.startsWith("https://") ? site.coordSource : null, checked_at: "2026-12-31" },
       ] : []),
     ])],
+    ["매장 휴점 안내", [
+      {title:"롯데마트 오산점 정기휴점", url:"https://m.culture.lottemart.com/cu/gus/course/courseinfo/courseview.do?cls_cd=20260441011056"},
+      {title:"마켓다원 업종과 사업 내용", url:"https://m.jobkorea.co.kr/company/44790419"},
+    ]],
     ["음식점 영업시간", schedules.map(item => ({
       ...item, title: local.places.find(place => place.id === item.id)?.title ?? item.id,
     }))],

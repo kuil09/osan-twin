@@ -14,7 +14,18 @@
     "url": "https://emartapp.emart.com/branch/view.do?id=1070",
     "coordSource": "https://findby.co.kr/details/18143-413702012013-st-652c0f7af27008be2c5f6f14",
     "model": "mart",
-    "category": "대형마트"
+    "category": "대형마트",
+    "phone": "031-369-7123",
+    "closureCalendar": {
+      "2026-12": [
+        9,
+        23
+      ],
+      "2027-01": [
+        13,
+        27
+      ]
+    }
   },
   {
     "id": "lottemart-osan",
@@ -31,7 +42,14 @@
     "url": "https://lottemart.kinfo.co.kr/%EC%A7%80%EC%A0%90/%EC%98%A4%EC%82%B0%EC%A0%90/",
     "coordSource": "https://commercial.platformdodam.com/stores/367196",
     "model": "mart",
-    "category": "대형마트"
+    "category": "대형마트",
+    "phone": "031-371-2500",
+    "closureCalendar": {
+      "2026-12": [
+        9,
+        23
+      ]
+    }
   },
   {
     "id": "world-food-mart-osan",
@@ -44,7 +62,9 @@
     "url": "https://www.daangn.com/kr/local-profile/%EC%9B%94%EB%93%9C%EC%8B%9D%EC%9E%90%EC%9E%AC%EB%A7%88%ED%8A%B8%EC%98%A4%EC%82%B0%EC%A0%90-9gyus4uy22k4/",
     "coordSource": "https://juso.zzxxccvv.com/a/경기/오산시/가장로/603",
     "model": "grocery",
-    "category": "식자재마트"
+    "category": "식자재마트",
+    "phone": "031-375-9891",
+    "yearRound": true
   },
   {
     "id": "lucky-food-mart-jigot",
@@ -53,11 +73,12 @@
     "lat": 37.16925,
     "lon": 127.02637,
     "hours": null,
-    "note": "영업시간과 휴무일은 방문 전에 매장에 확인해 주세요.",
+    "note": "",
     "url": "https://db114.kr/place/food/view/F14_4000000_4000000-114-2020-00002",
     "coordSource": "https://juso.zzxxccvv.com/a/경기/오산시/세마문학로/46",
     "model": "grocery",
-    "category": "식자재마트"
+    "category": "식자재마트",
+    "phone": "031-377-0025"
   },
   {
     "id": "dongtan-food-mart-oesammi",
@@ -65,11 +86,12 @@
     "address": "경기도 오산시 외삼미로 162-54 (외삼미동)",
     "lat": 37.19641,
     "lon": 127.06531,
-    "hours": null,
-    "note": "영업시간과 휴무일은 방문 전에 매장에 확인해 주세요.",
-    "url": "https://www.daangn.com/kr/local-profile/%EB%8F%99%ED%83%84%EC%8B%9D%EC%9E%90%EC%9E%AC%EB%A7%88%ED%8A%B8-foufzypgo9zd/",
+    "hours": "0830-2200",
+    "note": "월요일부터 일요일까지 08:30~22:00에 영업해요. 공휴일 영업 여부는 매장에 확인해 주세요.",
+    "url": "https://localkorea.net/ko/b/supermarket-osan-aba85b",
     "coordSource": "https://juso.zzxxccvv.com/a/경기/오산시/외삼미로/162-54",
     "model": "grocery",
-    "category": "식자재마트"
+    "category": "식자재마트",
+    "phone": "031-8003-7152"
   }
 ]

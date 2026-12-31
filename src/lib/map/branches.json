@@ -1,0 +1,110 @@
+[
+  {
+    "id": "nmart-osan",
+    "name": "엔마트 오산점",
+    "aliases": [
+      "N마트 오산점",
+      "엔마트 갈곶점",
+      "엔마트 갈곶동"
+    ],
+    "address": "경기도 오산시 오산로 28 (갈곶동)",
+    "lat": 37.12907,
+    "lon": 127.0679,
+    "hours": "0000-2400",
+    "phone": "031-378-4499",
+    "note": "오산점 카카오톡 채널에서 연중무휴 24시간 영업으로 안내합니다.",
+    "url": "https://pf.kakao.com/_tnnpT/113025270",
+    "model": "grocery",
+    "category": "식자재마트",
+    "coordSource": "https://www.data.go.kr/data/15083033/fileData.do",
+    "checkedAt": "2026-12-31",
+    "referenceDate": "2026-09-30",
+    "yearRound": true
+  },
+  {
+    "id": "nmart-eungye",
+    "name": "엔마트 은계점",
+    "aliases": [
+      "N마트 은계점",
+      "엔마트 오산은계점",
+      "N마트 오산은계점"
+    ],
+    "address": "경기도 오산시 경기대로 395 (은계동)",
+    "lat": 37.15925,
+    "lon": 127.06982,
+    "hours": "0000-2400",
+    "phone": "031-377-8284",
+    "note": "공개 매장 정보에 따르면 평일에는 24시간, 토·일요일에는 오전 8시부터 자정까지 영업합니다. 공휴일 운영은 매장에 확인해 주세요.",
+    "url": "https://localkorea.net/ko/b/supermarket-osan-b3f8ac",
+    "model": "grocery",
+    "category": "식자재마트",
+    "coordSource": "https://www.data.go.kr/data/15083033/fileData.do",
+    "checkedAt": "2026-12-31",
+    "referenceDate": "2026-09-30",
+    "weeklyHours": {
+      "6": "0800-2400",
+      "7": "0800-2400"
+    }
+  },
+  {
+    "id": "nmart-wondong",
+    "name": "엔마트 원동점",
+    "aliases": [
+      "N마트 원동점",
+      "엔마트(NMART)원동점"
+    ],
+    "address": "경기도 오산시 남부대로 305 (원동)",
+    "lat": 37.13605,
+    "lon": 127.06938,
+    "hours": "0800-2300",
+    "phone": "031-377-7733",
+    "note": "공개 매장 정보에 따르면 월요일부터 일요일까지 오전 8시부터 오후 11시까지 영업합니다. 공휴일에는 시간이 바뀔 수 있습니다.",
+    "url": "https://localkorea.net/ko/b/supermarket-osan-3dfa92",
+    "model": "grocery",
+    "category": "식자재마트",
+    "coordSource": "https://www.data.go.kr/data/15083033/fileData.do",
+    "checkedAt": "2026-12-31",
+    "referenceDate": "2026-09-30"
+  },
+  {
+    "id": "nmart-segyo",
+    "name": "엔마트 세교점",
+    "aliases": [
+      "N마트 세교점",
+      "엔마트 내삼미동"
+    ],
+    "address": "경기도 오산시 삼미로47번길 6 (내삼미동)",
+    "lat": 37.17631,
+    "lon": 127.06596,
+    "hours": "0900-2400",
+    "phone": "031-372-8989",
+    "note": "마트잡의 세교점 매장 정보에는 매일 오전 9시부터 자정까지로 표시됩니다. 휴무와 공휴일 운영은 매장에 확인해 주세요.",
+    "url": "https://www.martjob.co.kr/job/guin.asp?fset=job-117&mart_id=3825&mart_mid=198&subgub=b",
+    "model": "grocery",
+    "category": "식자재마트",
+    "coordSource": "https://www.data.go.kr/data/15083033/fileData.do",
+    "checkedAt": "2026-12-31",
+    "referenceDate": "2026-09-30"
+  },
+  {
+    "id": "market-dawon",
+    "name": "마켓다원",
+    "aliases": [
+      "마켓다원주식회사",
+      "마켓다원 원동점",
+      "식자재마트"
+    ],
+    "address": "경기도 오산시 동부대로 384 (원동)",
+    "lat": 37.13609,
+    "lon": 127.08044,
+    "hours": null,
+    "phone": "031-376-5559",
+    "note": "식자재와 농축수산물을 함께 판매합니다.",
+    "url": "https://db114.kr/place/food/view/F14_4000000_4000000-114-2011-00001",
+    "model": "grocery",
+    "category": "슈퍼마켓 · 식자재",
+    "coordSource": "https://www.data.go.kr/data/15083033/fileData.do",
+    "checkedAt": "2026-12-31",
+    "referenceDate": "2026-09-30"
+  }
+]

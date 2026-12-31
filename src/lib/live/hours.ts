@@ -1,129 +1,102 @@
-export type HoursMap = Record<string, string | null | undefined>;
+import { DAY_MS, seoulDay } from "../service-day";
 
+export type HoursMap = Record<string, string | null | undefined>;
+export type Activity = { tone: "open" | "soon" | "later" | "closed" | "unknown"; text: string };
 export type OpenState = {
   open: boolean | null;
   closingSoon: boolean;
   closesAt: string | null;
+  startsAt?: string;
+  phase: "open" | "before" | "pause" | "ended" | "off" | "unknown";
 };
 
-type SeoulParts = { date: string; day: string; minute: number; weekday: string; dayOfMonth: number };
-
-function seoulParts(at: Date, holidays: Set<string>): SeoulParts {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-CA", {
-      timeZone: "Asia/Seoul",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-      weekday: "short",
-    })
-      .formatToParts(at)
-      .map((part) => [part.type, part.value]),
-  );
-  const date = `${parts.year}-${parts.month}-${parts.day}`;
-  const weekdayIndex = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(parts.weekday);
-  return {
-    date,
-    day: holidays.has(date) ? "holiday" : String(weekdayIndex + 1),
-    minute: Number(parts.hour) * 60 + Number(parts.minute),
-    weekday: parts.weekday,
-    dayOfMonth: Number(parts.day),
-  };
-}
-
-function parseSpan(value: string | null | undefined) {
-  if (!value) return null;
-  const [start, end] = value.split("-");
-  if (!start || !end || start.length < 4 || end.length < 4) return null;
-  return {
-    start: Number(start.slice(0, 2)) * 60 + Number(start.slice(2, 4)),
-    end: Number(end.slice(0, 2)) * 60 + Number(end.slice(2, 4)),
-  };
+function span(value?: string | null) {
+  if (!value || !/^([01]\d|2[0-3])[0-5]\d-(([01]\d|2[0-3])[0-5]\d|2400)$/.test(value)) return;
+  const start = +value.slice(0,2)*60 + +value.slice(2,4);
+  let end = +value.slice(5,7)*60 + +value.slice(7);
+  if (start === end && start !== 0) return;
+  if (end <= start) end += 1440;
+  return { start, end };
 }
 
 function clock(minute: number) {
-  const wrapped = ((minute % 1440) + 1440) % 1440;
-  return `${String(Math.floor(wrapped / 60)).padStart(2, "0")}:${String(wrapped % 60).padStart(2, "0")}`;
+  if (minute === 1440) return "24:00";
+  return String(Math.floor(minute / 60) % 24).padStart(2,"0") + ":" + String(minute % 60).padStart(2,"0");
 }
 
-export function openState(hours: HoursMap, holidays: Set<string>, at = new Date()): OpenState {
-  if (!Object.values(hours).some(Boolean)) return { open: null, closingSoon: false, closesAt: null };
-  const today = seoulParts(at, holidays);
-  const yesterday = seoulParts(new Date(at.getTime() - 86400000), holidays);
-  const current = parseSpan(hours[today.day]);
-  const previous = parseSpan(hours[yesterday.day]);
+export function hourText(value?: string | null) {
+  const range = span(value);
+  if (!range) return "";
+  if (!range.start && range.end === 1440) return "24시간";
+  return clock(range.start) + "–" + (range.end > 1440 ? "다음 날 " : "") + clock(range.end);
+}
 
-  let closesAtMinute: number | null = null;
-  let open = false;
-  if (current) {
-    const allDay = (current.start === 0 && current.end === 0) || (current.start === 0 && current.end >= 1440);
-    if (allDay) {
-      open = true;
-      closesAtMinute = null;
-    } else if (current.start < current.end && today.minute >= current.start && today.minute < current.end) {
-      open = true;
-      closesAtMinute = current.end;
-    } else if (current.start > current.end && today.minute >= current.start) {
-      open = true;
-      closesAtMinute = current.end + 1440;
+function inactive(phase: Exclude<OpenState["phase"],"open">, startsAt?: string): OpenState {
+  return { phase, open: phase === "unknown" ? null : false, closingSoon: false, closesAt: null, startsAt };
+}
+
+// Undefined means no published schedule. Only an explicit null denotes a day off.
+export function atMinute(minute: number, hours?: string | null, pause?: string | null, previous?: string | null): OpenState {
+  const now = span(hours);
+  const prior = span(previous);
+  const open = (end: number, allDay = false): OpenState => ({
+    open: true, closingSoon: !allDay && end - minute <= 30,
+    closesAt: allDay ? null : clock(end), phase: "open",
+  });
+  if (now && minute >= now.start && minute < now.end) {
+    const rest = span(pause);
+    if (rest && rest.start >= now.start && rest.end < now.end) {
+      if (minute < rest.start) return open(rest.start);
+      if (minute < rest.end) return inactive("pause", clock(rest.end));
     }
+    return open(now.end, now.start === 0 && now.end === 1440);
   }
-  if (!open && previous && previous.start > previous.end && today.minute < previous.end) {
-    open = true;
-    closesAtMinute = previous.end;
-  }
-  if (!open) return { open: false, closingSoon: false, closesAt: null };
-  if (closesAtMinute == null) return { open: true, closingSoon: false, closesAt: null };
-  const remaining = closesAtMinute - today.minute;
-  return {
-    open: true,
-    closingSoon: remaining > 0 && remaining <= 30,
-    closesAt: clock(closesAtMinute),
-  };
+  if (prior && minute < prior.end - 1440) return open(prior.end - 1440);
+  if (!now) return inactive(hours === null ? "off" : "unknown");
+  return minute < now.start ? inactive("before", clock(now.start)) : inactive("ended");
 }
 
-export function restaurantState(schedule: { hours: HoursMap; breaks?: HoursMap }, holidays: Set<string>, at = new Date()): OpenState {
-  const today = seoulParts(at, holidays);
-  const unknown = { open: null, closingSoon: false, closesAt: null };
-  if (schedule.hours[today.day] === undefined) return unknown;
-  const state = openState(schedule.hours, holidays, at);
-  const pause = parseSpan(schedule.breaks?.[today.day]);
-  if (!state.open || !pause || today.minute >= pause.end) return state;
-  if (today.minute >= pause.start) return { open: false, closingSoon: false, closesAt: null };
-  return { open: true, closingSoon: pause.start - today.minute <= 30, closesAt: clock(pause.start) };
-}
-
-function nthWeekday(dayOfMonth: number) {
-  return Math.ceil(dayOfMonth / 7);
-}
-
-export function libraryOpenState(
-  hours: { weekday?: string; saturday?: string; closed?: string } | null | undefined,
-  holidays: Set<string>,
-  at = new Date(),
-): OpenState {
-  if (!hours?.weekday && !hours?.saturday) return { open: null, closingSoon: false, closesAt: null };
-  const today = seoulParts(at, holidays);
-  const closed = hours.closed ?? "";
-  if (holidays.has(today.date) || today.weekday === "Sun") return { open: false, closingSoon: false, closesAt: null };
-  if (today.weekday === "Mon") {
-    const nth = nthWeekday(today.dayOfMonth);
-    if (closed.includes("첫째 주 월") && nth === 1) return { open: false, closingSoon: false, closesAt: null };
-    if (closed.includes("둘째 주 월") && nth === 2) return { open: false, closingSoon: false, closesAt: null };
-    if (closed.includes("셋째 주 월") && nth === 3) return { open: false, closingSoon: false, closesAt: null };
-    if (closed.includes("넷째 주 월") && nth === 4) return { open: false, closingSoon: false, closesAt: null };
+export function activity(state: OpenState, kind: string): Activity {
+  const clinic = kind === "clinic" || kind === "vet" || kind === "clinics";
+  const library = kind === "library" || kind === "libraries";
+  const verb = clinic ? "진료" : library ? "이용" : "영업";
+  switch (state.phase) {
+    case "before": return { tone: "later", text: state.startsAt + " " + verb + " 시작" };
+    case "pause": return { tone: "later", text: "휴게 중 · " + state.startsAt + " 재개" };
+    case "ended": return { tone: "closed", text: "오늘 " + verb + " 종료" };
+    case "off": return { tone: "closed", text: clinic ? "오늘 휴진" : library ? "오늘 휴관" : "오늘 휴무" };
+    case "open": return {
+      tone: state.closingSoon ? "soon" : "open",
+      text: state.closesAt ? verb + " " + state.closesAt + "까지" : "24시간 " + verb,
+    };
+    default: return { tone: "unknown", text: "" };
   }
-  const span = today.weekday === "Sat" ? hours.saturday : hours.weekday;
-  if (!span) return { open: false, closingSoon: false, closesAt: null };
-  const match = span.match(/(\d{1,2}):(\d{2})\s*[~-]\s*(\d{1,2}):(\d{2})/);
-  if (!match) return { open: null, closingSoon: false, closesAt: null };
-  const start = Number(match[1]) * 60 + Number(match[2]);
-  const end = Number(match[3]) * 60 + Number(match[4]);
-  const open = today.minute >= start && today.minute < end;
-  if (!open) return { open: false, closingSoon: false, closesAt: null };
-  const remaining = end - today.minute;
-  return { open: true, closingSoon: remaining <= 30, closesAt: clock(end) };
+}
+
+export function openState(hours: HoursMap, at = new Date(), breaks?: HoursMap): OpenState {
+  const today = seoulDay(at);
+  const yesterday = seoulDay(new Date(at.getTime() - DAY_MS));
+  return atMinute(today.minute, hours[today.day], breaks?.[today.day], hours[yesterday.day]);
+}
+
+// A missing medical duty slot is not an explicit closure notice.
+export function medicalHours(hours: HoursMap): HoursMap {
+  return Object.fromEntries(Object.entries(hours).filter(([,v])=>Boolean(v)));
+}
+
+type LibraryHours = { weekday?: string; saturday?: string; closed?: string };
+export function libraryHours(info?: LibraryHours | null, at = new Date()): HoursMap {
+  const hours: HoursMap = {};
+  if (!info) return hours;
+  const day = seoulDay(at);
+  const spanOf = (s?: string) => s?.replaceAll(":", "").replace(/\s/g,"").replace("~","-");
+  for (let i=1;i<=5;i++) hours[i] = spanOf(info.weekday);
+  hours[6] = spanOf(info.saturday);
+  const closed = info.closed ?? "";
+  const nth = ["첫째","둘째","셋째","넷째","다섯째"][Math.floor((day.dayOfMonth - 1)/7)];
+  if (day.weekday === 1 && closed.includes(nth+" 주 월")) hours[1] = null;
+  if ((day.holiday === "신정" && closed.includes("1월 1일")) ||
+    (day.holiday.startsWith("설날") && closed.includes("설 연휴")) ||
+    (day.holiday.startsWith("추석") && closed.includes("추석 연휴"))) hours.holiday = null;
+  return hours;
 }

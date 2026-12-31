@@ -4,7 +4,7 @@ import path from "node:path";
 import { readDataJson } from "@/lib/data";
 import { haversineM } from "@/lib/format";
 import { articleTime, loadNeighborhood, type LifeRecord } from "@/lib/local-data";
-import { libraryOpenState, openState, restaurantState, type HoursMap } from "@/lib/live/hours";
+import { libraryHours, medicalHours, openState, activity, type Activity, type HoursMap } from "@/lib/live/hours";
 import { kickLocalRefresh, refreshedCheckedAt } from "@/lib/live/local-refresh";
 import { loadRelayStops } from "@/lib/osan-stops";
 
@@ -22,7 +22,6 @@ type PlaceItem = {
 type PlaceFile = {
   collected_at: string;
   source?: string;
-  open_now_spec?: { holidays?: string[] };
   items: PlaceItem[];
 };
 
@@ -38,6 +37,7 @@ export type NearbyPlace = {
   open: boolean | null;
   closing_soon: boolean;
   closes_at: string | null;
+  activity?: Activity;
   hours?: HoursMap;
   breaks?: HoursMap;
   hours_text?: string | null;
@@ -57,10 +57,6 @@ export type NearbyStop = {
   dist_m: number;
   routes: Array<{ id: string; route_no: string; is_village: boolean }>;
 };
-
-function holidaysOf(file: PlaceFile) {
-  return new Set(file.open_now_spec?.holidays ?? []);
-}
 
 function withRefresh(items: LifeRecord[]) {
   return items.map(item => ({
@@ -95,12 +91,12 @@ export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong
   const now = new Date();
   const places: NearbyPlace[] = [];
   const pushPlaces = (file: PlaceFile, kind: "pharmacy" | "clinic") => {
-    const holidays = holidaysOf(file);
     for (const item of file.items) {
       if (!Number.isFinite(item.lat) || !Number.isFinite(item.lon)) continue;
       const dist = haversineM(lat, lon, item.lat, item.lon);
       if (dist > radius) continue;
-      const state = openState(item.hours, holidays, now);
+      const hours = medicalHours(item.hours);
+      const state = openState(hours, now);
       places.push({
         id: item.id,
         kind,
@@ -113,7 +109,7 @@ export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong
         open: state.open,
         closing_soon: state.closingSoon,
         closes_at: state.closesAt,
-        hours: item.hours,
+        hours, activity: activity(state,kind),
         source: kind === "pharmacy" ? "국립중앙의료원 약국" : "국립중앙의료원 병·의원",
         checked_at: file.collected_at,
       });
@@ -125,10 +121,11 @@ export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong
     if (library.lat == null || library.lon == null) continue;
     const dist = haversineM(lat, lon, library.lat, library.lon);
     if (dist > radius) continue;
-    const state = libraryOpenState(library.hours ?? null, new Set(), now);
+    const hours = libraryHours(library.hours, now);
+    const state = openState(hours, now);
     places.push({
       id: library.name,
-      kind: "library",
+      kind: "library", hours, activity: activity(state,"library"),
       name: library.name,
       addr: library.address ?? "",
       lat: library.lat,
@@ -142,12 +139,11 @@ export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong
     });
   }
 
-  const holidays = holidaysOf(pharmacies);
   const lifePlaces: NearbyPlace[] = neighborhood.places.map((shop) => {
     const dist =
       shop.lat != null && shop.lon != null ? Math.round(haversineM(lat, lon, shop.lat, shop.lon)) : null;
     const schedule = schedules.find(item => item.id === shop.id);
-    const state = schedule && restaurantState(schedule, holidays, now);
+    const state = schedule && openState(schedule.hours, now, schedule.breaks);
     return {
       id: shop.id,
       kind: "shop" as const,
@@ -161,6 +157,7 @@ export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong
       closing_soon: state?.closingSoon ?? false,
       closes_at: state?.closesAt ?? null,
       hours: schedule?.hours,
+      activity: state ? activity(state,"shop") : undefined,
       breaks: schedule?.breaks,
       hours_text: shop.hours_text,
       traits: shop.traits,

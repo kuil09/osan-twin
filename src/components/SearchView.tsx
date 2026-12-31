@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import type { SearchData } from "@/lib/search-data";
 import { LifeContent } from "@/components/LifeContent";
@@ -8,10 +8,12 @@ import { EVENT_CATEGORIES, FACILITY_TYPES, facilityDate, labelOf } from "@/lib/l
 import { safeHttpUrl } from "@/lib/format";
 
 import { sites } from "@/lib/map/sites";
-import { siteStatus } from "@/lib/map/site-status";
+import { siteActivity } from "@/lib/map/site-status";
+import { OpeningHours, useLocalClock } from "./OpeningHours";
+import schedules from "@/lib/live/restaurant-hours.json";
 
 const normalize = (value: string) => value.toLowerCase().replace(/\s+/g, "");
-const siteNames = new Set(sites.map(site => normalize(site.name)));
+const siteNames = new Set(sites.flatMap(site => [site.name,...(site.aliases??[])].map(normalize)));
 
 const KIND_LABEL: Record<string, string> = {
   event: "동네 일정",
@@ -35,22 +37,13 @@ export function SearchView({
   const [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const q = normalize(query);
-  const [clock, setClock] = useState(() => new Date());
-  useEffect(() => {
-    const refresh = () => { if (!document.hidden) setClock(new Date()); };
-    const timer = window.setInterval(refresh, 30_000);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, []);
+  const clock = useLocalClock();
 
   const results = useMemo(() => {
     if (q.length < 1) return null;
     const hit = (text: string) => normalize(text).includes(q);
     return {
-      sites: sites.filter(site => hit(site.name) || hit(site.address) || hit(site.category))
+      sites: sites.filter(site => hit(site.name) || hit(site.address) || hit(site.category) || (site.model==="grocery" && hit("마트")) || site.aliases?.some(hit))
         .sort((a, b) => Number(hit(b.name)) - Number(hit(a.name))),
       local: local.filter((item) => hit(item.text) && !(item.kind === "place" && siteNames.has(normalize(item.title)))).slice(0, 30),
       facilities: facilities.filter((item) => !siteNames.has(normalize(item.n ?? "")) && hit(`${item.n ?? ""} ${item.addr ?? ""} ${item.hd ?? ""} ${labelOf(FACILITY_TYPES, item.t)}`)).slice(0, 20),
@@ -71,14 +64,16 @@ export function SearchView({
         <div className="grid" style={{ marginTop: 16 }}>
           {results.sites.length > 0 && (
             <ResultCard title={`지도에서 찾기 ${results.sites.length}건`}>
-              {results.sites.map(site => (
+              {results.sites.map(site => {
+                const state = siteActivity(site,clock);
+                return (
                 <a className="item site-hit" key={site.id} href={`/#site-${site.id}`}
                   onClick={event => event.currentTarget.closest("dialog")?.close()}>
                   <strong>{site.name}</strong>
                   <span className="small muted">{site.category} · {site.address}</span>
-                  <span className="small">{[siteStatus(site, clock), site.hours?.replace(/(\d{2})(\d{2})/g, "$1:$2").replace("-", "–")].filter(Boolean).join(" · ")}</span>
+                  {state.text && <span className="opening-state" data-tone={state.tone}>{state.text}</span>}
                 </a>
-              ))}
+              );})}
             </ResultCard>
           )}
           <ResultCard title={`동네 생활 ${results.local.length}건`}>
@@ -90,10 +85,10 @@ export function SearchView({
                 <span className="small muted">
                   {KIND_LABEL[item.kind] ?? item.kind}
                   {item.deadline ? ` · 마감 ${item.deadline}` : ""}
-                  {item.lat == null ? " · 위치 미확인" : ""}
                 </span>
                 {openId === item.id ? (
                   <>
+                    {item.kind === "place" && <OpeningHours place={{kind:"shop", ...schedules.find(s=>s.id===item.id), hours_text:item.hours_text}} />}
                     <LifeContent item={item} />
                     {item.positions.map((position, index) => (
                       <p className="small" key={index}>

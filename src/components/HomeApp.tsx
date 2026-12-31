@@ -12,11 +12,11 @@ import { CityNotices } from "./CityNotices";
 import { DailyBrief } from "./DailyBrief";
 import { Traffic, useTraffic } from "./Traffic";
 import { LifeContent } from "./LifeContent";
-import type { HoursMap } from "@/lib/live/hours";
+import type { Activity, HoursMap } from "@/lib/live/hours";
 import type { WeatherView } from "@/lib/live/openmeteo";
 import { sites, type Site } from "@/lib/map/sites";
 import { pollJson } from "@/lib/live/client-cache";
-import { siteStatus } from "@/lib/map/site-status";
+import { OpeningHours } from "./OpeningHours";
 import type { HomeMarker } from "@/components/CityMap";
 
 const CityMap = dynamic(() => import("@/components/CityMap").then((mod) => mod.CityMap), { ssr: false });
@@ -53,6 +53,7 @@ type NearbyPlace = {
   closing_soon: boolean;
   closes_at: string | null;
   hours?: HoursMap;
+  activity?: Activity;
   breaks?: HoursMap;
   hours_text?: string | null;
   traits?: string[];
@@ -136,7 +137,6 @@ function isApplication(item: LifeItem) {
 }
 
 const HOME_KEY = "osan-home";
-const WEEK = ["월", "화", "수", "목", "금", "토", "일"];
 
 function readHome(): HomePlace | null {
   try {
@@ -169,13 +169,6 @@ function markerImage(place: NearbyPlace) {
 
 function SheetIcon({ name }: { name: ClayIcon }) {
   return <img className="sheet-icon" src={clayIcon(name)} alt="" width={30} height={30} />;
-}
-
-function placeLabel(place: NearbyPlace) {
-  if (place.closing_soon && place.closes_at) return `${place.closes_at} 마감`;
-  if (place.open && place.closes_at) return `${place.closes_at}까지`;
-  if (place.open) return "영업 중";
-  return place.name;
 }
 
 function joinBits(parts: Array<string | null | undefined | false>) {
@@ -247,15 +240,16 @@ function mapPlaces(payload: NearbyPayload | null) {
   const picked: NearbyPlace[] = [];
   const seen = new Set<string>();
   const take = (item: NearbyPlace | undefined) => {
-    if (!item || item.open === false || item.lat == null || item.lon == null || seen.has(item.id) || picked.length >= 8) return;
+    if (!item || item.lat == null || item.lon == null || seen.has(item.id) || picked.length >= 12) return;
     if (picked.some(other => other.name.replace(/\s/g, "") === item.name.replace(/\s/g, "") &&
       haversineM(other.lat!, other.lon!, item.lat!, item.lon!) < 120)) return;
     seen.add(item.id);
     picked.push(item);
   };
-  for (const kind of ["pharmacy", "shop"] as const) {
-    take(payload.open_places.find(item => item.kind === kind));
+  for (const kind of ["clinic", "pharmacy", "shop", "library"] as const) {
+    take(payload.open_places.find(item => item.kind === kind) ?? payload.places.find(item=>item.kind===kind && item.activity?.text));
   }
+  for (const item of payload.places.filter(p=>p.activity?.tone==="later" || p.activity?.tone==="closed").slice(0, 2)) take(item);
   for (const item of payload.open_places) take(item);
   for (const kind of ["pharmacy", "clinic", "library"] as const) {
     take(payload.places.find((item) => item.kind === kind));
@@ -265,11 +259,6 @@ function mapPlaces(payload: NearbyPayload | null) {
     take(item);
   }
   return picked;
-}
-
-function hourText(value: string | null | undefined) {
-  if (!value || value.length < 9) return "휴무";
-  return `${value.slice(0, 2)}:${value.slice(2, 4)}–${value.slice(5, 7)}:${value.slice(7, 9)}`;
 }
 
 function airLabel(pm10: unknown) {
@@ -284,17 +273,6 @@ function airLabel(pm10: unknown) {
 const StationTimes = dynamic(() => import("./StationTimes").then(m=>m.StationTimes),{ssr:false,loading:()=> <p>시간표를 불러오고 있습니다.</p>});
 
 function SitePanel({ site, onBack }: { site: Site; onBack: () => void }) {
-  const [status, setStatus] = useState(() => siteStatus(site));
-  useEffect(() => {
-    const refresh = () => { if (!document.hidden) setStatus(siteStatus(site)); };
-    const timer = window.setInterval(refresh, 30_000);
-    document.addEventListener("visibilitychange", refresh);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
-    };
-  }, [site]);
-
   return (
     <section className={`home-sheet site-panel ${site.model==="station"?"station-panel":""}`} aria-label={site.name}>
       <div className="home-title">
@@ -302,8 +280,7 @@ function SitePanel({ site, onBack }: { site: Site; onBack: () => void }) {
         <button type="button" onClick={onBack}>우리집으로</button>
       </div>
       <p className="small muted">{site.category} · {site.address}</p>
-      {status && <p><strong>{status}</strong></p>}
-      {site.hours && <p className="small">영업시간 {site.hours.replace(/(\d{2})(\d{2})/g, "$1:$2").replace("-", "–")}</p>}
+      <OpeningHours site={site} />
       {site.note && <p className="small">{site.note}</p>}
       {site.model === "station" && <StationTimes />}
       {site.phone && <a href={`tel:${site.phone}`}>{site.phone}</a>}
@@ -626,7 +603,7 @@ export function HomeApp({
         kind: item.kind,
         lat: item.lat,
         lon: item.lon,
-        label: placeLabel(item),
+        label: item.name, activity: item.activity,
         image: markerImage(item),
         open: Boolean(item.open),
         closingSoon: item.closing_soon,
@@ -692,7 +669,7 @@ export function HomeApp({
       kind: item.kind,
       lat: item.lat,
       lon: item.lon,
-      label: placeLabel(item),
+      label: item.name, activity: item.activity,
       image: markerImage(item),
       open: Boolean(item.open),
       closingSoon: item.closing_soon,
@@ -718,7 +695,7 @@ export function HomeApp({
     if (place.kind !== "library" || lat == null || lon == null || markers.some(m => m.id === place.id)) continue;
     if (!lifeItems.some(item => item.lat != null && item.lon != null && haversineM(item.lat, item.lon, lat, lon) < 3)) continue;
     markers.push({
-      id: place.id, kind: "library", lat, lon, label: placeLabel(place), image: markerImage(place),
+      id: place.id, kind: "library", lat, lon, label: place.name, activity: place.activity, image: markerImage(place),
       open: Boolean(place.open), closingSoon: place.closing_soon,
     });
   }
@@ -750,6 +727,7 @@ export function HomeApp({
         open: null, closes_at: null, closing_soon: false, source: "", checked_at: "", traits: [] });
       return;
     }
+    if (marker.place) { openPlace(marker.place); return; }
     if (marker.kind === "stop" || marker.kind === "bus") {
       setSheet("bus");
       return;
@@ -779,9 +757,6 @@ export function HomeApp({
   } as const;
   const feed = sheet === "news" || sheet === "apply" || sheet === "changes" ? feeds[sheet] : null;
   const siblings = place && !place.id.startsWith("civic:") ? (nearby?.places ?? []).filter((item) => item.kind === place.kind && item.id !== place.id).slice(0, 4) : [];
-  const todayWeekday = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Seoul", weekday: "short" }).format(new Date());
-  const todayIndex = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].indexOf(todayWeekday);
-
   return (
     <main className="map-page home-page">
       <div className="home-top">
@@ -847,30 +822,17 @@ export function HomeApp({
                 <img src={markerImage(place)} alt="" />
                 <div>
                   <h2>{place.name}</h2>
-                  <p>{joinBits([place.open ? "영업 중" : place.open === false ? "지금은 영업시간이 아닙니다" : place.hours ? "오늘 운영 여부는 매장에 문의하세요" : "", place.closes_at ? `${place.closes_at}까지` : "", place.dist_m != null ? `${place.dist_m}m` : "위치 미확인"])}</p>
+                  {place.dist_m != null && <p>{place.dist_m}m</p>}
                 </div>
               </div>
-              {place.hours ? (
-                <div className="week-hours">
-                  <p className="small muted">요일별 영업시간</p>
-                  <div className="week-row">
-                    {WEEK.map((day, index) => (
-                      <span key={day} className={index === todayIndex ? "on" : ""}>
-                        <b>{day}</b>
-                        {hourText(place.hours?.[String(index + 1)])}
-                        {place.breaks?.[String(index+1)] && <small>휴게 {hourText(place.breaks[String(index+1)])}</small>}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              ) : place.hours_text ? <p className="small">{place.hours_text}</p> : null}
+              <OpeningHours key={place.id} place={place} />
               {place.id === "pl-025" && <p>음식 제공은 오후 8시 30분에 끝납니다.</p>}
               {["pl-019","pl-020"].includes(place.id) && <p>장날에는 휴무일이 달라질 수 있어요.</p>}
               {place.summary ? <p className="small">{place.summary}</p> : null}
               {place.traits?.length ? <p className="small">{place.traits.join(" · ")}</p> : null}
               {place.child_ok ? <p className="small">아이 동반</p> : null}
               <p className="small muted">{place.addr || "주소 없음"}</p>
-              {place.tel ? <p className="small">{place.tel}</p> : null}
+              {place.tel && <a className="small" href={`tel:${place.tel}`}>{place.tel}</a>}
               {communityEnabled && <div className="report-row">
                 <button type="button" onClick={() => void sendReport("closed", place.id)}>오늘 문 닫음</button>
                 <button type="button" onClick={() => void sendReport("construction", place.id)}>공사 중</button>
@@ -878,7 +840,7 @@ export function HomeApp({
               {siblings.length ? <p className="small muted">근처 {place.kind === "pharmacy" ? "약국" : place.kind === "clinic" ? "병원" : "장소"}</p> : null}
               {siblings.map((item) => (
                 <button key={item.id} className="today-row" type="button" onClick={() => openPlace(item)}>
-                  {joinBits([item.name, item.open ? "영업 중" : "", item.closes_at ? `${item.closes_at}까지` : "", item.dist_m != null ? `${item.dist_m}m` : "위치 미확인"])}
+                  {joinBits([item.name, item.activity?.text, item.dist_m != null ? `${item.dist_m}m` : ""])}
                 </button>
               ))}
               {reports.filter((report) => report.target_id === place.id).map((report) => (
@@ -983,12 +945,12 @@ export function HomeApp({
               {trafficAt && traffic.length ? <p className="small muted">{home.dong || "오산시"} 경유 도로 평균 · {trafficAt}</p> : null}
               {openPlaces.slice(0, 6).map((item) => (
                 <button key={item.id} className="today-row" type="button" onClick={() => openPlace(item)}>
-                  {joinBits([item.name, item.dist_m != null ? `${item.dist_m}m` : "", item.closes_at ? `${item.closes_at}까지` : "영업 중"])}
+                  {joinBits([item.name, item.dist_m != null ? `${item.dist_m}m` : "", item.activity?.text])}
                 </button>
               ))}
               {[...(nearby?.life_places ?? []).filter((item) => item.lat == null), ...(nearby?.life_places ?? []).filter((item) => item.lat != null)].slice(0, 8).map((item) => (
                 <button key={item.id} className="today-row" type="button" onClick={() => openPlace(item)}>
-                  {joinBits([item.name, item.dist_m != null ? `${item.dist_m}m` : "위치 미확인", item.hours_text])}
+                  {joinBits([item.name, item.dist_m != null ? `${item.dist_m}m` : "", item.hours_text])}
                 </button>
               ))}
               {(nearby?.life?.waste ?? []).slice(0, 3).map((item) => (

@@ -182,5 +182,5 @@ export function miniatureScene(
   const additions = publicModels(terrain,project,sites);
   pins.unshift(...additions.pins,sports.pin, ...culture.pins, ...publicSites.pins);
   const models = [...additions.meshes, sports.mesh, ...culture.meshes, ...publicSites.meshes];
-  return { pins, props, groves, civic, models };
+  return { pins, props, groves, civic, models, siteRecords: additions.siteRecords, syncSites: additions.syncSites };
 }

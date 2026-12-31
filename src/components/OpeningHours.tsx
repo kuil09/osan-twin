@@ -1,0 +1,71 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { DAY_MS, seoulDay } from "@/lib/service-day";
+import { activity, hourText, openState, type HoursMap, type Activity } from "@/lib/live/hours";
+import type { Site } from "@/lib/map/sites";
+import { siteActivity, siteSchedule, nextClosure } from "@/lib/map/site-status";
+
+export function useLocalClock() {
+  const [now,setNow] = useState(() => new Date());
+  useEffect(() => {
+    let timer: number;
+    const update = () => {
+      window.clearTimeout(timer);
+      if (document.hidden) return;
+      setNow(new Date());
+      timer = window.setTimeout(update, 60000 - Date.now() % 60000);
+    };
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => { window.clearTimeout(timer); document.removeEventListener("visibilitychange", update); };
+  }, []);
+  return now;
+}
+
+type Place = { kind:string; hours?:HoursMap; breaks?:HoursMap; hours_text?:string|null; activity?:Activity };
+export function OpeningHours({site,place}: {site?:Site;place?:Place}) {
+  const now = useLocalClock();
+  const today = seoulDay(now);
+  const [chosen, choose] = useState({ date:"", offset:0 });
+  const offset = chosen.date === today.date ? chosen.offset : 0;
+  const kind = site?.model ?? place?.kind ?? "";
+  const clinic = kind === "clinic" || kind === "vet";
+  const verb = clinic ? "진료" : kind === "library" ? "이용" : "영업";
+  const closed = clinic ? "휴진" : kind === "library" ? "휴관" : "휴무";
+  const days = Array.from({length:10},(_,i) => {
+    const date = new Date(now.getTime()+i*DAY_MS);
+    const d = seoulDay(date);
+    const plan = site && siteSchedule(site,date);
+    const hours = plan ? plan.hours : place?.hours?.[d.day];
+    const off = plan ? plan.closed : hours===null;
+    return { ...d, hours, off, reason:off?(plan?.reason || closed):"",
+      pause:hours && (site?.breakHours ?? place?.breaks?.[d.day]) };
+  });
+  const day = days[offset];
+  const live = site ? siteActivity(site,now) : place?.hours
+    ? activity(openState(place.hours,now,place.breaks),kind) : place?.activity;
+  const next = site && kind!=="vet" && nextClosure(site,now);
+  const nextDay = next ? seoulDay(new Date(next.date+"T12:00:00+09:00")) : null;
+  if (!days.some(d => d.hours || d.off) && !live?.text) {
+    return place?.hours_text ? <p className="small">{place.hours_text}</p> : null;
+  }
+  return <section className="opening" aria-label={verb+"시간"}>
+    {live?.text && <strong className="opening-state" data-tone={live.tone}>{live.text}</strong>}
+    {next && nextDay && <span className="next-closure">다음 휴점{next.confirmed ? "" : " 예정"} · {nextDay.month}/{nextDay.dayOfMonth}({nextDay.name})</span>}
+    <div className="opening-days" role="group" aria-label={verb+" 날짜 선택"}>
+      {days.map((d,i) => <button type="button" key={d.date} aria-pressed={offset===i}
+        className={d.off?"day-off":d.holiday?"holiday":""}
+        aria-label={[d.month+"월",d.dayOfMonth+"일",d.name+"요일",d.holiday,d.reason].filter(Boolean).join(" ")}
+        onClick={()=>choose({date:today.date,offset:i})}>
+        <span>{i===0?"오늘":d.name}</span><b>{d.dayOfMonth}</b>
+      </button>)}
+    </div>
+    <div aria-live="polite" className="opening-plan">
+      <time dateTime={day.date}>{day.month}월 {day.dayOfMonth}일 ({day.name}){day.holiday && " · "+day.holiday}</time>
+      {day.off ? <b>{day.reason}</b> : day.hours ? <b>{hourText(day.hours)}</b> : null}
+      {day.pause && <small>휴게 {hourText(day.pause)}</small>}
+    </div>
+    {clinic && day.hours && <small>접수는 진료 종료 전에 마감될 수 있어요.</small>}
+  </section>;
+}

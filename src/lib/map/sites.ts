@@ -1,3 +1,7 @@
+import groceries from "./local-groceries.json";
+import branches from "./branches.json";
+import vets from "./vets.json";
+import type { HoursMap } from "../live/hours";
 import marts from "./marts.json";
 
 export type Site = {
@@ -11,7 +15,19 @@ export type Site = {
   url: string;
   coordSource: string;
   hours?: string | null;
+  aliases?: string[];
+  checkedAt?: string;
+  referenceDate?: string;
+  hoursSource?: string;
+  breakHours?: string;
+  weeklyHours?: HoursMap;
+  closedHolidays?: string[];
   closedWednesdays?: number[];
+  /** Complete published list of closed days for each YYYY-MM (KST). */
+  closureCalendar?: Record<string, number[] | undefined>;
+  /** Explicit holiday openings or shortened hours, keyed by YYYY-MM-DD. */
+  hoursByDate?: Record<string, string | undefined>;
+  yearRound?: boolean;
   phone?: string;
   category: string;
 };
@@ -89,5 +105,5 @@ export const sites: Site[] = [
     category: "전철 1호선 · 기차 시간표", lat: 37.14547, lon: 127.06671,
     note: "", url: "https://pts.map.naver.com/end-subway/ends/web/189/home", coordSource: "https://k-raildex.com/stations/stn-osan/",
   },
-  ...marts,
+  ...marts, ...branches, ...groceries, ...vets,
 ];

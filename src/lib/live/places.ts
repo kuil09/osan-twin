@@ -6,7 +6,7 @@ import { fetchGatewayText, sanitizeError } from "@/lib/live/sanitize";
 import { dataGoKrKey } from "@/lib/live/keys";
 import { dataProxyBase, proxyUrl } from "@/lib/live/proxy";
 import { dataGoKrUrl, gatewayCode } from "@/lib/live/service-key";
-import { libraryOpenState, openState, restaurantState, type HoursMap } from "@/lib/live/hours";
+import { libraryHours, medicalHours, openState, activity, type HoursMap } from "@/lib/live/hours";
 
 const DATA = path.join(process.cwd(), "data");
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -193,10 +193,12 @@ async function ensurePlaces() {
   }
 }
 
-function decorate(place: Place, holidays: Set<string>, kind: "pharmacy" | "clinic") {
-  const state = openState(place.hours, holidays);
+function decorate(place: Place, now: Date, kind: "pharmacy" | "clinic") {
+  const hours = medicalHours(place.hours);
+  const state = openState(hours, now);
   return {
     id: place.id,
+    hours, activity: activity(state,kind),
     kind,
     name: place.name,
     addr: place.addr,
@@ -212,7 +214,7 @@ function decorate(place: Place, holidays: Set<string>, kind: "pharmacy" | "clini
 
 export async function getOpenPlaces() {
   await ensurePlaces();
-  const holidays = new Set(pharmacies?.open_now_spec.holidays ?? clinics?.open_now_spec.holidays ?? []);
+  const now = new Date();
   const events = JSON.parse(await readFile(path.join(DATA, "events.json"), "utf8")) as {
     verified_services: { libraries: Library[] };
   };
@@ -220,22 +222,24 @@ export async function getOpenPlaces() {
   const restaurants = schedules.flatMap(schedule => {
     const item = places.find(place => place.id === schedule.id);
     if (item?.lat == null || item.lon == null) return [];
-    const state = restaurantState(schedule, holidays);
-    if (!state.open) return [];
+    const state = openState(schedule.hours, now, schedule.breaks);
     return [{
       id: item.id, kind: "restaurant", category: "음식점", name: item.title,
       addr: item.address, tel: item.phone, lat: item.lat, lon: item.lon,
-      open: true, closing_soon: state.closingSoon, closes_at: state.closesAt,
+      activity: activity(state,"shop"), hours:schedule.hours, breaks:schedule.breaks,
+      open: state.open, closing_soon: state.closingSoon, closes_at: state.closesAt,
     }];
   });
-  const pharmacyRows = (pharmacies?.items ?? []).map((item) => decorate(item, holidays, "pharmacy"));
-  const clinicRows = (clinics?.items ?? []).map((item) => decorate(item, holidays, "clinic"));
+  const pharmacyRows = (pharmacies?.items ?? []).map((item) => decorate(item, now, "pharmacy"));
+  const clinicRows = (clinics?.items ?? []).map((item) => decorate(item, now, "clinic"));
   const libraryRows = events.verified_services.libraries
     .filter((item) => item.lat != null && item.lon != null)
     .map((item) => {
-      const state = libraryOpenState(item.hours, holidays);
+      const hours = libraryHours(item.hours, now);
+      const state = openState(hours, now);
       return {
         id: item.name,
+        hours, activity: activity(state,"library"),
         kind: "library" as const,
         name: item.name,
         addr: item.address ?? "",
@@ -250,7 +254,8 @@ export async function getOpenPlaces() {
     });
   return {
     generated_at: new Date().toISOString(),
-    restaurants,
+    restaurants: restaurants.filter((item) => item.open),
+    others: [...restaurants, ...pharmacyRows, ...clinicRows, ...libraryRows].filter(item => !item.open),
     pharmacies: pharmacyRows.filter((item) => item.open),
     clinics: clinicRows.filter((item) => item.open),
     libraries: libraryRows.filter((item) => item.open),

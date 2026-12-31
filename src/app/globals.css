@@ -548,11 +548,6 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 .place-head { display: flex; gap: 10px; align-items: center; }
 .place-head img { width: 42px; height: 42px; }
 .place-head h2 { margin: 0; font-size: 1.15rem; }
-.week-hours { margin: 10px 0; }
-.week-row { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
-.week-row span { text-align: center; font-size: 0.68rem; background: #f7efe6; border-radius: 10px; padding: 6px 2px; }
-.week-row span.on { background: #d7ead2; }
-.week-row b { display: block; }
 .arrival-row b { min-width: 42px; }
 .arrival-row span { margin-left: auto; color: #c44732; font-weight: 800; }
 .home-top, .register-bar { padding-top: env(safe-area-inset-top); }
@@ -603,15 +598,11 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 }
 .home-clay-marker.open span, .map-life.open-now span { background: #15664f; color: white; }
 .home-clay-marker.closing-soon span, .map-life.closing-soon span { background: #a6361b; color: white; }
-.week-hours .week-row { grid-template-columns: repeat(auto-fit,minmax(78px,1fr)); }
-.week-hours .week-row small { display: block; font-size: .68rem; }
 .arrival-row { padding: 10px 0; border-bottom: 1px solid var(--line); }
 .arrival-row .arrival-dest { flex: 1; font-size: .83rem; overflow-wrap: anywhere; }
 .arrival-row em { font-size: .78rem; color: var(--muted); }
 
 .map-labels button.map-sign { cursor: pointer; pointer-events: auto; touch-action:none; }
-.map-sign.mart-open { background:#15664f; }
-.map-sign.mart-other { background:#694d35; }
 .home-clay-marker.news-count {
   flex-direction: row; width: max-content; max-width: 150px; gap: 5px;
   padding: 3px 4px 3px 9px; border-radius: 20px; background: #fffaf3;
@@ -638,3 +629,36 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 .city-list input { width: 100%; box-sizing: border-box; padding: 10px; font-size: 16px; border-radius: 12px; border: 1px solid var(--line); }
 .city-list small { color: #735740; }
 .city-list .chip-btn { margin: 2px; }
+
+/* Use a name and a readable service state even if colour cannot be perceived. */
+.time-label[data-tone], .opening-state {
+  --sign-bg: #11634f; --sign-fg: #fff;
+  color: var(--sign-fg); background: var(--sign-bg);
+  font-variant-numeric: tabular-nums;
+}
+.time-label[data-tone="soon"],.opening-state[data-tone="soon"] { --sign-bg:#97391c; }
+.time-label[data-tone="later"],.opening-state[data-tone="later"] { --sign-bg:#cfdae0; --sign-fg:#304354; }
+.time-label[data-tone="closed"],.opening-state[data-tone="closed"] { --sign-bg:#39414d; }
+.map-labels button.time-label {
+  display:flex; flex-direction:column; align-items:center; justify-content:center; width:max-content;
+  padding:5px 9px; border:1.5px solid #fffcf0ed; gap:2px; max-width:142px; border-radius:12px;
+  box-shadow:0 2px 4px #432d1e45; line-height:1.18; white-space:nowrap;
+}
+.time-label strong { font-size:12px; width:100%; text-overflow:ellipsis; overflow:hidden; font-weight:800; }
+.time-label small { font-size:11px; font-weight:600; }
+.opening { margin: 12px 0; font-variant-numeric:tabular-nums; }
+.opening-state { display:inline-block; width:fit-content; padding:5px 10px; font-size:.85rem; font-weight:700; border-radius:10px; }
+.next-closure { display:inline-block; margin: 4px 0 4px 9px; color:#84391e; font-size: .83rem; font-weight:700; }
+.opening-days { display:flex; max-width:100%; gap:5px; overflow-x:auto; margin:9px 0; padding:2px 1px 5px; scroll-snap-type:x proximity; }
+.opening-days button {
+  flex:1 0 42px; min-height:51px; border-radius:13px; background:#f4e9da; color:#523923;
+  padding:4px 6px; display:grid; justify-items:center; gap:2px; border:1px solid transparent; scroll-snap-align:start;
+}
+.opening-days span { font-size:.73rem; }
+.opening-days b { font-size:.96rem; }
+.opening-days .holiday { color:#963923; }
+.opening-days .day-off { color:#fff; background:#454956; }
+.opening-days button[aria-pressed=true] { outline:2px solid #963923; outline-offset:-1px; font-weight:800; }
+.opening-days button[aria-pressed=true]:not(.day-off) { color:white; background:#963923; }
+.opening-plan { display:flex; gap:4px 10px; flex-wrap:wrap; align-items:baseline; font-size:.9rem; }
+.opening small { color:#684e3c; }

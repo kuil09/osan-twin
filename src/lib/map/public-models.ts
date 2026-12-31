@@ -2,9 +2,24 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { sampleTerrain, type TerrainGrid, type Projector } from "./project";
 
-type Site = { name: string; lon: number; lat: number; model: string };
-type Part = [number, number, number, number, number, number, number, number, number, number];
-const models = new Set(["arboretum", "health", "post", "education", "museum", "memorial", "sports", "mart", "grocery"]);
+import type { Site } from "./sites";
+import type { MarkerRecord } from "./meshes";
+import { siteActivity } from "./site-status";
+
+type Anchor = {
+  site: Site;
+  record: MarkerRecord;
+  pin: THREE.Vector3;
+  height: number;
+  x: number;
+  z: number;
+  scale: number;
+  tone: string;
+  moved: boolean;
+  recolor: boolean;
+};
+type Part = [Anchor, number, number, number, number, number, number, number, number, number, number];
+const models = new Set(["arboretum", "health", "post", "education", "museum", "memorial", "sports", "mart", "grocery", "vet"]);
 
 // Symbolic landmarks. All sites share one instanced draw per primitive.
 export function publicModels(terrain: TerrainGrid, project: Projector, sites: ReadonlyArray<Site>) {
@@ -12,16 +27,32 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
   const blocks: Part[] = [], beads: Part[] = [], rings: Part[] = [];
   const cream = 0xfff1cb, navy = 0x203a56, sky = 0x83dbea, blue = 0x2673bf;
   const red = 0xe94435, gold = 0xffba2e, teal = 0x0a958c, pine = 0x237750, grass = 0x83c957;
-  for (const { name, lon, lat, model } of sites) {
+  const anchors: Anchor[] = [];
+  const siteRecords: MarkerRecord[] = [];
+  for (const site of sites) {
+    const { id, name, lon, lat, model } = site;
     if (!models.has(model) || !Number.isFinite(lon) || !Number.isFinite(lat)) continue;
     const y = sampleTerrain(terrain, lon, lat);
     if (y == null) continue;
     const { x, z } = project.xz(lon, lat);
-    const scale = model === "arboretum" ? 1 : model === "health" || model === "sports" || model === "museum" ? 0.57 : 0.74;
+    const garden = model === "arboretum" || model === "memorial";
+    // The plinth spans 186 units. Match its actual half-width to the collision radius.
+    const radius = model === "vet" ? 19 : model === "grocery" ? 30 : model === "mart" ? 34 :
+      93 * (model === "health" || model === "sports" || model === "museum" ? .57 : .74);
+    const scale = model === "arboretum" ? 1 : radius / 93;
+    const record = { x, y, z, props: { id, kind: model, name, addr: site.address, radius } };
+    if (!garden) siteRecords.push(record);
+    const pin = new THREE.Vector3();
+    pins.push({ name, point: pin, kind: "civic" });
+    const anchor: Anchor = {
+      site, record, pin, height: scale * (model === "memorial" ? 184 : 165),
+      x, z, scale: 0, tone: "", moved: false, recolor: false,
+    };
+    anchors.push(anchor);
     const add = (parts: Part[]) =>
       (dx: number, dy: number, dz: number, w: number, h: number, d: number, paint: number,
         roll = 0, yaw = 0, pitch = 0) => {
-        parts.push([x + dx*scale, y + dy*scale, z + dz*scale, w*scale, h*scale, d*scale, paint, roll, yaw, pitch]);
+        parts.push([anchor, dx*scale, dy*scale, dz*scale, w*scale, h*scale, d*scale, paint, roll, yaw, pitch]);
       };
     const box = add(blocks), bead = add(beads), ring = add(rings);
     const tree = (dx: number, dz: number, h: number, tone: number) => {
@@ -30,8 +61,6 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
       bead(dx - h * .15, 31 + h * .8, dz + 2, h * .31, h * .4, h * .34, 0x96d54a);
     };
     const sides = [-1, 1];
-    const garden = model === "arboretum" || model === "memorial";
-    pins.push({ name, point: new THREE.Vector3(x, y + scale * (model === "memorial" ? 184 : 165), z), kind: "civic" });
     if (garden) {
       bead(0, 7, 0, 258, 41, 207, pine);
       bead(0, 17, 0, 251, 36, 201, grass);
@@ -76,7 +105,7 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
     }
 
     const paint = model === "mart" ? 0xec6233 : model === "grocery" ? 0x499c3b :
-      model === "health" ? teal : model === "post" ? red :
+      model === "vet" ? 0x0a9d99 : model === "health" ? teal : model === "post" ? red :
       model === "education" ? blue : model === "sports" ? 0x514bb8 : 0xb95b37;
     box(0, 10, 0, 186, 30, 144, navy);
     box(0, 26, 0, 180, 11, 139, 0xe5ccb0);
@@ -126,6 +155,27 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
       }
       box(0, 142, 17, 6, 17, 6, 0x764221, -.28);
       bead(12, 145, 17, 25, 12, 15, grass, .45);
+    } else if (model === "vet") {
+      // A raised paw faces the overhead camera. A spaniel and first-aid badge
+      // identify the clinic from street level, even in its muted closing colours.
+      const white = 0xfff9e7, caramel = 0xf4ac5b, cocoa = 0x803f29;
+      bead(0, 115, -1, 65, 19, 41, white);
+      for (const s of sides) {
+        bead(s * 13, 116, -38, 22, 18, 28, white, 0, s * .16);
+        bead(s * 39, 116, -22, 20, 17, 26, white, 0, s * .5);
+      }
+      bead(0, 111, 39, 64, 55, 35, caramel);
+      for (const s of sides) {
+        bead(s * 31, 108, 40, 22, 44, 25, cocoa, s * .27);
+        bead(s * 12, 115, 55, 7, 9, 6, navy);
+        bead(s * 12 - 1, 117, 58, 2.5, 3, 2, white);
+        bead(s * 6, 103, 55, 18, 14, 11, white);
+      }
+      bead(0, 97, 55, 9, 13, 7, 0xf56c78);
+      bead(0, 108, 61, 10, 7, 6, navy);
+      box(-48, 57, 46, 34, 34, 8, white);
+      box(-48, 57, 51, 24, 8, 5, red);
+      box(-48, 57, 51, 8, 24, 5, red);
     } else if (model === "health") {
       bead(0, 112, 34, 63, 63, 21, cream);
       box(0, 112, 46, 43, 14, 9, red);
@@ -155,19 +205,66 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
   }
 
   const meshes: THREE.Mesh[] = [];
+  const updates: (() => void)[] = [];
+  const later = new THREE.Color(0x829bae), closed = new THREE.Color(0x474f5b);
   function batch(parts: Part[], geometry: () => THREE.BufferGeometry) {
     if (!parts.length) return;
     const mesh = new THREE.InstancedMesh(geometry(), new THREE.MeshStandardMaterial({ roughness: .8 }), parts.length);
+    mesh.userData.siteIds = parts.map(([anchor]) => anchor.site.id);
     const matrix = new THREE.Matrix4(), size = new THREE.Vector3(), color = new THREE.Color(), rotation = new THREE.Euler();
-    parts.forEach(([x, y, z, w, h, d, paint, roll, yaw, pitch], i) => {
-      matrix.makeRotationFromEuler(rotation.set(pitch, yaw, roll)).scale(size.set(w, h, d)).setPosition(x, y, z);
-      mesh.setMatrixAt(i, matrix);
-      mesh.setColorAt(i, color.setHex(paint));
+    updates.push(() => {
+      let moved = false, recolor = false;
+      parts.forEach(([a, dx, dy, dz, w, h, d, paint, roll, yaw, pitch], i) => {
+        // Always transform pristine local offsets, even after multiple relayouts.
+        if (a.moved) {
+          const s = a.scale;
+          matrix.makeRotationFromEuler(rotation.set(pitch, yaw, roll))
+            .scale(size.set(w * s, h * s, d * s))
+            .setPosition(a.x + dx * s, a.record.y + dy * s, a.z + dz * s);
+          mesh.setMatrixAt(i, matrix);
+          moved = true;
+        }
+        if (a.recolor) {
+          color.setHex(paint);
+          if (a.tone === "closed") color.lerp(closed, .89);
+          else if (a.tone === "later") color.lerp(later, .73);
+          mesh.setColorAt(i, color);
+          recolor = true;
+        }
+      });
+      if (moved) {
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.boundingBox = mesh.boundingSphere = null;
+      }
+      if (recolor && mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     });
     meshes.push(mesh);
   }
   batch(blocks, () => new RoundedBoxGeometry(1, 1, 1, 1, .16));
   batch(beads, () => new THREE.SphereGeometry(.5, 14, 10));
   batch(rings, () => new THREE.TorusGeometry(.5, .023, 6, 24));
-  return { meshes, pins };
+  function syncSites(at: Date) {
+    let dirty = false;
+    for (const a of anchors) {
+      const { props, x, y, z } = a.record;
+      const drawX = Number(props.drawX ?? x), drawZ = Number(props.drawZ ?? z);
+      const scale = Number(props.layoutScale ?? 1);
+      const { model } = a.site;
+      const tone = model === "mart" || model === "grocery" || model === "vet"
+        ? siteActivity(a.site, at).tone : "unknown";
+      a.moved = a.x !== drawX || a.z !== drawZ || a.scale !== scale;
+      a.recolor = a.tone !== tone;
+      if (a.moved) {
+        a.x = drawX;
+        a.z = drawZ;
+        a.scale = scale;
+        a.pin.set(drawX, y + a.height * scale, drawZ);
+      }
+      a.tone = tone;
+      if (a.moved || a.recolor) dirty = true;
+    }
+    if (dirty) for (const update of updates) update();
+  }
+  syncSites(new Date());
+  return { meshes, pins, siteRecords, syncSites };
 }
