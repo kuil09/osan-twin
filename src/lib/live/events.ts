@@ -1,3 +1,4 @@
+import { portalList } from "./portal-board";
 import { readDataJson, type EventsFile, type TwinEvent } from "@/lib/data";
 import { cached } from "@/lib/live/cache";
 import { fetchText } from "@/lib/live/sanitize";
@@ -298,9 +299,20 @@ function dedupeOfficial(items: TwinEvent[]) {
   return [...byTitle.values()];
 }
 
-/** Fetch only the city notice board, without triggering the full news refresh. */
-export function fetchCityNotices(timeoutMs: number) {
-  return scrapeBoard(...BOARDS[0], cutoffIso(), timeoutMs);
+// Share the same origin request and account-wide reservation as the public
+// notice tab. Source publication dates remain separate from retrieval time.
+async function fetchCityNotices(): Promise<{items:TwinEvent[];status:string}> {
+  const result=await portalList("notice");
+  if(!result)return {items:[],status:"fetch_failed"};
+  return {
+    status: result.stale ? "saved" : "ok",
+    items: result.items.map(row=>({
+      title: row.title, category: classify(row.title), dongs: detectDongs(row.title),
+      source_type: "official_board", department: row.department,
+      published_at_kst: row.date+"T00:00:00+09:00",
+      sources: [{ publisher:BOARDS[0][0], url:row.url, title:row.title }],
+    })),
+  };
 }
 
 /** Only the official council press board, independently of news RSS. */
@@ -328,13 +340,17 @@ async function refreshEvents(): Promise<EventsPayload> {
 
   const boardResults = await Promise.all(
     BOARDS.map(async ([label, url, kind, cat, limit]) => {
-      const result = await scrapeBoard(label, url, kind, cat, limit, cutoff);
+      const result = label === BOARDS[0][0] ? await fetchCityNotices() : await scrapeBoard(label, url, kind, cat, limit, cutoff);
       return { label, result };
     }),
   );
 
   for (const { label, result } of boardResults) {
-    if (result.status !== "ok" || result.items.length === 0) {
+    if (result.status === "saved" && result.items.length) {
+      notes.push(label+"은 직전에 저장한 자료입니다.");
+      status[label]={status:result.status, items:result.items.length};
+      official.push(...result.items);
+    } else if (result.status !== "ok" || result.items.length === 0) {
       const kept = oldOfficial.filter((event) => event.sources[0]?.publisher === label);
       status[label] = { status: result.status === "ok" ? "empty_fallback" : result.status, items: kept.length };
       official.push(...kept);

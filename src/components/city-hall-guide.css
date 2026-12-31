@@ -20,3 +20,10 @@
   gap: 4px;
 }
 .city-hall-guide small { display: block; color: var(--muted); }
+.portal-publications h4 { margin: 12px 0 4px; }
+.city-hall-guide .portal-publications a {
+  flex-direction: column; align-items: flex-start; justify-content: center;
+  padding: 9px 0; border-bottom: 1px solid var(--line); gap: 2px;
+  text-align: left; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere;
+}
+.portal-publications a small {font-weight:500;}

@@ -1,3 +1,8 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { cachedJson } from "@/lib/live/client-cache";
+import type { PortalList } from "@/lib/live/portal-board";
 import { budgetMinutes as minutes } from "@/lib/municipal-minutes";
 import "./city-hall-guide.css";
 
@@ -39,9 +44,36 @@ function GuideLink({ url, label }: { url: string; label: string }) {
   return <a href={url} target="_blank" rel="noopener noreferrer">{label}<span aria-hidden="true"> ↗</span></a>;
 }
 
+type Listing = "manual" | "minutes";
+
+function PublishedDocuments({kind}:{kind:Listing}) {
+  const [data,setData]=useState<PortalList|null>();
+  useEffect(()=>{
+    let active=true;
+    cachedJson<PortalList>("/api/municipal-documents?kind="+kind,300_000)
+      .then(list=>{if(active)setData(list.items?.length ? list : null)})
+      .catch(()=>{if(active)setData(null)});
+    return ()=>{active=false};
+  },[kind]);
+  if(data===undefined)return <p role="status">게시물을 불러오고 있어요.</p>;
+  if(!data)return <p className="small">아래 시청 게시판에서 {kind==="manual"?"신청일에 맞는 편람":"위원회별 원문"}을 확인하세요.</p>;
+  return <div className="portal-publications">
+    <h4>{kind==="manual"?"분기별 민원사무편람":"최근 회의록"}</h4>
+    {data.stale && <small>지난 조회 자료예요. 최신 글은 아래 시청 게시판에서 확인하세요.</small>}
+    {data.items.map(row=><a key={row.url} href={row.url} target="_blank" rel="noreferrer">
+      <small>{row.date.replaceAll("-",".")} 게시{row.department && " · "+row.department}</small>
+      <span>{row.title} <span aria-hidden="true">↗</span></span>
+    </a>)}
+  </div>;
+}
+
 export function CityHallGuide() {
+  const [opened,setOpened]=useState<Partial<Record<Listing,boolean>>>({});
+  const reveal=(kind:Listing,open:boolean)=>{
+    if(open && !opened[kind])setOpened(last=>({...last,[kind]:true}));
+  };
   return <section className="city-hall-guide" aria-label="시청 민원 준비와 회의록">
-    <details>
+    <details onToggle={e=>reveal("manual",e.currentTarget.open)}>
       <summary>민원 준비물과 분기별 편람</summary>
       <p>방문할 업무를 고르면 정부24의 준비물과 신청 경로를 볼 수 있어요.</p>
       {procedures.map(p => <details key={p.code}>
@@ -52,13 +84,15 @@ export function CityHallGuide() {
         <GuideLink url={"https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=" + p.code} label="정부24 안내·신청" />
         <small>정부24 내용 확인일 · {p.reviewed}</small>
       </details>)}
+      {opened.manual && <PublishedDocuments kind="manual"/>}
       <GuideLink url="https://www.osan.go.kr/portal/bbs/list.do?mId=0112010000&ptIdx=341" label="오산시 분기별 민원사무편람" />
       <p>시청 게시판에서 신청할 때 적용되는 편람을 열고 민원명으로 검색하세요. 본인 신청과 대리 신청의 구비서류가 다를 수 있어요.</p>
       <p>게시일과 정부24 내용 확인일은 서류 기준이 바뀐 날짜와 다를 수 있어요. 적용일이 적혀 있지 않다면 편람의 담당 부서에 민원명과 쪽수를 알려 주고 확인하세요.</p>
       <p>파일이 열리지 않으면 아래 시청 대표번호로 민원 이름을 말하고 접수 창구와 서류를 확인하세요.</p>
     </details>
-    <details>
+    <details onToggle={e=>reveal("minutes",e.currentTarget.open)}>
       <summary>위원회별 회의록 찾기</summary>
+      {opened.minutes && <PublishedDocuments kind="minutes"/>}
       <GuideLink url="https://www.osan.go.kr/portal/bbs/list.do?mId=0201060000&ptIdx=169" label="오산시 위원회 회의록" />
       <p>동 이름과 ‘지역사회보장협의체’ 또는 ‘지방세심의위원회’로 찾아보세요. 게시일과 실제 회의일이 다를 수 있어요.</p>
       <p>발언은 개인 의견이고, 논의한 안건도 최종 결정과 다를 수 있어요. 첨부 회의록에서 의결 결과를 따로 확인하세요.</p>
