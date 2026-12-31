@@ -63,7 +63,8 @@ export function CameraPlayer({ camera, retry }: { camera: Camera; retry: () => v
       if (signal.aborted || document.hidden) return;
       if (typeof data?.url !== "string" || !data.url.startsWith("https://")) return fail();
       const src: string = data.url;
-      if (/\.m3u8$/i.test(new URL(src).pathname) && !player.canPlayType("application/vnd.apple.mpegurl")) {
+      const hlsSource = data.format === "hls" || /\.m3u8$/i.test(new URL(src).pathname);
+      if (hlsSource && !player.canPlayType("application/vnd.apple.mpegurl")) {
         const { default: Hls } = await import("hls.js/light");
         if (signal.aborted || document.hidden) return;
         if (!Hls.isSupported()) return fail();

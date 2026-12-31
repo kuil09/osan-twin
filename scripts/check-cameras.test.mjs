@@ -124,10 +124,12 @@ test("운영 CCTV 공유 목록은 한 번만 조회하고 오산 경계, 공개
     delete process.env.DATA_PROXY_BASE;
     const calls=[];
     const url="https://cctvsec.ktict.co.kr:8082/road/fixture/playlist.m3u8";
+    const opaque="https://cctvsec.ktict.co.kr:8082/5/"+"W".repeat(60);
     const client=cameraService(async()=>{throw new Error("direct")},()=>"",async base=>{
       calls.push(base);
       return {items:[
-        {...row,cctvUrl:url},
+        {...row,cctvUrl:url,cctvType:"4"},
+        {...row,cctvName:"중계 시험",cctvUrl:opaque,cctvType:"4"},
         {...row,coordX:126.996,coordY:37.2002,cctvName:"다른도시"},
         {...row,cctvUrl:"https://its.go.kr:8082/invalid.mp4"},
         {...row,cctvUrl:"https://its.go.kr/invalid.mp4?key=bad"},
@@ -139,9 +141,10 @@ test("운영 CCTV 공유 목록은 한 번만 조회하고 오산 경계, 공개
     assert.equal(calls.length,0);
     const [first,second]=await Promise.all([client(null,host),client(null,host)]);
     assert.deepEqual(first,second);
-    assert.equal(first.items.length,1);
+    assert.equal(first.items.length,2);
     assert.equal(JSON.stringify(first).includes("https:"),false);
     assert.deepEqual(await client(first.items[0].id,host),{available:true,url});
+    assert.deepEqual(await client(first.items[1].id,host),{available:true,url:opaque,format:"hls"});
     assert.deepEqual(calls,["https://osan-twin-data.under-09.workers.dev"]);
     process.env.DATA_PROXY_BASE="";
     assert.deepEqual(await client(null,host),empty);
@@ -149,4 +152,65 @@ test("운영 CCTV 공유 목록은 한 번만 조회하고 오산 경계, 공개
     if(save.env===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=save.env;
     if(save.base===undefined)delete process.env.DATA_PROXY_BASE;else process.env.DATA_PROXY_BASE=save.base;
   }
+});
+
+// No external request or real signed path. Only synthetic directory records.
+const cdn = "https://cctvsec.ktict.co.kr";
+const path40 = "X".repeat(36) + "+/_-";
+
+test("#149 확장자 없는 KTICT 주소는 4·5 또는 HLS·MP4가 확인된 선택 지점에만 그대로 반환",async()=>{
+  const fixtures=[
+    {cctvType:"4",cctvUrl:cdn+":8082/7/"+path40},
+    {cctvtype:5,cctvUrl:cdn+"/123456789012/"+"A".repeat(470)},
+    {cctvformat:"HLS",cctvUrl:cdn+"/3/"+path40},
+    {cctvFormat:"mp4",cctvType:5,cctvUrl:cdn+"/4/"+path40},
+  ];
+  const items=fixtures.map((fields,i)=>({...row,...fields,cctvName:"시험지점"+i}));
+  const service=cameraService(async()=>({items}),()=>"extensionless-fixture");
+  const list=await service(null);
+  assert.equal(list.items.length,4);
+  assert.doesNotMatch(JSON.stringify(list),/ktict|format|https:|cctvUrl/i);
+  for(const [i,item] of list.items.entries()){
+    assert.deepEqual(await service(item.id),{available:true,url:fixtures[i].cctvUrl,format:i%2?"mp4":"hls"});
+  }
+});
+
+test("#149 확장자 없는 주소는 호스트·포트·경로·길이·키·형식 충돌을 엄격히 거부",async()=>{
+  const key="test-credential";
+  const url=cdn+"/1/"+path40;
+  const urls=[
+    cdn+"/1/"+"A".repeat(39),cdn+"/1/"+"A".repeat(491),cdn+"/1234567890123/"+path40,
+    cdn+"//"+path40,cdn+"/x/"+path40,cdn+":443/1/"+path40,cdn+":8081/1/"+path40,
+    "https://other.ktict.co.kr/1/"+path40, "https://its.go.kr/1/"+path40,
+    "https://cctvsec.ktict.co.kr.evil.invalid/1/"+path40, "http://cctvsec.ktict.co.kr/1/"+path40,
+    url+"==A",url+"===",url+"?a=1",url+"#1",url+"%2F",url+key,url+"/../file",url+"\n",
+  ];
+  const invalid=[
+    ...urls.map(cctvUrl=>({...row,cctvUrl,cctvType:"4"})),
+    ...[{}, {cctvType:1}, {cctvType:[4]}, {cctvFormat:"JPEG"}, {cctvType:4,cctvformat:"mp4"},
+      {cctvtype:4,cctvType:"5"}, {cctvformat:"HLS",cctvFormat:"MP4"}]
+      .map(fields=>({...row,cctvUrl:url,...fields})),
+  ];
+  const service=cameraService(async()=>({items:invalid.map((item,i)=>({...item,cctvName:"시험"+i}))}),()=>key);
+  assert.deepEqual(await service(null),empty);
+  const conflict=cameraService(async type=>({items:[{...row,cctvUrl:url,cctvType:type==="ex"?4:5}]}),()=>"duplicate-fixture");
+  assert.deepEqual(await conflict(null),empty);
+});
+
+test("#149 같은 인증키로 고속도로와 국도를 동시에 요청하지 않는다",async()=>{
+  let active=0, max=0;
+  const calls=[];
+  const service=cameraService(async type=>{
+    calls.push(type);
+    max=Math.max(max,++active);
+    await Promise.resolve();
+    --active;
+    if(type==="ex") throw new Error("provider");
+    return {cctvresponse:{data:[row]}};
+  },()=>"sequential-fixture");
+  const [list, shared]=await Promise.all([service(null),service(null)]);
+  assert.deepEqual(list,shared);
+  assert.equal(list.items.length,1);
+  assert.deepEqual(calls,["ex","its"]);
+  assert.equal(max,1);
 });
