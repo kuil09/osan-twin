@@ -149,3 +149,84 @@ test("중계는 월별 예산이 소진되면 추가 호출과 만료 표본 노
   assert.deepEqual(body.items,[]);
   assert.equal(JSON.stringify([state,body]).includes(sample),false);
 });
+const boundary=Date.parse("2027-03-01T00:02:00+09:00");
+const at=offset=>new Date(boundary+offset).toISOString();
+const road=(offset,speed)=>({roadName:"경기대로",speed:String(speed),createdDate:kst(boundary+offset)});
+function relayFixture(t, read) {
+  t.mock.timers.enable({apis:["Date"],now:boundary});
+  process.env.DATA_PROXY_BASE="https://test.invalid";
+  process.env.DATABASE_URL="";
+  return t.mock.method(harness,"relay",read);
+}
+
+test("#144 캐시를 다시 읽을 때 10분 된 링크만 제거하고 도로 평균과 관측 시각을 다시 계산한다",async t=>{
+  const a=road(-599_000,10), b=road(-590_000,42), c=road(-580_000,60);
+  const checked=at(-2_000);
+  const load=relayFixture(t,()=>({items:[c,a,b],fetchedAt:checked,observedAt:checked,ageSeconds:2}));
+  const {getItsTraffic,roadAverages}=await worker();
+  async function verify(offset,speed,count,age) {
+    const feed=await getItsTraffic();
+    assert.equal(feed.count,count);
+    assert.equal(feed.fetchedAt,at(offset));
+    assert.equal(feed.ageSeconds,age);
+    assert.deepEqual(roadAverages(feed.items),[{road:"경기대로",speed}]);
+  }
+  await verify(-599_000,37,3,599);
+  t.mock.timers.tick(999);
+  await verify(-599_000,37,3,599);
+  t.mock.timers.tick(1);
+  await verify(-590_000,51,2,591);
+  t.mock.timers.tick(9_000);
+  await verify(-580_000,60,1,590);
+  t.mock.timers.tick(10_000);
+  assert.equal(await getItsTraffic(),null);
+  assert.equal(load.mock.callCount(),1);
+});
+
+test("#144 잘못된 달력 날짜·24시·미래·수집 뒤 측정·시각 누락은 캐시 안에서도 되살리지 않는다",async t=>{
+  const good=road(-10_000,44);
+  // Both strings normalize to March 1 at 00:00 via Date.parse alone.
+  const invalid=["20270229000000","20270228240000","2027030100",undefined,null,""];
+  const rows=[...invalid.map(createdDate=>({...good,createdDate})),road(1_000,1),road(-1_000,2),good];
+  const load=relayFixture(t,()=>({fetchedAt:at(-5_000),items:rows}));
+  const {getItsTraffic}=await worker();
+  assert.deepEqual((await getItsTraffic()).items,[good]);
+  t.mock.timers.tick(30_000);
+  assert.deepEqual((await getItsTraffic()).items,[good]);
+  assert.equal(load.mock.callCount(),1);
+  load.mock.mockImplementation(()=>({items:rows.slice(0,-1),fetchedAt:at(-5_000)}));
+  assert.equal(await (await worker()).getItsTraffic(),null);
+  for (const fetchedAt of [undefined,"",at(31_000),at(-600_000)]) {
+    load.mock.mockImplementation(()=>({items:[good],fetchedAt}));
+    assert.equal(await (await worker()).getItsTraffic(),null);
+  }
+});
+
+test("#144 돌발 0건은 이전 통제 해제이며 실패시 마지막 유효 표본만 재사용한다",async t=>{
+  const incident={roadName:"경기대로",message:"임시 통제"};
+  const load=relayFixture(t,()=>({items:[incident],fetchedAt:at(-539_000)}));
+  const {getItsEvents}=await worker();
+  const initial=await getItsEvents();
+  assert.deepEqual(initial.items,[incident]);
+  t.mock.timers.tick(60_000);
+  load.mock.mockImplementation(()=>{throw Error("offline")});
+  assert.deepEqual(await Promise.all([getItsEvents(),getItsEvents()]),[initial,initial]);
+  assert.equal(load.mock.callCount(),2);
+  t.mock.timers.tick(1_000);
+  assert.equal(await getItsEvents(),null);
+  assert.equal(load.mock.callCount(),2);
+  t.mock.timers.tick(9_000);
+  load.mock.mockImplementation(()=>({fetchedAt:at(70_000),items:[incident]}));
+  assert.deepEqual((await getItsEvents()).items,[incident]);
+  t.mock.timers.tick(60_000);
+  load.mock.mockImplementation(()=>({fetchedAt:at(130_000),body:{items:[]}}));
+  const clear=await getItsEvents();
+  assert.deepEqual(clear,{items:[],fetchedAt:at(130_000),stale:false});
+  assert.deepEqual(await getItsEvents(),clear);
+  assert.equal(load.mock.callCount(),4);
+  for(const invalid of [{},{items:null},{items:[],error:"offline"},{items:[],unavailable:true},
+    {items:[],stale:true},{items:[],fetchedAt:at(131_000)},{items:[],fetchedAt:undefined}]){
+    load.mock.mockImplementation(()=>({fetchedAt:at(130_000),...invalid}));
+    assert.equal(await (await worker()).getItsEvents(),null);
+  }
+});

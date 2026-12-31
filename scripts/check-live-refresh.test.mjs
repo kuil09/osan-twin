@@ -13,6 +13,10 @@ after(() => {
 let snapshot;
 registerHooks({
   resolve(id, ctx, next) {
+    if (id === "@/lib/live/its" && ctx.parentURL?.endsWith("/api/traffic/route.ts")) {
+      const source = "export const getItsTraffic=async()=>globalThis.roadFixture(),roadAverages=rows=>rows";
+      return {url:"data:text/javascript,"+encodeURIComponent(source),shortCircuit:true};
+    }
     if (id === "@/lib/live/traffic-time") return next(new URL("../src/lib/live/traffic-time.ts", import.meta.url).href, ctx);
     const mocks = {
       "next/server": "export const NextResponse=Response",
@@ -218,4 +222,137 @@ test("#138 부분 응답은 1분 뒤 합쳐서 다시 읽고 완전한 응답은
   assert.equal(calls,2);
   visibility();await flush();
   assert.equal(calls,3);
+});
+const {trafficCache,itsExpiresAt}=await import("../src/lib/live/traffic-time.ts");
+
+test("#144 돌발 응답은 유효기간을 넘겨 CDN에 남지 않고 해제와 만료를 구분한다",async t=>{
+  t.mock.timers.enable({apis:["Date"],now:morning});
+  globalThis.itsFixture=()=>snapshot;
+  t.after(()=>{delete globalThis.itsFixture});
+  const load=async(query="only=events")=>{
+    const response=await GET(new Request("https://example.org/api/its?"+query));
+    return [response.headers.get("cache-control"),(await response.json()).events];
+  };
+  const shared=ttl=>"public, max-age=0, s-maxage="+ttl+", must-revalidate";
+  const stamp=age=>new Date(morning-age).toISOString();
+  snapshot={items:[],fetchedAt:stamp(500_000)};
+  assert.equal((await load())[0],shared(60));
+  assert.equal((await load("only=events&dong=demo"))[0],"no-store");
+  assert.equal(trafficCache([stamp(500_000),stamp(595_500)])["Cache-Control"],shared(3));
+  snapshot={items:[],fetchedAt:stamp(595_500)};
+  const [headers,clear]=await load();
+  assert.equal(headers,shared(3));
+  assert.deepEqual(clear.items,[]);
+  t.mock.timers.tick(2_501);
+  assert.equal((await load())[0],"no-store");
+  t.mock.timers.tick(1_999);
+  assert.equal((await load())[1],null);
+  snapshot={items:[],fetchedAt:stamp(-4_500),stale:true};
+  assert.equal((await load())[1],null);
+});
+
+test("#144 10분 만료 30초 전 재조회는 도중 재진입·동시 구독에도 한 번만 수행한다",async t=>{
+  const times=[],values=[];
+  const stamp=new Date(morning-480_000).toISOString();
+  const visible=browser(t,async()=>{
+    times.push(Date.now()-morning);
+    return Response.json({fetchedAt:times.length===1 ? stamp : new Date().toISOString()});
+  });
+  const start=()=>pollJson("/api/traffic?test=early",180_000,
+    feed=>values.push(feed.fetchedAt),60_000,undefined,feed=>itsExpiresAt(feed.fetchedAt)-30_000);
+  const stop=start();
+  await flush();
+  t.mock.timers.tick(50_000);
+  stop();
+  t.after(start());
+  t.after(start());
+  await flush();
+  t.mock.timers.tick(39_999);
+  visible();
+  assert.deepEqual(times,[0]);
+  t.mock.timers.tick(1);
+  visible();visible();
+  await flush();
+  assert.deepEqual(times,[0,90_000]);
+  assert.deepEqual(values.slice(0,3),[stamp,stamp,stamp]);
+  assert.equal(values.length,5);
+  assert.ok(values[3]===values[4] && values[3]!==stamp);
+  t.mock.timers.tick(179_999);
+  assert.equal(times.length,2);
+  t.mock.timers.tick(1);
+  await flush();
+  assert.deepEqual(times,[0,90_000,270_000]);
+});
+
+test("#144 만료 직전·기한 경과·응답 오류·빈 돌발 시각으로 즉시 재시도하지 않는다",async t=>{
+  const times=[],received=[];
+  const visible=browser(t,async()=>{
+    times.push(Date.now()-morning);
+    switch(times.length) {
+      case 1:return Response.json({events:{fetched_at:new Date(morning-599_000).toISOString()}});
+      case 2:return new Response(null,{status:503});
+      case 3:return Response.json({events:null});
+      case 4:return Response.json({events:{fetched_at:new Date(morning-600_000).toISOString()}});
+      default:return Response.json({events:{fetched_at:new Date().toISOString()}});
+    }
+  });
+  const stop=pollJson("/api/its?only=events&test=retry",180_000,v=>received.push(v),60_000,
+    data=>!data.events,data=>itsExpiresAt(data.events?.fetched_at)-30_000);
+  t.after(stop);
+  await flush();
+  for(let i=1;i<=4;i++){
+    t.mock.timers.tick(59_999);
+    visible();visible();
+    await flush();
+    assert.equal(times.length,i);
+    t.mock.timers.tick(1);
+    await flush();
+    assert.equal(times.length,i+1);
+  }
+  assert.equal(received[1],null);
+  assert.deepEqual(received[2],{events:null});
+  assert.deepEqual(times,[0,60_000,120_000,180_000,240_000]);
+  visible(true);
+  t.mock.timers.tick(600_000);
+  assert.equal(times.length,5);
+  visible();visible();
+  await flush();
+  assert.equal(times.length,6);
+});
+
+test("#144 중계 ISO 시각도 달력상 없는 날이나 24시를 다음 날 관측으로 인정하지 않는다",async t=>{
+  const now=Date.parse("2027-03-01T00:02:00+09:00");
+  t.mock.timers.enable({apis:["Date"],now});
+  globalThis.itsFixture=()=>snapshot;
+  t.after(()=>{delete globalThis.itsFixture});
+  const read=()=>GET(new Request("https://example.org/api/its?only=events"));
+  for(const bad of ["2027-02-29T00:00:00+09:00","2027-02-28T24:00:00+09:00",
+    "2027-03-01T00:02:00.001+09:00","2027-03-01T00:00:00",null]){
+    snapshot={fetchedAt:bad,items:[]};
+    assert.equal(itsExpiresAt(bad),0,String(bad));
+    assert.equal(trafficCache([bad])["Cache-Control"],"no-store");
+    assert.equal((await (await read()).json()).events,null);
+  }
+  for(const stamp of ["2027-03-01T00:00:00+09:00","2027-02-28T15:00:00.000Z","2027-02-28T10:00:00-05:00"]){
+    snapshot={fetchedAt:stamp,items:[]};
+    assert.equal(itsExpiresAt(stamp),now+480_000);
+    assert.equal((await (await read()).json()).events.fetched_at,stamp);
+  }
+  const leap="2028-02-29T00:00:00+09:00";
+  assert.equal(itsExpiresAt(leap,Date.parse(leap)),Date.parse(leap)+600_000);
+});
+
+test("#144 도로 API는 관측이 2초 남은 구간에서 CDN 1초만 허용한다",async t=>{
+  const {GET:traffic}=await import("../src/app/api/traffic/route.ts");
+  t.mock.timers.enable({apis:["Date"],now:morning});
+  const fetchedAt=new Date(morning-598_000).toISOString();
+  const items=[{road:"경기대로",speed:36}];
+  globalThis.roadFixture=()=>({fetchedAt,items,stale:false});
+  t.after(()=>{delete globalThis.roadFixture});
+  const read=()=>traffic(new Request("https://example.org/api/traffic"));
+  const response=await read();
+  assert.equal(response.headers.get("cache-control"),"public, max-age=0, s-maxage=1, must-revalidate");
+  assert.deepEqual(await response.json(),{roads:items,fetchedAt,unavailable:false,stale:false});
+  t.mock.timers.tick(1);
+  assert.equal((await read()).headers.get("cache-control"),"no-store");
 });

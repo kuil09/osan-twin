@@ -3,7 +3,10 @@
 export const TRAFFIC_MAX_AGE = 10 * 60_000;
 
 export function itsExpiresAt(timestamp: string | null | undefined, now = Date.now()) {
-  if (!timestamp || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(timestamp)) return 0;
+  if (typeof timestamp !== "string" || !/^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(timestamp)) return 0;
+  const day = timestamp.slice(0, 10);
+  const midnight = Date.parse(day);
+  if (!Number.isFinite(midnight) || new Date(midnight).toISOString().slice(0, 10) !== day) return 0;
   const stamp = Date.parse(timestamp);
   if (!Number.isFinite(stamp) || stamp > now) return 0;
   return stamp + TRAFFIC_MAX_AGE;
