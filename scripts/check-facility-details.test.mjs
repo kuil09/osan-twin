@@ -51,12 +51,37 @@ test("시청 민원편람과 정부24 개별 민원 안내를 분리하고 시�
   assert.doesNotMatch(show("오산시보건소"), /분기별 편람/);
 });
 
+test("오산시 4분기 민원편람 쪽수와 위원회 안건·의결은 해당 공개본에만 연결한다", async () => {
+  const {handbook, writtenDecisions, hasRevision, reviewedEntry}=await import("../src/lib/municipal-minutes.ts");
+  const html=show("오산시청");
+  assert.equal(handbook.pages,1007);
+  for(const [pdf,book] of [[112,110],[113,111],[79,77],[63,61]]) {
+    assert.ok(html.includes("PDF "+pdf+"쪽 (책자 "+book+"쪽)"));
+  }
+  for(const label of ["징수과 징수팀","민원여권과 민원행정팀","무인민원발급기 운영 안내 · PDF 1,003쪽",
+      "공통 적용일이 따로 적혀 있지 않아요","2026년 11월 13일","2026년 12월 23~24일","개별 결정 통지서","원안가결"]) {
+    assert.ok(html.includes(label),label);
+  }
+  assert.doesNotMatch(html,/12월 23일부터 적용|세액이|이의신청을 기각|이의신청을 인용|010-\d{4}-/);
+  for(const doc of [handbook,...writtenDecisions]) {
+    const kind=doc===handbook?"manual":"minutes";
+    const row={title:doc.title,url:doc.url,date:doc.posted};
+    assert.equal(reviewedEntry(row,kind),true);
+    assert.equal(hasRevision(doc,[row]),false);
+    for(const revised of [{...row,title:row.title+" 정정"},{...row,date:"2027-01-03"}]) {
+      assert.equal(hasRevision(doc,[revised]),true);
+      assert.equal(reviewedEntry(revised,kind),false);
+    }
+    assert.equal(html.split(doc.url.replaceAll("&","&amp;")).length,2);
+  }
+});
+
 test("위원회 검토·발언·선정 결과를 구분하고 천원 단위를 만원으로 표시한다", async () => {
   const { budgetMinutes: minutes } = await import("../src/lib/municipal-minutes.ts");
   const { examined, underway, declined, feasible } = minutes.review;
   assert.equal(examined, underway + declined + feasible);
   const html = show("오산시청");
-  assert.match(html, /게시일과 정부24 내용 확인일.*적용일/);
+  assert.match(html, /정부24 내용 확인일.*2026-12-23 게시.*공통 적용일이 따로 적혀 있지 않아요/);
   assert.match(html, /주민 제안 51건.*46건을 검토.*7건의 우선순위/);
   assert.match(html, /요청이 나왔어요.*위원회가 선정한 사업.*11·13쪽/);
   assert.match(html, /횡단보도.*찬성 11표 · 사업비 2억 원/);

@@ -25,7 +25,15 @@ try {
         assert.equal(url.searchParams.size,1);
         if(width===320 && kind==="minutes") return r.fulfill({status:503,json:{}});
         const manual=kind==="manual";
-        return r.fulfill({json:{items:[{
+        const copies=manual ? [{
+          title:"2026년 4분기 민원사무편람", date:"2026-12-23",department:"민원여권과",
+          url:"https://www.osan.go.kr/portal/bbs/view.do?bIdx=279274&ptIdx=341&mId=0112010000",
+        }] : [{
+          title:"2026년 제1회 오산시 지명위원회 회의록",date:"2026-12-31",department:"토지정보과",
+          url:"https://www.osan.go.kr/portal/bbs/view.do?bIdx=279417&ptIdx=169&mId=0201060000",
+        }];
+        if(width===1280 && !manual)copies[0].title+=" 정정";
+        return r.fulfill({json:{items:[...copies,{
           title:manual?"2026년 4분기 민원사무편람 개정 공지":"2026년 제4차 지역사회보장협의체 정기회의 회의록",
           department:manual?"민원여권과":"복지정책과",date:"2026-12-24",
           url:"https://www.osan.go.kr/portal/bbs/view.do?bIdx=12&ptIdx="+(manual?"341":"169")
@@ -46,6 +54,14 @@ try {
       assert.match(await row.innerText(),/2026\.12\.24 게시 · 민원여권과/);
       assert.match(await guide.innerText(),/지난 조회 자료/);
       assert.deepEqual(calls,["manual"]);
+      assert.equal(await guide.locator('a[href*="bIdx=279274"]').count(),1);
+      const move=guide.locator("summary").filter({hasText:"전입신고"});
+      await move.click();
+      const pages=guide.locator(".manual-pages").first();
+      assert.match(await pages.innerText(),/PDF 112쪽.*110쪽[\s\S]*PDF 113쪽.*111쪽/);
+      await pages.scrollIntoViewIfNeeded();
+      await shots("address");
+      await move.click();
       await row.scrollIntoViewIfNeeded();
       await shots("manual");
       await manual.click();
@@ -55,10 +71,26 @@ try {
       await minutes.click();
       if(width===320){
         await guide.getByText(/아래 시청 게시판에서 위원회별 원문/).waitFor();
-        assert.ok(await guide.locator('a[href*="ptIdx=169"]').isVisible());
+        assert.ok(await guide.locator('a[href*="list.do"][href*="ptIdx=169"]').isVisible());
       } else {
         await guide.getByRole("link",{name:/정기회의 회의록/}).waitFor();
       }
+      assert.equal(await guide.locator('a[href*="bIdx=279417"]').count(),1);
+      const place=guide.locator("summary").filter({hasText:"교차로 이름"});
+      if(width===1280) {
+        assert.equal(await place.count(),0);
+        assert.match(await guide.innerText(),/지명위원회 회의록 정정/);
+      } else {
+        await place.click();
+        await guide.getByText(/남촌대교/).waitFor();
+        await place.click();
+      }
+      const tax=guide.locator("summary").filter({hasText:"지방세 이의신청"});
+      await tax.click();
+      const notice=guide.getByText(/개별 결정 통지서/);
+      await notice.waitFor();
+      await notice.scrollIntoViewIfNeeded();
+      assert.equal(await guide.locator('a[href*="bIdx=279400"]').count(),1);
       await shots("minutes");
       assert.ok(await guide.evaluate(node=>node.scrollWidth<=node.clientWidth+1));
       assert.deepEqual(calls,["manual","minutes"]);

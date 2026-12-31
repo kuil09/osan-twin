@@ -27,3 +27,18 @@
   text-align: left; line-height: 1.45; word-break: keep-all; overflow-wrap: anywhere;
 }
 .portal-publications a small {font-weight:500;}
+
+.city-hall-guide { word-break: keep-all; overflow-wrap: anywhere; }
+.city-hall-guide .manual-pages,
+.city-hall-guide .document-review {
+  display: grid;
+  gap: 4px;
+  margin-block: 12px;
+  border-inline-start: 3px solid #8ab8aa;
+  padding-inline-start: 10px;
+  font-size: .9rem;
+  line-height: 1.55;
+}
+.city-hall-guide .document-review p { margin-block: 4px; }
+.city-hall-guide .minutes-summary dt { color: #185663; font-weight: 700; }
+.city-hall-guide .minutes-summary dd { margin: 4px 0 12px; }
