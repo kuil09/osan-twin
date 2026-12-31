@@ -24,11 +24,12 @@ import { CityNotices } from "./CityNotices";
 import trafficCameras from "@/lib/map/traffic-cameras.json";
 import { BusPanel, platformRoutes, type BusStop } from "./BusPanel";
 import { useArrivals } from "@/lib/live/use-arrivals";
+import { WaterLevelPanel } from "./WaterLevelPanel";
 import { WeatherPanel, airSummary, type Dust } from "./WeatherPanel";
 import { DailyBrief } from "./DailyBrief";
 import { pollNearby } from "@/lib/live/poll-nearby";
 import { Traffic, TrafficBar, useTraffic, IncidentRows } from "./Traffic";
-import { applicationTiming, referenceLabel, type ApplicationDates } from "@/lib/life-timing";
+import { applicationTiming, isApplication, eventDates as lifeWhen, referenceLabel, type ApplicationDates } from "@/lib/life-timing";
 import { LifeContent } from "./LifeContent";
 import type { Activity, HoursMap } from "@/lib/live/hours";
 import type { WeatherView } from "@/lib/live/openmeteo";
@@ -76,6 +77,7 @@ export type NearbyPlace = {
 };
 
 type LifeItem = ApplicationDates & {
+  published_at?:string;
   brief?: string;
   category?: string;
   audience?: string;
@@ -145,10 +147,6 @@ const sections = [
 ] as const;
 type Section = typeof sections[number]["id"];
 
-function isApplication(item: LifeItem) {
-  return item.category !== "문화재단 공연" && (Boolean(item.deadline) || /모집|채용|신청|접수|강좌|수강/.test([item.category, item.title].join(" ")));
-}
-
 const HOME_KEY = "osan-home";
 
 function readHome(): HomePlace | null {
@@ -200,20 +198,6 @@ function eventWhen(iso: string | null | undefined, today: string) {
 
 function dayText(value: string | null | undefined) {
   return value?.slice(0, 10).replaceAll("-", ".") ?? "";
-}
-
-function lifeWhen(item: LifeItem) {
-  const show = item.category?.includes("공연");
-  const period = [item.start, item.end !== item.start && item.end].filter(Boolean).map(date => dayText(String(date))).join(" ~ ");
-  const when = item.kind === "business" && item.deadline ? "공고 " : show ? "공연 " : /수강생|교육생/.test(item.title) ? "수업 " : "";
-  const action = show ? "예매" : item.kind === "change" ? "의견" : "신청";
-  const { expired, time, upcoming } = applicationTiming(item);
-  const window = item.apply_from && !expired ? dayText(item.apply_from) + " ~ " : "";
-  return joinBits([
-    period && when + period,
-    item.deadline && action + (expired ? " 마감됨 " : upcoming ? " 예정 " : window ? " " : " 마감 ") +
-      window + dayText(item.deadline) + (time ? " " + time : ""),
-  ]);
 }
 
 type VenueNews = { name: string; lat: number; lon: number; venue: boolean; items: LifeItem[] };
@@ -358,7 +342,6 @@ export function HomeApp({
   const { arrivals, arrivalAt, arrivalStatus } = bus;
   const [camera, setCamera] = useState<typeof trafficCameras.items[number]>();
   const roadFeed = useTraffic(ready);
-  const [water, setWater] = useState<{ stale: boolean; level: string; name: string; observedAt: string; source: string } | null>(null);
   const [reports, setReports] = useState<Report[]>([]);
   const [posts, setPosts] = useState<OwnerPost[]>([]);
   type Sheet = Section | "site" | "weather" | "civic" | "traffic" | "cameras" | "health" | "place" | "bus" | "life" | "venue" | "venueItem";
@@ -366,16 +349,24 @@ export function HomeApp({
   const [venueNews, setVenueNews] = useState<VenueNews | null>(null);
   const [place, setPlace] = useState<NearbyPlace | null>(null);
   const [life, setLife] = useState<LifeItem | null>(null);
-  const [, updateClock] = useState(0);
+  const [clockTick, updateClock] = useState(0);
   useEffect(() => {
-    if (!life?.deadline) return;
+    const boundaries:number[] = [];
     const now = Date.now();
-    const next = [life.apply_from && Date.parse(life.apply_from + "T00:00:00+09:00"),
-      applicationTiming(life).at ?? Date.parse(life.deadline + "T00:00:00+09:00") + 86_400_000]
-      .map(Number).filter(t => t > now && t - now < 2_147_000_000);
-    const timers = next.map(t => setTimeout(() => updateClock(n => n + 1), t - now + 10));
-    return () => timers.forEach(clearTimeout);
-  }, [life]);
+    for (const item of [...(nearby?.local_events ?? []), ...(life ? [life] : [])]) {
+      const {opens,at} = applicationTiming(item);
+      if(item.apply_from) boundaries.push(opens ?? Date.parse(item.apply_from+"T00:00:00+09:00"));
+      if(item.deadline) boundaries.push(at ?? Date.parse(item.deadline+"T00:00:00+09:00")+86_400_000);
+      if(item.start) boundaries.push(Date.parse(item.start+"T00:00:00+09:00"));
+    }
+    const next = Math.min(...boundaries.filter(t=>t>now));
+    if (next === Infinity) return;
+    const advance = () => updateClock(n=>n+1);
+    const visible = () => { if (!document.hidden && Date.now() >= next) advance() };
+    const timer = setTimeout(advance, Math.min(next-now+10,2_147_000_000));
+    document.addEventListener("visibilitychange", visible);
+    return () => {clearTimeout(timer);document.removeEventListener("visibilitychange", visible)};
+  }, [nearby,life,clockTick]);
   const [pendingPosts, setPendingPosts] = useState<OwnerPost[]>([]);
   const [postText, setPostText] = useState("");
   const selection = {selectedSite, life, place, civic, venueNews, camera};
@@ -481,30 +472,6 @@ export function HomeApp({
       controller.abort();
     };
   }, [home, communityEnabled, localReview]);
-
-  useEffect(() => {
-    if (!home) return;
-    let stop = false;
-    const stopWater = pollJson<{
-        feeds: Array<{ id: string; status: string; data?: { stale?: boolean; currentLevel?: number; observedAt?: string; gauge?: { name?: string }; gauges?: Array<{ name?: string; wl_m?: string; obs_time?: string }> } }>;
-    }>("/api/feeds?only=water", 600_000, payload => {
-      if (!payload) { setWater(previous => previous && { ...previous, stale: true }); return; }
-      const feed = payload.feeds.find((item) => item.id === "hrfco_water" && item.status === "active");
-      const level = feed?.data?.currentLevel ?? feed?.data?.gauges?.[0]?.wl_m;
-      if (stop || level == null) return;
-      setWater({
-        stale: Boolean(feed?.data?.stale),
-        level: String(level),
-        name: feed?.data?.gauge?.name ?? feed?.data?.gauges?.[0]?.name ?? "오산천",
-        observedAt: feed?.data?.observedAt ?? feed?.data?.gauges?.[0]?.obs_time ?? "",
-        source: "한강홍수통제소",
-      });
-    });
-    return () => {
-      stopWater();
-      stop = true;
-    };
-  }, [home]);
 
   useEffect(() => {
     if (place?.kind !== "shop" || !communityEnabled) {
@@ -652,7 +619,6 @@ export function HomeApp({
   }
 
   const openPlaces = nearby?.open_places ?? [];
-  const raining = weatherKind(weather) === "rain";
   const markers: HomeMarker[] = [
     { id: "home", kind: "home", lat: home.lat, lon: home.lon, label: "", image: clayIcon("home") },
     ...mapPlaces(nearby).flatMap((item) => item.lat == null || item.lon == null ? [] : [{
@@ -748,7 +714,7 @@ export function HomeApp({
     apply: {
       title: "모집·지원", icon: "recruitment",
       description: "",
-      items: (nearby?.local_events ?? []).filter(isApplication),
+      items: (nearby?.local_events ?? []).filter(item=>isApplication(item)).sort((a,b)=>(a.deadline||a.apply_from||"").localeCompare(b.deadline||b.apply_from||"")),
     },
     changes: {
       title: "동네 변화", icon: "development",
@@ -911,7 +877,7 @@ export function HomeApp({
               {venueNews.items.map(item => (
                 <button key={item.id} className="today-row" type="button" onClick={() => { setLife(item); setSheet("venueItem"); }}>
                   <span><SheetIcon name={lifeIcon(item)} />{item.title}</span>
-                  <span className="small muted">{joinBits([lifeWhen(item), item.category])}</span>
+                  <span className="small muted date-lines">{joinBits([lifeWhen(item), item.category])}</span>
                 </button>
               ))}
               {markers.some(m=>m.label===venueNews.name && m.id.startsWith("civic:school:")) ?
@@ -923,7 +889,7 @@ export function HomeApp({
             <>
 
               <h2><SheetIcon name={lifeIcon(life)} />{life.title}</h2>
-              <p className="small muted">{joinBits([lifeWhen(life), life.kind === "business" ? life.dong : life.place || life.dong])}</p>
+              <p className="small muted date-lines">{joinBits([lifeWhen(life), life.kind === "business" ? life.dong : life.place || life.dong])}</p>
               <LifeContent item={life} />
               {life.address ? <p className="small muted">{life.address}</p> : null}
               {life.affected && <p className="small"><strong>영향을 받는 주민</strong><br />{life.affected}</p>}
@@ -943,13 +909,13 @@ export function HomeApp({
             <>
               <h2><SheetIcon name={feed.icon} />{feed.title}</h2>
               {feed.description && <p className="small muted">{feed.description}</p>}
-              {sheet === "apply" && feed.items.length > 0 && <h3>참여자 모집</h3>}
+              {sheet === "apply" && feed.items.length > 0 && <h3>접수 일정</h3>}
               {sheet === "news" && <><CityNotices /><CivicFeed /></>}
               {!nearby ? !unavailable && <p>동네 정보를 불러오는 중이에요.</p> : !feed.items.length && sheet !== "apply" && sheet !== "news" ? <p>현재 표시할 항목이 없어요.</p> : null}
               {feed.items.map(item => (
                 <button key={item.id} className="today-row" type="button" onClick={() => { setLife(item); setSheet("life"); }}>
                   <span><SheetIcon name={lifeIcon(item)} />{item.title}</span>
-                  <span className="small muted">{joinBits([
+                  <span className="small muted date-lines">{joinBits([
                     item.kind === "change" ? joinBits([item.affected, item.deadline && `의견 마감 ${dayText(item.deadline)}`]) : lifeWhen(item),
                     item.kind === "business" ? item.dong : item.place || item.dong,
                   ])}</span>
@@ -991,8 +957,8 @@ export function HomeApp({
               <a href="#site-osan-idream" className="today-row">아이드림센터 자유놀이 예약·요금</a>
               <a href="#site-malgeumteo-camping" className="today-row">맑음터공원 캠핑장 예약·요금</a>
               <button type="button" className="today-row" onClick={() => setSheet("weather")}>오늘과 내일 날씨 · {weather.label}</button>
+              <WaterLevelPanel />
               {busStop && <button className="today-row" type="button" onClick={() => setSheet("bus")}>버스 · {busStop.name} {busStop.direction && busStop.direction + " 방향"} · {distanceText(busStop.dist_m)}</button>}
-              {raining && water ? <p className="today-row">{water.name} · {water.level}m<span className="small muted"> · {water.stale ? "오래된 값 · " : ""}{formatDateTime(water.observedAt)} 관측</span></p> : null}
               <IncidentRows lat={home.lat} lon={home.lon} />
               <button className="today-row" type="button" onClick={() => setSheet("health")}>집 근처 병의원·약국 운영시간</button>
               <WasteGuide address={home.address}/>

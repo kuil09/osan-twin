@@ -12,6 +12,11 @@ type Group = {
 };
 
 const directories: Record<string, { label: string; url: string; help: string }> = {
+  childcare: {
+    label: "어린이집정보공개포털에서 찾기",
+    url: "https://info.childcare.go.kr/info/pnis/search/UnitySearchSlL.jsp",
+    help: "교육부 어린이집정보공개포털의 2026년 11월 30일 공시 자료예요. 현재 운영 여부와 입소 가능 여부는 해당 어린이집에 문의하세요.",
+  },
   public_toilet: {
     label: "경기도에서 공중화장실 찾기",
     url: "https://water.gg.go.kr/main/ctzn/restroom.do",
@@ -94,18 +99,20 @@ function NearbyList({ lat, lon }: { lat: number; lon: number }) {
 }
 
 export function NeighborhoodRow({item}: {item: Group["items"][number]}) {
+  const complex = item.representative === "아파트 단지 대표점";
+  const destination = complex ? item.name + " 인근 단지 대표점" : item.name;
   return (
     <a className="today-row"
-      href={`https://map.kakao.com/link/to/${encodeURIComponent(item.name)},${item.lat},${item.lon}`}
+      href={`https://map.kakao.com/link/to/${encodeURIComponent(destination)},${item.lat},${item.lon}`}
       target="_blank" rel="noopener noreferrer">
-      <strong>{item.name} · {item.distance < 1000 ? `${item.distance}m` : `${(item.distance / 1000).toFixed(1)}km`}</strong>
+      <strong>{item.name} · {complex && "단지까지 "}{item.distance < 1000 ? `${item.distance}m` : `${(item.distance / 1000).toFixed(1)}km`}</strong>
       {item.free && <b className="parking-free">{item.free}</b>}
       {item.fee && <span className="small">{item.fee}</span>}
       {item.hours && <span className="small">운영 {item.hours} · 총 {item.spaces}면</span>}
       {item.address && <span className="small">{item.address}</span>}
       {item.representative && <span className="small">{item.representative} 기준 · 출입구와 다를 수 있어요.</span>}
       {item.note && <span className="small">{item.note}</span>}
-      <small>{item.reference_date && `${item.spaces ? "위치 " : ""}기준일 ${item.reference_date} · `}길찾기 ↗</small>
+      <small>{item.reference_date && `${item.spaces ? "위치 " : ""}기준일 ${item.reference_date} · `}{complex && "단지 대표점 "}길찾기 ↗</small>
     </a>
   );
 }

@@ -15,7 +15,8 @@
     "name": "대호초등학교",
     "url": "https://dho-e.goehs.kr/dho-e/main.do",
     "menu": "https://dho-e.goehs.kr/dho-e/ad/fm/foodmenu/selectFoodMenuView.do?mi=4953",
-    "label": "급식 안내"
+    "label": "급식 안내",
+    "schedule": "https://dho-e.goehs.kr/dho-e/ps/schdul/selectSchdulMainList.do?mi=4951"
   },
   {
     "name": "문시초등학교",
@@ -45,7 +46,8 @@
     "name": "오산초등학교",
     "url": "https://osan-e.goehs.kr/osan-e/main.do",
     "menu": "https://osan-e.goehs.kr/osan-e/ad/fm/foodmenu/selectFoodMenuView.do?mi=5392",
-    "label": "급식 안내"
+    "label": "급식 안내",
+    "schedule": "https://osan-e.goehs.kr/osan-e/ps/schdul/selectSchdulMainList.do?mi=5386"
   },
   {
     "name": "오산대원초등학교",
@@ -63,13 +65,15 @@
     "name": "운암초등학교",
     "url": "https://unam-e.goehs.kr/unam-e/main.do",
     "menu": "https://unam-e.goehs.kr/unam-e/ps/schdul/selectSchdulMainList.do?mi=6384",
-    "label": "학사일정"
+    "label": "학사일정",
+    "schedule": "https://unam-e.goehs.kr/unam-e/ps/schdul/selectSchdulMainList.do?mi=6384"
   },
   {
     "name": "원동초등학교",
     "url": "https://won-dong-e.goehs.kr/won-dong-e/main.do",
     "menu": "https://won-dong-e.goehs.kr/won-dong-e/ad/fm/foodmenu/selectFoodMenuView.do?mi=6931",
-    "label": "급식 안내"
+    "label": "급식 안내",
+    "schedule": "https://won-dong-e.goehs.kr/won-dong-e/ps/schdul/selectSchdulMainList.do?mi=17743"
   },
   {
     "name": "화성초등학교",
@@ -105,7 +109,8 @@
     "name": "성호초등학교",
     "url": "https://sungho-e.goehs.kr/sungho-e/main.do",
     "menu": "https://sungho-e.goehs.kr/sungho-e/ad/fm/foodmenu/selectFoodMenuView.do?mi=17318",
-    "label": "급식 안내"
+    "label": "급식 안내",
+    "schedule": "https://sungho-e.goehs.kr/sungho-e/ps/schdul/selectSchdulMainList.do?mi=17308"
   },
   {
     "name": "세미초등학교",
@@ -195,19 +200,22 @@
     "name": "성호중학교",
     "url": "https://seongho-m.goehs.kr/seongho-m/main.do",
     "menu": "https://seongho-m.goehs.kr/seongho-m/ad/fm/foodmenu/selectFoodMenuView.do?mi=12534",
-    "label": "급식 안내"
+    "label": "급식 안내",
+    "schedule": "https://seongho-m.goehs.kr/seongho-m/ps/schdul/selectSchdulMainList.do?mi=12522"
   },
   {
     "name": "오산중학교",
     "url": "https://osan-m.goehs.kr/osan-m/main.do",
     "menu": "https://osan-m.goehs.kr/osan-m/ad/fm/foodmenu/selectFoodMenuView.do?mi=15485",
-    "label": "급식 안내"
+    "label": "급식 안내",
+    "schedule": "https://osan-m.goehs.kr/osan-m/ps/schdul/selectSchdulMainList.do?mi=15480"
   },
   {
     "name": "운암중학교",
     "url": "https://woonam-m.goehs.kr/woonam-m/main.do",
     "menu": "https://woonam-m.goehs.kr/woonam-m/ad/fm/foodmenu/selectFoodMenuView.do?mi=13903",
-    "label": "급식 안내"
+    "label": "급식 안내",
+    "schedule": "https://woonam-m.goehs.kr/woonam-m/ps/schdul/selectSchdulMainList.do?mi=13879"
   },
   {
     "name": "매홀고등학교",
@@ -231,7 +239,8 @@
     "name": "운암고등학교",
     "url": "https://unam-h.goehs.kr/unam-h/main.do",
     "menu": "https://unam-h.goehs.kr/unam-h/ad/fm/foodmenu/selectFoodMenuView.do?mi=9287",
-    "label": "급식 안내"
+    "label": "급식 안내",
+    "schedule": "https://unam-h.goehs.kr/unam-h/ps/schdul/selectSchdulMainList.do?mi=9278"
   },
   {
     "name": "성호고등학교",

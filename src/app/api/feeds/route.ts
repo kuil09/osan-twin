@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { validReading, type Reading } from "@/lib/live/water-reading";
 import { peekCache } from "@/lib/live/cache";
 import { getKeyedFeeds, type FeedState } from "@/lib/live/keyed";
 
@@ -7,16 +8,11 @@ export const dynamic = "force-dynamic";
 function waterFeed(feed: FeedState): FeedState {
   if (feed.id !== "hrfco_water" || feed.status === "needs_key") return feed;
 
-  // 직접 연결한 관측소도 기존 피드 캐시에서만 복구한다.
+  // Recheck age on every request, including cached responses.
   const fallback = feed.status === "error";
-  const data = fallback ? peekCache<object>("feed:hrfco_water") : feed.data;
-  if (!data || typeof data !== "object") return feed;
-  return {
-    ...feed,
-    status: "active",
-    note: undefined,
-    data: { ...data, stale: fallback || ("stale" in data && data.stale === true) },
-  };
+  const data = validReading(fallback ? peekCache<Reading>("feed:hrfco_water") : feed.data as Reading);
+  if (!data) return { ...feed, status:"error", data:undefined, note:feed.note || "최근 오산천 관측값이 없습니다" };
+  return { ...feed, status:"active", note:undefined, data:{...data, stale:fallback || data.stale} };
 }
 
 export async function GET(request: Request) {
@@ -32,5 +28,5 @@ export async function GET(request: Request) {
       note: feed.note,
       data: feed.status === "active" ? feed.data : undefined,
     })),
-  });
+  }, { headers: { "Cache-Control": "no-store" } });
 }

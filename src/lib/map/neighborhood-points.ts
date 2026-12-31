@@ -7,13 +7,13 @@ export type Feature = {
   geometry: { type: string; coordinates: number[] };
   properties: {
     n: string; t: string; addr?: string; hd?: string; prec: string; reference_date?: string;
-    representative?: string; note?: string;
+    representative?: string; note?: string; cs?: string; source_id?: string;
   };
 };
 type Library = { name: string; address: string; lat: number; lon: number };
 export type Events = { verified_services: { libraries: Library[] } };
 
-const normalize = (text = "") => text.replace(/\s/g, "");
+const normalize = (text?: string | null) => (text ?? "").replace(/\s/g, "");
 const key = (name: string, address?: string) => normalize(name) + "|" + normalize(address?.split("(")[0]);
 const parkKey = (name: string) => normalize(name).replace(/-/g, "");
 // Names in the older standard data. Require the original matching site too.
@@ -52,8 +52,17 @@ export function neighborhoodPoints(features: Feature[], events: Events): Feature
   }
   for (const { geometry, properties: p } of features) {
     if (legacyServiceLayers.has(p.t)) continue;
-    if (geometry.type !== "Point" || !p.n || p.prec !== "exact") continue;
+    if (geometry.type !== "Point" || !p.n) continue;
     const [lon, lat] = geometry.coordinates;
+    // Two out-of-city disclosure coordinates were replaced with the verified
+    // apartment address. Keep estimates separate from exact destinations.
+    if (p.t === "childcare" && p.prec === "complex_center" && p.cs === "apt_profiles" &&
+        p.source_id === "childcare_84" && p.addr && p.reference_date) {
+      add({ ...p, representative: "아파트 단지 대표점",
+        note: "단지 안에서 어린이집의 동과 출입구를 따로 확인하세요." }, lon, lat);
+      continue;
+    }
+    if (p.prec !== "exact") continue;
     if (p.t === "library") {
       const branch = branches.get(key(p.n, p.addr));
       if (branch) {

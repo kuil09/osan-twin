@@ -79,6 +79,7 @@ export default async function DongPage({ params }: { params: Promise<{ name: str
           unit="곳"
         />
         <p className="muted small">
+          어린이집 수는 교육부 어린이집정보공개포털에서 2026년 11월 30일 기준 정상 운영으로 공시한 시설입니다.
           화장실·전기차 충전소·무더위쉼터·보호수·CCTV는 2020년 자료여서 시설 수에서 제외했습니다.
         </p>
         <p className="muted small">

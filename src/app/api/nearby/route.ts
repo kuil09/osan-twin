@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { kickLocalRefresh } from "@/lib/live/local-refresh";
 import { homeDistrict } from "@/lib/home-candidate";
 import { nearbyAround } from "@/lib/nearby";
 
@@ -32,6 +33,7 @@ async function responseFor(searchParams: URLSearchParams) {
   // Older saved homes can include the pilot apartment's district.
   const dong = homeDistrict(lon, lat);
   if (!dong) return NextResponse.json({ error: "오산시 안의 위치를 선택해 주세요." }, { status: 400 });
+  after(kickLocalRefresh);
   const nearby = await nearbyAround(lat, lon, 900, dong);
   return NextResponse.json(nearby, { headers: { "Cache-Control": "no-store" } });
 }

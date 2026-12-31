@@ -40,6 +40,18 @@ try {
   await section("모집·지원");
   assert.doesNotMatch(await sheet.innerText(),/면접 준비 비용|오색전 인센티브/);
   assert.match(await sheet.innerText(),/신청 예정 2027.01.20 ~ 2027.01.26 18:00/);
+  assert.doesNotMatch(await sheet.innerText(),/중앙동 문화강좌/);
+  const sounds=sheet.locator("button.today-row").filter({hasText:"소리울도서관 겨울"});
+  assert.match(await sounds.innerText(),/신청 시작 2027.01.04 10:00\s+수업 2027.01.19/);
+  await sounds.click();
+  const file=page.waitForEvent("download");
+  await sheet.getByRole("button",{name:/10:00 신청 시작 저장/}).click();
+  const opening=await file;
+  assert.match(await readFile(await opening.path(),"utf8"),/DTSTART:20270104T010000Z/);
+  await opening.delete();
+  await shot("opening");
+  await close();
+  await section("모집·지원");
   await select("출산·입양 장려금");
   assert.match(await sheet.locator(".support-payments").innerText(),/넷째 이상[\s\S]*600만 원[\s\S]*200만 원씩 3년/);
   await sheet.getByRole("link",{name:/지원 사업 안내/}).waitFor();

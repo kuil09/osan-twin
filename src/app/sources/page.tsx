@@ -168,7 +168,7 @@ export default async function SourcesPage() {
           <li>건물 높이가 없을 때는 건축물대장 또는 Overture 층수에 3.2m를 곱하거나, 주변 28m 이내 상가·실거래 층수로 하한을 추정하거나, 용도별 기본 높이를 씁니다. 주변 층수는 다른 건물의 기록일 수 있습니다.</li>
           <li>현재 날씨, 시간별 예보, 오늘·내일 최저·최고 기온과 강수확률은 기상청 격자 값입니다. 기상청 값이 없으면 Open-Meteo 모델 값을 추정으로 표시합니다. 월별 기온·강수 기록은 Open-Meteo 모델 값입니다.</li>
           <li>집 화면의 초미세먼지·미세먼지는 CAMS 자료를 바탕으로 Open-Meteo에서 제공한 오산 지역 추정치입니다. 실측값은 에어코리아에서 확인할 수 있습니다.</li>
-          <li>오산천 수위는 한강홍수통제소 오산시(탑동대교) 관측값입니다. 최근 수신이 실패하면 직전에 받은 값을 보여 줍니다.</li>
+          <li>오산천 수위는 <a href="https://www.hrfco.go.kr/sumun/waterlevelList.do">한강홍수통제소 오산시(탑동대교)</a> 관측값입니다. 앱에서는 갱신 실패 시 또는 관측 후 20분부터 오래된 값으로 표시하고, 60분부터 수치를 숨깁니다. <a href="https://www.hrfco.go.kr/flood/fldfctCurrentList.do">홍수특보</a>는 별도로 확인하세요.</li>
           <li>시설 좌표에는 확인된 위치, 도로명 보간, 대략 위치가 있습니다. 대략 위치는 실제와 수백 m 차이가 날 수 있습니다.</li>
           <li>아파트 가까운 시설 거리는 직선거리이며 보행 경로가 아닙니다.</li>
           <li>2024년 이전 대원동·신장동 인구 시계열은 분동 전 자료입니다.</li>
@@ -189,7 +189,7 @@ export default async function SourcesPage() {
             <a href="https://www.data.go.kr/data/15013115/standard.do">전기차충전소</a> ·{" "}
             <a href="https://www.data.go.kr/data/15013194/standard.do">보호수</a>
           </li>
-          <li><a href="https://info.childcare.go.kr/info/oais/openapi/OpenApiInfoSl.jsp?flag=VIEW&amp;svcseq=84&amp;total=42&amp;limit=10">어린이집정보공개포털 기본정보</a>에서 2026년 11월 30일 기준 정상 운영으로 공시한 오산시 어린이집 186곳을 수록했습니다. 파라곤햇살어린이집과 다솜어린이집은 공시 좌표가 시 경계 밖이라 도로명주소가 일치하는 아파트 단지 대표 위치로 표시합니다.</li>
+          <li><a href="https://info.childcare.go.kr/info/oais/openapi/OpenApiInfoSl.jsp?flag=VIEW&amp;svcseq=84&amp;total=42&amp;limit=10">교육부 어린이집정보공개포털 기본정보</a>에서 2026년 11월 30일 기준 정상 운영으로 공시한 오산시 어린이집 186곳을 수록했습니다. 파라곤햇살어린이집과 다솜어린이집은 공시 좌표가 시 경계 밖이라 도로명주소가 일치하는 아파트 단지 대표 위치로 표시합니다.</li>
           <li>소식과 날씨가 바로 갱신되지 않으면 저장된 목록과 값을 보여 줍니다. 연결되지 않은 실시간 항목은 값을 만들지 않습니다.</li>
           <li>버스 위치는 경기도 버스정보에서 받은 정류장 순번을 좌표로 옮긴 값입니다. 노선 선은 정류장을 순서대로 이은 것이며 도로 경로가 아닙니다.</li>
           <li>약국과 병의원 영업 여부는 국립중앙의료원 요일·공휴일 시간으로 한국 시간에 맞춰 계산합니다. 자료에 없는 휴게시간과 임시 휴무는 반영되지 않을 수 있습니다.</li>

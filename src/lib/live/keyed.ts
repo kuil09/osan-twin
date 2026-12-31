@@ -205,34 +205,6 @@ async function fetchAirKorea(apiKey: string) {
   return { station: "오산동", latest, data_time: latest.dataTime ?? null };
 }
 
-async function fetchHrfco(apiKey: string) {
-  const encoded = encodeURIComponent(apiKey);
-  const info = await fetchJson<{ content?: Array<Record<string, string>> }>(
-    `https://api.hrfco.go.kr/${encoded}/waterlevel/info.json`,
-    12000,
-  );
-  const stations = (info.content ?? []).filter((row) => {
-    const blob = `${row.addr ?? ""} ${row.obsnm ?? ""} ${row.agcnm ?? ""}`;
-    return blob.includes("오산시") && String(row.obsnm ?? "").includes("오산");
-  });
-  const levels = await fetchJson<{ content?: Array<Record<string, string>> }>(
-    `https://api.hrfco.go.kr/${encoded}/waterlevel/list/10M.json`,
-    12000,
-  );
-  const codes = new Set(stations.map((row) => String(row.wlobscd ?? "")));
-  const gauges = (levels.content ?? [])
-    .filter((row) => codes.has(String(row.wlobscd ?? "")))
-    .map((row) => ({
-      code: row.wlobscd,
-      name: stations.find((station) => String(station.wlobscd) === String(row.wlobscd))?.obsnm ?? row.wlobscd,
-      wl_m: row.wl,
-      fw: row.fw,
-      obs_time: row.ymdhm,
-    }));
-  if (!gauges.length) throw new Error("오산시 수위 관측값이 없습니다");
-  return { gauges };
-}
-
 async function fetchSafeKorea(apiKey: string) {
   const url =
     "https://www.safetydata.go.kr/V2/api/DSSP-IF-00247?" +
@@ -264,7 +236,7 @@ async function loadFeed(id: (typeof SPECS)[number]["id"], apiKey: string) {
   if (id === "its_traffic") return fetchIts();
   if (id === "kma_weather") return apiKey && !dataProxyBase() ? fetchKma(apiKey) : getKmaWeather();
   if (id === "airkorea") return fetchAirKorea(apiKey);
-  if (id === "hrfco_water") return apiKey && !dataProxyBase() ? fetchHrfco(apiKey) : getWaterLevel();
+  if (id === "hrfco_water") return getWaterLevel(apiKey);
   return fetchSafeKorea(apiKey);
 }
 

@@ -302,5 +302,87 @@
     "lat": 37.12816,
     "lon": 127.06951,
     "coordSource": "소상공인시장진흥공단 상가(상권)정보 2026-09-30 · data/stores.json · https://www.data.go.kr/data/15083033/fileData.do"
+  },
+  {
+    "id": "no-brand-sucheong",
+    "model": "grocery",
+    "name": "노브랜드 오산수청점",
+    "category": "슈퍼마켓",
+    "aliases": [
+      "노브랜드 수청점"
+    ],
+    "address": "경기도 오산시 오산대역로 214",
+    "lat": 37.170852,
+    "lon": 127.0655879,
+    "hours": "1000-2200",
+    "hoursSource": "https://eapp.emart.com/branch/list.do",
+    "closureCalendar": {
+      "2027-01": [
+        13,
+        27
+      ]
+    },
+    "note": "현금 결제가 안 되는 매장이에요. 상품을 구매하면 건물 지하 주차장을 60분 무료로 이용할 수 있어요.",
+    "checkedAt": "2026-12-31",
+    "referenceDate": "2026-09-30",
+    "url": "https://eapp.emart.com/branch/view.do?id=3875&mallGbn=",
+    "coordSource": "https://www.data.go.kr/data/15083033/fileData.do"
+  },
+  {
+    "id": "jinro-gwol",
+    "model": "grocery",
+    "name": "진로마트 DC아울렛",
+    "category": "슈퍼마켓",
+    "aliases": [
+      "진로마트D.C아울렛",
+      "진로마트 궐동"
+    ],
+    "address": "경기도 오산시 궐리사로 67",
+    "lat": 37.1589791,
+    "lon": 127.0599599,
+    "hours": null,
+    "phone": "031-375-1711",
+    "note": "궐동에 있는 진로마트예요. 영업시간과 휴무일은 매장에 전화로 확인하세요.",
+    "checkedAt": "2026-12-31",
+    "referenceDate": "2026-09-30",
+    "url": "https://db114.kr/place/food/view/F31_4000000_400000000920070012",
+    "coordSource": "https://www.data.go.kr/data/15083033/fileData.do"
+  },
+  {
+    "id": "hyeongje-nueup",
+    "model": "grocery",
+    "name": "형제농산물마트",
+    "category": "농산물마트",
+    "aliases": [
+      "누읍동 형제농산물마트"
+    ],
+    "address": "경기도 오산시 수목원로49번길 33",
+    "lat": 37.1398177,
+    "lon": 127.0511996,
+    "hours": null,
+    "note": "누읍동 296에 있어요. 오산도시공사 종량제봉투 판매소로도 등록돼 있어요.",
+    "checkedAt": "2026-12-31",
+    "referenceDate": "2026-09-30",
+    "url": "https://www.osuc.or.kr/brd/board/340/L/menu/214",
+    "coordSource": "https://www.data.go.kr/data/15083033/fileData.do"
+  },
+  {
+    "id": "hansalim-osan",
+    "model": "grocery",
+    "name": "한살림 경기서남부 오산매장",
+    "category": "슈퍼마켓",
+    "aliases": [
+      "한살림 오산점",
+      "한살림 오산매장"
+    ],
+    "address": "경기도 오산시 경기대로 278",
+    "lat": 37.1496902,
+    "lon": 127.0740458,
+    "hours": null,
+    "note": "경기대로에 있는 한살림 매장이에요. 오산도시공사 종량제봉투 판매소로도 등록돼 있어요.",
+    "checkedAt": "2026-12-31",
+    "referenceDate": "2026-09-30",
+    "url": "https://www.osuc.or.kr/brd/board/340/L/menu/214",
+    "coordSource": "https://www.data.go.kr/data/15083033/fileData.do"
   }
 ]

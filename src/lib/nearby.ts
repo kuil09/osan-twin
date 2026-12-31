@@ -7,7 +7,7 @@ import { haversineM } from "@/lib/format";
 import { articleTime, loadNeighborhood, type LifeRecord } from "@/lib/local-data";
 import { libraryHours, medicalHours, openState, activity, type Activity, type HoursMap } from "@/lib/live/hours";
 import branches from "./map/municipal-libraries.json";
-import { kickLocalRefresh, refreshedCheckedAt } from "@/lib/live/local-refresh";
+import { refreshedNotices, refreshedCheckedAt } from "@/lib/live/local-refresh";
 import { stationTimetable } from "@/lib/live/bus-schedule";
 import { loadRelayStops } from "@/lib/osan-stops";
 
@@ -71,7 +71,6 @@ function withRefresh(items: LifeRecord[]) {
 }
 
 export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong = "") {
-  kickLocalRefresh();
   const [pharmacies, clinics, events, relayStops, neighborhood] = await Promise.all([
     readFile(path.join(process.cwd(), "data", "pharmacies.json"), "utf8").then(text => JSON.parse(text) as PlaceFile),
     readFile(path.join(process.cwd(), "data", "clinics.json"), "utf8").then(text => JSON.parse(text) as PlaceFile),
@@ -81,7 +80,7 @@ export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong
       verified_services?: { libraries?: Array<{ name: string; address?: string; lat?: number | null; lon?: number | null; hours?: { weekday?: string; saturday?: string; closed?: string } | null; hours_source?: string | null }> };
     }>("events.json"),
     loadRelayStops(),
-    loadNeighborhood(),
+    loadNeighborhood(undefined, refreshedNotices()),
   ]);
   const pilot = neighborhood.pilot;
   const pilotLat = pilot?.center?.lat ?? pilot?.lat;

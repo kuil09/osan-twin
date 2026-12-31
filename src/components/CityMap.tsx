@@ -46,18 +46,20 @@ import {
   type MarkerRecord,
 } from "@/lib/map/meshes";
 import { clipLine, sampleTerrain, type LonLat, type TerrainGrid } from "@/lib/map/project";
-import { formatClock, formatDateTime } from "@/lib/format";
+import { formatClock } from "@/lib/format";
+import { GAUGE_NAME, observationKst } from "@/lib/live/water-reading";
+import { watchWater, WaterLinks } from "./WaterLevelPanel";
 
-type GaugePayload = { lat: number; lon: number; level: string; status: string; name: string; observedAt: string; stale: boolean };
+type GaugePayload = { lat: number; lon: number; level: string; observedAt: string; stale: boolean };
 
 function waterDetail(gauge: GaugePayload): Detail {
   return {
     title: "오산천 수위",
     lines: [
-      gauge.stale ? "오래된 값 · 마지막 정상 관측" : "",
-      [gauge.level + " m", gauge.stale ? "" : gauge.status].filter(Boolean).join(" · "),
-      gauge.name,
-      `관측 시각 · ${formatDateTime(gauge.observedAt)}`,
+      GAUGE_NAME,
+      (gauge.stale ? "오래된 관측 · 당시 " : "수위 ") + gauge.level + " m",
+      `${observationKst(gauge.observedAt)} 관측`,
+      "지점 수위로 통행 가능 여부를 판단할 수 없어요.",
     ].filter(Boolean),
   };
 }
@@ -1157,8 +1159,11 @@ export function CityMap({
           const rawX = (point.x * 0.5 + 0.5) * width;
           const rawY = (-point.y * 0.5 + 0.5) * height;
           if (rawX >= -40 && rawX <= width + 40 && rawY >= -40 && rawY <= height + 40) {
-            const el = document.createElement("span");
+            const el = document.createElement("button");
+            el.type = "button";
             el.className = "map-label";
+            el.style.pointerEvents = "auto";
+            el.onclick = () => { if (gaugeDetail) setDetail(waterDetail(gaugeDetail)); };
             el.dataset.gauge = "osan-cheon";
             el.textContent = gaugeDetail?.stale ? "오산천 수위 · 오래된 값" : "오산천 수위";
             placeLabel(el, rawX, rawY);
@@ -1959,6 +1964,8 @@ export function CityMap({
             gaugeMesh = null;
           }
           gaugePoint = null;
+          if (gaugeDetail) setDetail(current => current?.title === "오산천 수위"
+            ? {title:current.title, lines:[GAUGE_NAME, "최근 수위를 지도에서 확인할 수 없어요."]} : current);
           gaugeDetail = null;
           requestPresent(1);
           return;
@@ -2225,31 +2232,13 @@ export function CityMap({
         return match ? livePlaceDetail(match) : {...previous, tag:undefined, activityText:undefined};
       });
     });
-    type Water = {
-      feeds: Array<{ id: string; status: string; data?: {
-        currentLevel?: number;
-        stale?: boolean;
-        status?: string;
-        observedAt?: string;
-        gauge?: { name?: string; latitude?: number; longitude?: number };
-      } }>;
-    };
-    const stopWater = pollJson<Water>("/api/feeds?only=water", 600_000, payload => {
-      const data = payload?.feeds.find(item => item.id === "hrfco_water" && item.status === "active")?.data;
-      const lat = data?.gauge?.latitude;
-      const lon = data?.gauge?.longitude;
-      const previous = gaugePayloadRef.current;
-      const next = typeof data?.currentLevel === "number" && lat != null && lon != null
-        ? {
-            stale: data.stale === true,
-            lat,
-            lon,
-            level: data.currentLevel.toFixed(2),
-            status: data.status ?? "",
-            name: data.gauge?.name ?? "오산시(탑동대교)",
-            observedAt: data.observedAt ?? "",
-          }
-        : previous && { ...previous, stale: true };
+    const stopWater = watchWater(({reading}) => {
+      const lat = reading?.gauge.latitude;
+      const lon = reading?.gauge.longitude;
+      const next = reading && lat != null && lon != null && Number.isFinite(lat) && Number.isFinite(lon)
+        ? {lat, lon, level:reading.currentLevel.toFixed(2), observedAt:reading.observedAt, stale:reading.stale}
+        : null;
+      if (!next && !gaugePayloadRef.current) return;
       gaugePayloadRef.current = next;
       apiRef.current?.setGauge(next);
     });
@@ -2437,6 +2426,7 @@ export function CityMap({
           {detail.lines.map((line) => (
             <p key={line} className="small">{line}</p>
           ))}
+          {detail.title === "오산천 수위" && <WaterLinks/>}
           {detail.tel && <p><a href={"tel:" + detail.tel}>전화 {detail.tel}</a></p>}
           {detail.href?.startsWith("/dong/") ? <p><a href={detail.href}>동네 자세히 보기</a></p> : null}
         </aside>

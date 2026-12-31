@@ -31,6 +31,10 @@ const event = id => local.events.find(e => e.id === id);
 test("학사일정은 학교 홈페이지와 교무실 또는 대표 번호로 연결한다", () => {
   const schools = local.events.filter(e => e.category.includes("학사일정"));
   assert.equal(schools.length, 10);
+  const letter = event("letter-unam-e-1353113");
+  assert.match(detail(letter),/tel:031-376-1595/);
+  assert.match(detail(letter),/nttSn=1353113/);
+  assert.match(detail(letter),/학사일정/);
   for (const item of schools) {
     assert.match(item.url, /^https:\/\/[\w-]+\.goehs\.kr\//);
     assert.match(detail(item), /href="tel:031-/);
@@ -124,4 +128,28 @@ test("접수 개시일과 18시 마감 기준은 KST로 일치하고 시간 없�
   assert.equal(local.businesses.filter(isDining).length,17);
   assert.match(detail(local.businesses[0]),/편의점 영업 종료를 뜻하지/);
   assert.equal(local.businesses[0].deadline_at,"2027-01-08T18:00:00+09:00");
+});
+
+test("공고 게시일과 선착순 개시 시각, 수업을 구분하고 개강 후 모집에서 내린다",async t=>{
+  const {applicationTiming,eventDates,isApplication}=await import("../src/lib/life-timing.ts");
+  const cls=event("ev-007");
+  t.mock.timers.enable({apis:["Date"],now:Date.parse("2027-01-04T09:59:59+09:00")});
+  assert.ok(applicationTiming(cls).upcoming && isApplication(cls));
+  assert.equal(eventDates(cls),"신청 시작 2027.01.04 10:00\n수업 2027.01.19 ~ 2027.02.11");
+  assert.match(detail(cls),/10:00 신청 시작 저장/);
+  t.mock.timers.tick(1000);
+  assert.ok(!applicationTiming(cls).upcoming);
+  assert.doesNotMatch(detail(cls),/신청 시작 저장/);
+  assert.equal(applicationTiming({...cls,apply_at:"2027-01-03T12:01:00+09:00"}).opening,"");
+  assert.match(eventDates(cls),/잔여 자리 문의/);
+  assert.ok(!isApplication({...cls,title:"겨울독서문화교실 신청 취소 공지"}));
+  assert.ok(!isApplication({...cls,title:"겨울독서문화교실 모집 결과"}));
+  assert.ok(!isApplication({title:"연극단원 모집",published_at:"2027-01-02"}));
+  assert.equal(eventDates({title:"연극단원 모집",published_at:"2027-01-02"}),"2027.01.02 게시");
+  assert.ok(!isApplication(event("ev-001")));
+  t.mock.timers.setTime(Date.parse("2027-01-19T00:00:00+09:00"));
+  assert.ok(!isApplication(cls));
+  assert.doesNotMatch(detail(cls),/신청 안내|신청 시작/);
+  assert.equal(eventDates(cls),"수업 2027.01.19 ~ 2027.02.11");
+  assert.ok((await loadNeighborhood()).events.some(x=>x.id===cls.id));
 });

@@ -237,3 +237,35 @@ test("한 날짜만 공지된 GS더프레시 휴점은 같은 달 전체나 이�
   assert.equal(siteStatus(sky,at("2027-01-01")), "");
   assert.equal(nextClosure(sky,at("2026-12-24")), null);
 });
+
+test("#55 오산시 장보기 지점은 같은 상호라도 주소와 좌표로 구분한다", () => {
+  const stores = load("../data/stores.json").rows;
+  const sellers = load("../src/lib/bag-stores.json").rows;
+  const groceries = sites.filter(s => s.model === "mart" || s.model === "grocery");
+  for (const [id,name,road] of [
+    ["no-brand-sucheong","노브랜드오산","오산대역로 214"],
+    ["jinro-gwol","진로마트D.C아울렛","궐리사로 67"],
+    ["hyeongje-nueup","형제농산물마트","수목원로49번길 33"],
+    ["hansalim-osan","한살림경기서남부오산매장","경기대로 278"],
+  ]) {
+    const item = site(id);
+    assert.equal(item.model, "grocery");
+    assert.equal(item.address, "경기도 오산시 " + road);
+    assert.equal(item.referenceDate, "2026-09-30");
+    assert.ok(stores.some(([n,kind,lat,lon])=>n===name && kind==="소매" &&
+      Math.abs(lat-item.lat)<0.000006 && Math.abs(lon-item.lon)<0.000006));
+    assert.equal(groceries.filter(s => s.address.split(" (")[0] === item.address).length,1);
+    if (id !== "no-brand-sucheong") {
+      assert.ok(sellers.some(s=>s.road === item.address));
+      assert.equal(siteActivity(item,kst("2026-12-31")).tone,"unknown");
+    }
+  }
+  assert.equal(groceries.filter(s=>s.id.startsWith("nmart-")).length,4);
+  assert.equal(site("market-dawon").address.split(" (")[0],"경기도 오산시 동부대로 384");
+  const sucheong = site("no-brand-sucheong");
+  assert.equal(site("no-brand-geumam").address,"경기도 오산시 문헌공로 9");
+  assert.equal(siteStatus(sucheong,kst("2026-12-31","09:59")),"10:00 영업 시작");
+  assert.equal(siteStatus(sucheong,kst("2026-12-31","10:00")),"영업 22:00까지");
+  assert.equal(siteActivity(sucheong,kst("2027-01-01")).tone,"unknown");
+  for (const date of ["2027-01-13","2027-01-27"]) assert.equal(siteStatus(sucheong,kst(date)),"오늘 휴점");
+});

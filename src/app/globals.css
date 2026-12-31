@@ -585,6 +585,7 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 }
 .map-sign.civic { background: #9a4831; }
 
+.date-lines { white-space: pre-line; line-height: 1.55; text-align: left; word-break: keep-all; overflow-wrap: anywhere; }
 .life-content { line-height: 1.65; overflow-wrap: anywhere; }
 .life-content p { margin: 12px 0; white-space: pre-line; word-break: keep-all; }
 .support-payments { margin: 12px 0; border-block: 1px solid var(--line); }

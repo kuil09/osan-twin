@@ -9,7 +9,7 @@ registerHooks({
     if (!context.parentURL?.startsWith(new URL("../src/", import.meta.url).href) ||
         !(specifier.startsWith("@/") || specifier.startsWith("."))) return next(specifier, context);
     if (specifier === "@/lib/live/local-refresh") {
-      return { url: "data:text/javascript,export function kickLocalRefresh(){};export function refreshedCheckedAt(_,s){return s}", shortCircuit: true };
+      return { url: "data:text/javascript,export function refreshedNotices(){return []};export function refreshedCheckedAt(_,s){return s}", shortCircuit: true };
     }
     const url = specifier.startsWith("@/")
       ? new URL("../src/" + specifier.slice(2), import.meta.url)

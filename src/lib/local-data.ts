@@ -1,4 +1,5 @@
 import { applicationTiming } from "@/lib/life-timing";
+import { currentNotices, manualNotices, noticeKey, type Notice } from "@/lib/live/notice-feed";
 import civicLinks from "@/lib/map/civic-links.json";
 import { placeProfile, roadAddress, type PlaceProfile } from "./place-format";
 import {
@@ -20,6 +21,7 @@ export type LifePosition = {
 };
 
 export type LifeRecord = {
+  published_at?: string;
   profile?: PlaceProfile;
   audience?: string;
   benefit?: string;
@@ -45,6 +47,7 @@ export type LifeRecord = {
   checked_at: string;
   start: string | null;
   end: string | null;
+  apply_at?: string | null;
   apply_from?: string | null;
   deadline_at?: string | null;
   deadline: string | null;
@@ -57,11 +60,13 @@ export type LifeRecord = {
 };
 
 type RawEvent = {
+  published_at?: string;
   id: string;
   title: string;
   category?: string;
   start?: string | null;
   end?: string | null;
+  apply_at?: string | null;
   apply_from?: string | null;
   deadline_at?: string | null;
   deadline?: string | null;
@@ -207,7 +212,7 @@ const schoolPhones: Record<string, string> = {
   "운암고등학교": "교무실 031-370-5303",
 };
 
-export async function loadNeighborhood(today = seoulToday()) {
+export async function loadNeighborhood(today = seoulToday(), notices: Notice[] = []) {
   const [pilot, eventsFile, lifeFile, placesFile, changesFile, sourcesFile] = await Promise.all([
     readIncoming<PilotArea>("pilot.json"),
     readIncoming<{ generated_at?: string; items?: RawEvent[] }>("local_events.json"),
@@ -219,15 +224,20 @@ export async function loadNeighborhood(today = seoulToday()) {
 
   const now = new Date();
   const reference = today === seoulToday(now) ? now : new Date(today + "T00:00:00+09:00");
-  const events = (eventsFile?.items ?? [])
+  const snapshot = eventsFile?.items ?? [];
+  const urls = new Set(snapshot.map(item => noticeKey(item.url)));
+  const additions = currentNotices([...manualNotices, ...notices], today).filter(item => !urls.has(noticeKey(item.url)));
+  const events = [...additions, ...snapshot] as RawEvent[];
+  const activeEvents = events
     .filter((item) => scheduleCurrent(item, today) &&
       (item.start || item.end || !applicationTiming(item, reference).expired))
     .map((item) => {
-      const school = item.category?.includes("학사일정")
+      const school = item.category?.includes("학사일정") || item.category==="가정통신문"
         ? civicLinks.find(entry => entry.name === item.place?.split(" (")[0]) : undefined;
       return blankRecord({
         id: item.id,
         kind: "event",
+        published_at: item.published_at,
         category: item.category,
         title: item.title,
         summary: item.summary ?? "",
@@ -239,12 +249,13 @@ export async function loadNeighborhood(today = seoulToday()) {
         lon: coord(item.lon),
         dong: item.dong ?? "",
         source: item.source ?? "",
-        url: school ? publicHref(school.url) : publicHref(item.url, item.url_kind),
-        extra_url: school?.label === "학사일정" ? publicHref(school.menu) : null,
+        url: school && item.category!=="가정통신문" ? publicHref(school.url) : publicHref(item.url, item.url_kind),
+        extra_url: publicHref(school?.schedule ?? (school?.label === "학사일정" ? school.menu : null)),
         checked_at: item.checked_at ?? eventsFile?.generated_at ?? "",
         start: item.start ?? null,
         end: item.end ?? null,
         apply_from: item.apply_from,
+        apply_at: item.apply_at,
         deadline_at: item.deadline_at,
         deadline: item.deadline ?? null,
       });
@@ -394,7 +405,7 @@ export async function loadNeighborhood(today = seoulToday()) {
   return {
     pilot,
     today,
-    events,
+    events: activeEvents,
     programs,
     waste,
     roads,

@@ -1,4 +1,4 @@
-import { applicationTiming, referenceLabel, type ApplicationDates } from "@/lib/life-timing";
+import { applicationTiming, isApplication, referenceLabel, type ApplicationDates } from "@/lib/life-timing";
 import { safeHttpUrl } from "@/lib/format";
 import { seoulDay } from "@/lib/service-day";
 import { paragraphs } from "@/lib/place-format";
@@ -18,17 +18,18 @@ type Content = ApplicationDates & {
   audience?: string;
   benefit?: string;
   contact?: string;
+  published_at?:string;
   start?: string | null;
   end?: string | null;
   url?: string | null;
 };
 
-function addSchedule(item: Content, day: string, deadline: boolean) {
+function addSchedule(item: Content, day: string, purpose: 'schedule'|'deadline'|'opening') {
+  const deadline = purpose === 'deadline';
   const escapeText = (s: string) => s.replace(/[\\;,]/g, "\\$&").replace(/\r?\n/g, "\\n");
-  const end = new Date((deadline ? day : item.end || day).slice(0, 10) + "T00:00:00Z");
+  const end = new Date((purpose === 'schedule' ? item.end || day : day).slice(0, 10) + "T00:00:00Z");
   end.setUTCDate(end.getUTCDate() + 1);
-  const purpose = deadline ? "deadline" : "schedule";
-  const timed = deadline ? applicationTiming(item).at : null;
+  const timed = deadline ? applicationTiming(item).at : purpose === "opening" ? applicationTiming(item).opens : null;
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -40,7 +41,7 @@ function addSchedule(item: Content, day: string, deadline: boolean) {
       "DTSTART;VALUE=DATE:" + day.slice(0, 10).replaceAll("-", ""),
       "DTEND;VALUE=DATE:" + end.toISOString().slice(0, 10).replaceAll("-", ""),
     ] : ["DTSTART:" + new Date(timed).toISOString().slice(0, 19).replace(/[-:]/g, "") + "Z"]),
-    "SUMMARY:" + escapeText(item.title + (deadline ? (item.category?.includes("공연") ? " 예매 마감" : " 마감") : "")),
+    "SUMMARY:" + escapeText(item.title + (purpose === "opening" ? " 신청 시작" : deadline ? (item.category?.includes("공연") ? " 예매 마감" : " 마감") : "")),
     "LOCATION:" + escapeText(item.place || ""),
     "DESCRIPTION:" + escapeText(item.summary),
     "END:VEVENT",
@@ -64,19 +65,20 @@ export function LifeContent({ item }: { item: Content }) {
   const program = item.kind === "program";
   const today = seoulDay(new Date()).date;
   const deadline = item.deadline;
-  const { expired, time, upcoming } = applicationTiming(item);
+  const { expired, time, upcoming, opening } = applicationTiming(item);
   const date = (school || show) && (item.end || item.start || "") >= today ? item.start : null;
   const url = safeHttpUrl(item.url);
   const extra = safeHttpUrl(item.extra_url);
+  const accepting = isApplication(item);
   const label = school ? "학교 홈페이지" : show ? expired ? "공연 안내" : "예매 안내"
     : program ? "지원 사업 안내" : item.kind === "road" || item.kind === "change" ? referenceLabel(url)
-    : upcoming ? "모집 공고"
+    : upcoming && accepting ? "모집 공고"
     : item.kind === "business" ? "공고 읽기" : item.id === "ev-008" ? "설문 참여 안내"
-    : /모집|신청|접수/.test(item.title) && !expired ? "신청 안내" : "공지 읽기";
+    : accepting ? "신청 안내" : "공지 읽기";
   const structured = program && (item.audience || item.benefit || item.how_to_apply);
   return (
     <div className="life-content">
-      {!structured && paragraphs(item.summary).map((line,i) => <p key={i}>{line}</p>)}
+      {!structured && paragraphs(item.summary).filter(line=>!item.published_at || line!==item.source+" · "+item.published_at.replaceAll("-",".")+" 게시").map((line,i) => <p key={i}>{line}</p>)}
       {item.audience && <p><strong>{show ? "관람 연령" : program ? "지원 대상" : "참여 대상"}</strong>{item.audience}</p>}
       {item.payments?.length ? <dl className="support-payments" aria-label="자녀 순서별 지원액">
         {item.payments.map(({ child, annual, years }) => (
@@ -92,17 +94,22 @@ export function LifeContent({ item }: { item: Content }) {
           i % 2 ? <a key={i} href={"tel:" + part} aria-label={part + " 전화 문의"}>{part}</a> : part)}
       </p>}
       {deadline && !expired && (
-        <button type="button" onClick={() => addSchedule(item, deadline, true)}>
+        <button type="button" onClick={() => addSchedule(item, deadline, "deadline")}>
           {shortDay(deadline)}{time && " " + time} {show ? "예매 마감 저장" : "마감일 저장"}
         </button>
       )}
+      {item.apply_from && accepting && upcoming && (
+        <button type="button" onClick={() => addSchedule(item, item.apply_from!, "opening")}>
+          {shortDay(item.apply_from)}{opening && " " + opening} 신청 시작 저장
+        </button>
+      )}
       {date && (
-        <button type="button" onClick={() => addSchedule(item, date, false)}>
+        <button type="button" onClick={() => addSchedule(item, date, "schedule")}>
           {shortDay(date)} {show ? "공연 일정 저장" : "일정 저장"}
         </button>
       )}
       {url && <a href={url} target="_blank" rel="noreferrer">{label} ↗</a>}
-      {extra && extra !== url && <a href={extra} target="_blank" rel="noreferrer">{school ? "학사일정" : program ? item.extra_label || "지원 기준" : referenceLabel(extra)} ↗</a>}
+      {extra && extra !== url && <a href={extra} target="_blank" rel="noreferrer">{school || item.category==="가정통신문" ? "학사일정" : program ? item.extra_label || "지원 기준" : referenceLabel(extra)} ↗</a>}
       {item.checked_at && <p className="small muted">
         {school ? "나이스 학사일정" : program ? (item.payments ? "오산시 조례 · 아이사랑" : "오산시청") : item.source?.split(" (file.")[0]} · {item.checked_at.slice(0, 10).replaceAll("-", ".")} 확인
       </p>}

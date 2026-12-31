@@ -1,5 +1,5 @@
-import { cached } from "@/lib/live/cache";
-import { dataProxyBase, proxyUrl } from "@/lib/live/proxy";
+import { GAUGE_CODE, GAUGE_NAME, observation, waterAge, WATER_INTERVAL } from "./water-reading";
+import { proxyUrl } from "@/lib/live/proxy";
 import { fetchJson } from "@/lib/live/sanitize";
 
 export type WaterPoint = {
@@ -16,8 +16,8 @@ export type WaterLevel = {
     code: string;
     name: string;
     detailAddress: string;
-    latitude: number;
-    longitude: number;
+    latitude: number | null;
+    longitude: number | null;
   };
   currentLevel: number;
   observedAt: string;
@@ -69,11 +69,10 @@ type ProxyWater = {
   fetchedAt?: string;
 };
 
-let lastGood: WaterLevel | null = null;
 
 function num(value: unknown) {
   if (typeof value === "number" && Number.isFinite(value)) return value;
-  if (typeof value === "string" && value.trim()) {
+  if (typeof value === "string" && /^-?\d+(?:\.\d+)?$/.test(value.trim())) {
     const parsed = Number(value);
     return Number.isFinite(parsed) ? parsed : null;
   }
@@ -81,24 +80,28 @@ function num(value: unknown) {
 }
 
 function normalize(payload: ProxyWater): WaterLevel {
+  if (String(payload.gauge?.code) !== GAUGE_CODE || (payload.units?.level && payload.units.level !== "m")) {
+    throw new Error("오산천 관측소 또는 단위가 다릅니다");
+  }
   const level = num(payload.currentLevel);
   const lat = num(payload.gauge?.latitude);
   const lon = num(payload.gauge?.longitude);
   if (level == null) throw new Error("오산천 수위 값이 없습니다");
-  if (!payload.observedAt || !Number.isFinite(Date.parse(payload.observedAt))) throw new Error("오산천 수위 관측 시각이 없습니다");
+  const observedAt = observation(payload.observedAt);
+  if (!observedAt || waterAge(observedAt)==="expired") throw new Error("최근 오산천 관측값이 없습니다");
   const labels = payload.thresholds?.labels ?? {};
   return {
-    stale: payload.stale === true,
-    source: payload.source || "한강홍수통제소",
+    stale: payload.stale === true || waterAge(observedAt)==="old",
+    source: "한강홍수통제소",
     gauge: {
       code: String(payload.gauge?.code ?? ""),
-      name: String(payload.gauge?.name ?? "오산시(탑동대교)"),
+      name: GAUGE_NAME,
       detailAddress: String(payload.gauge?.detailAddress ?? ""),
-      latitude: lat ?? Number.NaN,
-      longitude: lon ?? Number.NaN,
+      latitude: lat,
+      longitude: lon,
     },
     currentLevel: level,
-    observedAt: payload.observedAt,
+    observedAt,
     flow: num(payload.flow),
     elevation: num(payload.elevation),
     units: {
@@ -106,7 +109,8 @@ function normalize(payload: ProxyWater): WaterLevel {
       flow: payload.units?.flow || "m³/s",
       elevation: payload.units?.elevation || "EL.m",
     },
-    status: String(payload.status || "").trim() || "—",
+    // A relay threshold comparison is not an official warning.
+    status: "",
     thresholds: {
       attention: num(payload.thresholds?.attention),
       advisory: num(payload.thresholds?.advisory),
@@ -135,32 +139,43 @@ function normalize(payload: ProxyWater): WaterLevel {
   };
 }
 
-async function fetchProxyWater() {
-  const url = proxyUrl("/hrfco/waterlevel");
-  if (!url) throw new Error("오산천 수위 연결이 없습니다");
-  const attempts = 3;
-  for (let attempt = 0; attempt < attempts; attempt += 1) {
-    try {
-      return normalize(await fetchJson<ProxyWater>(url, 15000));
-    } catch {
-      console.warn("[hrfco_water] 수위 조회 실패", { attempt: attempt + 1, attempts });
-    }
-  }
-  throw new Error("오산천 수위를 받지 못했습니다");
+type RawRow = Record<string, string>;
+function degrees(value?: string) {
+  const parts = value?.split("-").map(Number);
+  return parts?.length === 3 && parts.every(Number.isFinite)
+    ? parts[0] + parts[1]/60 + parts[2]/3600 : num(value);
 }
 
-export async function getWaterLevel() {
-  if (!dataProxyBase()) throw new Error("오산천 수위 연결이 없습니다");
+export function directWater(levels: RawRow[], stations: RawRow[]) {
+  const station = stations.find(row => String(row.wlobscd) === GAUGE_CODE);
+  const matches = levels.filter(row => String(row.wlobscd) === GAUGE_CODE &&
+    waterAge(row.ymdhm) !== "expired" && num(row.wl) !== null);
+  const latest = matches.sort((a,b) => b.ymdhm.localeCompare(a.ymdhm))[0];
+  if (!latest) throw new Error("탑동대교 최근 관측값이 없습니다");
+  return normalize({
+    gauge:{code:GAUGE_CODE, latitude:degrees(station?.lat) ?? undefined, longitude:degrees(station?.lon) ?? undefined},
+    currentLevel:num(latest.wl)!, observedAt:latest.ymdhm, flow:num(latest.fw), elevation:num(latest.seawl),
+    intervalMinutes: WATER_INTERVAL / 60_000,
+  });
+}
+
+// feed:hrfco_water owns the ten-minute cache and request coalescing. The relay
+// already retries upstream failures. Never multiply those attempts here.
+export async function getWaterLevel(apiKey = "") {
+  const started = Date.now();
   try {
-    const value = await cached("hrfco-water", 10 * 60_000, fetchProxyWater);
-    if (!value.stale) lastGood = value;
-    return value;
+    const url = proxyUrl("/hrfco/waterlevel");
+    if (url) return normalize(await fetchJson<ProxyWater>(url, 8000));
+    if (!apiKey) throw new Error("오산천 수위 연결이 없습니다");
+    const base = "https://api.hrfco.go.kr/" + encodeURIComponent(apiKey) + "/waterlevel/";
+    const [levels, stations] = await Promise.all([
+      fetchJson<{content?:RawRow[]}>(base + "list/10M.json", 8000),
+      fetchJson<{content?:RawRow[]}>(base + "info.json", 5000).catch(()=>null),
+    ]);
+    return directWater(levels.content ?? [], stations?.content ?? []);
   } catch (error) {
-    if (lastGood) return { ...lastGood, stale: true };
-    throw error;
+    const timeout = error instanceof Error && ["AbortError","TimeoutError"].includes(error.name);
+    console.warn("[hrfco_water]", { timeout, elapsedMs: Date.now()-started });
+    throw new Error(timeout ? "오산천 수위 조회 시간 초과" : "최근 오산천 수위 조회 실패");
   }
-}
-
-export function peekWaterLevel() {
-  return lastGood;
 }

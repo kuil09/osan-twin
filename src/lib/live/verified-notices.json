@@ -1,0 +1,52 @@
+[
+  {
+    "id": "letter-unam-e-1353113",
+    "category": "가정통신문",
+    "title": "운암초 겨울방학 돌봄교실 운영과 등하교 안내",
+    "summary": "등교 시간은 08:30~09:00예요. 1부는 14:30, 2부는 16:30까지 운영해요. 주말·공휴일은 쉬며 2월 25~26일은 신학기 준비 기간이에요.",
+    "source": "운암초등학교 가정통신문",
+    "published_at": "2026-12-24",
+    "checked_at": "2026-12-31",
+    "start": "2027-01-04",
+    "end": "2027-02-24",
+    "place": "운암초등학교 (돌봄교실 1·2반)",
+    "lat": 37.14386,
+    "lon": 127.0762,
+    "url": "https://unam-e.goehs.kr/unam-e/na/ntt/selectNttInfo.do?mi=6381&bbsId=3178&nttSn=1353113"
+  },
+  {
+    "id": "letter-woonam-m-1354553",
+    "category": "가정통신문",
+    "title": "운암중 학기말 수업시간과 1월 6일 등교 시각 변경",
+    "summary": "12월 31일~1월 5일 수업일에는 한 교시가 40분이에요. 1월 6일은 1·2학년 09:55, 3학년 09:50까지 등교하고 졸업장 수여식은 10:50에 시작해요.",
+    "source": "운암중학교 가정통신문",
+    "published_at": "2026-12-31",
+    "checked_at": "2026-12-31",
+    "start": "2026-12-31",
+    "end": "2027-01-06",
+    "place": "운암중학교",
+    "lat": 37.14588,
+    "lon": 127.07693,
+    "url": "https://woonam-m.goehs.kr/woonam-m/na/ntt/selectNttInfo.do?mi=13877&bbsId=7515&nttSn=1354553"
+  },
+  {
+    "id": "class-kkumdure-567285",
+    "category": "평생교육",
+    "title": "꿈두레도서관 겨울독서문화교실 ‘책이랑 놀자’ 수강생 모집",
+    "summary": "오산시 교육포털 오늘e에서 본인 계정으로 선착순 신청해요. 네 강좌가 각각 4회 열려요. 반별 대상과 남은 자리는 신청 전에 확인하세요.",
+    "source": "오산시 꿈두레도서관",
+    "published_at": "2026-12-29",
+    "checked_at": "2026-12-31",
+    "apply_from": "2027-01-05",
+    "apply_at": "2027-01-05T10:00:00+09:00",
+    "deadline": null,
+    "start": "2027-01-20",
+    "end": "2027-02-19",
+    "place": "꿈두레도서관 (강좌실)",
+    "audience": "예비 초등 1~5학년 중 강좌별 대상 학년",
+    "benefit": "수강료 무료 · 반별 재료비 또는 교구 대여비 1만~2만원",
+    "lat": 37.1815707,
+    "lon": 127.0454507,
+    "url": "https://www.osanlibrary.go.kr/kkumdure/bbs/20001/bbsPostDetail.do?postIdx=567285"
+  }
+]
