@@ -76,11 +76,11 @@ function click(camera, pointer, groups, overrides = {}) {
     THREE, selectedMark: "", camera, pointer, setPointer() {}, raycaster: new THREE.Raycaster(),
     mobile: false, groups, layersRef: { current: Object.fromEntries(Object.keys(groups).map(k => [k, true])) },
     scenery: scene, extras: new Map(), placeLayers, placeRecords, location, onMarkerRef: { current: null },
-    gaugeMesh: null, gaugeDetail: null,
+    gaugeMesh: null, gaugeDetail: null, routeLine: null,
     buildings: null, terrainGrid: null, setDetail: value => { result = value?.title; },
     showLiveDetail: record => { result = record.props.id; }, ...overrides,
   };
-  runInNewContext(js, context)({});
+  runInNewContext(js, context)(overrides.tap ?? {});
   return location.href ?? result;
 }
 
@@ -218,4 +218,170 @@ test("축소 시 숨긴 의료시설 아래 10층·4층 건물의 원래 삼각�
   assert.deepEqual(positions, original);
   geometry.dispose();
   buildings.material.dispose();
+});
+
+test("전체 의료시설 중심 광선에서 전경 일반 건물·마트 절단면보다 뒤 시설을 열지 않는다", async t => {
+  const {buildBuildings}=await import("../src/lib/map/meshes.ts");
+  const {hostBuildingMask}=await import("../src/lib/map/host-buildings.ts");
+  const built=buildBuildings(read("buildings.geojson"),terrain,projector);
+  const stock=new THREE.Mesh(built.geometry,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
+  const mask=hostBuildingMask(built.geometry,built.pick);
+  mask(allRecords);
+  const rem=mask.remainder;
+  rem.material=stock.material;
+  stock.userData.remainder=rem;
+  stock.add(rem);
+  stock.updateMatrixWorld();
+  const groups={buildings:stock,civic:new THREE.Group()};
+  for(const kind of ["school","community_center"]) groups.civic.add(markers(civic.filter(r=>r.props.kind===kind),kind));
+  for(const [kind,model] of [["pharmacies","pharmacy"],["clinics","clinic"],["libraries","library"]]){
+    groups[kind]=new THREE.Group().add(markers(placeRecords[kind],model));
+  }
+  const camera=new THREE.PerspectiveCamera(38,1280/716,2,40000);
+  const raycaster=new THREE.Raycaster();
+  let hits;
+  // Inspect the same raw intersections as the actual handler. Capture once
+  // per tap rather than raycasting all 253k stock triangles twice.
+  raycaster.intersectObjects=function(objects,recursive){
+    assert.ok(objects.includes(stock) && objects.includes(rem));
+    hits=THREE.Raycaster.prototype.intersectObjects.call(this,objects,recursive);
+    return hits;
+  };
+  const rows=[...placeRecords.clinics,...placeRecords.pharmacies];
+  const original=rows.map(r=>[r.x,r.z,r.props.drawX,r.props.drawZ]);
+  for(const phi of [.98,1.25]){
+    let checked=0,blocked=0;
+    for(const r of rows){
+      const g=groups[r.props.kind].children[0],index=g.userData.records.indexOf(r);
+      const matrix=new THREE.Matrix4();
+      g.getMatrixAt(index,matrix);
+      placeMapCamera(camera,new THREE.Vector3(r.x,r.y,r.z),{radius:400,theta:-.42,phi},terrain,projector);
+      const probe=new THREE.Box3().setFromBufferAttribute(g.geometry.attributes.position)
+        .applyMatrix4(matrix).getCenter(new THREE.Vector3()).project(camera);
+      const pointer=new THREE.Vector2(Math.round(640*probe.x)/640,Math.round(358*probe.y)/358);
+      let picked;
+      const selected=click(camera,pointer,groups,{
+        buildings:stock,buildingPick:built.pick,buildingRecords:built.records,raycaster,showBuilding(b){picked=b;},
+      });
+      const first=hits[0];
+      assert.ok(first,r.props.name);
+      const building=first.object===stock || first.object===rem;
+      if(building){
+        const id=(first.object.userData.buildingPick??built.pick)[first.faceIndex];
+        assert.equal(picked,built.records[id],r.props.name);
+        assert.equal(selected,undefined);
+      } else if(first.object===g && first.instanceId===index){
+        assert.equal(selected,r.props.id);
+      }
+      const marker=hits.find(h=>h.object!==stock && h.object!==rem);
+      if(marker?.object!==g || marker.instanceId!==index)continue;
+      checked++;
+      if(building && first.distance+1<marker.distance)blocked++;
+      if(r.props.id==="C2107698" && phi===.98){
+        assert.equal(picked?.n,"103","도담약국 뒤가 아닌 앞의 103동 선택");
+        assert.ok(marker.distance-first.distance>100);
+        const layersRef={current:{buildings:false,pharmacies:true,clinics:true,civic:true,libraries:true}};
+        assert.equal(click(camera,pointer,groups,{buildings:stock,layersRef}),r.props.id,"건물 숨김 후 약국 선택");
+      }
+    }
+    assert.ok(blocked>0 && checked>blocked);
+    t.diagnostic(`phi=${phi} · ${rows.length}곳 · 시설 중 첫 교차가 목표인 ${checked}곳 중 앞 건물 ${blocked}곳`);
+  }
+  assert.deepEqual(rows.map(r=>[r.x,r.z,r.props.drawX,r.props.drawZ]),original);
+  rem.geometry.dispose();
+  stock.geometry.dispose();
+  stock.material.dispose();
+});
+
+test("오산역 전용 모형과 이름은 같은 건물 설정을 따른다",()=>{
+  const pin=scene.pins.find(p=>p.kind==="station"&&p.name==="오산역");
+  assert.ok(pin);
+  function layerExpression(node){
+    if(ts.isVariableDeclaration(node) && node.name.getText(ast)==="layer" && node.initializer?.getText(ast).includes("pin.kind")){
+      return node.initializer.getText(ast);
+    }
+    return ts.forEachChild(node,layerExpression);
+  }
+  const expr=layerExpression(ast);
+  assert.ok(expr);
+  const layer=runInNewContext(expr,{site:{model:"station"},pin});
+  const camera=new THREE.PerspectiveCamera(38,1,2,40000);
+  camera.position.set(pin.point.x,600,pin.point.z);
+  camera.lookAt(pin.point);
+  camera.updateMatrixWorld();
+  const groups={buildings:new THREE.Group(),roads:new THREE.Group()};
+  for(const buildings of [false,true]) for(const roads of [false,true]){
+    const layersRef={current:{buildings,roads}};
+    assert.equal(layersRef.current[layer],buildings);
+    assert.equal(click(camera,new THREE.Vector2(),groups,{layersRef}),buildings?"/#site-osan-station":undefined);
+  }
+});
+
+test("실제 버스·노선 정류장·전용 시설·절단 건물이 겹칠 때 가장 앞에 켜진 대상만 선택", async()=>{
+  const {busGeometry,pinGeometry}=await import("../src/lib/map/miniatures.ts");
+  const camera=new THREE.PerspectiveCamera(38,1,2,40000);
+  camera.position.z=190;
+  camera.updateMatrixWorld();
+  const make=(geometry,y,z)=>{
+    const m=new THREE.InstancedMesh(geometry,new THREE.MeshBasicMaterial(),1);
+    m.setMatrixAt(0,new THREE.Matrix4().makeTranslation(0,y,z));
+    return m;
+  };
+  const vehicle=make(busGeometry(0x329b78,false),0,60);
+  const stop=make(pinGeometry(0xc47a45,false,"pin").scale(8,8,8),-2,30);
+  stop.userData.routeStops=[{name:"시청 앞"}];
+  stop.userData.routeNo="5";
+  const routeLine=new THREE.Group().add(stop);
+  const building=new THREE.Mesh(new THREE.BoxGeometry(25,25,5),new THREE.MeshBasicMaterial());
+  building.position.z=-30;
+  const cut=new THREE.Mesh(building.geometry,building.material);
+  cut.position.z=120;
+  cut.userData.buildingPick=new Uint32Array(12).fill(1);
+  building.userData.remainder=cut;
+  building.add(cut);
+  building.updateMatrixWorld();
+  const model=make(new THREE.BoxGeometry(20,20,5),0,0);
+  model.userData.siteIds=["test-market"];
+  const groups={buildings:building,buses:new THREE.Group().add(vehicle)};
+  let front;
+  const select=()=>{
+    front=null;
+    const id=click(camera,new THREE.Vector2(),groups,{routeLine,
+      scenery:{models:[model]},busRecords:[{props:{id:"bus5"}}],
+      buildings:building,buildingPick:new Uint32Array(12),buildingRecords:["stock","cut"],
+      showBuilding(value){front=value;},
+    });
+    return front??id;
+  };
+  assert.equal(select(),"cut");
+  cut.visible=false;
+  assert.equal(select(),"bus5");
+  vehicle.visible=false;
+  assert.equal(select(),"시청 앞");
+  routeLine.visible=false;
+  assert.equal(select(),"/#site-test-market");
+  model.visible=false;
+  assert.equal(select(),"stock");
+  groups.buildings.visible=false;
+  assert.equal(select(),undefined);
+});
+
+test("손가락 여백을 눌러도 보이지 않는 뒤 시설을 보정 대상으로 삼지 않는다",()=>{
+  const camera=new THREE.PerspectiveCamera(38,1,2,40000);
+  camera.position.z=150;
+  camera.updateMatrixWorld();
+  const record={y:-2,props:{kind:"clinics",id:"hidden",radius:2,drawX:0,drawZ:0,layoutScale:1}};
+  const clinic=markers([record],"clinic");
+  const stock=new THREE.Mesh(new THREE.BoxGeometry(4,10,2),new THREE.MeshBasicMaterial());
+  stock.position.z=45;
+  stock.updateMatrixWorld();
+  const groups={buildings:stock,clinics:new THREE.Group().add(clinic)};
+  const select=()=>click(camera,new THREE.Vector2(.09,0),groups,{
+    mobile:true,tap:{clientX:218,clientY:200},scenery:null,buildings:stock,placeRecords:{clinics:[record]},
+    renderer:{domElement:{getBoundingClientRect:()=>({top:0,left:0,width:400,height:400})}},
+    drawX:r=>r.props.drawX,drawY:r=>r.y,drawZ:r=>r.props.drawZ,
+  });
+  assert.equal(select(),undefined);
+  stock.visible=false;
+  assert.equal(select(),"hidden");
 });

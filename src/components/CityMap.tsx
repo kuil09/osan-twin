@@ -64,7 +64,7 @@ type GaugePayload = { lat: number; lon: number; level: string; observedAt: strin
 
 function waterDetail(gauge: GaugePayload): Detail {
   return {
-    title: "오산천 수위",
+    title: "오산천 수위", layer:"water",
     lines: [
       GAUGE_NAME,
       (gauge.stale ? "오래된 관측 · 당시 " : "수위 ") + gauge.level + " m",
@@ -841,7 +841,7 @@ export function CityMap({
       const cord = new THREE.InstancedMesh(new THREE.CylinderGeometry(width, width, 1, 10), lineMaterial, segments.length);
       segments.forEach((matrix, i) => cord.setMatrixAt(i, matrix));
       group.add(cord);
-      group.add(markerMesh(
+      const stops = markerMesh(
         markersFromPoints(
           visibleStops.map((stop) => ({ lon: stop.lon, lat: stop.lat, props: { name: stop.name } })),
           terrainGrid,
@@ -851,7 +851,11 @@ export function CityMap({
         0xc47a45,
         mobile ? 11 : 8,
         mobile,
-      ));
+      );
+      stops.userData.routeStops = visibleStops;
+      stops.userData.routeNo = route.route_no;
+      stops.userData.routeId = route.id;
+      group.add(stops);
       routeLine = group;
       root.add(group);
       const focus = visibleStops.length ? visibleStops : route.stops.filter((stop) => stop.in_osan && sampleTerrain(terrainGrid!, stop.lon, stop.lat) != null);
@@ -1032,7 +1036,9 @@ export function CityMap({
         for (const pin of scenery.pins) {
           if (stationsOnly !== (pin.kind === "station")) continue;
           const site = siteByName.get(pin.name);
-          const layer = site?.model === "small_library" ? "libraries" : pin.kind === "civic" ? "buildings" : "roads";
+          // Stations share the building batch, not the railway track mesh.
+          const layer = site?.model === "small_library" ? "libraries" :
+            pin.kind === "station" || pin.kind === "civic" ? "buildings" : "roads";
           if (!layersRef.current[layer]) continue;
           if (displayed.has(pin.name) || displayedNames.has(pin.name) || (pin.kind === "avenue" && orbit.radius > 5600)) continue;
           const v = pin.point.clone().project(camera);
@@ -1514,7 +1520,7 @@ export function CityMap({
       const use = record.rg_use || labelOf(BUILDING_CLASSES, record.c, "건물");
       const location = [record.d, use].filter(Boolean).join(" · ");
       setDetail({
-        title: record.n || location,
+        title: record.n || location, layer:"buildings",
         lines: [
           record.n && location !== record.n ? location : "",
           facts.floors,
@@ -1582,9 +1588,17 @@ export function CityMap({
       raycaster.setFromCamera(pointer, camera);
       const visible = (keyName: LayerKey) => layersRef.current[keyName] && groups[keyName]?.visible;
 
-      // A closer marker can obscure a landmark even when their footprints
-      // don't intersect. Raycast all enabled marker batches in one depth order.
+      // The stock buildings and cutaway fragments must participate in the
+      // same depth sort as the models. Never fall through a visible roof.
       const targets: THREE.Object3D[] = [];
+      const remainder = buildings?.userData.remainder as THREE.Mesh | undefined;
+      if (visible("buildings") && buildings) {
+        targets.push(buildings);
+        if (remainder) targets.push(remainder);
+      }
+      if (layersRef.current.buses && routeLine?.visible) {
+        for (const child of routeLine.children) if (child.userData.routeStops) targets.push(child);
+      }
       if (layersRef.current.water && gaugeMesh && gaugeDetail) targets.push(gaugeMesh);
       if (scenery) for (const mesh of scenery.models) {
         if (mesh === scenery.libraryMesh ? layersRef.current.libraries : visible("buildings")) targets.push(mesh);
@@ -1596,9 +1610,23 @@ export function CityMap({
       for (const kind of ["stores", "facilities", "accidents"] as const) {
         if (visible(kind)) targets.push(groups[kind]!);
       }
-      const hits = raycaster.intersectObjects(targets.filter(mesh => mesh.visible), false);
+      const enabled = targets.filter(mesh => mesh.visible);
+      const hits = raycaster.intersectObjects(enabled, false);
       for (const hit of hits) {
         const { object, instanceId } = hit;
+        if ((object === buildings || object === remainder) && hit.faceIndex != null) {
+          const record = buildingRecords[(object.userData.buildingPick ?? buildingPick)[hit.faceIndex]];
+          if (record) showBuilding(record);
+          return;
+        }
+        if (instanceId != null && object.userData.routeStops?.[instanceId]) {
+          const stop = object.userData.routeStops[instanceId] as RouteStop;
+          setDetail({
+            title: stop.name, tag:"정류장", layer:"buses", vehicleRoute:object.userData.routeId,
+            lines:[object.userData.routeNo + "번 경유"],
+          });
+          return;
+        }
         if (object === gaugeMesh && gaugeDetail) {
           setDetail(waterDetail(gaugeDetail));
           return;
@@ -1642,7 +1670,7 @@ export function CityMap({
           const props = facilityRecords[instanceId].props;
           const date = facilityDate(String(props.reference_date ?? ""));
           setDetail({
-            title: String(props.n ?? "시설명 없음"),
+            title: String(props.n ?? "시설명 없음"), layer:"facilities",
             lines: [
               `종류: ${labelOf(FACILITY_TYPES, String(props.t ?? ""))}`,
               ...(date ? [date] : []),
@@ -1657,7 +1685,7 @@ export function CityMap({
         if (object === groups.accidents && accidentRecords[instanceId]) {
           const props = accidentRecords[instanceId].props;
           setDetail({
-            title: String(props.location ?? "사고다발지역"),
+            title: String(props.location ?? "사고다발지역"), layer:"accidents",
             lines: [
               `연도: ${props.year ?? "—"}`,
               `유형: ${props.type ?? "—"}`,
@@ -1712,20 +1740,28 @@ export function CityMap({
         const placeWins = bestPlace && (!bestBus || bestPlaceDist <= bestBusDist + 2);
         const best = placeWins ? bestPlace : bestBus;
         if (best) {
-          showLiveDetail(best);
-          return;
-        }
-      }
-      if (visible("buildings") && buildings) {
-        const remainder = buildings.userData.remainder as THREE.Mesh | undefined;
-        const hit = remainder?.visible ? raycaster.intersectObjects([buildings, remainder], false)[0]
-          : raycaster.intersectObject(buildings, false)[0];
-        if (hit && hit.faceIndex != null) {
-          const id = (hit.object.userData.buildingPick ?? buildingPick)[hit.faceIndex];
-          const record = buildingRecords[id];
-          if (record) {
-            showBuilding(record);
-            return;
+          // Touch padding can extend beyond a rooftop. Only snap to a model
+          // if the centre of that exact instance is itself visible.
+          const kind = best.props.kind as PlaceLayer | "bus";
+          const group = groups[kind === "bus" ? "buses" : kind];
+          let index = (kind === "bus" ? busRecords : placeRecords[kind]).indexOf(best);
+          for (const mesh of group?.children ?? []) {
+            if (!(mesh instanceof THREE.InstancedMesh)) continue;
+            if (index >= mesh.count) { index -= mesh.count; continue; }
+            if (index < 0 || !mesh.visible) break;
+            const matrix = new THREE.Matrix4();
+            mesh.getMatrixAt(index, matrix);
+            if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
+            const center = mesh.geometry.boundingSphere!.center.clone()
+              .applyMatrix4(matrix).applyMatrix4(mesh.matrixWorld).project(camera);
+            const probe = new THREE.Raycaster();
+            probe.setFromCamera(new THREE.Vector2(center.x, center.y), camera);
+            const front = probe.intersectObjects(enabled, false)[0];
+            if (front?.object === mesh && front.instanceId === index) {
+              showLiveDetail(best);
+              return;
+            }
+            break;
           }
         }
       }
@@ -2189,7 +2225,7 @@ export function CityMap({
           }
           gaugePoint = null;
           if (gaugeDetail) setDetail(current => current?.title === "오산천 수위"
-            ? {title:current.title, lines:[GAUGE_NAME, "최근 수위를 지도에서 확인할 수 없어요."]} : current);
+            ? {title:current.title, layer:"water", lines:[GAUGE_NAME, "최근 수위를 지도에서 확인할 수 없어요."]} : current);
           gaugeDetail = null;
           requestPresent(1);
           return;
