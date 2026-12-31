@@ -1,3 +1,4 @@
+import { destinationHref } from "@/lib/format";
 import Image from "next/image";
 import { distanceText, paragraphs, priceRows, roadAddress, type Price } from "@/lib/place-format";
 import type { NearbyPlace } from "./HomeApp";
@@ -32,7 +33,7 @@ export function VisitLink({name,lat,lon,children="길찾기"}:{
   name:string;lat:number|null;lon:number|null;children?:string;
 }) {
   if (lat == null || lon == null) return null;
-  return <a target="_blank" rel="noopener noreferrer" href={"https://map.kakao.com/link/to/" + encodeURIComponent(name) + "," + lat + "," + lon}>{children} ↗</a>;
+  return <a target="_blank" rel="noopener noreferrer" href={destinationHref(name,lat,lon)}>{children} ↗</a>;
 }
 
 export function MarketDays() {

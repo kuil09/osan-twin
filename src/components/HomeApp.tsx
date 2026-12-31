@@ -4,7 +4,7 @@ import { homeCandidate, type Apartment } from "@/lib/home-candidate";
 import { HOME_RADIUS_M, orderForHome, shopDirectory, locationMatch } from "@/lib/home-range";
 import type { CalendarState, CalendarView } from "@/lib/event-calendar";
 import { cameraHash, cameraRoute } from "@/lib/camera-link";
-import { calendarHash, calendarView } from "@/lib/calendar-link";
+import { calendarHash, calendarPath, calendarRoute } from "@/lib/calendar-link";
 import type { LifeRecord } from "@/lib/local-data";
 import { isDining } from "@/lib/public-exposure";
 
@@ -201,6 +201,24 @@ const CivicPlacePanel = dynamic(() => import("./CivicPlacePanel").then(m => m.Ci
 const Camping = dynamic(() => import("./Camping").then(m => m.Camping), {ssr:false,loading:()=> <p>캠핑장 이용 안내를 열고 있어요.</p>});
 const StationTimes = dynamic(() => import("./StationTimes").then(m=>m.StationTimes),{ssr:false,loading:()=> <p>시간표를 불러오고 있습니다.</p>});
 
+function PublicEventLink({id}:{id:string}) {
+  const [status,setStatus]=useState("");
+  async function copy(){
+    const route=calendarRoute(location.hash);
+    if (route?.entry!==id) return;
+    const link=location.origin+"/"+location.hash;
+    try {
+      await navigator.clipboard.writeText(link);
+      setStatus("copied");
+    } catch { setStatus(link); }
+  }
+  return <div className="calendar-copy">
+    <button type="button" onClick={copy}>{status==="copied" ? "링크를 복사했어요" : "일정 링크 복사"}</button>
+    {status && status!=="copied" && <input aria-label="복사할 일정 주소" readOnly value={status} autoFocus
+      onFocus={event=>event.currentTarget.select()} onClick={event=>event.currentTarget.select()}/>}
+  </div>;
+}
+
 function VenueArticles({items,open}:{items:LifeItem[];open:(item:LifeItem)=>void}) {
   return items.map(item => (
     <button key={item.id} className="today-row venue-article" type="button" onClick={() => open(item)}>
@@ -295,6 +313,9 @@ export function HomeApp({
   const [busDate,setBusDate] = useState("");
   const [weatherDate,setWeatherDate] = useState("");
   const [calendar,setCalendar] = useState<CalendarState>({view:"month"});
+  // A public link can target one occurrence. Keep it outside the panel
+  // stack so going Back to the calendar never reopens the same article.
+  const [linkedEntry,setLinkedEntry] = useState<string>();
   type PublicSchedule = Pick<NearbyPayload, "events" | "local_events">;
   const [publicSchedule,setPublicSchedule] = useState<PublicSchedule|null>();
   const [publicRetry,setPublicRetry] = useState(0);
@@ -367,6 +388,7 @@ export function HomeApp({
     setCalendar(value.calendar);
   });
   const setSheet = useCallback((next:Sheet|null,hash?:string,adopt?:boolean) => {
+    if (next!=="news" || !hash) setLinkedEntry(undefined);
     if (isUsageEvent(next)) recordUsage(next);
     if (next === "site" && adopt && hash?.startsWith("#site-osan-station")) recordUsage("station");
     const route = next==="news" ? calendarHash("month") : next==="cameras" ? cameraHash() : undefined;
@@ -385,10 +407,12 @@ export function HomeApp({
         setSheet("cameras",cameraHash(cameras.camera),Boolean(event));
         return;
       }
-      const view=calendarView(route);
-      if (view && !ownsEntry()) {
+      const link=calendarRoute(route);
+      if (link && !ownsEntry()) {
+        const {entry,...state}=link;
         if (!event) history.replaceState(history.state, "", location.pathname+location.search);
-        setCalendar({view});
+        setCalendar(state);
+        setLinkedEntry(entry);
         setSheet("news",route,Boolean(event));
         return;
       }
@@ -543,13 +567,19 @@ export function HomeApp({
       history.replaceState(history.state,"",location.pathname+location.search+route);
     }
   };
+  const replaceCalendar=(state:CalendarState)=>{
+    const hash=calendarPath(state,seoulDay(now).date);
+    if (ownsEntry() && location.hash!==hash) history.replaceState(history.state,"",location.pathname+location.search+hash);
+  };
+  const selectCalendar=(state:CalendarState)=>{
+    setLinkedEntry(undefined);
+    setCalendar(state);
+    replaceCalendar(state);
+  };
   const changeView=(view:CalendarView,restoreFocus=false)=>{
     const panel=document.querySelector<HTMLElement>(".calendar-sheet");
     if(panel)panel.scrollTop=0;
-    if (location.hash!==calendarHash(view) && ownsEntry()) {
-      history.replaceState(history.state,"",location.pathname+location.search+calendarHash(view));
-    }
-    setCalendar(previous=>({...previous,view,...(restoreFocus ? {group:'all' as const} : {})}));
+    selectCalendar({...calendar,view,...(restoreFocus ? {group:'all' as const} : {})});
     if (restoreFocus) requestAnimationFrame(()=>{
       panel?.querySelector<HTMLButtonElement>('.calendar-switch button[aria-pressed="true"]')?.focus({preventScroll:true});
     });
@@ -574,6 +604,7 @@ export function HomeApp({
         life.community_term ? "" : life.kind === "business" ? life.dong : life.place && life.title.includes(life.place) ? "" : life.place || life.dong,
       ])}</p>
       <LifeContent item={life} />
+      {previous==="news" && sheet==="life" && <PublicEventLink key={life.id} id={life.id} />}
       {life.address ? <p className="small muted">{life.address}</p> : null}
       {life.affected && <p className="small"><strong>영향을 받는 주민</strong><br />{life.affected}</p>}
       {life.comment_how ? <p className="small">{life.comment_how}</p> : null}
@@ -590,13 +621,17 @@ export function HomeApp({
   ) : null;
 
   const retrySchedule=()=>{setPublicSchedule(undefined);setPublicRetry(n=>n+1)};
-  const schedule=sheet==="news" && (scheduleItems || calendar.view==="notices"
+  const schedule=sheet==="news" && (scheduleItems || (!linkedEntry && calendar.view==="notices")
     ? <EventCalendar state={calendar} showPeriods={()=>changeView("periods",true)}
         items={home && !editing ? orderForHome(home,scheduleItems ?? []) : scheduleItems ?? []}
         regional={scheduleData?.events}
-        select={date=>setCalendar(current=>({...current,date}))}
-        selectGroup={group=>setCalendar(current=>({...current,group}))}
-        open={item=>{setLife(item);setSheet("life")}} location={feedPlace}/>
+        select={selectCalendar} linkedEntry={linkedEntry}
+        open={(item,day)=>{
+          const state=day ? {...calendar,date:day} : calendar;
+          replaceCalendar(calendar);
+          setLife(item);
+          setSheet("life",calendarPath(state,seoulDay(now).date,item.id));
+        }} location={feedPlace}/>
     : publicOpen && publicSchedule===null
       ? <div className="nearby-outage" role="status">일정을 불러오지 못했어요.
           <button type="button" className="nearby-retry" onClick={retrySchedule}>다시 시도</button>
@@ -623,6 +658,8 @@ export function HomeApp({
   }
 
   if (!home || editing) {
+    const eventPoint=sheet==="life" && life?.kind==="event" && life.lat!=null && life.lon!=null
+      ? {lat:life.lat,lon:life.lon} : undefined;
     const browsingCameras = sheet === "cameras";
     const stopDist = registerNearby?.stop?.dist_m;
     const clinicDist = registerNearby?.places.find((item) => item.kind === "clinic")?.dist_m ?? candidate.clinic;
@@ -657,8 +694,8 @@ export function HomeApp({
         <CityMap key={mapAttempt} onMapState={setRegisterMap} roadFeed={roadFeed} variant="register" recenter={recenter} focus={pin} busMode="off" weather={weatherKind(weather)}
           markers={browsingCameras ? cameraMarkers : registerMarkers}
           onCenterChange={trafficOpen || publicOpen ? undefined : setPin}
-          preview={trafficOpen ? (browsingCameras && camera) || pin : publicOpen ? pin : undefined}
-          activeId={browsingCameras && camera ? "camera:" + camera.id : undefined}
+          preview={trafficOpen ? (browsingCameras && camera) || pin : publicOpen ? eventPoint ?? pin : undefined}
+          activeId={browsingCameras && camera ? "camera:" + camera.id : eventPoint ? life?.place : undefined}
           onMarker={browsingCameras ? marker => chooseCamera(trafficCameras.items.find(item => "camera:" + item.id === marker.id)) : undefined} />
         {publicOpen ?
           <section className={sheet==="news" ? "home-sheet detail-sheet calendar-sheet dock-sheet public-schedule" : "home-sheet detail-sheet"}

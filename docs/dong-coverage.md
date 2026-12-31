@@ -70,3 +70,10 @@ node --experimental-strip-types --test scripts/check-municipal-calendar.test.mjs
 - 2026년 12월 31일에 [동별 공고](../data/local_events.json)와 [강좌별 시간표](../src/lib/community-courses.json)를 대조했다. 1월 4일~4월 23일은 동별 운영 기간이다. 첫날에 모든 반이 열리지는 않는다. 신장1동은 [1월 4일 시작](https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode=LFT0029947&edcTy=LFT)과 [4월 23일 종료](https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode=LFT0029945&edcTy=LFT)인 과목을 교육포털에서 교차 확인했다.
 - 대원1동 25반, 대원2동 8반, 남촌동 17반, 세마동 18반, 초평동 18반은 모집공고 첨부 시간표 기준이다. 중앙동 1반, 신장1동 2반은 교육포털에서 요일·장소를 대조한 예시만 싣는다. 세마동은 12월 10일에 정정된 공고(53540)를 적용했다. 남촌동은 첨부 파일명과 본문 연도가 달라 공고 본문과 교육포털을 대조했다.
 - 각 동 청사의 대표점에 주관 센터를 연결했다. 대원2동 하모니카와 노래교실은 각각 복된우리교회, 벧엘교회에서 수업한다. 초평동 야간 우쿨렐레는 공고의 주 2회와 수요일 표기가 모순되며 [교육포털](https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode=LFT0029902&edcTy=LFT)은 월·수요일로 안내한다. 충돌하는 월요일 수업은 확정 일정으로 등록하지 않았다.
+
+## 대원2동 별도 교육장
+
+[2027년 1기 공고](https://www.osan.go.kr/portal/saeol/gosi/view.do?notAncmtMgtNo=53541&mId=0302010000)에서 하모니카와 노래교실은 센터와 수업 장소가 다르다. 지도는 주관 센터 위치를 보여 준다. 시간표 안의 길찾기는 각 수업 장소의 건물 대표점만 전달한다.
+
+- [복된우리교회](https://koreachurchmap.com/church/복된우리교회-오산시/)는 동부대로 332-13 더테라스퀘어 나동이다. 가동 임시청사와 도로명주소는 같다. 2026년 9월 상가정보의 같은 주소 건물 위치를 사용한다.
+- [벧엘교회](https://ion.or.kr/34907/content/location)는 청호로 63이다. [전국 지역아동센터 표준자료](https://www.data.go.kr/data/15129438/standard.do) 2026-08-20의 같은 건물 대표점을 사용한다. 센터의 층수를 수업 장소로 쓰지 않는다.

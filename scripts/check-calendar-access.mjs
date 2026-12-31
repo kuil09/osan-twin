@@ -84,7 +84,7 @@ try {
         await entry.waitFor();
         await page.waitForFunction(d=>document.activeElement?.textContent?.includes(d),dong);
       }
-      assert.equal(page.url(),base+"/#calendar/periods");
+      assert.equal(page.url(),base+"/#calendar/periods/2027-01");
       await press("공지·소식");
       assert.equal(page.url(),base+"/#calendar/notices");
       const facility=panel.locator(".facility-bulletins");

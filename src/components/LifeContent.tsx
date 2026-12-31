@@ -2,7 +2,7 @@ import { useState } from "react";
 import courses from "@/lib/community-courses.json";
 import { addSchedule } from "@/lib/schedule-file";
 import { exhibitionToday, isCourse, applicationTiming, currentApplication, eventSessions, milestoneLabel, milestoneTime, isApplication, referenceLabel, type DatedNotice, type ApplicationDates } from "@/lib/life-timing";
-import { safeHttpUrl } from "@/lib/format";
+import { safeHttpUrl, destinationHref } from "@/lib/format";
 import { checkedDay, seoulDay } from "@/lib/service-day";
 import { paragraphs } from "@/lib/place-format";
 type Content = ApplicationDates & DatedNotice & {
@@ -36,6 +36,7 @@ type Timetable = {
   samples?:boolean;
   rows:{
     name:string; when:string; room:string; price?:number;
+    venue?:{address:string;lat:number;lon:number};
     code?:string; first?:string; last?:string; tip?:string;
   }[];
 };
@@ -55,6 +56,7 @@ function CenterCourses({ table }:{table:Timetable}) {
       <h3>{table.samples ? "대표 강좌" : "공고 기준 시간표"}</h3>
       {allFees && <span>한 반 {allFees/10000}만 원</span>}
     </div>
+    {table.rows.some(row=>row.venue) && <p className="small muted">지도는 센터 위치예요. 하모니카와 노래교실은 아래 교육장으로 오세요.</p>}
     {!table.samples && <div role="group" aria-label="수업 요일">
       {["전체","월","화","수","목","금"].map(day=><button type="button" key={day} aria-pressed={weekday===day}
         onClick={()=>setWeekday(day)}>{day}</button>)}
@@ -65,6 +67,11 @@ function CenterCourses({ table }:{table:Timetable}) {
         <div className="course-head"><b>{row.name}</b>{!allFees && row.price && <span>{row.price/10000}만 원</span>}</div>
         {row.slots.map(slot=><span key={slot} className="course-time">{slot}</span>)}
         {(row.room || row.first) && <small>{[row.room,row.first && row.last && shortDay(row.first)+" – "+shortDay(row.last)].filter(Boolean).join(" · ")}</small>}
+        {row.venue && <>
+          <small>{row.venue.address}</small>
+          <a target="_blank" rel="noreferrer" aria-label={row.name+" · "+row.room+" 길찾기"}
+            href={destinationHref(row.room,row.venue.lat,row.venue.lon)}>{row.room} 길찾기 ↗</a>
+        </>}
         {row.tip && <small>{row.tip}</small>}
         {row.code && <a target="_blank" rel="noreferrer" aria-label={row.name+" 교육포털 시간표"}
           href={"https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode="+row.code+"&edcTy=LFT"}>교육포털 시간표 ↗</a>}

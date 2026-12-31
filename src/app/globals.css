@@ -685,3 +685,10 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
   padding: 15px; box-shadow: 0 4px 12px #51372424;
 }
 .map-load-error .chip-btn { min-height: 44px; }
+
+.calendar-copy {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.home-page .calendar-copy button {
+  border:1px solid var(--line);background:transparent;color:#88371f;
+  padding:8px 12px;min-height:44px;border-radius:13px;font-size:.88rem;font-weight:700;
+}
+.calendar-copy input {font-size:1rem;min-width:0;max-width:100%;border:1px solid var(--line);padding:8px;border-radius:10px}

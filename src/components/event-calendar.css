@@ -132,8 +132,8 @@
 .cal-periods h4 {font-size:.94rem;margin:14px 0 2px;color:var(--cal-ink)}
 .cal-periods h4 small {margin-left:8px;font-weight:500;color:var(--muted)}
 @media(max-width:374px) {
-  .cal-categories button {font-size:.81rem; gap:2px; padding-inline:0}
-  .cal-categories small {font-size:.77rem}
+  .cal-categories button {font-size:.81rem; gap:4px; padding-inline:0}
+  .cal-categories small {font-size:.75rem}
 }
 
 .cal-periods .period-dates { display: grid; gap: 2px; }
@@ -181,3 +181,12 @@
 .home-page .home-sheet .center-timetable h3 {margin:0}
 .center-actions {display:flex;gap:6px;flex-wrap:wrap}
 .life-content .center-actions a {margin:0;font-size:.85rem;min-height:44px;display:flex;align-items:center;padding:6px 9px}
+
+.calendar-sheet .cal-jump {
+  display:flex; align-items:center; gap:12px; text-align:left; min-height:44px;
+  font-size:.94rem; font-weight:750; color:var(--cal-active); padding:4px 0; background:none; border:0;
+}
+.cal-jump span {font-size:1.2rem}
+.cal-filter-note {color:var(--muted);font-size:.88rem;line-height:1.5;word-break:keep-all}
+.cal-term {scroll-margin-top:64px; outline-offset:1px}
+.cal-term:focus-visible {outline:2px solid var(--cal-active);outline-offset:2px}

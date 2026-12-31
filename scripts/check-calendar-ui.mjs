@@ -73,7 +73,7 @@ try {
       await quiet.click();
       await panel.locator(".cal-explore").click();
       await page.waitForFunction(()=>document.activeElement?.textContent==="장기 행사");
-      assert.equal(page.url(),base+"/#calendar/periods");
+      assert.equal(page.url(),base+"/#calendar/periods/2027-01");
       await control("일정 달력").click();
       await day("2027-01-04").click();
       await control("장기 행사").click();

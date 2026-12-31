@@ -6,7 +6,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 
 // The calendar unmounts when an article opens. A stable identifier lets
 // Back find the new button without retaining an entire detached calendar.
-type Trigger = HTMLElement | { entry:string };
+type Trigger = HTMLElement | { entry:string; occurrence?:string };
 type Entry<T extends string, D> = {
   panel:T | null;
   selected?: D;
@@ -71,7 +71,7 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
     curr.selected = currentRef.current;
     const index = replace ? at.current : at.current + 1;
     const active = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
-    const trigger = active?.dataset.entry ? { entry:active.dataset.entry } : active;
+    const trigger = active?.dataset.entry ? { entry:active.dataset.entry,occurrence:active.dataset.occurrence } : active;
     entries.current.splice(index,Infinity,{ panel,trigger:replace ? curr.trigger : trigger });
     // A public detail link can open during hydration, before
     // the framework starts wrapping pushState. Keep its existing route
@@ -123,7 +123,7 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
     focusReturn.current = undefined;
     if (pane && previous && "entry" in previous) {
       const button = Array.from(pane.querySelectorAll<HTMLButtonElement>("button[data-entry]"))
-        .find(row=>row.dataset.entry===previous.entry);
+        .find(row=>row.dataset.entry===previous.entry && row.dataset.occurrence===previous.occurrence);
       const tab = pane.querySelector<HTMLButtonElement>('.calendar-switch button[aria-pressed="true"]');
       const target = button ?? tab ?? pane;
       if (!button && tab) pane.scrollTop = 0;

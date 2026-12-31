@@ -65,3 +65,8 @@ export function haversineM(lat1: number, lon1: number, lat2: number, lon2: numbe
     Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
   return 2 * r * Math.asin(Math.min(1, Math.sqrt(a)));
 }
+
+/** Only the public destination belongs in an external directions link. */
+export function destinationHref(name:string,lat:number,lon:number) {
+  return "https://map.kakao.com/link/to/"+encodeURIComponent(name)+","+lat+","+lon;
+}

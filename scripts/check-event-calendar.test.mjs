@@ -242,12 +242,26 @@ test("기간이 다른 한 공지는 월별 한 건으로 남고 식당·개방 
   }
 });
 
-test("공유 링크에는 지정된 공개 달력 탭만 허용한다", async()=>{
-  const {calendarHash,calendarView}=await import("../src/lib/calendar-link.ts");
+test("공유 링크에 등록된 달력 탭, 공개 일정, 유효한 일자만 허용한다", async()=>{
+  const {calendarHash,calendarView,calendarRoute,calendarPath}=await import("../src/lib/calendar-link.ts");
   for(const view of ["month","periods","notices"]) {
     assert.equal(calendarView(calendarHash(view)),view);
   }
-  for(const fragment of ["#calendar/periods/0","#calendar/","", "#calendar/house","#calendarfoo"]) {
+  const today="2026-12-31";
+  for(const [state,entry,hash] of [
+    [{view:"month",date:"2027-01-05"},"family-idream-453","#calendar/day/2027-01-05/family-idream-453"],
+    [{view:"periods",date:"2027-01-01"},undefined,"#calendar/periods/2027-01"],
+    [{view:"periods",date:"2027-01-01",group:"class"},"ev-001","#calendar/periods/2027-01/class/ev-001"],
+    [{view:"notices"},"parking-cheonghak-564396","#calendar/notices/parking-cheonghak-564396"],
+  ]) {
+    assert.equal(calendarPath(state,today,entry),hash);
+    assert.deepEqual(calendarRoute(hash),entry ? {...state,entry} : state);
+  }
+  assert.equal(calendarPath({view:"periods",date:today,group:"all"},today),"#calendar/periods");
+  assert.equal(calendarPath({view:"month",date:today},today,"개인 이름"),"#calendar");
+  for(const fragment of ["#calendar/day/2027-02-29","#calendar/day/2027-01-05/../x",
+    "#calendar/periods/2027-13","#calendar/notices/http://example.org","#calendar/periods/2027-04/clinic",
+    "#calendar/periods/2027-04/class/name?lat=37","#calendar/periods/0","#calendar/","", "#calendar/house","#calendarfoo"]) {
     assert.equal(calendarView(fragment),undefined);
   }
 });

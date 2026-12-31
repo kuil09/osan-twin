@@ -76,7 +76,12 @@ export default async function SourcesPage() {
       {title:"경기도교통정보센터 도로 소통 기준",url:"https://gits.gg.go.kr/web/map/webMap.do?opt=6"},
       {title:"경기도 교통 CCTV 공개 영상",url:cameras.url,checked_at:cameras.checkedAt},
     ]],
-    ["학교와 행정복지센터", civicLinks.map(place=>({title:place.name,url:place.url,checked_at:"2026-12-31"}))],
+    ["학교와 행정복지센터", [
+      ...civicLinks.map(place=>({title:place.name,url:place.url,checked_at:"2026-12-31"})),
+      {title:"대원2동 하모니카 · 복된우리교회 주소와 건물동", url:"https://koreachurchmap.com/church/복된우리교회-오산시/", checked_at:"2026-12-31"},
+      {title:"대원2동 노래교실 · 벧엘교회 건물 주소", url:"https://ion.or.kr/34907/content/location", checked_at:"2026-12-31"},
+      {title:"청호로 63 건물 대표점 · 지역아동센터 표준자료",url:"https://www.data.go.kr/data/15129438/standard.do",checked_at:"2026-12-31"},
+    ]],
     ["생활정보와 안전", [
       {title:"종량제봉투 판매소 위치 · 상호와 건물번호 대조",url:stores.locationSource.url,checked_at:stores.locationSource.asOf},
       {title:"오산시 월별 차량 등록 통계",url:"https://www.osan.go.kr/stats/monthVehicle/list.do?mId=0102020000&CATEGORY=2026"},
