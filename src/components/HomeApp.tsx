@@ -37,6 +37,9 @@ import { pollJson } from "@/lib/live/client-cache";
 import { OpeningHours } from "./OpeningHours";
 import type { HomeMarker } from "@/components/CityMap";
 
+const cameraMarkers: HomeMarker[] = trafficCameras.items.map(item => ({
+  id:"camera:" + item.id, label:item.name + " CCTV", lat:item.lat, lon:item.lon, image:"", kind:"life"
+}));
 const CityMap = dynamic(() => import("@/components/CityMap").then((mod) => mod.CityMap), { ssr: false });
 
 export type HomePlace = {
@@ -330,7 +333,23 @@ export function HomeApp({
   const [pin, setPin] = useState({ lat: fallback.lat, lon: fallback.lon });
   const [weather, setWeather] = useState(initialWeather);
   const [air, setAir] = useState<Dust>();
-  const [nearby, setNearby] = useState<NearbyPayload | null>(null);
+  const [snapshot, setNearby] = useState<NearbyPayload | null>(null);
+  type Failure = { lat: number; lon: number; retry: () => void; asOf: string | null; pending?: boolean };
+  const [failure, setFailure] = useState<Failure>();
+  const [pinFailure, setPinFailure] = useState<Failure>();
+  const unavailable = home && home.lat === failure?.lat && home.lon === failure.lon ? failure : undefined;
+  const nearby = useMemo(() => {
+    if (!unavailable || !snapshot) return snapshot;
+    // Keep addresses, phone numbers and static timetables. Never advertise
+    // a practice as open based on a snapshot from before a failed refresh.
+    const timeless = (item: NearbyPlace) => ({...item, open:null, closing_soon:false, closes_at:null, activity:undefined});
+    return {...snapshot, open_places: [], places: snapshot.places.map(timeless), life_places: snapshot.life_places.map(timeless)};
+  }, [snapshot, unavailable]);
+  function retryNearby() {
+    if (!unavailable || unavailable.pending) return;
+    setFailure({...unavailable, pending:true});
+    unavailable.retry();
+  }
   const [previewNearby, setPreviewNearby] = useState<{lat:number;lon:number;data:NearbyPayload} | null>(null);
   const registerNearby = previewNearby?.lat === pin.lat && previewNearby?.lon === pin.lon ? previewNearby.data : null;
   const [stopId, setStopId] = useState("");
@@ -419,15 +438,19 @@ export function HomeApp({
   useEffect(() => {
     if ((home && !editing) || !candidate.inside) return;
     const lat = pin.lat, lon = pin.lon;
-    return pollNearby<NearbyPayload>({ lat, lon }, data => setPreviewNearby({lat, lon, data}), 280);
+    return pollNearby<NearbyPayload>({ lat, lon }, data => {
+      setPinFailure(undefined);
+      setPreviewNearby({lat, lon, data});
+    }, 280, (retry,asOf)=>setPinFailure({lat,lon,retry,asOf}));
   }, [home, editing, candidate.inside, pin.lat, pin.lon]);
 
   useEffect(() => {
     if (!home || editing) return;
     return pollNearby<NearbyPayload>(home, payload => {
+      setFailure(undefined);
       setNearby(payload);
       setPlace(previous => previous && ([...payload.places, ...payload.open_places, ...payload.life_places].find(item => item.id === previous.id) ?? previous));
-    });
+    }, 0, (retry,asOf)=>setFailure({lat:home.lat,lon:home.lon,retry,asOf}));
   }, [home, editing]);
 
   const refreshReports = async () => {
@@ -505,6 +528,8 @@ export function HomeApp({
       localStorage.setItem(HOME_KEY, JSON.stringify(next));
       setSaveError(false);
     } catch { setSaveError(true); return; }
+    setFailure(undefined);
+    setPinFailure(undefined);
     setHome(next);
     setStopId("");
     setEditing(false);
@@ -554,6 +579,8 @@ export function HomeApp({
   }
 
   if (!home || editing) {
+    const browsingCameras = sheet === "cameras";
+    const trafficOpen = browsingCameras || sheet === "traffic";
     const stopDist = registerNearby?.stop?.dist_m;
     const clinicDist = registerNearby?.places.find((item) => item.kind === "clinic")?.dist_m ?? candidate.clinic;
     const libraryDist = registerNearby?.places.find((item) => item.kind === "library")?.dist_m ?? candidate.library;
@@ -579,15 +606,23 @@ export function HomeApp({
     ];
     return (
       <main className="map-page home-page register-page">
-        <TrafficBar feed={roadFeed} onOpen={setSheet} />
-        <div className="register-bar">
+        {!trafficOpen && <TrafficBar feed={roadFeed} onOpen={setSheet} />}
+        {!trafficOpen && <div className="register-bar">
           {editing && <button className="edit-house" type="button" onClick={() => { setEditing(false); setNearHome(true); setRecenter(n => n + 1); }}>취소</button>}
           <span className="pin-help">지도를 움직여 집을 가운데에 맞춰 주세요</span>
-        </div>
-        <CityMap roadFeed={roadFeed} variant="register" recenter={recenter} focus={pin} busMode="off" weather={weatherKind(weather)} markers={registerMarkers} onCenterChange={setPin} />
-        {sheet === "traffic" || sheet === "cameras" ?
-          <section className="home-sheet detail-sheet">
-            <button className="sheet-close" type="button" onClick={() => setSheet(null)}>닫기</button>
+        </div>}
+        <CityMap roadFeed={roadFeed} variant="register" recenter={recenter} focus={pin} busMode="off" weather={weatherKind(weather)}
+          markers={browsingCameras ? cameraMarkers : registerMarkers}
+          onCenterChange={trafficOpen ? undefined : setPin}
+          preview={trafficOpen ? (browsingCameras && camera) || pin : undefined}
+          activeId={browsingCameras && camera ? "camera:" + camera.id : undefined}
+          onMarker={browsingCameras ? marker => setCamera(trafficCameras.items.find(item => "camera:" + item.id === marker.id)) : undefined} />
+        {trafficOpen ?
+          <section className="home-sheet detail-sheet" key={sheet} aria-label="교통 정보">
+            <div className="panel-actions">
+              {previous === "traffic" && <button className="sheet-back" type="button" onClick={back}>‹ 도로 상황</button>}
+              <button className="sheet-close" type="button" onClick={() => setSheet(null)}>닫기</button>
+            </div>
             <Traffic feed={roadFeed} cameras={sheet === "cameras"} onOpen={setSheet} camera={camera} onCamera={setCamera} />
           </section> :
         <section className="home-sheet register-sheet">
@@ -597,6 +632,11 @@ export function HomeApp({
             <span>{candidate.dong}</span>
           </div>
           <p className="small muted">{candidate.address}</p>
+          {pinFailure && pinFailure.lat === pin.lat && pinFailure.lon === pin.lon && candidate.inside &&
+            <button className="nearby-retry" type="button" disabled={pinFailure.pending}
+              onClick={()=>{ setPinFailure({...pinFailure,pending:true});pinFailure.retry(); }}>
+              {pinFailure.pending ? "주변 시설을 다시 불러오는 중…" : "주변 시설을 불러오지 못했어요. 다시 시도"}
+            </button>}
           <div className="dist-row">
             {stopDist != null ? <span>버스 {stopDist}m</span> : null}
             {clinicDist != null ? <span>병원 {clinicDist}m</span> : null}
@@ -742,6 +782,7 @@ export function HomeApp({
           </span>
           <button className="edit-house" type="button" onClick={() => {
             setPin({lat:home.lat, lon:home.lon});
+            setPinFailure(undefined);
             setPreviewNearby(nearby && {lat:home.lat,lon:home.lon,data:nearby});
             setSheet(null);
             setEditing(true);
@@ -754,7 +795,8 @@ export function HomeApp({
         routeNumbers={busStop?.routes.map(route => route.route_no)} stopDistance={busStop?.dist_m}
         arrival={arrivals[0]} arrivalAt={arrivalAt} arrivalStatus={arrivalStatus}
         places={nearby?.places ?? []} events={lifeItems} onSheet={setSheet}
-        onEvent={item => { setLife(item); setSheet("life"); }} onPharmacy={openPlace}
+        failure={unavailable && {pending:unavailable.pending, retry:retryNearby, previous:!!snapshot}}
+        onEvent={item => { setLife(item); setSheet("life"); }}
       /></div>
       <CityMap
         variant="home"
@@ -766,9 +808,7 @@ export function HomeApp({
         weather={weatherKind(weather)}
         busMode="nearby"
         nearbyRoutes={(nearby?.routes ?? []).map((route) => route.id)}
-        markers={sheet === "cameras" ? trafficCameras.items.map(item => ({
-          id:"camera:" + item.id, label:item.name + " CCTV", lat:item.lat, lon:item.lon, image:"", kind:"life" as const
-        })) : markers}
+        markers={sheet === "cameras" ? cameraMarkers : markers}
         activeId={site ? site.name : sheet === "cameras" && camera ? "camera:" + camera.id : sheet === "place" ? place?.id : sheet === "civic" ? civic?.label : sheet === "venue" ? venueNews?.name : undefined}
         onMarker={onMarker}
       />
@@ -788,16 +828,26 @@ export function HomeApp({
             {previousLabel && <button type="button" className="sheet-back" onClick={back}>‹ {previousLabel}</button>}
             <button className="sheet-close" type="button" onClick={() => setSheet(null)}>닫기</button>
           </div>
+          {unavailable && ["health","today","place","apply","news","changes","bus","life","venue","venueItem"].includes(sheet) && (
+            <div className="nearby-outage" role="status">
+              <span>{nearby ? (unavailable.asOf ? formatDateTime(unavailable.asOf) + "에 받은 주변 정보예요." : "이전에 받은 주변 정보예요.") :
+                "집 근처 정류장과 생활 정보를 불러오지 못했어요."}</span>
+              <button type="button" className="nearby-retry" disabled={unavailable.pending} onClick={retryNearby}>
+                {unavailable.pending ? "다시 불러오는 중…" : "다시 시도"}
+              </button>
+            </div>
+          )}
           {sheet === "civic" && civic && <CivicPlacePanel marker={civic} home={home} />}
           {(sheet === "traffic" || sheet === "cameras") && <Traffic feed={roadFeed} cameras={sheet === "cameras"} onOpen={setSheet} camera={camera} onCamera={setCamera} />}
           {sheet === "weather" && <WeatherPanel weather={weather} air={air} />}
           {sheet === "health" && <>
             <h2>집 근처 병의원·약국</h2>
-            {(["clinic", "pharmacy"] as const).map(kind => {
+            {!nearby && !unavailable && <p role="status">집 근처 병의원과 약국을 찾고 있어요.</p>}
+            {nearby && (["clinic", "pharmacy"] as const).map(kind => {
               const items = (nearby?.places ?? []).filter(item => item.kind === kind);
               return <section key={kind}>
                 <h3>{kind === "clinic" ? "병의원" : "약국"}</h3>
-                {!nearby ? <p>가까운 곳을 찾고 있어요.</p> : items.length === 0 && <p>집 근처에 등록된 곳이 없어요.</p>}
+                {items.length === 0 && <p>집 근처에 등록된 곳이 없어요.</p>}
                 {items.map(item => <button key={item.id} type="button" className="health-row" onClick={() => openPlace(item)}>
                   <span><b>{item.name}</b>{item.dist_m != null && <small>집에서 {item.dist_m}m</small>}</span>
                   <strong data-open={item.open}>{item.activity?.text}</strong>
@@ -895,7 +945,7 @@ export function HomeApp({
               {feed.description && <p className="small muted">{feed.description}</p>}
               {sheet === "apply" && feed.items.length > 0 && <h3>참여자 모집</h3>}
               {sheet === "news" && <><CityNotices /><CivicFeed /></>}
-              {!nearby ? <p>동네 정보를 불러오는 중이에요.</p> : !feed.items.length && sheet !== "apply" && sheet !== "news" ? <p>현재 표시할 항목이 없어요.</p> : null}
+              {!nearby ? !unavailable && <p>동네 정보를 불러오는 중이에요.</p> : !feed.items.length && sheet !== "apply" && sheet !== "news" ? <p>현재 표시할 항목이 없어요.</p> : null}
               {feed.items.map(item => (
                 <button key={item.id} className="today-row" type="button" onClick={() => { setLife(item); setSheet("life"); }}>
                   <span><SheetIcon name={lifeIcon(item)} />{item.title}</span>

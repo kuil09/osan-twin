@@ -149,3 +149,70 @@ test("두 번째 배치의 마을버스와 마감 임박 병원도 실제 인덱
   groups.clinics.visible = false;
   assert.equal(click(camera, new THREE.Vector2(), groups, overrides), "village");
 });
+
+test("축소 시 숨긴 의료시설 아래 10층·4층 건물의 원래 삼각형과 선택 ID 복구", async () => {
+  const { hostBuildingMask } = await import("../src/lib/map/host-buildings.ts");
+  const { buildBuildings } = await import("../src/lib/map/meshes.ts");
+  const collection = read("buildings.geojson");
+  collection.features = collection.features.filter(f => [
+    "f2cb3c88-e626-41e7-a983-b0ddfb935ce6", "fd3956b8-f9f1-4ec1-a493-e15ea232d94a",
+  ].includes(f.properties.id));
+  assert.equal(collection.features.length, 2);
+  const { geometry, pick, records } = buildBuildings(collection, terrain, projector);
+  const buildings = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+  const positions = geometry.getAttribute("position").array;
+  const original = positions.slice();
+  const groups = { buildings, clinics: new THREE.Group(), pharmacies: new THREE.Group(), libraries: new THREE.Group() };
+  const layersRef = { current: { buildings: true, clinics: true, pharmacies: true, libraries: true, civic: true } };
+  let updates = 0;
+  const mask = hostBuildingMask(geometry, pick);
+  const snippet = source.slice(source.indexOf("function syncExtras("), source.indexOf("const markerButtons ="));
+  const sync = runInNewContext(ts.transpileModule("(" + snippet + ")", {
+    compilerOptions: { target: ts.ScriptTarget.ES2022 },
+  }).outputText, {
+    THREE, groups, layersRef, terrainGrid: terrain, projector, markersRef: { current: [] },
+    lastLayoutNear: undefined, lastMarkers: undefined, lastPlaces: undefined, lastVariant: "", lastLayers: undefined,
+    lastSiteMinute: -1, drawnPlaces: [], variantRef: { current: "city" }, extras: new Map(),
+    scenery: { siteRecords: structuredClone(scene.siteRecords), syncSites() {} }, facilityById: new Map(),
+    civicRecords: structuredClone(civic), placeLayers, placeRecords: structuredClone(placeRecords),
+    layoutFacilities, drapeFacilities, maskHosts(batch) { updates++; mask(batch); },
+  });
+  const camera = new THREE.PerspectiveCamera(38, 1, 2, 40000);
+  const points = records.map((_, id) => {
+    // Aim at the centre of a real roof triangle, independent of camera bearing.
+    const face = pick.findIndex((value, i) => {
+      if (value !== id) return false;
+      const j = i * 9;
+      return positions[j+1] === positions[j+4] && positions[j+1] === positions[j+7];
+    });
+    assert.ok(face >= 0);
+    const centre = axis => [0, 3, 6].reduce((n, k) => n + original[face * 9 + k + axis], 0) / 3;
+    return [centre(0), centre(2)];
+  });
+  const selected = ([x,z]) => {
+    camera.position.set(x, 1800, z);
+    camera.lookAt(x, 0, z);
+    camera.updateMatrixWorld();
+    let selected;
+    click(camera, new THREE.Vector2(), groups, {
+      buildings, buildingPick: pick, buildingRecords: records, scenery: null,
+      showBuilding(r) { selected = r.rg_fl; },
+    });
+    return selected;
+  };
+  for (const near of [false, true, false, true, false]) {
+    sync(near);
+    sync(near);
+    assert.equal(groups.clinics.visible, near);
+    assert.equal(groups.pharmacies.visible, near);
+    assert.equal(groups.libraries.visible, true);
+    assert.deepEqual(points.map(selected), records.map(r => near ? undefined : r.rg_fl));
+    if (!near) assert.deepEqual(positions, original);
+  }
+  assert.equal(updates, 5, "마스크는 줌 경계가 바뀔 때만 갱신");
+  layersRef.current = { ...layersRef.current, clinics: false, pharmacies: false };
+  sync(true);
+  assert.deepEqual(positions, original);
+  geometry.dispose();
+  buildings.material.dispose();
+});

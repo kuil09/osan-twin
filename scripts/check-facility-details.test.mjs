@@ -10,7 +10,7 @@ import ts from "typescript";
 // Render the actual component with the repository's public directory.
 registerHooks({
   resolve(id, ctx, next) {
-    if (id === "./FamilyVisit") return next("./FamilyVisit.tsx", ctx);
+    if (id === "./FamilyVisit" || id === "./CityHallGuide") return next(id + ".tsx", ctx);
     if (id.endsWith(".css")) return { url: "data:text/javascript,", shortCircuit: true };
     if (id.endsWith(".json")) return { ...next(id, ctx), importAttributes: { type: "json" } };
     if (id.startsWith("@/")) return next(new URL("../src/" + id.slice(2) + ".ts", import.meta.url).href, ctx);
@@ -29,6 +29,22 @@ const { FacilityDetails, hasFacilityDetails } = await import("../src/components/
 const { facilities } = await import("../src/lib/map/municipal.ts");
 const { parks, peacePark } = await import("../src/lib/map/parks.ts");
 const show = name => renderToStaticMarkup(createElement(FacilityDetails, { name }));
+
+test("시청 민원편람과 정부24 개별 민원 안내를 분리하고 시의회 검색을 구별한다", () => {
+  const html = show("오산시청");
+  assert.match(html, /mId=0112010000&amp;ptIdx=341/);
+  assert.match(html, /mId=0201060000&amp;ptIdx=169/);
+  for (const id of ["13100000016","13100000015","13100000056","15000000098"]) {
+    assert.ok(html.includes("https://www.gov.kr/mw/AA020InfoCappView.do?CappBizCD=" + id));
+  }
+  assert.match(html, /새 주소지 관할 동 행정복지센터/);
+  assert.match(html, /위임장과 양쪽 신분증/);
+  assert.match(html, /파일이 열리지 않으면/);
+  assert.match(html, /pb\.lofin365\.go\.kr\/osan\/committee\/committeeOperList/);
+  assert.match(html, /기획예산담당관 · 2025-10-16 등록/);
+  assert.match(html, /오산시의회 회의별 검색/);
+  assert.doesNotMatch(show("오산시보건소"), /분기별 편람/);
+});
 
 test("센터별 자유수영 시간, 강습, 신정 휴관, 원동초 공사 기간을 구별한다", t => {
   t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-31T23:59:00+09:00") });

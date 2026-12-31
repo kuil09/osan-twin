@@ -62,7 +62,10 @@ function waterDetail(gauge: GaugePayload): Detail {
   };
 }
 
-type Detail = { title: string; lines: string[]; tag?: string; href?: string };
+type Detail = {
+  title: string; lines: string[]; tag?: string; href?: string;
+  placeId?: string; activityText?: string; tel?: string;
+};
 
 type LiveBus = {
   id: string;
@@ -91,6 +94,17 @@ type OpenPlace = {
   closing_soon: boolean;
   closes_at: string | null;
 };
+
+function livePlaceDetail(place: OpenPlace): Detail {
+  return {
+    placeId:place.id,
+    title:place.name,
+    lines:[...new Set([place.category,place.addr].filter(Boolean))],
+    tel:place.tel,
+    activityText:place.activity?.text,
+    tag:place.closing_soon && place.open ? "곧 마감" : undefined,
+  };
+}
 
 type RouteInfo = { id: string; route_no: string; is_village: boolean; running: number; tago?: boolean };
 type RouteStop = { lat: number; lon: number; name: string; in_osan?: boolean };
@@ -482,7 +496,8 @@ export function CityMap({
     const applyLayers = (next: Record<LayerKey, boolean>) => {
       (Object.keys(next) as LayerKey[]).forEach((keyName) => {
         const object = groups[keyName];
-        if (object) object.visible = next[keyName];
+        if (object) object.visible = next[keyName] &&
+          ((keyName !== "clinics" && keyName !== "pharmacies") || inNeighborhood());
       });
       districtFloor?.setVisible(next.dong);
       if (scenery?.libraryMesh) scenery.libraryMesh.visible = next.libraries;
@@ -809,7 +824,13 @@ export function CityMap({
     let badgeDay = "";
     const counts = new Map<string, number>();
     const siteByName = new Map(sites.map(site=>[site.name,site]));
-    function syncExtras() {
+    let lastLayoutNear: boolean | undefined;
+    function syncExtras(near: boolean) {
+      // Layout, host masking and raycasting must see the same visible groups.
+      for (const kind of ["clinics", "pharmacies"] as const) {
+        const group = groups[kind];
+        if (group) group.visible = near && layersRef.current[kind];
+      }
       if (!terrainGrid || !projector || !scenery) return;
       const current = markersRef.current;
       const minute = Math.floor(Date.now()/60000);
@@ -817,7 +838,8 @@ export function CityMap({
         lastSiteMinute = minute;
         scenery.syncSites(new Date());
       }
-      if (lastMarkers !== current || lastPlaces !== drawnPlaces || lastVariant !== variantRef.current || lastLayers !== layersRef.current) {
+      if (lastLayoutNear !== near || lastMarkers !== current || lastPlaces !== drawnPlaces || lastVariant !== variantRef.current || lastLayers !== layersRef.current) {
+        lastLayoutNear = near;
         lastVariant = variantRef.current;
         lastPlaces = drawnPlaces;
         lastLayers = layersRef.current;
@@ -835,7 +857,7 @@ export function CityMap({
           if (!batch.some(item=>item.lat===marker.lat && item.lon===marker.lon)) batch.push(marker);
           batches.set(kind,batch);
         }
-        if (variantRef.current === "register") batches.set("home",[]);
+        if (variantRef.current === "register" && onCenterChangeRef.current) batches.set("home",[]);
         for (const mesh of extras.values()) mesh.visible=false;
         const extraRecords: MarkerRecord[] = [];
         for (const [kind,batch] of batches) {
@@ -856,7 +878,7 @@ export function CityMap({
           ...(layersRef.current.civic ? civicRecords : []),
           ...scenery.siteRecords.filter(r => r.props.kind === "small_library"
             ? layersRef.current.libraries : layersRef.current.buildings),
-          ...placeLayers.flatMap(kind => layersRef.current[kind] ? placeRecords[kind] : []),
+          ...placeLayers.flatMap(kind => groups[kind]?.visible ? placeRecords[kind] : []),
           ...extraRecords,
         ];
         layoutFacilities(records);
@@ -879,7 +901,7 @@ export function CityMap({
           });
         }
       }
-      if (variantRef.current==="register") {
+      if (variantRef.current==="register" && onCenterChangeRef.current) {
         const mesh = extras.get("home");
         const [lon,lat] = projector.lonLat(target.x,target.z);
         if (mesh) writeInstances(mesh,[{x:target.x,z:target.z,y:(sampleTerrain(terrainGrid,lon,lat)??0)+1,props:{}}],1);
@@ -1023,7 +1045,7 @@ export function CityMap({
               const x = clampX(rawX + dx);
               const y = rawY + dy;
               if (y < top || y > bottom || Math.abs(x - rawX) > 52) return false;
-              if (variantRef.current === "register" && Math.abs(x - width / 2) < 72 && Math.abs(y - height * 0.46) < 63) return false;
+              if (variantRef.current === "register" && !previousView && Math.abs(x - width / 2) < 72 && Math.abs(y - height * 0.46) < 63) return false;
               if (!previousView && previouslyNear && variantRef.current === "home" && !mobile && x < 489 && y < 234) return false;
               return !occupied.some(other => Math.abs(other.x - x) < (marker.activity?.text ? 135 : 137) && Math.abs(other.y - (y - 23)) < (marker.activity?.text ? 49 : 53));
             });
@@ -1184,7 +1206,7 @@ export function CityMap({
           el.type = "button";
           const bus = props.kind === "bus";
           const civic = item.icon === "school" || item.icon === "community_center";
-          const statusClass = bus || civic ? "" : props.closing === 1 ? " closing-soon" : " open-now";
+          const statusClass = bus || civic ? "" : props.tone === "soon" ? " closing-soon" : props.tone === "open" ? " open-now" : "";
           el.className = `map-life ${item.icon}${statusClass}${item.selected ? " on" : ""}`;
           el.style.left = `${item.x}px`;
           el.style.top = `${item.y}px`;
@@ -1233,13 +1255,9 @@ export function CityMap({
 
     const render = () => {
       placeCamera();
-      syncExtras();
-      syncLifeScale();
       const near = inNeighborhood();
-      for (const kind of ["clinics", "pharmacies"] as const) {
-        const group = groups[kind];
-        if (group) group.visible = near && layersRef.current[kind];
-      }
+      syncExtras(near);
+      syncLifeScale();
       if (homeFocusRef.current && projector && focusRef.current && variantRef.current === "home") {
         const point = projector.xz(focusRef.current.lon, focusRef.current.lat);
         // Don't flicker between the brief and the map when dragging near the boundary.
@@ -1311,16 +1329,16 @@ export function CityMap({
 
     const showBuilding = (record: BuildingRecord) => {
       const facts = buildingFacts(record);
+      const use = record.rg_use || labelOf(BUILDING_CLASSES, record.c, "건물");
+      const location = [record.d, use].filter(Boolean).join(" · ");
       setDetail({
-        title: record.n || "이름 없는 건물",
+        title: record.n || location,
         lines: [
-          `용도: ${labelOf(BUILDING_CLASSES, record.c)}`,
-          `행정동: ${record.d || "정보 없음"}`,
-          facts.height,
+          record.n && location !== record.n ? location : "",
           facts.floors,
-          record.rg_use ? `주용도: ${record.rg_use}` : "",
-          record.rg_year != null ? `사용승인 연도: ${record.rg_year}` : "",
-          `지반고: ${record.e} m`,
+          facts.height,
+          record.rg_year != null ? record.rg_year + "년 사용 승인" : "",
+          Number.isFinite(record.e) ? "지면 해발 고도 " + record.e + "m" : "",
         ].filter(Boolean),
         tag: facts.tag,
       });
@@ -1356,15 +1374,10 @@ export function CityMap({
           tag: props.snapshot === 1 ? "기준" : undefined,
         });
       } else {
-        setDetail({
-          title: String(props.name ?? "이름 없음"),
-          lines: [
-            String(props.category ?? ""),
-            String(props.addr || "주소 없음"),
-            props.tel ? String(props.tel) : "",
-            props.status ? String(props.status) : "",
-          ].filter(Boolean),
-          tag: props.closing === 1 ? "곧 마감" : undefined,
+        const current = pendingLive?.places.find(item => item.id === props.id);
+        setDetail(current ? livePlaceDetail(current) : {
+          title: String(props.name ?? "시설"),
+          lines: [String(props.category ?? ""), String(props.addr ?? "")].filter(Boolean),
         });
       }
     };
@@ -2196,8 +2209,20 @@ export function CityMap({
   useEffect(() => {
     type Places = Partial<Record<PlaceLayer | "others", OpenPlace[]>>;
     const stopPlaces = pollJson<Places>("/api/places", 60_000, places => {
-      publishLive({
-        places: places ? [...placeLayers.flatMap(kind => places[kind] ?? []), ...(places.others ?? []).filter(p => Object.values(placeIcons).includes(p.kind))] : [],
+      const current = places ? [
+        ...placeLayers.flatMap(kind => places[kind] ?? []),
+        ...(places.others ?? []).filter(p => Object.values(placeIcons).includes(p.kind)),
+      ] : null;
+      // Keep addresses and geometry if the endpoint is temporarily unavailable.
+      // Never carry opening status or countdowns across a failed observation.
+      const list = current ?? (livePayloadRef.current?.places ?? []).map((p): OpenPlace => ({
+        ...p, open:null, closing_soon:false, closes_at:null, activity:{tone:"unknown",text:""},
+      }));
+      publishLive({ places:list });
+      setDetail(previous => {
+        if (!previous?.placeId) return previous;
+        const match = list.find(place => place.id === previous.placeId);
+        return match ? livePlaceDetail(match) : {...previous, tag:undefined, activityText:undefined};
       });
     });
     type Water = {
@@ -2407,9 +2432,11 @@ export function CityMap({
             <button className="chip-btn" type="button" onClick={() => setDetail(null)}>닫기</button>
           </div>
           {detail.tag ? <p><span className="tag">{detail.tag}</span></p> : null}
+          {detail.activityText && <p aria-live="polite"><strong>{detail.activityText}</strong></p>}
           {detail.lines.map((line) => (
             <p key={line} className="small">{line}</p>
           ))}
+          {detail.tel && <p><a href={"tel:" + detail.tel}>전화 {detail.tel}</a></p>}
           {detail.href?.startsWith("/dong/") ? <p><a href={detail.href}>동네 자세히 보기</a></p> : null}
         </aside>
       ) : null}

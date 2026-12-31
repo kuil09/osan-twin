@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatClock, formatDateTime } from "@/lib/format";
 import { isTrafficFresh, trafficLevels, trafficSource, trafficStyle } from "@/lib/map/traffic-lines";
 import type { RoadFeed } from "./Traffic";
@@ -35,8 +35,21 @@ function Cameras({camera, onCamera}:CameraProps) {
   const [src, setSrc] = useState("");
   const [failed, setFailed] = useState(false);
   const [copied, setCopied] = useState("");
+  const choice = useRef<HTMLDivElement>(null);
+  function revealSelection() {
+    const result = choice.current;
+    const panel = result?.closest<HTMLElement>(".detail-sheet");
+    if (!result || !panel) return;
+    const sticky = panel.querySelector<HTMLElement>(".panel-actions")?.offsetHeight ?? 0;
+    const dy = result.getBoundingClientRect().top - panel.getBoundingClientRect().top;
+    panel.scrollTop += dy - sticky - 8;
+    result.focus({preventScroll:true});
+  }
   useEffect(() => {
     setCopied("");
+    if (!camera) return;
+    const frame = requestAnimationFrame(revealSelection);
+    return () => cancelAnimationFrame(frame);
   }, [camera]);
   useEffect(() => {
     const controller = new AbortController();
@@ -66,7 +79,7 @@ function Cameras({camera, onCamera}:CameraProps) {
     {selected && src && !failed && <video key={src} controls autoPlay muted playsInline src={src}
       aria-label={list.find(camera => camera.id === selected)?.name} onError={() => setFailed(true)} />}
     {failed && <p>이 영상은 아래 경기도 교통지도에서 열어 주세요.</p>}
-    {camera && <div className="camera-choice">
+    {camera && <div className="camera-choice" ref={choice} tabIndex={-1} role="group" aria-label={camera.name + " CCTV 보기"}>
       <span><b>{camera.name}</b><small>{camera.dong}</small></span>
       <button type="button" onClick={async () => {
         try { await navigator.clipboard.writeText(camera.name); setCopied("복사 완료"); }
@@ -77,7 +90,11 @@ function Cameras({camera, onCamera}:CameraProps) {
     <p>경기도 지도 검색창에 <b>‘{camera?.name ?? "오산"}’</b> 입력 후 CCTV 지점을 선택해 재생하세요.</p>
     <div className="camera-list" aria-label="오산시 교통 CCTV 지점">
       {trafficCameras.items.map(item => <button key={item.id} type="button"
-        aria-pressed={item.id === camera?.id} onClick={() => onCamera?.(item)}>
+        aria-pressed={item.id === camera?.id} onClick={() => {
+          select(""); setFailed(false);
+          if (item.id === camera?.id) revealSelection();
+          else onCamera?.(item);
+        }}>
         <b>{item.name}</b><small>{item.dong}</small>
       </button>)}
     </div>

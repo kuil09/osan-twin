@@ -42,3 +42,12 @@
   .daily-brief small { font-size: .7rem; }
   .brief-main b { font-size: .8rem; }
 }
+.nearby-outage {
+  display: flex; gap: 10px; flex-wrap: wrap; align-items: center;
+  line-height: 1.5; padding: 10px 0; font-size: .9rem; color: #653721;
+}
+.nearby-outage span { flex: 1 1 150px; }
+.nearby-retry {
+  background: #f4e5d8; color: #763220; border: 0; border-radius: 12px;
+  padding: 8px 12px; min-height: 42px; font-size: .86rem; font-weight: 700;
+}

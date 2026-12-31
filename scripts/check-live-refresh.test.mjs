@@ -155,3 +155,39 @@ test("교통 피드는 짧은 탭 복귀 시 재사용하며 관측 유효시각
   await flush();
   assert.equal(calls,2);
 });
+
+test("#49 실패한 최초 요청은 즉시 재시도하고 마지막 정상 시각과 같은 위치만 이어받는다", async t => {
+  const calls=[], received=[], errors=[];
+  const visibility=browser(t,(_,init)=>new Promise(resolve=>calls.push({init,resolve})));
+  const stop=pollNearby(home,data=>received.push(data),0,(retry,last)=>errors.push({retry,last}));
+  t.after(stop);
+  calls[0].resolve(new Response("",{status:503}));await flush();
+  assert.equal(errors[0].last,null);
+  errors[0].retry();errors[0].retry();
+  assert.equal(calls.length,2);
+  calls[1].resolve(Response.json("fresh"));await flush();
+  errors[0].retry();
+  assert.equal(calls.length,2);
+  t.mock.timers.tick(60_000);
+  calls[2].resolve(new Response("{broken"));await flush();
+  assert.deepEqual(received,["fresh"]);
+  assert.equal(errors[1].last,new Date(morning).toISOString());
+  visibility(true);
+  t.mock.timers.tick(120_000);
+  assert.equal(calls.length,3);
+  visibility();assert.equal(calls.length,4);
+  stop();
+  errors[1].retry();assert.equal(calls.length,4);
+});
+
+test("#49 재시도 실패가 이어지면 10초, 30초, 1분 간격으로 늦춘다", async t=>{
+  let calls=0;
+  browser(t,async()=>{calls++;throw Error("offline")});
+  const stop=pollNearby(home,()=>assert.fail("offline"));
+  t.after(stop);
+  await flush();
+  for(const [delay,previous] of [[10000,1],[30000,2],[60000,3],[60000,4]]){
+    t.mock.timers.tick(delay-1);await flush();assert.equal(calls,previous);
+    t.mock.timers.tick(1);await flush();assert.equal(calls,previous+1);
+  }
+});

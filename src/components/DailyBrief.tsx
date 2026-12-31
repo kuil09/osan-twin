@@ -20,8 +20,8 @@ type Props<E, P> = {
   events: E[];
   places: P[];
   loaded: boolean;
+  failure?: {pending?: boolean; retry: () => void; previous:boolean};
   onEvent: (item: E) => void;
-  onPharmacy: (item: P) => void;
   onSheet: (sheet: "bus" | "today" | "traffic" | "news" | "health" | "weather") => void;
 };
 
@@ -103,7 +103,12 @@ export function DailyBrief<E extends Event, P extends Pharmacy>(props: Props<E, 
           <strong>{weatherSummary}</strong><small>{source} · 상세 ›</small>
         </button>
       </div>
-      {night ? event ? (
+      {props.failure && !props.failure.previous && !night ? (
+        <button type="button" className="brief-main" disabled={props.failure.pending} onClick={props.failure.retry}>
+          <b>버스·주변 정보</b><strong>{props.failure.pending ? "다시 불러오는 중…" : "다시 시도 ›"}</strong>
+          {!props.failure.pending && <span className="brief-full">연결하지 못했어요.</span>}
+        </button>
+      ) : night ? event ? (
         <button type="button" className="brief-main" onClick={() => props.onEvent(event)} title={event.title}>
           <b>{date}</b><strong>{due ? "내일 마감" : "내일 시작"} ›</strong>
           <span className="brief-full">{event.title}</span>
@@ -132,7 +137,7 @@ export function DailyBrief<E extends Event, P extends Pharmacy>(props: Props<E, 
         {(!night || event) && <a href={stationLink}>오산역 시간표</a>}
         <button type="button" className="brief-health" onClick={() => onSheet("health")}>
           <strong>병의원·약국 목록 보기 ›</strong>
-          <small>{clinics || pharmacies ? [clinics > 0 && `진료 중 ${clinics}곳`, pharmacies > 0 && `영업 중 ${pharmacies}곳`].filter(Boolean).join(" · ") : "집 근처 위치와 운영시간"}</small>
+          <small>{props.failure ? props.loaded ? "이전 목록 · 시간 확인" : "연결 후 확인할 수 있어요" : clinics || pharmacies ? [clinics > 0 && `진료 중 ${clinics}곳`, pharmacies > 0 && `영업 중 ${pharmacies}곳`].filter(Boolean).join(" · ") : "집 근처 위치와 운영시간"}</small>
         </button>
       </div>
     </section>

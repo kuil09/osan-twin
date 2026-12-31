@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { municipalEntries, recentBulletins, type Facility, type FacilityNotice } from "@/lib/map/municipal";
 import type { ParkSite } from "@/lib/map/parks";
 import { seoulDay } from "@/lib/service-day";
+import { CityHallGuide } from "./CityHallGuide";
 import { FamilyVisit } from "./FamilyVisit";
 import "./facility-details.css";
 
@@ -122,6 +123,7 @@ function Services({ item, today }: { item: Facility; today: string }) {
       ? <SportsVisit item={item} today={today} />
       : !camping && item.hours && <p>{item.hours}</p>}
     <FamilyVisit name={item.name} today={today} />
+    {item.name === "오산시청" && <CityHallGuide />}
     <Contact label={item.phoneLabel} phone={item.phone} />
     <div className="facility-links">
       <Link url={item.homepage}>공식 홈페이지</Link>

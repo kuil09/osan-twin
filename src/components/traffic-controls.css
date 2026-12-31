@@ -74,3 +74,5 @@
 .mobility-guide a[href^="tel:"] {border-radius:14px; background:#195a5a; padding:8px 12px; color:white; text-decoration:none; justify-content:space-between;}
 .mobility-guide b {white-space:nowrap;}
 .mobility-guide small {display:block; margin:0 0 14px;}
+.camera-choice:focus {outline:none}
+.camera-choice:focus-visible {outline:2px solid #286957; outline-offset:2px; border-radius:12px;}

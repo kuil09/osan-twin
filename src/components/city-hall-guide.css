@@ -1,0 +1,22 @@
+.city-hall-guide {
+  margin-block: 10px;
+  background: #f6f3ec;
+  padding-inline: 12px;
+  border-radius: 14px;
+}
+.city-hall-guide details + details { border-top: 1px solid var(--line); }
+.city-hall-guide summary {
+  padding-block: 12px;
+  font-weight: 700;
+  color: #185663;
+  cursor: pointer;
+}
+.city-hall-guide details details { padding-inline-start: 10px; }
+.city-hall-guide details[open] { padding-bottom: 8px; }
+.city-hall-guide a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 4px;
+}
+.city-hall-guide small { display: block; color: var(--muted); }

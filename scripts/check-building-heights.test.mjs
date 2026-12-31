@@ -57,12 +57,20 @@ test("원본 윤곽과 순서, 새 표제부 식별자 일대일 대응, 분류�
 
 test("메시와 상세는 같은 높이를 사용하고 대장 층수 기반 높이도 추정으로 구분",t=>{
   const terrain=JSON.parse(read("terrain.json"));
-  const {geometry,records}=buildBuildings(data,terrain,createProjector(terrain));
+  const {geometry,records,pick}=buildBuildings(data,terrain,createProjector(terrain));
   t.after(()=>geometry.dispose());
   assert.equal(records.length,props.length);
+  const pos=geometry.getAttribute("position");
+  const low=records.map(()=>Infinity), high=records.map(()=>-Infinity);
+  for(let i=0;i<pos.count;i++) {
+    const k=pick[Math.floor(i/3)];
+    low[k]=Math.min(low[k],pos.getY(i));
+    high[k]=Math.max(high[k],pos.getY(i));
+  }
   for (const [i,record] of records.entries()) {
     const p=props[i], result=buildingFacts(record);
     assert.equal(record.h,p.h);
+    if (p.rg_pk) assert.ok(Math.abs(high[i]-low[i]-p.h)<0.001,p.id);
     assert.equal(record.hs,p.hs);
     assert.equal(Boolean(result.tag), !["bldrgst_height","overture_measured"].includes(p.hs));
     assert.doesNotMatch(result.height,/실측/);
