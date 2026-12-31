@@ -76,7 +76,7 @@ function waterDetail(gauge: GaugePayload): Detail {
 
 type Detail = {
   title: string; lines: string[]; tag?: string; href?: string;
-  layer?: LayerKey; retryLayer?: LayerKey; placeId?: string; activityText?: string; tel?: string;
+  layer?: LayerKey; routeId?: string; retryRoute?: boolean; vehicleRoute?: string; retryLayer?: LayerKey; placeId?: string; activityText?: string; tel?: string;
 };
 
 export type MapVehicle = {
@@ -394,7 +394,7 @@ export function CityMap({
   const [selectedRoute, setSelectedRoute] = useState("");
   const [feedTime, setFeedTime] = useState("");
   const [feedStale, setFeedStale] = useState(false);
-  const [selectedTago, setSelectedTago] = useState(false);
+  const selectedTago = !!selectedRoute && routes.some(route => route.id === selectedRoute && route.tago);
   const detailRef = useRef<Detail | null>(null);
   detailRef.current = detail;
   const villageOnlyRef = useRef(false);
@@ -418,6 +418,33 @@ export function CityMap({
     redraw: () => void;
     redrawLabels: () => void;
   } | null>(null);
+
+  const clearBusSelection = useCallback((resetFilters: boolean) => {
+    if (selectedRouteRef.current || villageOnlyRef.current) setFeedTime("");
+    selectedRouteRef.current = "";
+    setSelectedRoute("");
+    setDetail(previous => previous?.layer === "buses" ? null : previous);
+    if (resetFilters) {
+      setVillageOnly(false);
+      setVillageOpen(false);
+    }
+    apiRef.current?.focusRoute("");
+  }, []);
+
+  const chooseRoute = (id: string) => {
+    if (!id) return clearBusSelection(false);
+    const route = routes.find(r => r.id === id);
+    if (selectedRouteRef.current !== id) setFeedTime("");
+    selectedRouteRef.current = id;
+    setSelectedRoute(id);
+    setLayers(current => current.buses ? current : {...current,buses:true});
+    if (!route?.is_village) setVillageOnly(false);
+    setDetail({
+      title: route ? route.route_no + (route.is_village ? " 마을버스" : "") : "버스",
+      tag:"노선", layer:"buses", routeId:id, lines:["경로를 불러오는 중입니다."],
+    });
+    apiRef.current?.focusRoute(id);
+  };
 
   const redrawGuide = useCallback(() => apiRef.current?.redrawLabels(), []);
 
@@ -745,11 +772,18 @@ export function CityMap({
       requestPresent(1);
     };
 
-    const drawRoute = (route: RouteShape) => {
-      if (routeLine) {
-        root.remove(routeLine);
-        routeLine = null;
+    const clearRoute = () => {
+      if (!routeLine) return;
+      root.remove(routeLine);
+      for (const child of routeLine.children) {
+        if (!(child instanceof THREE.InstancedMesh)) continue;
+        child.dispose();
+        child.geometry.dispose();
+        child.material.dispose();
       }
+      routeLine = null;
+    };
+    const drawRoute = (route: RouteShape) => {
       if (!terrainGrid || !projector) {
         requestPresent(1);
         return;
@@ -836,37 +870,39 @@ export function CityMap({
         );
         orbit.radius = THREE.MathUtils.clamp(Math.max(span * 1.25, 900), 900, mobile ? 2800 : 2600);
       }
-      setDetail({
-        title: `${route.route_no}${route.is_village ? " 마을버스" : ""}`,
-        lines: scheduleLines(route),
-        tag: "노선",
-      });
+      setDetail(previous => previous?.routeId === route.id ? {
+        ...previous, lines: scheduleLines(route), retryRoute:false,
+      } : previous);
       requestPresent(1);
     };
 
     const showRoute = (routeId: string) => {
       const request = ++routeRequest;
-      if (!routeId) {
-        if (routeLine) {
-          root.remove(routeLine);
-          routeLine = null;
-        }
-        requestPresent(1);
-        return;
-      }
+      clearRoute();
+      requestPresent(1);
+      if (!routeId || !sceneReady) return;
       const cached = routeShapes.get(routeId);
       if (cached) {
         drawRoute(cached);
         return;
       }
+      const current = () => !disposed && request === routeRequest && selectedRouteRef.current === routeId;
       void fetch(`/api/bus-route?id=${encodeURIComponent(routeId)}`)
         .then((response) => (response.ok ? response.json() as Promise<RouteShape> : null))
         .then((route) => {
-          if (!route || request !== routeRequest || disposed) return;
-          routeShapes.set(routeId, route);
+          if (!current()) return;
+          if (!route || route.id !== routeId || !Array.isArray(route.stops)) throw new Error("route unavailable");
           drawRoute(route);
+          routeShapes.set(routeId, route);
         })
-        .catch(() => undefined);
+        .catch(() => {
+          if (!current()) return;
+          clearRoute();
+          requestPresent();
+          setDetail(previous => previous?.routeId === routeId ? {
+            ...previous, retryRoute:true, lines:["이 노선의 경로와 시간표를 불러오지 못했습니다."],
+          } : previous);
+        });
     };
 
     const extras = new Map<string,THREE.InstancedMesh>();
@@ -1522,8 +1558,8 @@ export function CityMap({
           href:officialMapUrl(municipalEntries(String(props.name)).main?.homepage),
         });
       } else if (props.kind === "bus") {
-        if (props.route_id) setSelectedRoute(String(props.route_id));
         setDetail({
+          layer:"buses", vehicleRoute:props.route_id ? String(props.route_id) : undefined,
           title: `${props.route_no}${props.village === 1 ? " 마을버스" : ""}`,
           lines: [
             `다음 정류장: ${props.next_stop || "정보 없음"}`,
@@ -1820,10 +1856,7 @@ export function CityMap({
       orbit.phi = home.phi;
       orbit.radius = home.radius;
       target.set(home.x, home.y, home.z);
-      if (routeLine) {
-        root.remove(routeLine);
-        routeLine = null;
-      }
+      if (variantRef.current === "city") clearBusSelection(true);
       requestPresent(1);
     };
 
@@ -2338,6 +2371,7 @@ export function CityMap({
 
     return () => {
       disposed = true;
+      clearRoute();
       cancelAnimationFrame(frame);
       observer.disconnect();
       window.visualViewport?.removeEventListener("resize", onViewport);
@@ -2394,7 +2428,7 @@ export function CityMap({
       renderer.domElement.remove();
       apiRef.current = null;
     };
-  }, []);
+  }, [clearBusSelection]);
 
   useEffect(() => {
     apiRef.current?.setLayers(layers);
@@ -2478,7 +2512,11 @@ export function CityMap({
   const nearbyKey = nearbyRoutes.slice(0, 3).join(",");
   useEffect(() => {
     const empty = { buses: [], snapshot: true };
-    if (busMode === "off") return publishLive(empty);
+    if (busMode === "off" || !layers.buses) {
+      setFeedTime("");
+      return publishLive(empty);
+    }
+    if (busMode === "city") publishLive(empty);
     const params = new URLSearchParams();
     if (busMode === "nearby") {
       publishLive(empty);
@@ -2495,25 +2533,20 @@ export function CityMap({
       routes: RouteInfo[];
     };
     return pollJson<BusFeed>(`/api/buses?${params}`, selectedTago ? 30_000 : 60_000, busFeed => {
-      if (!busFeed) return publishLive(empty);
+      if (selectedRouteRef.current !== selectedRoute || !layersRef.current.buses) return;
+      if (!busFeed) {
+        setFeedTime("");
+        return publishLive(empty);
+      }
       setRoutes(busFeed.routes);
       setFeedTime(busFeed.collected_at);
       setFeedStale(Boolean(busFeed.stale || busFeed.mode === "snapshot"));
-      setSelectedTago(Boolean(selectedRoute && busFeed.routes.find(route => route.id === selectedRoute)?.tago));
-      if (selectedRoute && busFeed.collected_at) {
-        const stamp = `${formatClock(busFeed.collected_at)}${busFeed.stale || busFeed.mode === "snapshot" ? " 기준" : " 갱신"}`;
-        setDetail(current => {
-          if (!current || current.tag !== "노선") return current;
-          const lines = current.lines.filter(line => !/^\d{2}:\d{2} (갱신|기준)$/.test(line));
-          return { ...current, lines: [...lines, stamp] };
-        });
-      }
       publishLive({
         buses: busFeed.hide_positions || (busMode === "nearby" && (busFeed.mode === "snapshot" || busFeed.stale)) ? [] : busFeed.buses,
         snapshot: busFeed.mode === "snapshot" || Boolean(busFeed.stale),
       });
     });
-  }, [selectedRoute, selectedTago, villageOnly, busMode, nearbyKey]);
+  }, [selectedRoute, selectedTago, villageOnly, busMode, nearbyKey, layers.buses]);
 
   useEffect(() => {
     if (livePayloadRef.current) apiRef.current?.setLive(livePayloadRef.current);
@@ -2549,7 +2582,11 @@ export function CityMap({
                   <input
                     type="checkbox"
                     checked={layers[key]}
-                    onChange={(event) => setLayers((current) => ({ ...current, [key]: event.target.checked }))}
+                    onChange={(event) => {
+                      const enabled = event.target.checked;
+                      if (key === "buses" && !enabled) clearBusSelection(true);
+                      setLayers(current => ({ ...current, [key]: enabled }));
+                    }}
                   />
                 </label>
               ))}
@@ -2571,30 +2608,26 @@ export function CityMap({
         <aside className="map-panel map-village">
           <div className="row" style={{ justifyContent: "space-between" }}>
             <strong>{compactUi && detail?.tag === "노선" ? detail.title : "마을버스"}</strong>
-            <button className={`chip-btn ${villageOnly ? "on" : ""}`} type="button" onClick={() => setVillageOnly((value) => !value)}>
+            <button className={`chip-btn ${villageOnly ? "on" : ""}`} type="button" onClick={() => {
+              if (selectedRoute) chooseRoute("");
+              setFeedTime("");
+              setVillageOnly(value => !value);
+            }}>
               {villageOnly ? "전체 버스" : "마을버스만"}
             </button>
           </div>
           {compactUi && detail?.tag === "노선" ? detail.lines.map((line) => (
             <p key={line} className="small">{line}</p>
           )) : null}
+          {compactUi && detail?.retryRoute && <button type="button" className="chip-btn" onClick={() => chooseRoute(selectedRoute)}>다시 시도</button>}
           <div className="village-chips">
             {routes.filter((route) => route.is_village).map((route) => (
               <button
                 key={route.id}
                 className={`chip-btn ${selectedRoute === route.id ? "on" : ""}`}
                 type="button"
-                onClick={() => {
-                  if (selectedRoute === route.id) {
-                    setSelectedRoute("");
-                    setDetail(null);
-                    apiRef.current?.focusRoute("");
-                    return;
-                  }
-                  setSelectedRoute(route.id);
-                  setLayers((current) => ({ ...current, buses: true }));
-                  apiRef.current?.focusRoute(route.id);
-                }}
+                aria-pressed={selectedRoute === route.id}
+                onClick={() => chooseRoute(selectedRoute === route.id ? "" : route.id)}
               >
                 {compactUi ? route.route_no : `${route.route_no} · ${route.running}`}
               </button>
@@ -2616,13 +2649,7 @@ export function CityMap({
         className="chip-btn map-route-select"
         aria-label="노선"
         value={selectedRoute}
-        onChange={(event) => {
-          const routeId = event.target.value;
-          setSelectedRoute(routeId);
-          setLayers((current) => ({ ...current, buses: true }));
-          apiRef.current?.focusRoute(routeId);
-          if (!routeId) setDetail(null);
-        }}
+        onChange={(event) => chooseRoute(event.target.value)}
       >
         <option value="">노선</option>
         {routes.map((route) => (
@@ -2631,9 +2658,9 @@ export function CityMap({
           </option>
         ))}
       </select>
-      {feedTime || showRoadLegend ? (
+      {(layers.buses && feedTime) || showRoadLegend ? (
         <p className={showRoadLegend ? "map-feed with-roads" : "map-feed"}>
-          {feedTime && <span>버스 {formatClock(feedTime)}{feedStale ? " 기준" : ""}</span>}
+          {layers.buses && feedTime && <span>버스 {formatClock(feedTime)}{feedStale ? " 기준" : ""}</span>}
           {showRoadLegend && <RoadMapLegend feed={roadsFeed} />}
         </p>
       ) : null}
@@ -2657,6 +2684,8 @@ export function CityMap({
           {detail.lines.map((line) => (
             <p key={line} className="small">{line}</p>
           ))}
+          {detail.vehicleRoute && <button type="button" className="chip-btn" onClick={() => chooseRoute(detail.vehicleRoute!)}>노선·시간표</button>}
+          {detail.retryRoute && <button type="button" className="chip-btn" onClick={() => chooseRoute(selectedRoute)}>다시 시도</button>}
           {detail.retryLayer && <button className="chip-btn" type="button" onClick={() => {
             const key = detail.retryLayer;
             if (key) setLayers(current => ({...current,[key]:true}));
