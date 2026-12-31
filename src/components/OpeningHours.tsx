@@ -5,7 +5,7 @@ import { DAY_MS, seoulDay } from "@/lib/service-day";
 import { activity, hourText, openState, type HoursMap, type Activity } from "@/lib/live/hours";
 import type { Site } from "@/lib/map/sites";
 import { siteActivity, siteSchedule, nextClosure } from "@/lib/map/site-status";
-import { isCityLibrary, libraryDay } from "@/lib/map/libraries";
+import { isCityLibrary, libraryBreak, libraryClass, libraryDay, libraryNotes } from "@/lib/map/libraries";
 
 export function useLocalClock() {
   const [now,setNow] = useState(() => new Date());
@@ -30,23 +30,25 @@ export function OpeningHours({site,place}: {site?:Site;place?:Place}) {
   const today = seoulDay(now);
   const [chosen, choose] = useState({ date:"", offset:0 });
   const offset = chosen.date === today.date ? chosen.offset : 0;
-  const kind = site?.model ?? place?.kind ?? "";
+  const kind = site?.model === "small_library" ? "library" : site?.model ?? place?.kind ?? "";
   const clinic = kind === "clinic" || kind === "vet";
-  const library = kind === "library" && place?.name && isCityLibrary(place.name) ? place.name : "";
+  const name = site?.name ?? place?.name ?? "";
+  const library = kind === "library" && isCityLibrary(name) ? name : "";
+  const course = library && libraryClass(library, today.date);
   const verb = clinic ? "진료" : kind === "library" ? "이용" : "영업";
   const closed = clinic ? "휴진" : kind === "library" ? "휴관" : "휴무";
   const days = Array.from({length:10},(_,i) => {
     const date = new Date(now.getTime()+i*DAY_MS);
     const d = seoulDay(date);
     const plan = site && siteSchedule(site,date);
-    const hours = library ? libraryDay(library,date) : plan ? plan.hours : place?.hours?.[d.day];
+    const hours = plan ? plan.hours : library ? libraryDay(library,date) : place?.hours?.[d.day];
     const off = plan ? plan.closed : hours===null;
-    return { ...d, hours, off, reason:off?(plan?.reason || closed):"",
-      pause:hours && (site?.breakHours ?? place?.breaks?.[d.day]) };
+    return { ...d, at:date, hours, off, reason:off?(plan?.reason || closed):"",
+      pause:hours && (library ? libraryBreak(library) : site?.breakHours ?? place?.breaks?.[d.day]) };
   });
   const day = days[offset];
-  const live = library ? activity(openState({[today.day]:days[0].hours},now),kind)
-    : site ? siteActivity(site,now) : place?.hours
+  const live = site ? siteActivity(site,now)
+    : library ? activity(openState({[today.day]:days[0].hours},now,{[today.day]:libraryBreak(library)}),kind) : place?.hours
     ? activity(openState(place.hours,now,place.breaks),kind) : place?.activity;
   const next = site && kind!=="vet" && nextClosure(site,now);
   const nextDay = next ? seoulDay(new Date(next.date+"T12:00:00+09:00")) : null;
@@ -73,6 +75,14 @@ export function OpeningHours({site,place}: {site?:Site;place?:Place}) {
     {site?.hoursCaution && <small>{site.hoursCaution}</small>}
     {kind === "market" && <small>점포마다 영업시간과 쉬는 날이 달라요.</small>}
     {clinic && day.hours && <small>접수는 진료 종료 전에 마감될 수 있어요.</small>}
-    {library && <small>{library.includes("햇살마루") ? "어린이자료실" : "자료실"} 기준이에요. 열람실은 이용시간이 다를 수 있어요.</small>}
+    {library && <div className="library-notes">
+      {day.hours && !libraryBreak(library) && <small>{library.includes("햇살마루") ? "어린이자료실" : "자료실"} 기준</small>}
+      {libraryNotes(library,day.at).map(line => <div key={line}><small>{line}</small></div>)}
+    </div>}
+    {course && <details>
+      <summary>겨울독서문화교실 · {course.start} 접수 시작</summary>
+      <p>{course.program}</p>
+      <p>오산시 교육포털 오늘e에서 선착순으로 접수해요. 반별 학년과 남은 자리는 아래 강좌 공지와 신청 페이지에서 확인하세요.</p>
+    </details>}
   </section>;
 }

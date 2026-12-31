@@ -13,6 +13,10 @@
         "url": "https://www.osanlibrary.go.kr/hatsalmaru/menu/10847/contents/40136/contents.do"
       },
       {
+        "label": "이달의 일정",
+        "url": "https://www.osanlibrary.go.kr/intro/menu/10051/program/30016/calendar.do?manageCd=MC"
+      },
+      {
         "label": "문화강좌/행사",
         "url": "https://www.osanlibrary.go.kr/hatsalmaru/menu/10874/contents/40019/contents.do"
       },
@@ -26,17 +30,14 @@
         "title": "오산시 도서관 연말연시 운영시간 안내",
         "date": "2026-12-30",
         "url": "https://www.osanlibrary.go.kr/jungang/bbs/20001/bbsPostDetail.do?postIdx=568181"
-      },
-      {
-        "title": "[햇살마루] 경기도서관X햇살마루도서관 <어린이 독서코칭> 수강생 모집",
-        "date": "2026-09-28",
-        "url": "https://www.osanlibrary.go.kr/hatsalmaru/bbs/20001/bbsPostDetail.do?postIdx=513555"
       }
     ],
     "sources": [
       "https://www.osanlibrary.go.kr/index.do",
       "https://www.osanlibrary.go.kr/hatsalmaru/index.do",
-      "https://www.osanlibrary.go.kr/hatsalmaru/menu/10890/bbs/20001/bbsPostList.do"
+      "https://www.osanlibrary.go.kr/hatsalmaru/menu/10890/bbs/20001/bbsPostList.do",
+      "https://www.osanlibrary.go.kr/hatsalmaru/menu/10847/contents/40136/contents.do",
+      "https://www.osanlibrary.go.kr/intro/menu/10051/program/30016/calendar.do?manageCd=MC"
     ]
   },
   {
@@ -51,6 +52,10 @@
       {
         "label": "이용시간/휴관일",
         "url": "https://www.osanlibrary.go.kr/soriul/menu/10721/contents/40120/contents.do"
+      },
+      {
+        "label": "이달의 일정",
+        "url": "https://www.osanlibrary.go.kr/intro/menu/10051/program/30016/calendar.do?manageCd=MI"
       },
       {
         "label": "문화강좌/행사",
@@ -81,7 +86,9 @@
     "sources": [
       "https://www.osanlibrary.go.kr/index.do",
       "https://www.osanlibrary.go.kr/soriul/index.do",
-      "https://www.osanlibrary.go.kr/soriul/menu/10772/bbs/20001/bbsPostList.do"
+      "https://www.osanlibrary.go.kr/soriul/menu/10772/bbs/20001/bbsPostList.do",
+      "https://www.osanlibrary.go.kr/soriul/menu/10721/contents/40120/contents.do",
+      "https://www.osanlibrary.go.kr/intro/menu/10051/program/30016/calendar.do?manageCd=MI"
     ]
   },
   {
@@ -96,6 +103,10 @@
       {
         "label": "이용시간/휴관일",
         "url": "https://www.osanlibrary.go.kr/chopyeong/menu/10599/contents/40103/contents.do"
+      },
+      {
+        "label": "이달의 일정",
+        "url": "https://www.osanlibrary.go.kr/intro/menu/10051/program/30016/calendar.do?manageCd=ME"
       },
       {
         "label": "문화강좌/행사",
@@ -126,7 +137,9 @@
     "sources": [
       "https://www.osanlibrary.go.kr/index.do",
       "https://www.osanlibrary.go.kr/chopyeong/index.do",
-      "https://www.osanlibrary.go.kr/chopyeong/menu/10649/bbs/20001/bbsPostList.do"
+      "https://www.osanlibrary.go.kr/chopyeong/menu/10649/bbs/20001/bbsPostList.do",
+      "https://www.osanlibrary.go.kr/chopyeong/menu/10599/contents/40103/contents.do",
+      "https://www.osanlibrary.go.kr/intro/menu/10051/program/30016/calendar.do?manageCd=ME"
     ]
   },
   {
@@ -141,6 +154,10 @@
       {
         "label": "이용시간/휴관일",
         "url": "https://www.osanlibrary.go.kr/cheonghak/menu/10481/contents/40087/contents.do"
+      },
+      {
+        "label": "이달의 일정",
+        "url": "https://www.osanlibrary.go.kr/intro/menu/10051/program/30016/calendar.do?manageCd=MB"
       },
       {
         "label": "문화강좌/행사",
@@ -171,7 +188,9 @@
     "sources": [
       "https://www.osanlibrary.go.kr/index.do",
       "https://www.osanlibrary.go.kr/cheonghak/index.do",
-      "https://www.osanlibrary.go.kr/cheonghak/menu/10528/bbs/20001/bbsPostList.do"
+      "https://www.osanlibrary.go.kr/cheonghak/menu/10528/bbs/20001/bbsPostList.do",
+      "https://www.osanlibrary.go.kr/cheonghak/menu/10481/contents/40087/contents.do",
+      "https://www.osanlibrary.go.kr/intro/menu/10051/program/30016/calendar.do?manageCd=MB"
     ]
   },
   {
@@ -186,6 +205,10 @@
       {
         "label": "이용시간/휴관일",
         "url": "https://www.osanlibrary.go.kr/yangsan/menu/10363/contents/40071/contents.do"
+      },
+      {
+        "label": "이달의 일정",
+        "url": "https://www.osanlibrary.go.kr/intro/menu/10051/program/30016/calendar.do?manageCd=MD"
       },
       {
         "label": "문화강좌/행사",
@@ -211,7 +234,9 @@
     "sources": [
       "https://www.osanlibrary.go.kr/index.do",
       "https://www.osanlibrary.go.kr/yangsan/index.do",
-      "https://www.osanlibrary.go.kr/yangsan/menu/10410/bbs/20001/bbsPostList.do"
+      "https://www.osanlibrary.go.kr/yangsan/menu/10410/bbs/20001/bbsPostList.do",
+      "https://www.osanlibrary.go.kr/yangsan/menu/10363/contents/40071/contents.do",
+      "https://www.osanlibrary.go.kr/intro/menu/10051/program/30016/calendar.do?manageCd=MD"
     ]
   },
   {
@@ -226,6 +251,10 @@
       {
         "label": "이용시간/휴관일",
         "url": "https://www.osanlibrary.go.kr/kkumdure/menu/10241/contents/40054/contents.do"
+      },
+      {
+        "label": "이달의 일정",
+        "url": "https://www.osanlibrary.go.kr/intro/menu/10051/program/30016/calendar.do?manageCd=MG"
       },
       {
         "label": "문화강좌/행사",
@@ -256,7 +285,9 @@
     "sources": [
       "https://www.osanlibrary.go.kr/index.do",
       "https://www.osanlibrary.go.kr/kkumdure/index.do",
-      "https://www.osanlibrary.go.kr/kkumdure/menu/10291/bbs/20001/bbsPostList.do"
+      "https://www.osanlibrary.go.kr/kkumdure/menu/10291/bbs/20001/bbsPostList.do",
+      "https://www.osanlibrary.go.kr/kkumdure/menu/10241/contents/40054/contents.do",
+      "https://www.osanlibrary.go.kr/intro/menu/10051/program/30016/calendar.do?manageCd=MG"
     ]
   },
   {
@@ -271,6 +302,10 @@
       {
         "label": "이용시간/휴관일",
         "url": "https://www.osanlibrary.go.kr/jungang/menu/10120/contents/40038/contents.do"
+      },
+      {
+        "label": "이달의 일정",
+        "url": "https://www.osanlibrary.go.kr/intro/menu/10051/program/30016/calendar.do?manageCd=MA"
       },
       {
         "label": "문화강좌/행사",
@@ -296,7 +331,9 @@
     "sources": [
       "https://www.osanlibrary.go.kr/index.do",
       "https://www.osanlibrary.go.kr/jungang/index.do",
-      "https://www.osanlibrary.go.kr/jungang/menu/10169/bbs/20001/bbsPostList.do"
+      "https://www.osanlibrary.go.kr/jungang/menu/10169/bbs/20001/bbsPostList.do",
+      "https://www.osanlibrary.go.kr/jungang/menu/10120/contents/40038/contents.do",
+      "https://www.osanlibrary.go.kr/intro/menu/10051/program/30016/calendar.do?manageCd=MA"
     ]
   },
   {
@@ -318,8 +355,18 @@
     ],
     "sources": [
       "https://www.osanlibrary.go.kr/intro/menu/10065/program/30041/smallLibraryMap.do",
-      "https://www.osanlibrary.go.kr/intro/menu/10065/program/30041/smallLibraryDetail.do?manageCd=MH"
-    ]
+      "https://www.osanlibrary.go.kr/intro/menu/10065/program/30041/smallLibraryDetail.do?manageCd=MH",
+      "https://www.osanlibrary.go.kr/intro/menu/10016/contents/40027/contents.do",
+      "https://www.osanlibrary.go.kr/jungang/bbs/20001/bbsPostDetail.do?postIdx=568181"
+    ],
+    "notices": [
+      {
+        "title": "오산시 도서관 연말연시 운영시간 안내",
+        "date": "2026-12-30",
+        "url": "https://www.osanlibrary.go.kr/jungang/bbs/20001/bbsPostDetail.do?postIdx=568181"
+      }
+    ],
+    "hours": "평일과 주말 09:00~18:00에 이용할 수 있어요. 점심시간은 12:00~13:00예요. 첫째·셋째 월요일과 신정, 설·추석 연휴 및 연휴와 이어지는 주말에는 쉬어요."
   },
   {
     "name": "무지개도서관",
@@ -340,7 +387,16 @@
     ],
     "sources": [
       "https://www.osanlibrary.go.kr/intro/menu/10065/program/30041/smallLibraryMap.do",
-      "https://www.osanlibrary.go.kr/intro/menu/10065/program/30041/smallLibraryDetail.do?manageCd=MY"
+      "https://www.osanlibrary.go.kr/intro/menu/10065/program/30041/smallLibraryDetail.do?manageCd=MY",
+      "https://www.osanlibrary.go.kr/intro/menu/10016/contents/40027/contents.do",
+      "https://www.osanlibrary.go.kr/jungang/bbs/20001/bbsPostDetail.do?postIdx=568181"
+    ],
+    "notices": [
+      {
+        "title": "오산시 도서관 연말연시 운영시간 안내",
+        "date": "2026-12-30",
+        "url": "https://www.osanlibrary.go.kr/jungang/bbs/20001/bbsPostDetail.do?postIdx=568181"
+      }
     ]
   },
   {
@@ -362,7 +418,16 @@
     ],
     "sources": [
       "https://www.osanlibrary.go.kr/intro/menu/10065/program/30041/smallLibraryMap.do",
-      "https://www.osanlibrary.go.kr/intro/menu/10065/program/30041/smallLibraryDetail.do?manageCd=MJ"
+      "https://www.osanlibrary.go.kr/intro/menu/10065/program/30041/smallLibraryDetail.do?manageCd=MJ",
+      "https://www.osanlibrary.go.kr/intro/menu/10016/contents/40027/contents.do",
+      "https://www.osanlibrary.go.kr/jungang/bbs/20001/bbsPostDetail.do?postIdx=568181"
+    ],
+    "notices": [
+      {
+        "title": "오산시 도서관 연말연시 운영시간 안내",
+        "date": "2026-12-30",
+        "url": "https://www.osanlibrary.go.kr/jungang/bbs/20001/bbsPostDetail.do?postIdx=568181"
+      }
     ]
   }
 ]

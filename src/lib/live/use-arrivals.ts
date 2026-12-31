@@ -55,8 +55,11 @@ export function useArrivals(stationId?: string) {
           }, validity - age);
         } else {
           setFeed({ ...next, arrivals: [], status: next.status === "ok" ? "stale" : next.status });
-          if (next.status === "limited" && next.refresh_at) {
-            delay = Math.min(600_000, Math.max(delay, Date.parse(next.refresh_at) - Date.now() || delay));
+          if ((next.status === "limited" || next.status === "stale") && next.refresh_at) {
+            // A stop's adaptive relay period may shorten. Recheck a stale
+            // sample at least every 90s, without hammering the relay.
+            const max = next.status === "limited" ? 600_000 : 90_000;
+            delay = Math.min(max, Math.max(delay, Date.parse(next.refresh_at) - Date.now() || delay));
           }
         }
       } catch {

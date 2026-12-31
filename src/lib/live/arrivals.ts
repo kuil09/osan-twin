@@ -1,5 +1,5 @@
 import { cached, peekCache } from "@/lib/live/cache";
-import { dataProxyBase, proxyUrl } from "@/lib/live/proxy";
+import { busProxyBase } from "@/lib/live/proxy";
 import { fetchGatewayText } from "@/lib/live/sanitize";
 import { gatewayCode } from "@/lib/live/service-key";
 import { stationTimetable } from "@/lib/live/bus-schedule";
@@ -21,12 +21,8 @@ function arrivalUrl(stationId: string, host: string) {
   const flag = process.env.OSAN_LIVE_BUSES?.trim();
   if (process.env.OSAN_DISABLE_LIVE_BUSES?.trim() === "1" || flag === "0") return "";
   if (localHost(host) && flag !== "1") return "";
-  if (dataProxyBase()) return proxyUrl("/gbis/arrival", { stationId });
-  // The public, allowlisted relay is only a default for this production site.
-  // Explicitly configuring an empty base disables it, even on production.
-  if (process.env.DATA_PROXY_BASE !== undefined || process.env.VERCEL_ENV !== "production") return "";
-  if (host.split(",")[0].trim().toLowerCase().replace(/:443$/, "") !== "osan-twin.vercel.app") return "";
-  return `https://osan-twin-data.under-09.workers.dev/gbis/arrival?stationId=${stationId}`;
+  const base = busProxyBase(host);
+  return base ? base + "/gbis/arrival?stationId=" + stationId : "";
 }
 
 function textOrNull(value: unknown) {
@@ -62,14 +58,22 @@ async function loadArrivals(url: string) {
   const { headers, ok, status, text } = await fetchGatewayText(url, 10000);
   const code = gatewayCode(text);
   if (isLimited(headers, status, code, text)) {
-    const retry = Math.min(600, Math.max(1, Number(headers.get("Retry-After")) || 30));
-    return { status: "limited" as const, expiresAt: Date.now() + retry * 1000 };
+    const now = Date.now();
+    const limit = Number(headers.get("X-GBIS-Budget-Limit"));
+    const exhausted = limit > 0 && Number(headers.get("X-GBIS-Budget-Used")) >= limit;
+    const midnight = now - (now + 9 * 3_600_000) % 86_400_000 + 86_400_000;
+    const retry = Math.min(600, Math.max(30, Number(headers.get("Retry-After")) || 90));
+    return { status: "limited" as const, expiresAt: exhausted ? midnight : Math.min(midnight, now + retry * 1000) };
   }
   if (!ok) throw new Error("Arrival request failed");
 
   const now = Date.now();
   const fetched = Date.parse(headers.get("X-Fetched-At") ?? "");
   const age = Number(headers.get("X-Age"));
+  if ((!Number.isFinite(fetched) || fetched > now + 30_000) &&
+      (!headers.has("X-Age") || !Number.isFinite(age) || age < 0)) {
+    return { status: "stale" as const, expiresAt: now + 30_000 };
+  }
   const estimated = now - (Number.isFinite(age) && age > 0 ? age * 1000 : 0);
   const fetchedAt = Number.isFinite(fetched) ? Math.min(fetched, estimated) : estimated;
   const refresh = Number(headers.get("X-GBIS-Refresh-Seconds"));

@@ -30,7 +30,7 @@ function positionSource(name: string, source: string): Reference {
 function references(records: LifeRecord[]): Reference[] {
   return records.flatMap(item => [
     item,
-    ...(item.extra_url ? [{ title: item.title + " 관련 기사", url: item.extra_url }] : []),
+    ...(item.extra_url ? [{ title: item.title + " · " + (item.extra_label || "추가 근거"), url: item.extra_url }] : []),
     ...item.positions.filter(position => position.url).map(position => ({
       title: [item.title, position.who, position.stance].filter(Boolean).join(" · "),
       url: position.url,
@@ -74,6 +74,13 @@ export default async function SourcesPage() {
       {title:"경기도 교통 CCTV 공개 영상",url:cameras.url,checked_at:cameras.checkedAt},
     ]],
     ["학교와 행정복지센터", civicLinks.map(place=>({title:place.name,url:place.url,checked_at:"2026-12-31"}))],
+    ["생활정보와 안전", [
+      {title:"종량제봉투 판매소 위치 · 상호와 건물번호 대조",url:stores.locationSource.url,checked_at:stores.locationSource.asOf},
+      {title:"오산시 월별 차량 등록 통계",url:"https://www.osan.go.kr/stats/monthVehicle/list.do?mId=0102020000&CATEGORY=2026"},
+      {title:"행정안전부 생활안전지도",url:"https://www.safemap.go.kr/main/smap.do?flag=2"},
+      {title:"식품의약품안전처 식품안전나라",url:"https://www.foodsafetykorea.go.kr/main.do"},
+      {title:"한국교통안전공단 검사 알림",url:"https://main.kotsa.or.kr/portal/contents.do?menuCode=04050200"},
+    ]],
     ["오산시 생활정보", catalog.items.filter(i=>i.id!=='15139670').map(i=>({title:i.name,url:i.url,checked_at:catalog.asOf}))],
     ["시청 공지와 공개 활동", [{title:"오산시청 공지사항",url:"https://www.osan.go.kr/portal/bbs/list.do?ptIdx=111&mId=0301010000"}, ...civic.map(i=>({title:i.role+" · "+i.title,url:i.url}))]],
     ["지도에서 찾을 수 있는 장소", sites.flatMap(site => [
@@ -188,7 +195,7 @@ export default async function SourcesPage() {
           <li>약국과 병의원 영업 여부는 국립중앙의료원 요일·공휴일 시간으로 한국 시간에 맞춰 계산합니다. 자료에 없는 휴게시간과 임시 휴무는 반영되지 않을 수 있습니다.</li>
           <li>도서관은 자료실 기준으로 주말과 공휴일, 관별 월요일 휴관을 반영합니다. 햇살마루는 어린이자료실 기준입니다. 임시 변경은 도서관 공지를 확인해 주세요.</li>
           <li>주차장 총면수와 운영 요금은 오산도시공사 주차포털 자료입니다. 삼미는 두 요금표의 단가가 달라 안내에서 제외했습니다. 은빛개울공원 두 곳은 공사 지도에 표시된 위치입니다.</li>
-          <li>종량제봉투 판매소는 공사 목록에서 상호와 주소가 구체적으로 기재된 오산 지역 등록 내역을 골랐습니다. 목록에는 과거 상호가 남아 있을 수 있습니다.</li>
+          <li>종량제봉투 판매소는 공사 목록에서 상호와 주소가 구체적으로 기재된 오산 지역 등록 내역을 골랐습니다. 전체 {stores.rows.length}건 중 상호와 주소가 일치하는 {stores.locationSource.matched}곳에만 거리와 길찾기를 붙였습니다. {stores.locationSource.asOf} 기준 상가 주소의 건물 대표점으로 실제 매장 입구와 다를 수 있습니다. 판매소 목록에는 과거 상호가 남아 있을 수 있습니다.</li>
         </ul>
       </section>
 

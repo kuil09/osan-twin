@@ -117,3 +117,42 @@ test("미정차 경유점은 정류장 추천과 도착 조회에서 제외하�
   assert.equal(routes.find(r => r.route_no === "33").next_stop, "오산역.오산터미널");
   assert.equal(routes.find(r => r.route_no === "53").next_stop, "(구)화성동부경찰서.르마레시티");
 });
+
+test("도착정보 일일 상한에서 자정까지 중계 재시도 없이 해당 승강장 운행표를 유지한다", async t => {
+  process.env.DATA_PROXY_BASE = "https://limit.invalid";
+  process.env.OSAN_LIVE_BUSES = "1";
+  delete process.env.OSAN_DISABLE_LIVE_BUSES;
+  let now = +weekday - 3_600_000;
+  t.mock.method(Date, "now", () => now);
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    calls++;
+    return Response.json(sample, {headers:{
+      "X-GBIS-Budget-Limit":"850", "X-GBIS-Budget-Used":"850",
+      "X-Stale":"1", "X-Stale-Reason":"daily-budget",
+    }});
+  });
+  const get = () => getStationArrivals("223000029", "localhost");
+  const data = await get();
+  assert.equal(data.refresh_at,holiday.toISOString());
+  assert.equal(data.status,"limited");
+  assert.equal(data.routes.length,17);
+  assert.deepEqual(data.arrivals,[]);
+  now += 1_800_000;
+  await get();
+  assert.equal(calls,1);
+  now = +holiday;
+  await get();
+  assert.equal(calls,2);
+});
+
+test("시각과 경과 시간이 빠진 응답은 새 예측으로 간주하지 않는다", async t => {
+  process.env.DATA_PROXY_BASE = "https://undated.invalid";
+  process.env.OSAN_LIVE_BUSES = "1";
+  delete process.env.OSAN_DISABLE_LIVE_BUSES;
+  t.mock.method(globalThis, "fetch", async () => Response.json(sample));
+  const data = await getStationArrivals("223000266","localhost");
+  assert.equal(data.status,"stale");
+  assert.equal(data.routes.length,3);
+  assert.deepEqual(data.arrivals,[]);
+});

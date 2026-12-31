@@ -2267,7 +2267,8 @@ export function CityMap({
     if (selectedRoute) params.set("routeId", selectedRoute);
     else if (villageOnly) params.set("village", "1");
     else if (busMode === "nearby") {
-      if (!nearbyKey) return publishLive(empty);
+      publishLive(empty);
+      if (!nearbyKey) return;
       params.set("routes", nearbyKey);
     }
     type BusFeed = {

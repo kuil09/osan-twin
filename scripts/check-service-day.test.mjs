@@ -24,7 +24,7 @@ function load(path, base = import.meta.url) {
 
 const { seoulDay } = load("../src/lib/service-day");
 const { hourText, activity, medicalHours, openState, libraryHours } = load("../src/lib/live/hours");
-const { libraryDay, isCityLibrary } = load("../src/lib/map/libraries");
+const { libraryDay, isCityLibrary, libraryBreak, libraryNotes, libraryClass } = load("../src/lib/map/libraries");
 const { siteActivity, siteStatus, siteSchedule, nextClosure } = load("../src/lib/map/site-status");
 const { sites } = load("../src/lib/map/sites");
 const kst = (date, time = "12:00") => new Date(`${date}T${time}:00+09:00`);
@@ -50,6 +50,39 @@ function site(id) {
   assert.ok(match, id);
   return match;
 }
+
+test("공립 작은도서관의 주말 개관, 정기 휴관, 점심시간이 지도와 일치한다", () => {
+  const rainbow = site("rainbow-library");
+  const yega = site("yega-library");
+  for (const branch of [rainbow,yega]) {
+    assert.equal(siteStatus(branch,kst("2027-01-01")), "오늘 휴관");
+    assert.equal(siteStatus(branch,kst("2027-01-11")), "오늘 휴관");
+    assert.equal(siteStatus(branch,kst("2027-01-04","12:00")), "휴게 중 · 13:00 재개");
+    assert.equal(siteStatus(branch,kst("2027-01-04","13:00")), "이용 18:00까지");
+    assert.equal(siteStatus(branch,kst("2027-01-04","18:00")), "오늘 이용 종료");
+    assert.equal(siteSchedule(branch,kst("2027-05-05")).hours, undefined);
+  }
+  assert.equal(siteStatus(rainbow,kst("2027-01-02","09:59")), "10:00 이용 시작");
+  assert.equal(siteStatus(yega,kst("2027-01-02","09:59")), "이용 12:00까지");
+  assert.equal(libraryDay("고현초꿈키움도서관",kst("2027-01-04")), null);
+  assert.equal(libraryBreak("고현초꿈키움도서관"),"1200-1300");
+  assert.equal(isCityLibrary("고현초등학교"),false);
+  assert.equal(libraryBreak("중앙도서관"),undefined);
+});
+
+test("연말연시 자료실·열람실·악기 대여가 서로의 운영 상태를 바꾸지 않는다", () => {
+  const notes = (name,date) => libraryNotes(name,kst(date)).join(" ");
+  assert.match(notes("중앙도서관","2026-12-31"), /종무식.*08:00~18:00/);
+  assert.match(notes("중앙도서관","2027-01-02"), /열람실 09:00~22:00/);
+  assert.match(notes("꿈두레도서관","2027-01-02"), /열람실 09:00~18:00/);
+  assert.doesNotMatch(notes("중앙도서관","2027-01-01"), /열람실/);
+  assert.match(notes("소리울도서관","2026-12-31"), /악기 대여·연장/);
+  assert.match(notes("소리울도서관","2027-01-03"), /연장과 연체 반납 처리는 가능/);
+  assert.doesNotMatch(notes("소리울도서관","2027-01-04"), /악기/);
+  assert.equal(libraryDay("소리울도서관",kst("2027-01-03")), "0900-1800");
+  assert.equal(libraryClass("꿈두레도서관","2027-01-01").start,"2027년 1월 5일 10시");
+  assert.equal(libraryClass("소리울도서관","2027-01-19"),undefined);
+});
 
 test("한국 자정에 목요일 평일에서 금요일 신정으로 전환한다", () => {
   const before = seoulDay(new Date("2026-12-31T14:59:59.999Z"));

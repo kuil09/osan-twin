@@ -18,6 +18,14 @@ export type BusStop = {
   routes: Array<{ id: string; route_no: string; is_village?: boolean }>;
 };
 
+// The route list belongs to this directed platform, not the previous
+// selection or another nearby stop. Never request more than three routes.
+export function platformRoutes(stop?: BusStop | null) {
+  return [...new Set([...(stop?.routes ?? [])]
+    .sort((a,b) => Number(!!b.is_village) - Number(!!a.is_village))
+    .map(r => r.id))].slice(0, 3);
+}
+
 type Props = {
   data: ReturnType<typeof useArrivals>;
   stop?: BusStop | null;
@@ -93,7 +101,7 @@ export function BusPanel({ data, stop, stops = [], onSelect }: Props) {
       <div aria-live="polite">
         {arrivals.length > 0 ? (
           <div className="bus-eta">
-            <div className="bus-meta"><b>도착 예정</b><span>경기버스 {formatClock(arrivalAt)} 기준</span></div>
+            <div className="bus-meta"><b>이 정류장 도착 예정</b><span>경기버스 {formatClock(arrivalAt)} 기준</span></div>
             {arrivals.map((a, i) => (
               <div className="bus-line" key={i}>
                 <strong>{a.route_name}</strong>
@@ -105,13 +113,17 @@ export function BusPanel({ data, stop, stops = [], onSelect }: Props) {
             ))}
           </div>
         ) : arrivalStatus === "loading" ? <p>도착 시간을 조회하고 있어요.</p> :
-          <a className="bus-check" href={timetableUrl} target="_blank" rel="noopener noreferrer">경기버스에서 도착 시간 보기 ↗</a>}
+          <>
+            <p>{arrivalStatus === "ok" ? "지금은 도착 예측이 없어요." :
+              "새 도착 시간을 확인할 수 없어요."} 경기버스에서 정류장 이름과 방향을 확인하세요.</p>
+            <a className="bus-check" href={timetableUrl} target="_blank" rel="noopener noreferrer">경기버스에서 도착 시간 보기 ↗</a>
+          </>}
       </div>
 
       <h3>{scheduleDay} 경유 노선 {routes.length || stop.routes.length}개</h3>
       {routes.length ? (
         <>
-          <small>첫차와 막차는 각 노선의 출발지 기준이에요. 도로 상황에 따라 간격이 달라져요.</small>
+          <small>첫차와 막차는 기점이나 회차지에서 출발하는 시각이에요. 환승할 때는 위 정류장 도착 예측을 확인하세요.</small>
           <ul>{routes.map(r => <TimetableRow key={r.id} route={r} />)}</ul>
           <div className="bus-meta">
             <span>경기버스정보 · {scheduleAt?.slice(0, 10)} 수집</span>

@@ -1,8 +1,13 @@
 import { DAY_MS, seoulDay } from "../service-day";
 import { atMinute, activity, type Activity } from "../live/hours";
 import type { Site } from "./sites";
+import { libraryBreak, libraryDay } from "./libraries";
 
 export function siteSchedule(site: Site, at: Date) {
+  if (site.model === "small_library") {
+    const hours = libraryDay(site.name, at);
+    return { hours, closed: hours === null, reason: hours === null ? "휴관" : "", confirmed: hours !== undefined };
+  }
   const { date, day, dayOfMonth, weekday, holiday } = seoulDay(at);
   const calendar = site.closureCalendar?.[date.slice(0, 7)];
   const override = site.hoursByDate?.[date];
@@ -39,6 +44,9 @@ export function nextClosure(site: Site, at: Date) {
 export function siteActivity(site: Site, at = new Date()): Activity {
   const plan = siteSchedule(site, at);
   if (plan.closed) return { tone: "closed", text: "오늘 " + plan.reason };
+  if (site.model === "small_library") {
+    return activity(atMinute(seoulDay(at).minute, plan.hours, libraryBreak(site.name)), "library");
+  }
   // Conflicting directory hours are reference-only in the detail panel.
   if (site.hoursCaution && !plan.confirmed) return { tone: "unknown", text: "" };
   const previous = siteSchedule(site, new Date(at.getTime()-DAY_MS));

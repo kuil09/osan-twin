@@ -6,6 +6,7 @@ import { readDataJson } from "@/lib/data";
 import { haversineM } from "@/lib/format";
 import { articleTime, loadNeighborhood, type LifeRecord } from "@/lib/local-data";
 import { libraryHours, medicalHours, openState, activity, type Activity, type HoursMap } from "@/lib/live/hours";
+import branches from "./map/municipal-libraries.json";
 import { kickLocalRefresh, refreshedCheckedAt } from "@/lib/live/local-refresh";
 import { stationTimetable } from "@/lib/live/bus-schedule";
 import { loadRelayStops } from "@/lib/osan-stops";
@@ -132,6 +133,7 @@ export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong
       kind: "library", hours, activity: activity(state,"library"),
       name: library.name,
       addr: library.address ?? "",
+      tel: branches.find(b => b.name === library.name)?.phone,
       lat: library.lat,
       lon: library.lon,
       dist_m: Math.round(dist),

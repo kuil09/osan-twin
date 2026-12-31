@@ -2,7 +2,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fetchGatewayText, sanitizeError } from "@/lib/live/sanitize";
 import { gbisKey } from "@/lib/live/keys";
-import { dataProxyBase, proxyUrl } from "@/lib/live/proxy";
+import { busProxyBase } from "@/lib/live/proxy";
 import { dataGoKrUrl, gatewayCode } from "@/lib/live/service-key";
 
 const DATA = path.join(process.cwd(), "data");
@@ -71,22 +71,31 @@ let lookupCache: Record<string, [number, number, string]> | null = null;
 let buses: LiveBus[] = [];
 let collectedAt = "";
 let mode: "live" | "snapshot" = "snapshot";
-let seeded = false;
+let seedJob: Promise<void> | undefined;
 let sawLive = false;
 const routeFreshness = new Map<string, RouteFreshness>();
 const lastSeq = new Map<string, number>();
 let gbisHaltDay = "";
 let retryAfterMs = 0;
 let tagoRetryAfterMs = 0;
-let refreshJob: Promise<void> | null = null;
+const refreshJobs = new Map<string, Promise<void>>();
+let saveQueue = Promise.resolve();
 
-function keyOf() {
-  if (dataProxyBase()) return "";
-  return gbisKey();
-}
+type TransitSource = { base: string; apiKey: string };
 
-function canFetchLive() {
-  return Boolean(keyOf() || dataProxyBase());
+// Direct mode is for a standalone server. Distributed production uses
+// the relay Durable Object for cross-instance accounting and shared data.
+let directDay = "";
+let directCalls = 0;
+function reserveDirectLocation() {
+  const day = seoulDay();
+  if (directDay !== day) {
+    directDay = day;
+    directCalls = 0;
+  }
+  if (directCalls >= 850) return false;
+  directCalls++;
+  return true;
 }
 
 function localHost(host: string) {
@@ -94,26 +103,13 @@ function localHost(host: string) {
   return !name || name === "localhost" || name === "127.0.0.1" || name === "::1" || name.endsWith(".local");
 }
 
-function liveBusesAllowed(host: string, snapshot: boolean) {
-  if (snapshot) return false;
-  if ((process.env.OSAN_DISABLE_LIVE_BUSES ?? "").trim() === "1") return false;
-  if ((process.env.OSAN_LIVE_BUSES ?? "").trim() === "1") return canFetchLive();
-  if (localHost(host)) return false;
-  return canFetchLive();
-}
-
-function gbisLocationUrl(routeId: string, apiKey: string) {
-  if (dataProxyBase()) return proxyUrl("/gbis/location", { routeId });
-  if (apiKey) return dataGoKrUrl(GBIS_URL, apiKey, { routeId, format: "json" });
-  return "";
-}
-
-function tagoLocationUrl(routeId: string) {
-  return proxyUrl("/tago/location", { routeId });
-}
-
-function tagoLocationsUrl(routeIds: string[]) {
-  return proxyUrl("/tago/locations", { routeIds: routeIds.join(",") });
+function locationSource(host: string, snapshot: boolean): TransitSource | null {
+  const flag = process.env.OSAN_LIVE_BUSES?.trim();
+  if (snapshot || process.env.OSAN_DISABLE_LIVE_BUSES?.trim() === "1" || flag === "0") return null;
+  if (flag !== "1" && localHost(host)) return null;
+  const base = busProxyBase(host);
+  const apiKey = base ? "" : gbisKey();
+  return base || apiKey ? { base, apiKey } : null;
 }
 
 function seoulHour(at = new Date()) {
@@ -204,8 +200,6 @@ function asList<T>(value: T | T[] | null | undefined): T[] {
 }
 
 async function seedSnapshot() {
-  if (seeded) return;
-  seeded = true;
   try {
     const cached = JSON.parse(await readFile(CACHE_PATH, "utf8")) as BusCacheFile;
     if (cached.mode === "live" && Array.isArray(cached.buses) && cached.buses.length) {
@@ -225,7 +219,10 @@ async function seedSnapshot() {
     collected_at: string;
     buses: SnapshotBus[];
   };
-  const shaped = await Promise.all(routes.map((route) => loadShape(route)));
+  collectedAt = sample.collected_at;
+  if (!parseTime(collectedAt) || Date.now() - parseTime(collectedAt) >= HIDE_AFTER_MS) return;
+  const present = new Set(sample.buses.map(bus => bus.route_id));
+  const shaped = await Promise.all(routes.filter(route => present.has(route.id)).map(route => loadShape(route)));
   const byId = new Map(shaped.map((route) => [route.id, route]));
   buses = sample.buses
     .filter((bus) => Number.isFinite(bus.lat) && Number.isFinite(bus.lon))
@@ -241,7 +238,6 @@ async function seedSnapshot() {
       next_stop: nextStopName(byId.get(bus.route_id), Number(bus.station_seq), bus.station_name),
       collected_at: sample.collected_at,
     }));
-  collectedAt = sample.collected_at;
   mode = "snapshot";
 }
 
@@ -293,13 +289,15 @@ function freshnessFrom(headers: Headers, queryTime: string, tago: boolean, selec
   };
 }
 
-async function fetchGbisRoute(route: Route, apiKey: string, selected: boolean) {
+async function fetchGbisRoute(route: Route, source: TransitSource, selected: boolean) {
   const shaped = await loadShape(route);
   if (!shaped.gbis_route_id) return { buses: [] as LiveBus[], freshness: null as RouteFreshness | null };
   if (gbisHaltDay === seoulDay()) throw new Error("22");
   if (Date.now() < retryAfterMs) throw new Error("retry");
-  const url = gbisLocationUrl(shaped.gbis_route_id, apiKey);
-  if (!url) throw new Error("proxy");
+  const routeId = shaped.gbis_route_id;
+  if (!source.base && !reserveDirectLocation()) throw new Error("22");
+  const url = source.base ? source.base + "/gbis/location?routeId=" + encodeURIComponent(routeId)
+    : dataGoKrUrl(GBIS_URL, source.apiKey, { routeId, format: "json" });
   const response = await fetchGatewayText(url, 12000);
   const text = response.text;
   if (response.status === 503) {
@@ -312,13 +310,13 @@ async function fetchGbisRoute(route: Route, apiKey: string, selected: boolean) {
     gbisHaltDay = seoulDay();
     throw new Error("22");
   }
-  if (code === "4") {
+  if (code === "4" || code === "04") {
     return {
       buses: [] as LiveBus[],
       freshness: freshnessFrom(response.headers, "", false, selected),
     };
   }
-  if (code && code !== "0") throw new Error(code);
+  if (code && code !== "0" && code !== "00") throw new Error(code);
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   const payload = JSON.parse(text) as {
     response?: {
@@ -388,11 +386,10 @@ async function busesFromTago(route: Route, payload: unknown, fetchedAt: string) 
   return located;
 }
 
-async function fetchTagoRoute(route: Route, selected: boolean) {
+async function fetchTagoRoute(route: Route, base: string, selected: boolean) {
   if (!route.tago_route_id) return { buses: [] as LiveBus[], freshness: null as RouteFreshness | null };
   if (Date.now() < tagoRetryAfterMs) throw new Error("retry");
-  const url = tagoLocationUrl(route.tago_route_id);
-  if (!url) throw new Error("proxy");
+  const url = base + "/tago/location?routeId=" + encodeURIComponent(route.tago_route_id);
   const response = await fetchGatewayText(url, 12000);
   if (response.status === 503) {
     const retryAfter = Number(headerValue(response.headers, "Retry-After"));
@@ -405,12 +402,11 @@ async function fetchTagoRoute(route: Route, selected: boolean) {
   return { buses: await busesFromTago(route, payload, freshness.fetchedAt), freshness };
 }
 
-async function fetchTagoBatch(routes: Route[], selected: boolean) {
+async function fetchTagoBatch(routes: Route[], base: string, selected: boolean) {
   if (!routes.length) return;
   if (Date.now() < tagoRetryAfterMs) throw new Error("retry");
   const ids = routes.map((route) => route.tago_route_id).filter((id): id is string => Boolean(id)).slice(0, TAGO_BATCH_MAX);
-  const url = tagoLocationsUrl(ids);
-  if (!url) throw new Error("proxy");
+  const url = base + "/tago/locations?" + new URLSearchParams({routeIds: ids.join(",")});
   const response = await fetchGatewayText(url, 12000);
   if (response.status === 503) {
     const retryAfter = Number(headerValue(response.headers, "Retry-After"));
@@ -460,8 +456,8 @@ function routeDue(route: Route, selected: boolean) {
   return !fetched || Date.now() - fetched >= ttlMs;
 }
 
-async function refreshGbis(route: Route, apiKey: string, selected: boolean) {
-  const live = await fetchGbisRoute(route, apiKey, selected);
+async function refreshGbis(route: Route, source: TransitSource, selected: boolean) {
+  const live = await fetchGbisRoute(route, source, selected);
   mergeRoute(route.id, live.buses, live.freshness);
 }
 
@@ -477,26 +473,29 @@ async function mapPool<T>(items: T[], limit: number, worker: (item: T) => Promis
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, () => run()));
 }
 
-async function refreshRoutes(routes: Route[], apiKey: string, selected: boolean) {
-  const tago = routes.filter((route) => route.tago_route_id);
+async function refreshRoutes(routes: Route[], source: TransitSource, selected: boolean) {
+  const tago = source.base ? routes.filter((route) => route.tago_route_id) : [];
   const gbis = routes.filter((route) => !route.tago_route_id);
-  if (tago.length === 1) {
-    try {
-      const live = await fetchTagoRoute(tago[0], selected);
+  // A TAGO outage cannot block a village bus served by GBIS, or vice
+  // versa. Both loaders maintain their own retry deadlines.
+  const tagoJob = async () => {
+    if (tago.length === 1) {
+      const live = await fetchTagoRoute(tago[0], source.base, selected);
       mergeRoute(tago[0].id, live.buses, live.freshness);
-    } catch (error) {
-      if (String(error instanceof Error ? error.message : error) === "503") throw error;
+    } else if (tago.length > 1) {
+      await fetchTagoBatch(tago.slice(0, TAGO_BATCH_MAX), source.base, selected);
     }
-  } else if (tago.length > 1) {
-    await fetchTagoBatch(tago.slice(0, TAGO_BATCH_MAX), selected);
-  }
-  await mapPool(gbis, 2, async (route) => {
-    try {
-      await refreshGbis(route, apiKey, selected);
-    } catch (error) {
-      if (String(error instanceof Error ? error.message : error) === "22") throw error;
-    }
-  });
+  };
+  await Promise.allSettled([
+    tagoJob(),
+    mapPool(gbis, 2, async route => {
+      try {
+        await refreshGbis(route, source, selected);
+      } catch {
+        // Backoff and quota are checked again before each queued call.
+      }
+    }),
+  ]);
 }
 
 function routesToRefresh(routes: Route[], options: { routeId?: string; village?: boolean; routeIds?: string[] }) {
@@ -504,7 +503,7 @@ function routesToRefresh(routes: Route[], options: { routeId?: string; village?:
     const selected = routes.find((route) => route.id === options.routeId || route.gbis_route_id === options.routeId);
     return selected ? [selected] : [];
   }
-  if (options.routeIds?.length) {
+  if (options.routeIds) {
     const ids = new Set(options.routeIds.slice(0, 3));
     return routes.filter((route) => ids.has(route.id));
   }
@@ -513,42 +512,59 @@ function routesToRefresh(routes: Route[], options: { routeId?: string; village?:
 }
 
 export async function getBusFeed(options: { routeId?: string; village?: boolean; routeIds?: string[]; snapshot?: boolean; host?: string }) {
-  await seedSnapshot();
+  await (seedJob ??= seedSnapshot().catch(error => { seedJob = undefined; throw error; }));
   const routes = await loadRoutes();
-  const apiKey = keyOf();
-  const live = liveBusesAllowed(options.host ?? "", Boolean(options.snapshot));
+  const live = locationSource(options.host ?? "", Boolean(options.snapshot));
   const selected = Boolean(options.routeId);
 
-  if (live && Date.now() >= retryAfterMs) {
+  if (live) {
     const due = routesToRefresh(routes, options).filter((route) => {
-      if (!route.tago_route_id && gbisHaltDay === seoulDay()) return false;
+      if (route.tago_route_id && (!live.base || Date.now() < tagoRetryAfterMs)) return false;
+      if (!route.tago_route_id && (Date.now() < retryAfterMs || gbisHaltDay === seoulDay())) return false;
       return routeDue(route, selected);
     });
-    if (due.length && !refreshJob) {
-      refreshJob = refreshRoutes(due, apiKey, selected)
-        .then(() => saveLiveCache())
-        .catch((error) => {
-          sanitizeError(error, apiKey);
-        })
-        .finally(() => {
-          refreshJob = null;
-        });
+    // Share overlapping lines, without letting a concurrent refresh of
+    // an unrelated route swallow a rider's first request for this platform.
+    const missing = due.filter(route => !refreshJobs.has(route.id));
+    if (missing.length) {
+      const job = refreshRoutes(missing, live, selected)
+        .then(() => { saveQueue = saveQueue.then(saveLiveCache); return saveQueue; })
+        .catch(error => { sanitizeError(error, live.apiKey); })
+        .finally(() => { for (const route of missing) refreshJobs.delete(route.id); });
+      for (const route of missing) refreshJobs.set(route.id, job);
     }
-    if (refreshJob && (!sawLive || due.some((route) => !routeFreshness.has(route.id)))) await refreshJob;
+    await Promise.all(new Set(due.map(route => refreshJobs.get(route.id))));
   }
 
-  const focusId = options.routeId
-    ? routes.find((route) => route.id === options.routeId || route.gbis_route_id === options.routeId)?.id
-    : undefined;
-  const focusFresh = focusId ? routeFreshness.get(focusId) : undefined;
-  const shownAt = focusFresh?.fetchedAt || collectedAt;
-  const ageMs = shownAt ? Math.max(0, Date.now() - parseTime(shownAt)) : HIDE_AFTER_MS;
-  const staleRoutes = [...routeFreshness.values()].filter((item) => item.stale || Date.now() - parseTime(item.fetchedAt) > STALE_AFTER_MS).length;
-  const stale = mode !== "live" || ageMs > STALE_AFTER_MS || Boolean(focusFresh?.stale) || (!focusId && staleRoutes > 0);
+  // A warm server may contain positions from many other requests. Scope
+  // freshness and visible vehicles together so a forgotten line can neither
+  // suppress this platform nor appear as a live bus on the wrong route.
+  const scoped = !!options.routeId || !!options.routeIds || options.village;
+  const requested = scoped ? routesToRefresh(routes, options) : routes;
+  const now = Date.now();
+  const shown = new Map<string, number>();
+  let staleRoutes = 0;
+  let latest = 0;
+  for (const route of requested) {
+    const sample = routeFreshness.get(route.id);
+    const stamp = parseTime(sample?.fetchedAt ?? (mode === "snapshot" ? collectedAt : ""));
+    if (!stamp || stamp > now + 30_000) continue;
+    latest = Math.max(latest, stamp);
+    if (sample?.stale || now - stamp > STALE_AFTER_MS) {
+      staleRoutes++;
+      // Home has no per-line warning overlay. Never mix an old position
+      // with another line's fresh vehicles on this view.
+      if (options.routeIds || now - stamp >= HIDE_AFTER_MS) continue;
+    }
+    shown.set(route.id, stamp);
+  }
+  const oldest = shown.size ? Math.min(...shown.values()) : latest;
+  const shownAt = oldest ? new Date(oldest).toISOString() : "";
+  const ageMs = oldest ? Math.max(0, now - oldest) : HIDE_AFTER_MS;
+  const stale = mode !== "live" || !shown.size || (!options.routeIds && staleRoutes > 0);
+  const visible = buses.filter(bus => shown.has(bus.route_id));
   const running = new Map<string, number>();
-  for (const bus of buses) running.set(bus.route_id, (running.get(bus.route_id) ?? 0) + 1);
-  const visible = focusId ? buses.filter((bus) => bus.route_id === focusId) : buses;
-
+  for (const bus of visible) running.set(bus.route_id, (running.get(bus.route_id) ?? 0) + 1);
   return {
     collected_at: shownAt,
     mode,
@@ -556,7 +572,7 @@ export async function getBusFeed(options: { routeId?: string; village?: boolean;
     stale,
     stale_routes: staleRoutes,
     age_seconds: Math.round(ageMs / 1000),
-    hide_positions: ageMs >= HIDE_AFTER_MS,
+    hide_positions: !shown.size || ageMs >= HIDE_AFTER_MS,
     buses: visible,
     routes: routes.map((route) => ({
       id: route.id,

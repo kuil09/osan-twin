@@ -28,6 +28,27 @@ const catalog = await import("../src/app/api/osan-catalog/route.ts");
 const { readMapDataText } = await import("../src/lib/map/map-data.ts");
 const { isDining } = await import("../src/lib/public-exposure.ts");
 
+test("자료실이 열리거나 쉬는 날 모두 지도와 주변 API에 지점 대표전화를 보존한다",async t=>{
+  for (const key of ["DATA_PROXY_BASE","DATA_GO_KR_KEY","GBIS_API_KEY"]) delete process.env[key];
+  t.mock.timers.enable({apis:["Date"],now:Date.parse("2026-12-31T12:00:00+09:00")});
+  const {default:branches}=await import("../src/lib/map/municipal-libraries.json",{with:{type:"json"}});
+  for (const open of [true,false]) {
+    const live=await getOpenPlaces();
+    const entries=[...live.libraries,...live.others].filter(r=>r.kind==="library");
+    assert.equal(entries.length,7);
+    assert.equal(new Set(entries.map(r=>r.name)).size,7);
+    for(const item of entries){
+      assert.equal(item.open,open);
+      const expected=branches.find(r=>r.name===item.name).phone;
+      assert.match(expected,/^031-8036-\d{4}$/);
+      assert.equal(item.tel,expected);
+      const nearby=await nearbyAround(item.lat,item.lon,80);
+      assert.equal(nearby.places.find(x=>x.id===item.id)?.tel,expected);
+    }
+    t.mock.timers.tick(86400000);
+  }
+});
+
 test("음식점은 원본 상가와 통계에 유지하고 지도 상가·건물 전용 표기에서만 뺀다",async()=>{
   const all=await readDataJson("stores.json");
   const map=JSON.parse(await readMapDataText("stores.json"));
@@ -62,4 +83,37 @@ test("착한가격업소·놀이터·영업시간·개폐업은 유지하고 맵
   for(const key of ["DATA_PROXY_BASE","DATA_GO_KR_KEY","GBIS_API_KEY"]) delete process.env[key];
   const live=await getOpenPlaces();
   assert.ok([...live.restaurants,...live.others].some(p=>p.kind==="restaurant"&&isDining(p)&&p.hours));
+});
+
+const section=await import("../src/app/api/osan-catalog/[category]/route.ts");
+const { sellerDistrict,addressGroup,sellerAddress }=await import("../src/lib/catalog-sections.ts");
+test("생활정보는 자료가 있는 9개 분야만 제공하고 분야 하나씩 내려준다",async()=>{
+  const params=section.generateStaticParams();
+  assert.equal(new Set(params.map(p=>p.category)).size,9);
+  const get=category=>section.GET(new Request("http://localhost"),{params:Promise.resolve({category})});
+  for(const category of ["stats","__proto__","", "all"]) assert.equal((await get(category)).status,404);
+  for(const {category} of params) {
+    const response=await get(category);
+    assert.equal(response.status,200);
+    const data=await response.json();
+    assert.equal(data.id,category);
+    assert.ok(data.name && data.updated && data.rows.length>0);
+    assert.ok(data.rows.every(row=>row[0] && row[1]));
+    if(category!=="bag-stores")continue;
+    assert.equal(data.rows.length,462);
+    assert.ok(Buffer.byteLength(JSON.stringify(data))<65_536);
+    const grouped=data.rows.map(row=>row[3]);
+    assert.equal(new Set(grouped).size,6);
+    for(const name of ["신장1동","신장2동","대원1동","대원2동","세마동","초평동","남촌동","중앙동"])
+      assert.ok(grouped.includes(sellerDistrict(name)));
+    const linked=data.rows.filter(row=>row[5]||row[6]);
+    assert.equal(linked.length,171);
+    assert.equal(new Set(linked.map(row=>row.slice(5).join(","))).size,169);
+    assert.ok(linked.every(row=>Number(row[5])>37 && Number(row[5])<37.3 && Number(row[6])>126.95 && Number(row[6])<127.25));
+  }
+  assert.equal(addressGroup("경기도 오산시 수목원로 618"),"수목원로");
+  assert.equal(addressGroup("경기 오산시 밀머리로1번길33"),"밀머리로1번길");
+  assert.equal(sellerAddress("기도 오산시 수청로 16"),"경기도 오산시 수청로 16");
+  assert.equal(sellerAddress("오산 세교동 349-3"),"오산시 세교동 349-3");
+  assert.equal(addressGroup("오산동920-5주공2단지상가101호"),"오산동 · 지번");
 });

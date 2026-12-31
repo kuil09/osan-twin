@@ -349,7 +349,7 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
       const drawY = Number(props.drawY ?? y);
       const scale = Number(props.layoutScale ?? 1);
       const { model } = a.site;
-      const tone = model === "market" || model === "mart" || model === "grocery" || model === "vet"
+      const tone = model === "market" || model === "mart" || model === "grocery" || model === "vet" || model === "small_library"
         ? siteActivity(a.site, at).tone : "unknown";
       a.moved = a.x !== drawX || a.y !== drawY || a.z !== drawZ || a.scale !== scale;
       a.recolor = a.tone !== tone;

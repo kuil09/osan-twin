@@ -7,6 +7,7 @@ import { dataGoKrKey } from "@/lib/live/keys";
 import { dataProxyBase, proxyUrl } from "@/lib/live/proxy";
 import { dataGoKrUrl, gatewayCode } from "@/lib/live/service-key";
 import { libraryHours, medicalHours, openState, activity, type HoursMap } from "@/lib/live/hours";
+import branches from "../map/municipal-libraries.json";
 
 const DATA = path.join(process.cwd(), "data");
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -243,7 +244,7 @@ export async function getOpenPlaces() {
         kind: "library" as const,
         name: item.name,
         addr: item.address ?? "",
-        tel: "",
+        tel: branches.find(b => b.name === item.name)?.phone ?? "",
         lat: item.lat as number,
         lon: item.lon as number,
         category: "도서관",

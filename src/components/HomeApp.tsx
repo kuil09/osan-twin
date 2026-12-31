@@ -22,7 +22,7 @@ import { Neighborhood } from "./Neighborhood";
 import { CivicFeed } from "./CivicFeed";
 import { CityNotices } from "./CityNotices";
 import trafficCameras from "@/lib/map/traffic-cameras.json";
-import { BusPanel, type BusStop } from "./BusPanel";
+import { BusPanel, platformRoutes, type BusStop } from "./BusPanel";
 import { useArrivals } from "@/lib/live/use-arrivals";
 import { WeatherPanel, airSummary, type Dust } from "./WeatherPanel";
 import { DailyBrief } from "./DailyBrief";
@@ -807,7 +807,7 @@ export function HomeApp({
         focus={home}
         weather={weatherKind(weather)}
         busMode="nearby"
-        nearbyRoutes={(nearby?.routes ?? []).map((route) => route.id)}
+        nearbyRoutes={platformRoutes(busStop)}
         markers={sheet === "cameras" ? cameraMarkers : markers}
         activeId={site ? site.name : sheet === "cameras" && camera ? "camera:" + camera.id : sheet === "place" ? place?.id : sheet === "civic" ? civic?.label : sheet === "venue" ? venueNews?.name : undefined}
         onMarker={onMarker}
@@ -982,7 +982,12 @@ export function HomeApp({
             <>
               <h2><SheetIcon name="today" />지금 주변</h2>
               <Neighborhood lat={home.lat} lon={home.lon} />
-              <OsanCatalog dong={home.dong} />
+              <OsanCatalog home={home} />
+              <details className="city-list">
+                <summary>어린이 안전지도·침수 흔적 보기</summary>
+                <p className="small">생활안전지도에서 오산시를 고른 뒤 어린이 안전지도나 도시침수지도, 침수흔적도를 선택하세요. 과거 침수 범위는 현재 도로 통제 상황과 다를 수 있어요.</p>
+                <a className="today-row" target="_blank" rel="noreferrer" href="https://www.safemap.go.kr/main/smap.do?flag=2">생활안전지도 열기 ↗</a>
+              </details>
               <a href="#site-osan-idream" className="today-row">아이드림센터 자유놀이 예약·요금</a>
               <a href="#site-malgeumteo-camping" className="today-row">맑음터공원 캠핑장 예약·요금</a>
               <button type="button" className="today-row" onClick={() => setSheet("weather")}>오늘과 내일 날씨 · {weather.label}</button>

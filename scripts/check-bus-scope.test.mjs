@@ -1,0 +1,128 @@
+// Offline checks. Fake server cache, key provider and fetch. No API requests.
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import ts from "typescript";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+const src = new URL("../src/",import.meta.url);
+const mock = code => ({url:"data:text/javascript," + encodeURIComponent(code),shortCircuit:true});
+registerHooks({
+  resolve(id, ctx, next) {
+    if (!ctx.parentURL?.startsWith(src.href)) return next(id,ctx);
+    if (id === "node:fs/promises") return mock(
+      "import * as fs from 'node:fs/promises'; export const readFile=(p,enc)=>p.startsWith('/tmp/')?JSON.stringify(globalThis.fixture):fs.readFile(p,enc);export const mkdir=()=>{};export const writeFile=()=>{};");
+    if (id === "@/lib/live/keys") return mock("export const gbisKey=()=>''");
+    if (id.endsWith(".css")) return mock("");
+    if (id === "next/image") return mock("export default ()=>null");
+    if (id.endsWith(".json")) return {...next(id,ctx),importAttributes:{type:"json"}};
+    if (id.startsWith("@/")) return next(new URL(id.slice(2)+".ts",src).href,ctx);
+    if (id.startsWith(".")) return next(id+".ts",ctx);
+    return next(id,ctx);
+  },
+  load(url,ctx,next) {
+    if (!url.endsWith(".tsx")) return next(url,ctx);
+    const source = ts.transpileModule(readFileSync(new URL(url),"utf8"),{
+      compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.ReactJSX},
+    }).outputText;
+    return {format:"module",source,shortCircuit:true};
+  },
+});
+const { getBusFeed } = await import("../src/lib/live/buses.ts");
+const { platformRoutes,BusPanel } = await import("../src/components/BusPanel.tsx");
+const { loadRelayStops } = await import("../src/lib/osan-stops.ts");
+const { busProxyBase } = await import("../src/lib/live/proxy.ts");
+const H19="GGB241318008", H17="GGB241317012";
+const at = ms => new Date(Date.now()-ms).toISOString();
+const snapshot = ids => getBusFeed({routeIds:ids,snapshot:true});
+
+test("#53 오래된 다른 노선이 최신 노선을 숨기지 않으며 빈 선택은 전체 목록으로 확대되지 않는다", async t => {
+  t.mock.method(globalThis,"fetch",()=>assert.fail("no live calls"));
+  const now = Date.now();
+  t.mock.method(Date,"now",()=>now);
+  globalThis.fixture={mode:"live",collected_at:at(4000000),
+    routes:{[H19]:{fetchedAt:at(5000),stale:false,refreshSeconds:120},[H17]:{fetchedAt:at(4000000),stale:false,refreshSeconds:120}},
+    buses:[{route_id:H19,collected_at:at(5000)},{route_id:H17,collected_at:at(4000000)}]};
+  const results = await Promise.all([[H19],[H19,H17],[H19,H19]].map(snapshot));
+  for(const feed of results){
+    assert.deepEqual(feed.buses.map(b=>b.route_id),[H19]);
+    assert.deepEqual([feed.age_seconds,feed.stale,feed.hide_positions],[5,false,false]);
+  }
+  assert.equal(results[0].stale_routes,0);
+  assert.equal(results[1].stale_routes,1);
+  for(const ids of [[H17],["unknown"],[]]){
+    const feed=await snapshot(ids);
+    assert.deepEqual(feed.buses,[]);
+    assert.equal(feed.hide_positions,true);
+  }
+  assert.equal((await getBusFeed({routeId:H19,snapshot:true})).age_seconds,5);
+});
+
+test("#12 승강장을 바꾸면 지도 요청도 해당 정류장의 마을버스 우선 3개 이하로 전환", async () => {
+  const {stops} = await loadRelayStops();
+  const stop = id => stops.find(s=>s.station_id===id);
+  assert.deepEqual(platformRoutes(stop("223000029")),["GGB241318001","GGB241489008","GGB241285010"]);
+  assert.deepEqual(platformRoutes(stop("223000266")),[H17,"GGB223000107","GGB223000019"]);
+  for(const s of stops){
+    const ids = platformRoutes(s);
+    assert.ok(ids.length<=3 && ids.every(id=>s.routes.some(r=>r.id===id)));
+    assert.equal(ids.filter(id=>s.routes.find(r=>r.id===id).is_village).length,
+      Math.min(3,s.routes.filter(r=>r.is_village).length));
+  }
+  const station = {...stop("223000266"),dist_m:117,direction:"문화예술회관"};
+  for(const status of ["ok","limited","unavailable","stale"]) {
+    const html=renderToStaticMarkup(createElement(BusPanel,{stop:station,data:{
+      arrivalStatus:status,arrivals:[],routes:[{route_no:"32",id:"foo",first:"05:00",origin:"기점",destination:"종점"}],
+      timetableUrl:"https://gbis.go.kr/gbis2014/schBus.action",scheduleDay:"평일",
+    }}));
+    assert.match(html,/문화예술회관 방향/);
+    assert.match(html,/경기버스에서 도착 시간 보기/);
+    assert.match(html,/기점 출발/);
+    assert.doesNotMatch(html,/한도|갱신 지연|곧 도착/);
+  }
+});
+
+test("자동 중계는 정해진 운영 도메인에만 적용하고, 지역 요청을 병합한다",async t=>{
+  delete process.env.DATA_PROXY_BASE;
+  process.env.VERCEL_ENV="production";
+  assert.equal(busProxyBase("localhost"),"");
+  assert.equal(busProxyBase("preview.vercel.app"),"");
+  assert.match(busProxyBase("osan-twin.vercel.app"),/workers\.dev$/);
+  process.env.DATA_PROXY_BASE="";
+  assert.equal(busProxyBase("osan-twin.vercel.app"),"");
+  process.env.DATA_PROXY_BASE="https://fixture.invalid";
+  delete process.env.OSAN_DISABLE_LIVE_BUSES;
+  delete process.env.OSAN_LIVE_BUSES;
+  let calls=0;
+  t.mock.method(globalThis,"fetch",async url=>{
+    assert.equal(new URL(url).hostname,"fixture.invalid");
+    calls++;
+    return Response.json({response:{msgHeader:{resultCode:4}}});
+  });
+  const query = host=>getBusFeed({host,routeIds:[H17]});
+  await query("localhost");
+  assert.equal(calls,0);
+  await Promise.all(Array.from({length:8},()=>query("osan-twin.vercel.app")));
+  assert.equal(calls,1);
+});
+
+test("TAGO 점검 중에도 경유 마을버스를 조회하며 서로 다른 동시 요청도 잃지 않는다", async t=>{
+  process.env.DATA_PROXY_BASE="https://fixture.invalid";
+  delete process.env.OSAN_DISABLE_LIVE_BUSES;
+  delete process.env.OSAN_LIVE_BUSES;
+  const hits=[];
+  t.mock.method(globalThis,"fetch", async url=>{
+    const {pathname,searchParams}=new URL(url);
+    hits.push(searchParams.get("routeId"));
+    if (pathname.startsWith("/tago/")) return new Response("",{status:503,headers:{"Retry-After":"60"}});
+    return Response.json({response:{msgHeader:{resultCode:4}}});
+  });
+  const get=routeIds=>getBusFeed({host:"example.org",routeIds});
+  await Promise.all([get(["GGB223000107","GGB241489008"]),get(["GGB241318001"])]);
+  assert.deepEqual(hits.sort(),["241318001","241489008","GGB223000107"]);
+  await get(["GGB223000107","GGB241285010"]);
+  assert.equal(hits.length,4);
+  assert.equal(hits[3],"241285010");
+});

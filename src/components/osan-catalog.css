@@ -1,0 +1,38 @@
+.home-page .catalog :is(.catalog-menu, .district-menu) {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:4px;
+  margin-block:4px 10px;
+}
+.home-page .catalog .district-menu {grid-template-columns:repeat(4,minmax(0,1fr))}
+.catalog :is(.catalog-menu,.district-menu) button, .catalog-more {
+  color:#5c3e30;
+  background:#f6eee3;
+  padding:8px 2px;
+  border:1px solid transparent;
+  min-height:42px;
+  border-radius:12px;
+  font:inherit;
+  font-size:.82rem;
+  font-weight:630;
+  word-break:keep-all;
+  cursor:pointer;
+}
+.catalog .catalog-menu [aria-pressed="true"] {background:#94462e;color:#fff}
+.catalog .district-menu [aria-pressed="true"] {background:#dceee4;color:#175744;border-color:#287158}
+.home-page .catalog-body h3 {font-size:1.03rem;margin:16px 0 8px}
+.home-page .catalog-body small {font-size:.8rem}
+.home-page .catalog-body p {margin-block:8px;line-height:1.52;word-break:keep-all}
+.catalog-sort {display:flex;gap:9px;margin-top:10px}
+.catalog-sort label {min-width:0;flex:1;font-weight:650;font-size:.8rem}
+.catalog-sort label:first-child {flex:1.5}
+.catalog-sort select {
+  width:100%;background:#fff; color:#422e23; font-size:.92rem; font-weight:550;
+  border:1px solid #d7c7b7; border-radius:10px; padding:7px; min-height:42px; margin-top:4px;
+}
+.home-page .catalog-body a {display:inline-flex;align-items:center;min-height:42px;font-size:.9rem; font-weight:650}
+.home-page .catalog-body .food-links a {display:flex}
+.catalog-more {width:100%;margin-block:10px}
+@media (max-width:355px) {
+  .catalog :is(.catalog-menu,.district-menu) button {font-size:.78rem;min-height:44px}
+}
