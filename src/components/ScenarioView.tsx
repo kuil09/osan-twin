@@ -15,7 +15,12 @@ type Segyo = {
     planned_households: number;
     official_planned_population: number;
     policy_briefing_url: string;
+    official_map_viewer: string;
+    source_url: string;
+    design_url: string;
+    public_reading: { office: string; phone: string }[];
   };
+  survey_procurement: { posted: string; publisher: string; areas: { area: number; url: string }[] };
   observed_osan_baseline_2026_11: {
     pop_per_household: number;
     share_0_9_pct: number;
@@ -74,6 +79,9 @@ export function ScenarioView({
   const [classSize, setClassSize] = useState(25);
   const result = useMemo(() => recomputeSegyo({ households, peoplePerHousehold: pph, classSize }), [households, pph, classSize]);
   const briefing = safeHttpUrl(s.official_designation.policy_briefing_url);
+  const notice = safeHttpUrl(s.official_designation.source_url);
+  const drawings = safeHttpUrl(s.official_designation.official_map_viewer);
+  const design = safeHttpUrl(s.official_designation.design_url);
 
   return (
     <main className="page">
@@ -82,10 +90,31 @@ export function ScenarioView({
       <section className="card">
         <h2>세교3지구</h2>
         <p>{s.official_designation.notice_number} · 지정일 {s.official_designation.designation_date} · {s.official_designation.developer}</p>
-        <p className="small">면적 {formatNumber(s.official_designation.area_m2)}㎡ · 계획 세대 {formatNumber(s.official_designation.planned_households)} · 계획 인구 {formatNumber(s.official_designation.official_planned_population)}명</p>
-        <p className="small">관련 법정동: {s.official_designation.legal_dongs.join(", ")}</p>
-        {briefing ? <p className="small"><a href={briefing} target="_blank" rel="noreferrer">정책브리핑 원문</a></p> : null}
-        <p className="muted small"><span className="tag">경계 미표시</span></p>
+        <p className="small">지정 면적 {formatNumber(s.official_designation.area_m2)}㎡ · {s.official_designation.legal_dongs.join("·")} 일부</p>
+        <p className="small">고시문 붙임 1에서 법정동과 지번을 찾고 ‘편입면적’을 세부 지형도면과 대조하세요.</p>
+        <div className="row">
+          {notice && <a className="chip-btn" href={notice} target="_blank" rel="noreferrer">지정 고시·총괄도 ↗</a>}
+          {drawings && <a className="chip-btn" href={drawings} target="_blank" rel="noreferrer">세부 지형도면 열람 ↗</a>}
+        </div>
+        <p className="muted small">{s.boundary_note}</p>
+        <details>
+          <summary>열람 문의와 지장물 조사 공고</summary>
+          {s.official_designation.public_reading.map(({ office, phone }) =>
+            <p key={phone} className="small">{office} <a href={"tel:" + phone}>{phone}</a></p>)}
+          <p className="small">{s.survey_procurement.publisher}가 {s.survey_procurement.posted}에 낸 지장물 기본조사 용역 입찰이에요. 입찰 기한은 조사 업체에 적용돼요. 주민 의견 제출이나 보상 신청은 별도 공고를 확인하세요.</p>
+          <div className="row">
+            {s.survey_procurement.areas.map(({ area, url }) => {
+              const href = safeHttpUrl(url);
+              return href && <a key={area} className="chip-btn" href={href} target="_blank" rel="noreferrer">{area}구역 입찰 공고 ↗</a>;
+            })}
+          </div>
+        </details>
+        <h3>세대수에 따른 인구와 학교 수요</h3>
+        <p className="small">LH 설계 공모 기준은 {formatNumber(s.official_designation.planned_households)}세대, {formatNumber(s.official_designation.official_planned_population)}명이에요. 국토교통부가 지구 지정 당시 발표한 지구계획 최초 승인 목표는 2028년이에요.</p>
+        <div className="row">
+          {design && <a className="chip-btn" href={design} target="_blank" rel="noreferrer">LH 설계 공모 지침서 4쪽 ↗</a>}
+          {briefing && <a className="chip-btn" href={briefing} target="_blank" rel="noreferrer">지구 지정 당시 발표 ↗</a>}
+        </div>
 
         <div className="grid three" style={{ marginTop: 12 }}>
           <label className="field">세대수
@@ -99,7 +128,7 @@ export function ScenarioView({
           </label>
         </div>
         <div className="row">
-          <button className="chip-btn" type="button" onClick={() => setPph(2.3)}>공식 계획 2.30명</button>
+          <button className="chip-btn" type="button" onClick={() => setPph(2.3)}>LH 공모 기준 2.30명</button>
           <button className="chip-btn" type="button" onClick={() => setPph(s.observed_osan_baseline_2026_11.pop_per_household)}>2026-11 오산 평균 {s.observed_osan_baseline_2026_11.pop_per_household}명</button>
         </div>
         <div className="grid three" style={{ marginTop: 12 }}>
@@ -110,7 +139,7 @@ export function ScenarioView({
         <p className="small">초등 {formatNumber(result.elementary)}명 · 중등 {formatNumber(result.middle)}명 · 고등 {formatNumber(result.high)}명</p>
         <p className="small">학교당 30학급 기준 추정 학교 수: 초 {result.schools.elementary} · 중 {result.schools.middle} · 고 {result.schools.high}</p>
         <p className="muted small">
-          기준 인구 추정: 공식 계획 {formatNumber(s.scenarios.official_plan_basis_2_30_pph.estimated_population)}명 · 오산 평균 {formatNumber(s.scenarios.observed_osan_ratio_basis.estimated_population)}명
+          {formatNumber(s.official_designation.planned_households)}세대일 때 LH 공모 기준 {formatNumber(s.scenarios.official_plan_basis_2_30_pph.estimated_population)}명 · 오산 평균 적용 시 {formatNumber(s.scenarios.observed_osan_ratio_basis.estimated_population)}명
         </p>
       </section>
 

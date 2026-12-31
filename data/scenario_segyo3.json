@@ -20,16 +20,16 @@
     ],
     "planned_households": 33000,
     "official_planned_population": 75900,
-    "source_url": "https://tax-park.co.kr/wp-content/uploads/2026/12/gosi-566-%EA%B5%AD%ED%86%A0%EA%B5%90%ED%86%B5%EB%B6%80%EA%B3%A0%EC%8B%9C%EC%A0%9C2025-951%ED%98%B8-%EA%B3%A0%EC%8B%9C%EB%AC%B8-%EB%B6%99%EC%9E%842.pdf",
-    "official_map_viewer": "https://www.eum.go.kr/ (토지이음 지형도면 열람)",
+    "source_url": "https://www.eum.go.kr/web/gs/gv/gvGosiDet.jsp?seq=626159",
+    "official_map_viewer": "https://www.eum.go.kr/web/gs/gv/gvGosiDet.jsp?seq=626161",
     "figure_sources": [
       {
         "field": "designation_date",
         "value": "2025-12-31",
         "sources": [
           {
-            "label": "국토교통부고시 제2025-951호 고시문 (사본)",
-            "url": "https://tax-park.co.kr/wp-content/uploads/2026/12/gosi-566-%EA%B5%AD%ED%86%A0%EA%B5%90%ED%86%B5%EB%B6%80%EA%B3%A0%EC%8B%9C%EC%A0%9C2025-951%ED%98%B8-%EA%B3%A0%EC%8B%9C%EB%AC%B8-%EB%B6%99%EC%9E%842.pdf"
+            "label": "국토교통부 고시 제2025-951호 · 토지이음 고시문 1쪽",
+            "url": "https://www.eum.go.kr/web/gs/gv/gvGosiDet.jsp?seq=626159"
           },
           {
             "label": "대한민국 정책브리핑 2025-12-31",
@@ -42,8 +42,8 @@
         "value": "국토교통부고시 제2025-951호",
         "sources": [
           {
-            "label": "국토교통부고시 제2025-951호 고시문 (사본)",
-            "url": "https://tax-park.co.kr/wp-content/uploads/2026/12/gosi-566-%EA%B5%AD%ED%86%A0%EA%B5%90%ED%86%B5%EB%B6%80%EA%B3%A0%EC%8B%9C%EC%A0%9C2025-951%ED%98%B8-%EA%B3%A0%EC%8B%9C%EB%AC%B8-%EB%B6%99%EC%9E%842.pdf"
+            "label": "국토교통부 고시 제2025-951호 · 토지이음 고시문 1쪽",
+            "url": "https://www.eum.go.kr/web/gs/gv/gvGosiDet.jsp?seq=626159"
           }
         ]
       },
@@ -52,8 +52,8 @@
         "value": 4307144,
         "sources": [
           {
-            "label": "국토교통부고시 제2025-951호 고시문 (사본)",
-            "url": "https://tax-park.co.kr/wp-content/uploads/2026/12/gosi-566-%EA%B5%AD%ED%86%A0%EA%B5%90%ED%86%B5%EB%B6%80%EA%B3%A0%EC%8B%9C%EC%A0%9C2025-951%ED%98%B8-%EA%B3%A0%EC%8B%9C%EB%AC%B8-%EB%B6%99%EC%9E%842.pdf"
+            "label": "국토교통부 고시 제2025-951호 · 토지이음 고시문 1쪽",
+            "url": "https://www.eum.go.kr/web/gs/gv/gvGosiDet.jsp?seq=626159"
           },
           {
             "label": "LH 오산세교3 공공주택지구 기본계획 및 기본설계 공모 지침서 (2026.01)",
@@ -76,8 +76,8 @@
         ],
         "sources": [
           {
-            "label": "국토교통부고시 제2025-951호 고시문 (사본)",
-            "url": "https://tax-park.co.kr/wp-content/uploads/2026/12/gosi-566-%EA%B5%AD%ED%86%A0%EA%B5%90%ED%86%B5%EB%B6%80%EA%B3%A0%EC%8B%9C%EC%A0%9C2025-951%ED%98%B8-%EA%B3%A0%EC%8B%9C%EB%AC%B8-%EB%B6%99%EC%9E%842.pdf"
+            "label": "국토교통부 고시 제2025-951호 · 토지이음 고시문 1쪽",
+            "url": "https://www.eum.go.kr/web/gs/gv/gvGosiDet.jsp?seq=626159"
           }
         ]
       },
@@ -86,8 +86,8 @@
         "value": "한국토지주택공사",
         "sources": [
           {
-            "label": "국토교통부고시 제2025-951호 고시문 (사본) 4. 공공주택사업자",
-            "url": "https://tax-park.co.kr/wp-content/uploads/2026/12/gosi-566-%EA%B5%AD%ED%86%A0%EA%B5%90%ED%86%B5%EB%B6%80%EA%B3%A0%EC%8B%9C%EC%A0%9C2025-951%ED%98%B8-%EA%B3%A0%EC%8B%9C%EB%AC%B8-%EB%B6%99%EC%9E%842.pdf"
+            "label": "국토교통부 고시 제2025-951호 · 토지이음 고시문 1쪽",
+            "url": "https://www.eum.go.kr/web/gs/gv/gvGosiDet.jsp?seq=626159"
           }
         ]
       },
@@ -140,8 +140,19 @@
         ]
       }
     ],
-    "source_label": "국토교통부고시 제2025-951호 고시문 사본 (고시번호·지정일·위치·면적·사업자)",
-    "policy_briefing_url": "https://www.korea.kr/news/policyNewsView.do?newsId=148957377"
+    "source_label": "국토교통부 고시 제2025-951호 · 토지이음 고시문 1쪽",
+    "policy_briefing_url": "https://www.korea.kr/news/policyNewsView.do?newsId=148957377",
+    "public_reading": [
+      {
+        "office": "오산시 도시개발과",
+        "phone": "031-8036-7868"
+      },
+      {
+        "office": "LH 경기남부지역본부",
+        "phone": "031-250-6097"
+      }
+    ],
+    "design_url": "https://www.lh.or.kr/boardDownload.es?bid=0034&list_no=730289&seq=3"
   },
   "observed_osan_baseline_2026_11": {
     "source": "행정안전부 주민등록인구통계 2026-11 공식 CSV",
@@ -201,6 +212,21 @@
     "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148957377",
     "note": "이 기사는 지정일(2025-12-31)과 2028년 지구계획 최초 승인 예정만 담고 있음. 고시번호·면적·법정동·세대수·인구는 figure_sources 참조."
   },
-  "boundary_status": "unavailable_without_key_or_login",
-  "boundary_note": "공식 오산세교3지구 경계 폴리곤(SHP/GeoJSON)은 V-World API 키 또는 지형도면 고시 원문(로그인/CAD) 없이는 추적 가능한 공개 파일로 확보할 수 없어 임의의 가상 경계를 생성하지 않았습니다."
+  "boundary_status": "official_maps_only",
+  "boundary_note": "공식 도면은 토지이음에서 볼 수 있어요. 지도에 옮길 수 있는 경계 좌표는 확보하지 못해 이 지도에는 구역선을 그리지 않았어요.",
+  "checked_at": "2026-12-31",
+  "survey_procurement": {
+    "posted": "2026-11-30",
+    "publisher": "LH 경기남부지역본부",
+    "areas": [
+      {
+        "area": 1,
+        "url": "https://ebid.lh.or.kr/ebid.et.tp.cmd.BidsrvcsDetailListCmd.dev?bidDegree=00&bidNum=2604296"
+      },
+      {
+        "area": 2,
+        "url": "https://ebid.lh.or.kr/ebid.et.tp.cmd.BidsrvcsDetailListCmd.dev?bidDegree=00&bidNum=2604297"
+      }
+    ]
+  }
 }

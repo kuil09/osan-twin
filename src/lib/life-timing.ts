@@ -68,11 +68,15 @@ export function eventDates(item:EventInfo & {kind?:string}, now = new Date()) {
 
 export function referenceLabel(url: string | null | undefined) {
   if (!url) return "자세한 안내";
-  const {hostname, pathname} = new URL(url);
+  const {hostname, pathname, searchParams} = new URL(url);
   if (hostname.endsWith(".osancouncil.go.kr") || hostname === "osancouncil.go.kr") {
     return pathname.includes("/minutes/") ? "시의회 회의록" : "시의회 자료";
   }
-  if (hostname.endsWith(".eum.go.kr") || hostname === "eum.go.kr") return "토지이음 고시";
+  if (hostname.endsWith(".eum.go.kr") || hostname === "eum.go.kr") {
+    if (searchParams.get("seq") === "626159") return "지정 고시·총괄도";
+    if (searchParams.get("seq") === "626161") return "세부 지형도면 열람";
+    return "토지이음 고시";
+  }
   if (hostname.endsWith(".gg.go.kr")) return "경기도 고시";
   if (hostname.endsWith(".osan.go.kr")) return pathname.includes("/gosi/") ? "오산시 공고" : "오산시 사업 안내";
   return "관련 자료 읽기";

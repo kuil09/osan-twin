@@ -534,8 +534,8 @@ export function CityMap({
       };
     };
 
-    const vehicleMesh = (records: MarkerRecord[], color: number, scale: number) => {
-      const geometry = busGeometry(color, mobile);
+    const vehicleMesh = (records: MarkerRecord[], color: number, scale: number, village: boolean) => {
+      const geometry = busGeometry(color, mobile, village);
       const material = clay(0xffffff, { vertexColors: true, detail: 0.35, prints: 0, scale: 0.5, boil: 0, shine: 0.35 });
       const mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, records.length));
       writeInstances(mesh, records, scale);
@@ -660,7 +660,7 @@ export function CityMap({
         if (!groups[kind]) replaceMesh(kind, group);
       };
       updatePair("buses", [city, village], scale.bus, (items, index) =>
-        vehicleMesh(items, index ? 0x329b78 : 0xe9704f, scale.bus));
+        vehicleMesh(items, index ? 0x329b78 : 0xe9704f, scale.bus, index === 1));
       if (drawnPlaces === pendingLive.places) {
         requestPresent(1);
         return;
@@ -940,8 +940,13 @@ export function CityMap({
       const height = container.clientHeight;
       const nodes: HTMLElement[] = [];
       let homeVisible = false;
+      // The home button is anchored to the address, including its caption.
+      // Reserve the 54 × 68 px button plus the upward bounce of its icon.
+      let homeAnchor: {rawX:number;rawY:number} | undefined;
+      const coversHome = (x:number,top:number,bottom:number) => homeAnchor &&
+        Math.abs(x-homeAnchor.rawX) < 106 && top < homeAnchor.rawY+4 && bottom > homeAnchor.rawY-(reduced ? 72 : 89);
       const displayedNames = new Set<string>();
-      const occupied: Array<{ x: number; y: number }> = [];
+      const occupied: Array<{ x: number; y: number; timeBottom?:number }> = [];
       const minTop = mobile ? 132 : 34;
       const today = seoulDay(new Date()).date;
       if (today !== badgeDay) { counts.clear(); badgeDay = today; }
@@ -965,7 +970,7 @@ export function CityMap({
           const ceiling = previousView ? 24 : variant === "home" ? previouslyNear ? (mobile ? 221 : x<504 ? 215 : 39) : 26 : minTop;
           if (x < 18 || x > width-18 || y < ceiling-42 || y > bottom+10) continue;
           const signX = THREE.MathUtils.clamp(x, 70, width-70);
-          const signY = [0,-25,-47,23].map(delta=>y+delta).find(cy=>cy>=ceiling && cy<=bottom &&
+          const signY = [0,-25,-47,23].map(delta=>y+delta).find(cy=>cy>=ceiling && cy<=bottom && !coversHome(signX,cy-23,cy+23) &&
             !occupied.some(o=>Math.abs(o.x-signX)<138 && Math.abs(o.y-cy)<52));
           if (signY == null) continue;
           const sign = document.createElement(site ? "button" : "span");
@@ -1040,6 +1045,7 @@ export function CityMap({
             if (rawX < 0 || rawX > width || rawY < (marker.id===activeRef.current ? 18 : 64) || rawY > height - 18) continue;
             projected.push({ marker, rawX, rawY, distance: Math.hypot(xz.x - target.x, xz.z - target.z) });
           }
+          homeAnchor = projected.find(item => item.marker.kind === "home");
           projected.sort((a, b) => rank(a.marker) - rank(b.marker) || a.distance - b.distance);
           const top = previousView || previouslyNear === false ? 46 : variantRef.current === "home" ? (mobile ? 233 : 72) : variantRef.current === "register" ? 125 : minTop + 36;
           const bottom = height - (variantRef.current === "home" ? 92 : variantRef.current === "register" ? 230 : 18);
@@ -1062,19 +1068,30 @@ export function CityMap({
             if (!active && medical && liveCount >= labelLimit) continue;
             const inset = marker.newsCount ? 79 : marker.activity?.text ? 73 : marker.kind === "stop" ? 65 : marker.label ? 52 : 22;
             const clampX = (x: number) => THREE.MathUtils.clamp(x, inset, Math.max(inset, width - inset));
-            const placement = isHome ? offsets[0] : offsets.find(([dx, dy]) => {
+            // Allow a two-line status to sit just above the animated house.
+            // Keep the ground point, the facility model and other labels fixed.
+            const dyHome = homeAnchor ? homeAnchor.rawY - (reduced ? 73 : 89) - rawY : 0;
+            const choices = marker.activity?.text && Math.abs(rawX-(homeAnchor?.rawX ?? 0)) < 106 &&
+              dyHome < 0 && dyHome >= -64 ? offsets.concat([[0,dyHome],[20,dyHome],[-20,dyHome]]) : offsets;
+            const placement = isHome ? offsets[0] : choices.find(([dx, dy]) => {
               const x = clampX(rawX + dx);
               const y = rawY + dy;
-              if (y < top || y > bottom || Math.abs(x - rawX) > 52) return false;
+              if (y < top || y > bottom || Math.abs(x - rawX) > 52 || coversHome(x,y-(marker.activity?.text ? 43 : 29),y)) return false;
               if (variantRef.current === "register" && !previousView && Math.abs(x - width / 2) < 72 && Math.abs(y - height * 0.46) < 63) return false;
               if (!previousView && previouslyNear && variantRef.current === "home" && !mobile && x < 489 && y < 234) return false;
-              return !occupied.some(other => Math.abs(other.x - x) < (marker.activity?.text ? 135 : 137) && Math.abs(other.y - (y - 23)) < (marker.activity?.text ? 49 : 53));
+              return !occupied.some(other => {
+                if (marker.activity?.text && other.timeBottom != null) {
+                  return Math.abs(other.x-x) < 145 && Math.abs(other.timeBottom-y) < 43;
+                }
+                return Math.abs(other.x-x) < (marker.activity?.text ? 135 : 137) &&
+                  Math.abs(other.y-(y-23)) < (marker.activity?.text ? 49 : 53);
+              });
             });
             if (!placement) continue;
             if (medical) liveCount++;
             const drawX = isHome ? rawX : clampX(rawX + placement[0]);
             const drawY = rawY + placement[1];
-            occupied.push({ x: drawX, y: drawY - 28 });
+            occupied.push({ x: drawX, y: drawY - 28, timeBottom:marker.activity?.text ? drawY : undefined });
             let button = isHome ? homeButton : markerButtons.get(marker);
             if (!button) {
               button = document.createElement("button");
@@ -1251,7 +1268,9 @@ export function CityMap({
         for (const item of queue.concat(remaining)) {
           if (count >= (mobile ? 12 : 24)) break;
           const office = item.icon === "community_center";
-          const blocked = occupied.some(p => Math.abs(p.x - item.x) < 105 && Math.abs(p.y - item.y) < 58);
+          const timed = Boolean(item.record.props.status);
+          const blocked = occupied.some(p => Math.abs(p.x - item.x) < (timed ? 146 : 125) &&
+            Math.abs(p.y - (item.y - (timed ? 21 : 12))) < 54);
           if (office) {
             if (offices.length && blocked) continue;
             const offset = [0,-28,-44].find(dy=>officeSlot(item.x,item.y+dy));
@@ -1283,16 +1302,33 @@ export function CityMap({
             el.append(caption);
           }
           el.onclick = () => showLiveDetail(item.record);
-          occupied.push(item);
+          occupied.push({x:item.x, y:item.y-(timed ? 21 : 12)});
           nodes.push(el);
           count++;
         }
       }
+      // Control panels can expand over either side or the bottom of /map.
+      // Read their actual size once per layout, before inserting the labels.
+      // Omit obstructed buttons from the DOM and tab order together; never
+      // move a station to another neighbourhood to avoid a panel.
+      const origin = container.getBoundingClientRect();
+      const controls = Array.from(container.parentElement?.children ?? [])
+        .filter(el=>el!==container && el!==labelHost && !el.classList.contains("map-status"))
+        .map(el=>el.getBoundingClientRect()).filter(r=>r.width && r.height);
+      const visible = nodes.filter(node=>{
+        const sign = node.classList.contains("map-sign");
+        const timed = node.classList.contains("time-label");
+        const x = origin.left + parseFloat(node.style.left);
+        const y = origin.top + parseFloat(node.style.top);
+        const upper = y - (sign ? 24 : timed ? 44 : 35);
+        const lower = y + (sign ? 24 : 3);
+        return !controls.some(r=>x+81 > r.left && x-81 < r.right && upper < r.bottom && lower > r.top);
+      });
       const focused = document.activeElement;
       const focusedOffice = focused?.classList.contains("community_center") && textLabels.contains(focused)
         ? focused.getAttribute("aria-label") : null;
-      textLabels.replaceChildren(...nodes);
-      if (focusedOffice) nodes.find(node=>node.getAttribute("aria-label")===focusedOffice)?.focus({preventScroll:true});
+      textLabels.replaceChildren(...visible);
+      if (focusedOffice) visible.find(node=>node.getAttribute("aria-label")===focusedOffice)?.focus({preventScroll:true});
     };
 
     const syncLifeScale = () => {
@@ -2290,7 +2326,7 @@ export function CityMap({
 
   useEffect(() => {
     apiRef.current?.redrawLabels();
-  }, [toolsOpen]);
+  }, [toolsOpen, feedTime, feedStale]);
 
   const focusLat = focus?.lat, focusLon = focus?.lon;
   useEffect(() => {

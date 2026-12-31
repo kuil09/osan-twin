@@ -8,6 +8,7 @@ import ts from "typescript";
 
 registerHooks({
   resolve(id, context, next) {
+    if (id === "@/components/Charts") return next(new URL("../src/components/Charts.tsx", import.meta.url).href, context);
     const json = id.endsWith(".json");
     const path = id.startsWith("@/") ? new URL("../src/" + id.slice(2) + (json ? "" : ".ts"), import.meta.url).href
       : id === "./place-format" ? "./place-format.ts" : id;
@@ -55,6 +56,39 @@ test("지원 대상과 내용은 한 번만 노출하고 검증된 연락처와 
   assert.match(detail(local.roads.find(r=>r.id==="life-road-004")), /2027년 12월 완공 목표/);
   assert.doesNotMatch(detail(local.roads[0]),/관련 기사/);
   assert.doesNotMatch(detail({ ...local.programs[0], url: "javascript:void(0)" }), /javascript:/);
+});
+
+test("세교3 고시와 도면은 한 사업으로 묶고 주민 의견 마감과 용역 입찰을 구분한다", async () => {
+  const { ScenarioView } = await import("../src/components/ScenarioView.tsx");
+  const read = file => JSON.parse(readFileSync(new URL("../data/" + file + ".json", import.meta.url), "utf8"));
+  const segyo = read("scenario_segyo3");
+  const scenario = renderToStaticMarkup(React.createElement(ScenarioView, {
+    segyo, flood: read("scenario_flood"), traffic: read("scenario_traffic"),
+    highway: read("city_stats").highway_traffic_2025,
+  }));
+  const changes = local.changes.filter(c => c.title.includes("세교3"));
+  assert.equal(changes.length, 1);
+  const [item] = changes;
+  assert.equal(item.dong, "가수동·가장동·궐동·금암동·누읍동·두곡동·벌음동·서동·탑동 일부");
+  assert.ok(scenario.includes(item.dong));
+  assert.equal(item.deadline, null);
+  assert.equal(item.comment_how, null);
+  assert.equal(item.lat, null);
+  assert.equal(item.lon, null);
+  for (const html of [scenario, detail(item)]) {
+    assert.match(html, /seq=626159".*?지정 고시·총괄도/);
+    assert.match(html, /seq=626161".*?세부 지형도면 열람/);
+    assert.match(html, /tel:031-8036-7868/);
+    assert.match(html, /tel:031-250-6097/);
+    assert.match(html, /4,307,144㎡/);
+    assert.match(html, /편입면적/);
+    assert.doesNotMatch(html, /tax-park|의견 마감|마감일 저장|신청 시작 저장/);
+  }
+  assert.equal(segyo.boundary_status, "official_maps_only");
+  assert.match(scenario, /LH 설계 공모 기준.*33,000세대.*75,900명.*최초 승인 목표는 2028년/s);
+  assert.match(scenario, /2026-11-30.*입찰.*bidNum=2604296.*bidNum=2604297/s);
+  assert.match(detail(local.changes.find(c => c.id === "chg-001")), /tel:031-8036-7854/);
+  assert.match(detail(local.changes.find(c => c.id === "chg-003")), /tel:031-8036-7864/);
 });
 
 test("콘서트 예매 마감과 공연은 다른 날짜와 UID로 저장하고 종료 후 마감 버튼을 숨긴다", async t => {

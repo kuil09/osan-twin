@@ -107,6 +107,8 @@ type RawPlace = {
 type RawChange = {
   id: string;
   what: string;
+  contact?: string;
+  extra_url?: string;
   category?: string | null;
   status?: string | null;
   impact?: string | null;
@@ -383,6 +385,8 @@ export async function loadNeighborhood(today = seoulToday(), notices: Notice[] =
       id: item.id,
       kind: "change",
       title: item.what,
+      contact: item.contact,
+      extra_url: publicHref(item.extra_url ?? null, "permalink"),
       summary: [item.status, item.impact].filter(Boolean).join("\n"),
       lat: coord(item.lat),
       lon: coord(item.lon),

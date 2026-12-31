@@ -34,15 +34,15 @@ function model() {
   return { add, finish };
 }
 
-export function busGeometry(paint: number, mobile: boolean) {
+export function busGeometry(paint: number, mobile: boolean, village = false) {
   const { add, finish } = model();
   add(new RoundedBoxGeometry(30, 14, 17, 1, 3), paint);
   add(new RoundedBoxGeometry(28, 2.5, 15, 1, 1.2), cream, 0, 6.8);
   add(new RoundedBoxGeometry(9, 1.3, 8, 1, 0.6), 0xe4ba90, -2, 8.1);
   add(new RoundedBoxGeometry(1.2, 6, 12, 1, 0.6), glass, 14.7, 1.4);
   for (const side of [-1, 1]) {
-    for (const x of [-9, -3, 3, 9]) {
-      add(new RoundedBoxGeometry(5.3, 5.8, 1, 1, 0.5), glass, x, 1.6, side * 8.3);
+    for (const x of village ? [-8, 0, 8] : [-9, -3, 3, 9]) {
+      add(new RoundedBoxGeometry(village ? 7 : 5.3, 5.8, 1, 1, 0.5), glass, x, 1.6, side * 8.3);
     }
     add(new THREE.BoxGeometry(26, 1, 0.5), cream, 0, -2.4, side * 8.5);
     for (const x of [-9, 9]) {
@@ -52,7 +52,8 @@ export function busGeometry(paint: number, mobile: boolean) {
     add(new THREE.SphereGeometry(1.35, 8, 5), 0xffdf86, 14.7, -3.4, side * 5);
   }
   const size = mobile ? 44 / 30 : 1;
-  return finish().scale(size, size, size);
+  // A shorter three-window shuttle remains distinct without colour.
+  return finish().scale(village ? size * .8 : size, size, size);
 }
 
 export function pinGeometry(paint: number, mobile: boolean, kind: string) {
@@ -331,15 +332,32 @@ export function facilityGeometry(kind: string, mobile: boolean) {
     return finish();
   }
 
-  const clinic = kind === "clinic", pharmacy = kind === "pharmacy";
-  const paint = clinic || kind === "home" ? coral : pharmacy ? 0x56aa3e : 0x13a5a1;
+  if (kind === "pharmacy") {
+    // Flat awning and a two-colour capsule that reads from street and roof.
+    const green = 0x36965a;
+    box(0, .48, 0, 1.68, .96, 1.26, wheat, .12);
+    box(0, .96, 0, 1.96, .26, 1.5, green, .125);
+    box(0, .26, .64, .38, .52, .12, glass, .055);
+    for (const side of signs) {
+      box(side*.51, .44, .64, .39, .42, .08, blue, mobile ? 0 : .04);
+      box(side*.51, .22, .66, .49, .085, .14, cream);
+      const tint = side===1 ? cream : gold;
+      const dx = side*.25*Math.cos(.47), dy = side*.25*Math.sin(.47);
+      add(new THREE.CylinderGeometry(.218,.218,.25,sides,1,true).rotateZ(.47-Math.PI/2),
+        tint,dx/2,1.33+dy/2,.13);
+      bead(dx,1.33+dy,.13,.436,.436,.436,tint);
+    }
+    return finish();
+  }
+  const clinic = kind === "clinic";
+  const paint = clinic || kind === "home" ? coral : 0x13a5a1;
   box(0, .44, 0, 1.68, .88, 1.26, wheat, .12);
   // Close both ends under the paired sloping roof panels.
   const gable = new THREE.CylinderGeometry(1, 1, 1.24, 3).rotateX(-Math.PI / 2).scale(.97, .4, 1);
   add(gable, wheat, 0, 1.01, 0);
   for (const s of signs) {
     box(s * .446, 1.135, 0, 1.22, .205, 1.49, paint, .096, -s * .59);
-    box(s * .84, .46, .05, .09, .32, .37, clinic || pharmacy ? gold : blue, mobile ? 0 : .044);
+    box(s * .84, .46, .05, .09, .32, .37, clinic ? gold : blue, mobile ? 0 : .044);
   }
   const chimney = kind === "community_center" ? coral : wheat;
   add(new THREE.CylinderGeometry(.13, .155, .46, sides), chimney, .48, 1.34, -.22);
@@ -350,7 +368,7 @@ export function facilityGeometry(kind: string, mobile: boolean) {
     return finish();
   }
   box(0, .235, .639, .39, .47, .128, blue, .064);
-  if (clinic || pharmacy) {
+  if (clinic) {
     disc(0, .88, .657, .388, .118, cream);
     box(0, .88, .735, .613, .184, .114, paint, mobile ? 0 : .055);
     box(0, .88, .736, .184, .613, .114, paint, mobile ? 0 : .055);
