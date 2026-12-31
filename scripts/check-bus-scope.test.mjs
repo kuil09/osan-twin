@@ -127,6 +127,69 @@ test("TAGO 점검 중에도 경유 마을버스를 조회하며 서로 다른 �
   assert.equal(hits[3],"241285010");
 });
 
+test("#85 GBIS 5번 재시도 대기 중에도 6번은 바로 갱신하며 공통 제한은 유지한다",async t=>{
+  const {getBusFeed:feed}=await import("../src/lib/live/buses.ts?backoff");
+  process.env.DATA_PROXY_BASE="https://fixture.invalid";
+  delete process.env.OSAN_DISABLE_LIVE_BUSES;
+  delete process.env.OSAN_LIVE_BUSES;
+  globalThis.fixture={};
+  const five="241318001", six="241283001";
+  const get=id=>feed({host:"example.org",routeId:"GGB"+id});
+  const start=Date.parse("2026-12-31T09:00:00+09:00");
+  let now=start;
+  t.mock.method(Date,"now",()=>now);
+  const hits=[];
+  const budget={"X-GBIS-Budget-Used":"45","X-GBIS-Budget-Limit":"850","X-GBIS-Upstream-Called":"0"};
+  const fail=(reason,extra={},status=503)=>Response.json({reason},{
+    status,headers:{"Retry-After":"508",...budget,...extra},
+  });
+  let failure=fail("error-backoff");
+  t.mock.method(globalThis,"fetch",async url=>{
+    const {hostname,pathname,searchParams}=new URL(url);
+    assert.equal(hostname,"fixture.invalid");
+    assert.equal(pathname,"/gbis/location");
+    const id=searchParams.get("routeId");
+    hits.push(id);
+    if (id===five && failure) return failure;
+    return Response.json({response:{msgHeader:{resultCode:0},msgBody:{busLocationList:id===six
+      ? [{stationId:"223000522",stationSeq:16,vehId:"mock-six"}] : []}}},
+      {headers:{"X-Fetched-At":new Date(now).toISOString()}});
+  });
+  await get(five);
+  now=start+1000;
+  const results=await Promise.all(Array.from({length:8},()=>get(six)));
+  assert.deepEqual(hits,[five,six]);
+  for(const result of results){
+    assert.equal(result.stale,false);
+    assert.equal(result.buses[0].station_name,"원영화남아파트");
+  }
+  now=start+507999;
+  await get(five);
+  assert.deepEqual(hits,[five,six]);
+  failure=null;
+  now=start+508000;
+  await get(five);
+  assert.deepEqual(hits,[five,six,five]);
+
+  for (const common of [
+    fail("error-backoff",{},429),fail("daily-budget"),fail("quota-backoff"),fail("paced"),
+    fail("error-backoff",{"X-GBIS-Budget-Used":"850"}),
+    fail("error-backoff",{"X-GBIS-Budget-Used":""}),
+    fail("error-backoff",{"X-GBIS-Budget-Limit":"invalid"}),
+    fail("error-backoff",{"X-GBIS-Upstream-Called":"1"}),
+    fail("error-backoff",{"X-Stale-Reason":"upstream-code-22"}),
+    fail("unknown"),new Response("offline",{status:503}),
+  ]){
+    failure=common;
+    now+=601000;
+    hits.length=0;
+    await get(five);
+    now+=1000;
+    await get(six);
+    assert.deepEqual(hits,[five]);
+  }
+});
+
 test("#59 아침 출발에서 예측 노선이 바뀌면 방향도 함께 바뀌고 오래된 예측의 방향은 숨긴다",async t=>{
   const {DailyBrief}=await import("../src/components/DailyBrief.tsx");
   const now=Date.parse("2026-12-31T08:00:00+09:00");

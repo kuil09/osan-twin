@@ -77,6 +77,7 @@ const routeFreshness = new Map<string, RouteFreshness>();
 const lastSeq = new Map<string, number>();
 let gbisHaltDay = "";
 let retryAfterMs = 0;
+const gbisRouteRetry = new Map<string, number>();
 let tagoRetryAfterMs = 0;
 const refreshJobs = new Map<string, Promise<void>>();
 let saveQueue = Promise.resolve();
@@ -289,21 +290,47 @@ function freshnessFrom(headers: Headers, queryTime: string, tago: boolean, selec
   };
 }
 
+// The shared relay returns a route-scoped 503 when it has no cached position
+// and this route is still cooling down. Unknown failures stay service-wide.
+function isRouteBackoff(headers: Headers, text: string) {
+  const used = headers.get("X-GBIS-Budget-Used");
+  const limit = headers.get("X-GBIS-Budget-Limit");
+  if (!used || !limit || !/^\d+$/.test(used) || !/^\d+$/.test(limit) ||
+      !Number.isSafeInteger(Number(limit)) || Number(used) >= Number(limit)) return false;
+  const called = headers.get("X-GBIS-Upstream-Called");
+  const reason = headers.get("X-Stale-Reason");
+  if ((called !== null && called !== "0") || (reason !== null && reason !== "error-backoff")) return false;
+  try {
+    return JSON.parse(text)?.reason === "error-backoff" && !gatewayCode(text);
+  } catch { return false; }
+}
+
+function gbisPaused(routeId: string) {
+  return Date.now() < Math.max(retryAfterMs, gbisRouteRetry.get(routeId) ?? 0);
+}
+
 async function fetchGbisRoute(route: Route, source: TransitSource, selected: boolean) {
   const shaped = await loadShape(route);
   if (!shaped.gbis_route_id) return { buses: [] as LiveBus[], freshness: null as RouteFreshness | null };
   if (gbisHaltDay === seoulDay()) throw new Error("22");
-  if (Date.now() < retryAfterMs) throw new Error("retry");
+  if (gbisPaused(route.id)) throw new Error("retry");
+  gbisRouteRetry.delete(route.id);
   const routeId = shaped.gbis_route_id;
   if (!source.base && !reserveDirectLocation()) throw new Error("22");
   const url = source.base ? source.base + "/gbis/location?routeId=" + encodeURIComponent(routeId)
     : dataGoKrUrl(GBIS_URL, source.apiKey, { routeId, format: "json" });
   const response = await fetchGatewayText(url, 12000);
   const text = response.text;
-  if (response.status === 503) {
+  if (response.status === 503 || response.status === 429) {
     const retryAfter = Number(headerValue(response.headers, "Retry-After"));
-    retryAfterMs = Date.now() + (Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 30) * 1000;
-    throw new Error("503");
+    const until = Date.now() + (Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 30) * 1000;
+    if (source.base && response.status === 503 && isRouteBackoff(response.headers, text)) {
+      gbisRouteRetry.set(route.id, until);
+    } else {
+      // A second in-flight failure must not shorten the shared cooldown.
+      retryAfterMs = Math.max(retryAfterMs, until);
+    }
+    throw new Error(String(response.status));
   }
   const code = gatewayCode(text);
   if (code === "22") {
@@ -520,7 +547,7 @@ export async function getBusFeed(options: { routeId?: string; village?: boolean;
   if (live) {
     const due = routesToRefresh(routes, options).filter((route) => {
       if (route.tago_route_id && (!live.base || Date.now() < tagoRetryAfterMs)) return false;
-      if (!route.tago_route_id && (Date.now() < retryAfterMs || gbisHaltDay === seoulDay())) return false;
+      if (!route.tago_route_id && (gbisPaused(route.id) || gbisHaltDay === seoulDay())) return false;
       return routeDue(route, selected);
     });
     // Share overlapping lines, without letting a concurrent refresh of
