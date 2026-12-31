@@ -59,7 +59,7 @@ export function DailyBrief<E extends Event, P extends Pharmacy>(props: Props<E, 
   const age = arrivalAt ? now - Date.parse(arrivalAt) : Infinity;
   const predicted = arrivalStatus === "ok" && age >= -30000 && age < 120000 && arrival?.predict_min != null && arrival.route_name;
   const bus = predicted ? `${arrival.route_name}번 · ${Number(arrival.predict_min) <= 1 ? "곧 도착" : arrival.predict_min + "분 후"}`
-    : arrivalStatus === "loading" ? "도착 조회 중" : arrivalStatus === "ok" && !arrival ? "도착 예정 없음" : "도착 정보 미확인";
+    : arrivalStatus === "loading" ? "도착 조회 중" : arrivalStatus === "stale" ? "도착 갱신 지연" : arrivalStatus === "ok" && !arrival ? "도착 예정 없음" : "도착 정보 미확인";
 
   return (
     <section className="daily-brief" aria-label="우리집 생활 안내" data-night={night}>

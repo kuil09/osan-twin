@@ -128,7 +128,11 @@ export async function getStationArrivals(stationId: string, host: string) {
   if (!result) return emptyArrivals(stationId);
   if (result.status !== "ok") return emptyArrivals(stationId, result.status);
   const now = Date.now();
-  if (now >= result.expiresAt) return emptyArrivals(stationId, "stale");
+  // The relay may extend its polling interval to protect the GBIS quota.
+  // Keep that cache TTL, but stop advertising old samples as live.
+  if (now >= result.expiresAt || now - result.fetchedAt >= ARRIVAL_TTL_MS) {
+    return { ...emptyArrivals(stationId, "stale"), checked_at: new Date(result.fetchedAt).toISOString() };
+  }
   return {
     station_id: stationId,
     status: result.status,

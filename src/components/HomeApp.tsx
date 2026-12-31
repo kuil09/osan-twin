@@ -451,6 +451,14 @@ export function HomeApp({
 
   const stationId = nearby?.stop?.station_id;
   useEffect(() => {
+    if (!arrivalAt || arrivalStatus !== "ok") return;
+    const expiry = window.setTimeout(() => {
+      setArrivals([]);
+      setArrivalStatus("stale");
+    }, Math.max(0, Date.parse(arrivalAt) + 120000 - Date.now()));
+    return () => window.clearTimeout(expiry);
+  }, [arrivalAt, arrivalStatus]);
+  useEffect(() => {
     if (!home || !stationId) return;
     let stop = false;
     setArrivalAt(null);
@@ -826,7 +834,7 @@ export function HomeApp({
                   <em>{Number(item.remain_stops) > 0 ? `${item.remain_stops}정류장 전` : ""}</em>
                 </p>
               )) : <p className="small muted">{arrivalStatus === "loading" ? "도착 예정 시간을 조회하고 있습니다." : arrivalStatus === "limited" ? "버스정보 조회 한도로 실시간 예측이 일시 중단됐습니다." :
-                arrivalStatus === "stale" ? "이전 도착정보입니다. 실시간 예측을 기다리고 있습니다." :
+                arrivalStatus === "stale" ? "도착 정보 갱신이 늦어지고 있어요. 새 예측이 들어올 때까지 경유 노선을 보여드릴게요." :
                 arrivalStatus === "unavailable" ? "현재 도착정보를 받을 수 없습니다." : "지금은 도착 예정인 버스가 없습니다."}</p>}
               {!arrivals.length && nearby.stop.routes.length > 0 && <p className="small">경유 노선 · {Array.from(new Set(nearby.stop.routes.map(route => route.route_no))).join(", ")}</p>}
               {arrivalAt ? <p className="small muted">{formatClock(arrivalAt)} 기준 · 도로 상황에 따라 달라질 수 있습니다.</p> : null}
