@@ -94,6 +94,19 @@ try {
        return label && sheet && label.top>0 && label.bottom+18<sheet.top;
      },null,{timeout:4500});
      await shot("visible");
+     // Keyboard focus on an already selected stop must change its ring.
+     const ring=()=>selected.evaluate(el=>{
+       const style=getComputedStyle(el);
+       return [style.outline,style.outlineOffset,style.boxShadow];
+     });
+     const before=await ring();
+     await p.keyboard.press("Tab");
+     await selected.focus();
+     assert.ok(await selected.evaluate(el=>el.matches(":focus-visible")));
+     const after=await ring();
+     assert.notEqual(after[0],before[0],"Keyboard outline should differ from selection");
+     assert.notEqual(after[2],before[2],"Focus ring needs a contrasting halo over the map");
+     await shot("keyboard");
      await close();
      console.log(mode,"ok",queries);
      assert.deepEqual(errors,[]);

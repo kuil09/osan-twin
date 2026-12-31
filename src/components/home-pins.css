@@ -1,40 +1,44 @@
 .pin-control {display:inline-flex;align-items:center;flex-direction:column;flex:none;gap:4px;margin-left:auto}
-.pin-control small {max-width:100px;color:#902d19}
+.pin-control small {max-width:100px;color:var(--coral-ink)}
 .pin-button {
   display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;white-space:nowrap;
-  padding:0 10px;border-radius:15px;border:1px solid #d6af91;background:#fff7ec;
-  color:#793724;font-size:.84rem;font-weight:700;cursor:pointer;
+  padding:0 10px;border-radius:15px;border:1px solid var(--control-edge);background:var(--surface-soft);
+  color:var(--primary-strong);font-size:.84rem;font-weight:700;cursor:pointer;
 }
-.pin-button[aria-pressed=true] {color:#fff;background:#186553;border-color:#186553}
+.pin-button[aria-pressed=true] {background:var(--primary-soft);border-color:var(--primary)}
+.pin-button[aria-pressed=true] svg {color:var(--primary)}
+@media (hover:hover) {
+  .pin-button:hover {background:var(--primary-hover);border-color:var(--primary)}
+}
 .pin-list {padding:0 0 8px}
 .pin-list h2,.pin-title,.pin-title h2 {display:flex;align-items:center;gap:8px;margin:0;line-height:1.35}
 .pin-title {justify-content:space-between;margin-top:5px}
-.pin-list h2 svg {color:#a2492c;width:23px;height:23px}
+.pin-list h2 svg {color:var(--primary);width:23px;height:23px}
 .pin-list h3 {font-size:.94rem;margin:14px 0 4px}
 .pin-list p {font-size:.88rem;line-height:1.55;margin:10px 0}
-.pin-row {display:flex;gap:8px;align-items:center;border-bottom:1px solid #e8cfb7;min-height:70px;content-visibility:auto;contain-intrinsic-block-size:auto 82px}
+.pin-row {display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line);min-height:70px;content-visibility:auto;contain-intrinsic-block-size:auto 82px}
 .pin-open {
   display:grid;gap:3px;min-width:0;flex:1;cursor:pointer;color:var(--ink);text-align:left;
   font:inherit;font-size:.94rem;line-height:1.38;border:0;background:none;padding:12px 3px;
 }
-.pin-open span {color:#156051;font-weight:650;font-size:.85rem}
-.pin-open small {color:#704e3a;font-size:.8rem}
+.pin-open span {color:var(--primary-strong);font-weight:650;font-size:.85rem}
+.pin-open small {color:var(--muted);font-size:.8rem}
 .pin-open:disabled {cursor:default}
-.pin-more {font-weight:700;min-height:46px;justify-content:center;color:#833620}
+.pin-more {font-weight:700;min-height:46px;justify-content:center;color:var(--primary-strong)}
 .pin-tabs {
   position:sticky;top:43px;display:flex;gap:3px;padding:4px;margin:12px 0 6px;z-index:2;
-  border-radius:16px;background:#f2e5d6;box-shadow:0 -7px 0 #fffaf4,0 3px 0 #fffaf4;
+  border-radius:16px;background:var(--surface-inset);box-shadow:0 -7px 0 var(--surface),0 3px 0 var(--surface);
 }
 .pin-tabs button {
   flex:1;min-height:42px;font-weight:700;padding:3px 1px;font-size:.86rem;cursor:pointer;
-  border:0;background:transparent;border-radius:13px;color:#5e3624;white-space:nowrap;
+  border:0;background:transparent;border-radius:13px;color:var(--ink);white-space:nowrap;
 }
-.pin-tabs [aria-pressed=true] {background:#90412b;color:#fff}
+.pin-tabs [aria-pressed=true] {background:var(--primary);color: var(--on-primary)}
 .pin-open,.pin-tabs button {scroll-margin-top:116px}
-.pin-open:not(:disabled):hover {background:#8e3c2108}
+.pin-open:not(:disabled):hover {background:var(--primary-hover)}
 .home-page .pin-sheet.detail-sheet {max-height:76%}
 .home-page .bus-sheet.detail-sheet {max-height:61%}
-.home-page .pin-sheet .panel-actions,.home-page .bus-sheet .panel-actions {background:#fffaf4;z-index:4}
+.home-page .pin-sheet .panel-actions,.home-page .bus-sheet .panel-actions {background:var(--surface);z-index:4}
 .home-page .place-head:has(.pin-control) {padding-right:0}
 .home-page .place-head:has(.pin-control) h2 {overflow-wrap:anywhere}
 .home-page .place-head:has(.pin-control) img {width:36px;height:36px}

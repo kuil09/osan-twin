@@ -2,24 +2,24 @@
   position:absolute; z-index:1; pointer-events:auto; touch-action:none; cursor:pointer;
   display:flex; flex-direction:column; align-items:stretch; justify-content:center;
   height:76px; box-sizing:border-box; padding:8px 12px;
-  border:2px solid #fffaf0; border-radius:17px;
-  background:#fff1d8; color:#482f24; text-align:left;
-  box-shadow:inset 0 -3px 0 #f2d6af,0 3px 0 #965e424d,0 5px 13px #442e2630;
+  border:2px solid var(--surface); border-radius:17px;
+  background:var(--caution-soft); color:var(--ink); text-align:left;
+  box-shadow:inset 0 -3px 0 var(--caution-edge),0 3px 0 #71391847,0 5px 13px #1736482b;
 }
 .map-labels .map-post.compact { height:44px; padding:3px 8px; }
 .map-post.compact strong { font-size:12px; line-height:16px; -webkit-line-clamp:1; }
 .map-labels .map-post::after {
   content:""; position:absolute; top:100%; left:var(--tip);
   transform:translateX(-50%); border:9px solid transparent;
-  border-bottom:0; border-top-color:#fff1d8; filter:drop-shadow(0 2px 0 #fffaf0);
+  border-bottom:0; border-top-color:var(--caution-soft); filter:drop-shadow(0 2px 0 var(--surface));
 }
 .map-labels .map-post.below::after { top:auto; bottom:100%; transform:translateX(-50%) rotate(180deg); }
-.map-labels .map-post:focus-visible { outline:3px solid #144f5e; outline-offset:3px; }
-.map-post small { font-size:11px; font-weight:700; line-height:16px; color:#794829; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.map-labels .map-post:focus-visible { outline:3px solid var(--focus); outline-offset:3px; }
+.map-post small { font-size:11px; font-weight:700; line-height:16px; color:var(--caution-ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .map-post strong { font-size:13px; line-height:18px; overflow:hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; word-break:keep-all; overflow-wrap:anywhere; }
 .home-page:has(.site-panel,.detail-sheet) .map-post { display:none; }
 
-.local-post small {color:#166451;font-weight:700}
+.local-post small {color:var(--primary-strong);font-weight:700}
 .local-post h2 {line-height:1.36;margin:10px 0 6px;text-wrap:pretty}
 .local-post p {font-size:.87rem;color:var(--muted);margin:6px 0 12px}
-.local-post a {display:inline-flex;padding:10px 16px;border-radius:15px;align-items:center;min-height:44px;background:#8e4029;color:white;font-weight:700}
+.local-post a {display:inline-flex;padding:10px 16px;border-radius:15px;align-items:center;min-height:44px;background:var(--primary);color: var(--on-primary);font-weight:700}

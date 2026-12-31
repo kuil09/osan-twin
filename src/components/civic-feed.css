@@ -1,7 +1,7 @@
 .civic-feed {
   width: min(100%, 660px);
   margin-inline: auto;
-  color: #382c28;
+  color: var(--ink);
   line-height: 1.5;
   word-break: keep-all;
   overflow-wrap: anywhere;
@@ -12,7 +12,7 @@
 .civic-roles {
   grid-template-columns: .72fr 1fr 1fr .88fr;
   padding: 4px;
-  background: #f3e5d7;
+  background: var(--surface-inset);
   border-radius: 16px;
 }
 .civic-topics {
@@ -29,49 +29,49 @@
   font-weight: 700;
   border: 0;
   background: transparent;
-  color: #57392c;
+  color: var(--ink);
 }
 .civic-roles button { font-size: .91rem; }
 .civic-topics :is(button,select) {
-  background: #fffcf8;
-  border: 1px solid #cfb9a5;
-  color: #234e52;
+  background: var(--surface);
+  border: 1px solid var(--control-edge);
+  color: var(--primary-strong);
   font-size: .84rem;
 }
 .civic-roles button[aria-pressed=true], .civic-topics button[aria-pressed=true] {
-  background: #20545b;
-  border-color: #20545b;
-  box-shadow: inset 0 -3px #16323930;
-  color: white;
+  background: var(--primary);
+  border-color: var(--primary);
+  box-shadow: var(--pressed);
+  color: var(--on-primary);
 }
-.civic-feed :is(button,select,a,summary):focus-visible { outline: 3px solid #925030; outline-offset: 1px; }
+.civic-feed :is(button,select,a,summary):focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
 .civic-count, .civic-retry {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 4px;
   min-height: 34px;
-  color: #725341;
+  color: var(--muted);
   font-size: .84rem;
 }
-.civic-retry { background: #f9e8d0; padding: 6px 10px; border-radius: 12px; }
+.civic-retry { background: var(--caution-soft); padding: 6px 10px; border-radius: 12px; }
 .civic-count button, .civic-retry button { flex: none; text-decoration: underline; text-underline-offset: 3px; }
-.civic-feed .civic-story { border-top: 1px solid #e6d6c7; border-bottom: 0; padding-block: 12px; gap: 3px; }
-.civic-story :is(small,span), .civic-references { font-size: .82rem; color: #6e5140; }
-.civic-story small b { color: #1a5459; }
+.civic-feed .civic-story { border-top: 1px solid var(--line); border-bottom: 0; padding-block: 12px; gap: 3px; }
+.civic-story :is(small,span), .civic-references { font-size: .82rem; color: var(--muted); }
+.civic-story small b { color: var(--primary-strong); }
 .civic-story .civic-original {
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  color: #322722;
+  color: var(--ink);
   font-size: 1rem;
   width: 100%;
   text-decoration: none;
 }
 .civic-story .civic-original:hover { text-decoration: underline; }
 .civic-feed .civic-story p { margin: 0 0 4px; font-size: .91rem; }
-.civic-story a, .civic-references a { display: flex; align-items: center; min-height: 44px; color: #185059; font-size: .85rem; }
-.civic-references { padding: 12px; background: #f5ece2; border-radius: 14px; }
+.civic-story a, .civic-references a { display: flex; align-items: center; min-height: 44px; color: var(--primary-strong); font-size: .85rem; }
+.civic-references { padding: 12px; background: var(--surface-soft); border-radius: 14px; }
 .civic-references p { margin: 0 0 6px; }
 .civic-references summary { cursor: pointer; padding-block: 12px; font-weight: 700; }
 @media (max-width: 360px) {
@@ -82,9 +82,9 @@
 .civic-people {
   margin-top: 8px;
   padding: 4px 9px;
-  background: #f2f3e9;
+  background: var(--primary-hover);
   border-radius: 14px;
-  color: #224c50;
+  color: var(--primary-strong);
   font-size: .88rem;
 }
 .civic-people > b { display: block; padding: 5px 3px 0; }
@@ -94,9 +94,9 @@
   max-width: 68%;
   min-height: 44px;
   padding: 4px 5px;
-  border: 1px solid #a3b9b1;
+  border: 1px solid var(--control-edge);
   border-radius: 10px;
-  background: #fff;
+  background: var(--surface);
   color: inherit;
   font: inherit;
   font-weight: 650;
@@ -118,10 +118,10 @@
   font-weight: 700;
   font-size: .84rem;
   text-underline-offset: 3px;
-  color: #15515a;
+  color: var(--primary-strong);
 }
 .civic-story .civic-origin {
   font-size: .8rem;
   font-weight: 700;
-  color: #7e4026;
+  color: var(--primary-strong);
 }

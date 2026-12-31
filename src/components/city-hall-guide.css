@@ -1,6 +1,6 @@
 .city-hall-guide {
   margin-block: 10px;
-  background: #f6f3ec;
+  background: var(--surface-soft);
   padding-inline: 12px;
   border-radius: 14px;
 }
@@ -8,7 +8,7 @@
 .city-hall-guide summary {
   padding-block: 12px;
   font-weight: 700;
-  color: #185663;
+  color: var(--primary-strong);
   cursor: pointer;
 }
 .city-hall-guide details details { padding-inline-start: 10px; }
@@ -34,11 +34,11 @@
   display: grid;
   gap: 4px;
   margin-block: 12px;
-  border-inline-start: 3px solid #8ab8aa;
+  border-inline-start: 3px solid var(--control-edge);
   padding-inline-start: 10px;
   font-size: .9rem;
   line-height: 1.55;
 }
 .city-hall-guide .document-review p { margin-block: 4px; }
-.city-hall-guide .minutes-summary dt { color: #185663; font-weight: 700; }
+.city-hall-guide .minutes-summary dt { color: var(--primary-strong); font-weight: 700; }
 .city-hall-guide .minutes-summary dd { margin: 4px 0 12px; }

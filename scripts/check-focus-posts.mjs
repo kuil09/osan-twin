@@ -22,7 +22,7 @@ console.log("feed",fixture?"fixture":"real",targets.map(p=>p.name));
 const browser=await chromium.launch({channel:"chrome",args:["--enable-unsafe-swiftshader"]});
 const failures=[];
 try{
-  for(const width of (process.env.WIDTHS||"390,1280").split(",").map(Number)) for(const post of targets) {
+  for(const width of (process.env.WIDTHS||"320,390,1280").split(",").map(Number)) for(const post of targets) {
     const page=await browser.newPage({viewport:{width,height:844},hasTouch:width<=430,timezoneId:"Asia/Seoul",reducedMotion:"reduce",serviceWorkers:"block"});
     page.setDefaultTimeout(12000);
     if(midnight)await page.clock.install({time:new Date("2027-01-01T23:51:00+09:00")});
@@ -53,7 +53,9 @@ try{
     try{
       await page.goto(root.href,{waitUntil:"domcontentloaded"});
       await page.locator(".home-clay-marker.home").waitFor({timeout:40000});
-      const ticks=width===390?0:5;
+      // The mobile camera already starts at neighbourhood scale. The
+      // desktop zoom would push this fixture out of the 320px focus area.
+      const ticks=width<=430?0:5;
       if(ticks)await zoom(ticks);
       await card.waitFor();
       assert.equal(await card.count(),1);

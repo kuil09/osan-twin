@@ -5,7 +5,7 @@
 .apt-back,.apt-trades a {display:inline-flex;align-items:center;min-height:44px;font-weight:700}
 .apt-page .card {margin:16px 0 22px}
 .apt-page .card p {margin:8px 0}
-.apt-page .apt-trades a {padding:8px 14px;background:#176552;color:white;border-radius:15px}
+.apt-page .apt-trades a {padding:8px 14px;background:var(--primary);color: var(--on-primary);border-radius:15px}
 .apt-stats {display:flex;gap:8px 16px;justify-content:space-between;flex-wrap:wrap;font-variant-numeric:tabular-nums}
 .apt-stats dt {font-size:.85rem;color:var(--muted)}
 .apt-stats dd {font-size:clamp(1rem,3.8vw,1.3rem);margin:0;font-weight:750}
@@ -13,10 +13,10 @@
 .apt-page li {border-top:1px solid var(--line)}
 .apt-nearby li {display:grid;grid-template-columns:4em 1fr auto;gap:6px;align-items:baseline;padding:11px 0;line-height:1.4}
 .apt-nearby li span:first-child {font-size:.82rem;color:var(--muted)}
-.apt-nearby li span:last-child {font-weight:700;font-variant-numeric:tabular-nums;color:#176552}
+.apt-nearby li span:last-child {font-weight:700;font-variant-numeric:tabular-nums;color:var(--primary-strong)}
 .apt-districts {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .apt-districts a {display:flex;justify-content:center;align-items:center;min-height:44px;
-  padding:4px;background:#f5e5d2;border-radius:13px;font-weight:700;font-size:.94rem}
+  padding:4px;background:var(--surface-inset);border-radius:13px;font-weight:700;font-size:.94rem}
 .apt-group h2 {display:flex;align-items:baseline;gap:8px;margin:24px 0 4px;font-size:1.15rem}
 .apt-group small {color:var(--muted);font-weight:500}
 .apt-group h2 a {margin-left:auto;font-size:.9rem;padding:10px 0}
@@ -24,7 +24,7 @@
 .apt-group li a {display:grid;gap:3px;padding:12px 24px 12px 0;position:relative}
 .apt-group li a::after {content:"›";position:absolute;top:50%;right:5px;transform:translateY(-50%);font-size:1.3rem}
 .apt-group li strong {color:var(--ink)}
-.apt-group:target h2 {color:#176552}
+.apt-group:target h2 {color:var(--primary-strong)}
 @media (max-width:359px) {
   .apt-districts a {font-size:.86rem}
   .apt-stats {column-gap:8px}

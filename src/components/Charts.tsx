@@ -47,11 +47,11 @@ export function Sparkline({
   });
   return (
     <svg className={compact ? "spark spark-compact" : "spark"} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={label}>
-      <polyline fill="none" stroke={compact ? "#5e96ad" : "#c4654a"} strokeWidth="3" points={coords.join(" ")} />
-      <text x="8" y="14" fontSize="12" fill="#6d5344">
+      <polyline fill="none" stroke={compact ? "var(--series)" : "var(--primary)"} strokeWidth="3" points={coords.join(" ")} />
+      <text x="8" y="14" fontSize="12" fill="var(--muted)">
         {max.toLocaleString("ko-KR")}
       </text>
-      <text x="8" y={height - 4} fontSize="12" fill="#6d5344">
+      <text x="8" y={height - 4} fontSize="12" fill="var(--muted)">
         {min.toLocaleString("ko-KR")}
       </text>
     </svg>

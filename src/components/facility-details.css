@@ -1,6 +1,6 @@
 .facility-details {
   margin: 12px 0 4px;
-  color: #422f25;
+  color: var(--ink);
   font-size: .9rem;
   line-height: 1.55;
   overflow-wrap: anywhere;
@@ -8,12 +8,12 @@
   font-variant-numeric: tabular-nums;
 }
 .facility-details p { margin: 6px 0 10px; }
-.facility-details .sports-notice { padding: 10px 12px; background: #fff0d6; color: #733910; border-radius: 12px; }
+.facility-details .sports-notice { padding: 10px 12px; background: var(--caution-soft); color: var(--caution-ink); border-radius: 12px; }
 .sports-schedule { margin-bottom: 8px; border-top: 1px solid var(--line); }
-.sports-schedule summary { padding: 11px 0; cursor: pointer; color: #185663; font-weight: 700; }
+.sports-schedule summary { padding: 11px 0; cursor: pointer; color: var(--primary-strong); font-weight: 700; }
 .facility-details h3 { margin: 18px 0 6px; font-size: 1rem; }
-.facility-details a { color: #185663; font-weight: 650; text-underline-offset: 3px; }
-.facility-details :is(a,summary):focus-visible { outline: 3px solid #185663; outline-offset: 2px; }
+.facility-details a { color: var(--primary-strong); font-weight: 650; text-underline-offset: 3px; }
+.facility-details :is(a,summary):focus-visible { outline: 3px solid var(--primary-strong); outline-offset: 2px; }
 .facility-details .facility-phone {
   display: flex;
   align-items: center;
@@ -23,8 +23,8 @@
   min-height: 44px;
   gap: 2px 10px;
   border-radius: 14px;
-  color: #174d46;
-  background: #def0e8;
+  color: var(--open-ink);
+  background: var(--open-soft);
   text-decoration: none;
 }
 .facility-phone b { white-space: nowrap; text-decoration: underline; }
@@ -47,7 +47,7 @@
 .facility-notices a > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .facility-notices a:is(:focus-visible,:hover) > span { white-space: normal; }
 .facility-details summary { cursor: pointer; font-weight: 700; padding: 11px 2px; min-height: 44px; }
-.facility-archive summary, .facility-tenant summary span { color: #185663; font-size: .84rem; }
+.facility-archive summary, .facility-tenant summary span { color: var(--primary-strong); font-size: .84rem; }
 .facility-tenant { border-top: 1px solid var(--line); }
 .facility-tenant[open] { padding-bottom: 12px; }
 .facility-source { display: block; color: var(--muted); font-size: .76rem; margin-top: 5px; }

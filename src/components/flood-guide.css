@@ -1,7 +1,7 @@
 .flood-key {
   position:absolute; z-index:6; bottom:36px; left:304px; max-width:calc(100% - 92px);
   display:grid; justify-items:start; gap:4px; padding:8px 11px;
-  color:#37273d; background:#fffbf5; border:1px solid #d7c7bb; border-radius:14px;
+  color:var(--ink); background:var(--surface); border:1px solid var(--control-edge); border-radius:14px;
   box-shadow:var(--shadow); cursor:pointer; font-size:.81rem; line-height:1.35;
 }
 .flood-key span {display:flex; align-items:center; gap:3px;}
@@ -10,18 +10,18 @@
 .flood-high {background:#783b96; clip-path:polygon(50% 0,100% 100%,0 100%);}
 .flood-medium {background:#168375; border-radius:50%; margin-left:6px;}
 .flood-info {
-  background:#fffaf3; color:var(--ink); border:none; border-radius:20px;
+  background:var(--surface); color:var(--ink); border:none; border-radius:20px;
   width:min(440px,calc(100% - 24px)); max-height:85dvh; overflow:auto;
   overscroll-behavior:contain; padding:0 18px 16px; line-height:1.55; word-break:keep-all;
 }
-.flood-info::backdrop {background:rgba(25,19,31,.45);}
+.flood-info::backdrop {background:#0c233d75;}
 .flood-info header {display:flex; align-items:center; justify-content:space-between; gap:6px;
   position:sticky; top:0; background:inherit; padding:12px 0 6px;}
 .flood-info h2,.flood-info h3 {margin:0; font-size:1.05rem;}
 .flood-info p {font-size:.91rem; margin:10px 0 16px;}
 .flood-info details {margin-bottom:16px;}
 .flood-info summary,.flood-info button {min-height:44px; cursor:pointer;}
-.flood-info a,.flood-info summary {color:#155c57; text-decoration:underline;}
+.flood-info a,.flood-info summary {color:var(--primary-strong); text-decoration:underline;}
 .flood-info table {width:100%; font-size:.9rem; text-align:center;}
 .flood-info .flood-medium {margin-left:0;}
 @media (min-width:860px) {

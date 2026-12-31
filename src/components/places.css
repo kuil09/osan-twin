@@ -1,15 +1,15 @@
 .home-page .home-sheet:focus {outline:none}
 .home-page .panel-actions {
   display:flex; justify-content:space-between; align-items:center; gap:8px;
-  position:sticky; top:-10px; margin:-8px -4px 4px; z-index:4; background:#fffaf4;
-  border-bottom:1px solid #e9d8c7;
+  position:sticky; top:-10px; margin:-8px -4px 4px; z-index:4; background:var(--surface);
+  border-bottom:1px solid var(--line);
 }
 .home-page .panel-actions button {
-  border:0; background:transparent; color:#763c28; min-height:44px; padding:8px;
+  border:0; background:transparent; color:var(--primary-strong); min-height:44px; padding:8px;
   font-weight:700; font-size:.91rem; border-radius:12px;
 }
 .home-page .panel-actions .sheet-close {position:static; margin-left:auto}
-.home-page .panel-actions button:hover, .home-page .panel-actions button:focus-visible {background:#f3e5d5}
+.home-page .panel-actions button:hover, .home-page .panel-actions button:focus-visible {background:var(--primary-hover)}
 .home-page .detail-sheet > h2:first-of-type, .home-page .home-sheet .place-head,
 .home-page .detail-sheet .traffic-view h2 {padding-right:0}
 .home-page .home-sheet:not(.register-sheet) h2 {
@@ -28,12 +28,12 @@
 .home-page .detail-facts {margin:0 0 5px}
 .detail-facts > div,.forecast {
   display:flex; justify-content:space-between; gap:8px; align-items:baseline;
-  padding-block:11px; border-bottom:1px solid #e6d3be; font-variant-numeric:tabular-nums; font-size:.94rem;
+  padding-block:11px; border-bottom:1px solid var(--line); font-variant-numeric:tabular-nums; font-size:.94rem;
 }
-.detail-facts dd {margin:0;font-weight:750;white-space:nowrap;color:#245d51}
+.detail-facts dd {margin:0;font-weight:750;white-space:nowrap;color:var(--primary)}
 .price-table {width:100%; margin-block:8px 12px}
 .weather-primary {font-weight:750;font-size:1.55rem}
-.forecast > span:last-child {color:#215e58;font-size:.86rem;}
+.forecast > span:last-child {color:var(--primary-strong);font-size:.86rem;}
 .weather-panel {font-variant-numeric:tabular-nums}
 .home-page .shop-list {margin-top:8px}
 .home-page .shop-list summary {font-weight:700; padding-block:14px; cursor:pointer}
@@ -43,16 +43,16 @@
 }
 .home-page .shop-filter select {
   flex:1; min-width:0; min-height:44px; font:inherit; padding-inline:10px;
-  border-radius:10px; border:1px solid #d6b691; color:inherit; background:var(--cream,#fff9f1);
+  border-radius:10px; border:1px solid var(--control-edge); color:inherit; background:var(--surface-soft);
 }
 .home-page .shop-filter span {font-variant-numeric:tabular-nums; font-size:.85rem}
 .home-page .shop-list .small {line-height:1.6}
 .home-page .shop-list .health-row > span:last-child {flex:none}
-.home-page .home-save:disabled {background:#dfd5ca;color:#604d40;cursor:default}
+.home-page .home-save:disabled {background:var(--later);color:var(--muted);cursor:default}
 .map-sign .news-badge,.facility-tenant .news-badge{margin-left:5px;vertical-align:middle;}
-.map-sign .news-badge{background:#fff9eb;color:#90351e;}
+.map-sign .news-badge {box-shadow:0 0 0 1px var(--surface)}
 .home-page .home-sheet button.today-row,.home-page .home-sheet a.today-row {justify-content:center;min-height:46px;line-height:1.46}
-.home-page .home-sheet :is(button,a).today-row:hover {background:#f7ecdc}
+.home-page .home-sheet :is(button,a).today-row:hover {background:var(--primary-hover)}
 .home-page .home-sheet .today-row .price-table {margin-block:2px 6px}
 .home-page .site-panel {max-height:min(60%,630px)}
 @media(min-width:820px){
@@ -76,16 +76,16 @@
 .home-page .health-dates {display:flex;gap:6px;margin:12px 0 6px}
 .home-page .health-dates button {
   flex:1;min-width:0;min-height:44px;border:none;border-radius:12px;
-  background:#f4e8db;color:#4d3527;font-weight:700;font-size:.88rem;padding:6px;
+  background:var(--surface-inset);color:var(--ink);font-weight:700;font-size:.88rem;padding:6px;
 }
-.home-page .health-dates button[aria-pressed=true] {background:#245d51;color:white}
+.home-page .health-dates button[aria-pressed=true] {background:var(--primary);color: var(--on-primary)}
 .home-page .health-kind {display:flex;gap:6px}
 .home-page .health-kind button {
-  flex:1;min-width:0;min-height:50px;padding:5px;background:transparent;color:#604634;
-  border:none;border-bottom:2px solid #ebd9c6;font-size:.9rem;
+  flex:1;min-width:0;min-height:50px;padding:5px;background:transparent;color:var(--ink);
+  border:none;border-bottom:2px solid var(--line);font-size:.9rem;
 }
-.home-page .health-kind button[aria-pressed=true] {color:#155345;border-color:#245d51}
-.home-page .health-kind button:disabled {color:#75675e;cursor:default}
+.home-page .health-kind button[aria-pressed=true] {color:var(--primary);border-color:var(--primary)}
+.home-page .health-kind button:disabled {color:var(--muted);cursor:default}
 .home-page .health-kind small {display:block;font-size:.8rem;margin-top:2px}
 .home-page .health-list .health-row strong {flex:0 1 auto;min-width:5.6rem;text-align:right;text-wrap:balance}
 .home-page .health-list .small {line-height:1.55;margin:8px 0}
@@ -94,13 +94,13 @@
 .register-actions > button {flex:1;min-height:46px}
 .register-actions :is(.calendar-open,.civic-open) {
   display:flex;align-items:center;justify-content:center;gap:6px;
-  border-radius:16px;border:1px solid #dcbf9f;background:#fff6e9;
+  border-radius:16px;border:1px solid var(--control-edge);background:var(--surface-soft);
   color:var(--ink);font-weight:700;cursor:pointer;white-space:nowrap;
 }
 .register-actions .sheet-icon {width:26px;height:26px;margin:0}
-.register-actions .home-save {background:#a3432d;cursor:pointer}
+.register-actions .home-save {background:var(--primary);cursor:pointer}
 @media(max-height:630px) {
-  .register-actions {position:sticky;bottom:0;background:#fffaf3;box-shadow:0 -6px 10px #fffaf3}
+  .register-actions {position:sticky;bottom:0;background:var(--surface);box-shadow:0 -6px 10px var(--surface)}
 }
 
 .home-page .article-title {display:flex;align-items:flex-start;line-height:1.4}

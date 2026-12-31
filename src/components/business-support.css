@@ -13,13 +13,13 @@
 .business-support summary {
   cursor: pointer;
   padding-block: 11px;
-  color: #185663;
+  color: var(--primary-strong);
   font-weight: 700;
 }
 .business-support summary small {
   display: block;
   margin-left: 1.2em;
-  color: #854321;
+  color: var(--coral-ink);
 }
 .business-support p { margin: 5px 0 10px; }
 .business-support div { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px; }
@@ -29,12 +29,12 @@
   min-height: 44px;
   max-width: 100%;
   gap: 4px;
-  color: #185663;
+  color: var(--primary-strong);
   font-size: .87rem;
   font-weight: 650;
   text-underline-offset: 3px;
 }
-.business-support :is(a,summary):focus-visible { outline: 3px solid #185663; outline-offset: 2px; }
+.business-support :is(a,summary):focus-visible { outline: 3px solid var(--primary-strong); outline-offset: 2px; }
 .business-support > small { color: var(--muted); }
 
 .business-support .insurance-routes {
@@ -47,7 +47,7 @@
 .business-support .insurance-routes > div {
   padding: 10px 12px 4px;
   border-radius: 12px;
-  background: #eef3e9;
+  background: var(--open-soft);
   flex-direction: column;
   align-items: flex-start;
 }

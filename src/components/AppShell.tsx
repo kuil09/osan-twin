@@ -25,7 +25,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             event.preventDefault();
             recordUsage("map");
             window.dispatchEvent(new Event("osan:home"));
-          }} className={home ? "active" : ""}>집으로</Link>
+          }} aria-current={home ? "page" : undefined} className={home ? "active" : ""}>집으로</Link>
           {(home || pathname==="/map" || pins.length>0) &&
             <Link prefetch={false} className="saved-shortcut" href="/#pins" aria-label={"우리집 고정 장소 "+pins.length+"곳"} onClick={e=>{
               if (!home || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;

@@ -1,0 +1,54 @@
+/* Shared by the app shell, sheet content and map controls.
+   Scene materials and road/river legends stay with the layers they describe. */
+:root {
+  color-scheme: light;
+  --canvas: #eaf2f6;
+  --canvas-start: #e0f1f1;
+  --canvas-end: #e1ecf9;
+  --surface: #ffffff;
+  --surface-soft: #f3f8fa;
+  --surface-inset: #e8f0f4;
+  --header: #f1f8fa;
+  --floating: #fcfefffa;
+  --line: #d5e2e9;
+  --control-edge: #6f8996;
+  --ink: #183246;
+  --muted: #4c6373;
+  --disabled: #637787;
+
+  /* Selection, navigation, links and keyboard focus. */
+  --primary: #096779;
+  --primary-strong: #084b5d;
+  --primary-soft: #d8f0f3;
+  --primary-hover: #e4f3f6;
+  --on-primary: #ffffff;
+  --focus: #175fc4;
+  --slate: #31596b;
+  --night: #344f81;
+  --night-soft: #eff4ff;
+
+  /* Warm clay is reserved for the home marker, counts and time-sensitive news. */
+  --coral: #b53f2c;
+  --coral-ink: #9d3424;
+  --coral-soft: #ffede7;
+  --caution-ink: #794111;
+  --caution-soft: #fff3d9;
+  --caution-edge: #e6c28e;
+  --open: #10664f;
+  --open-ink: #15533f;
+  --open-soft: #e0f4eb;
+  --later: #d6e1ea;
+  --later-ink: #31485a;
+  --closed: #354453;
+  --holiday: #ad313c;
+  --series: #28628d;
+  --saturday: #285b98;
+
+  /* Float the white controls above the clay without tinting the terrain. */
+  --shadow: 0 2px 5px #16384c0f, 0 8px 24px #16384c1a;
+  --shadow-float: 0 1px 3px #102f4524, 0 5px 15px #102f4524;
+  --shadow-sheet: 0 0 0 1px #1832460a, 0 10px 35px #16384c29;
+  --inset: inset 0 1px 0 #ffffff5e, inset 0 -2px 4px #123d5110;
+  --pressed: inset 0 -2px 0 #042e432e;
+  --pin-shadow: 0 2px 0 #15334922, 0 2px 6px #102f4521;
+}
