@@ -4,7 +4,7 @@ import { readDataJson } from "@/lib/data";
 import { municipalCalendar } from "@/lib/municipal-calendar";
 import { readIncoming, scheduleCurrent, seoulToday, shiftSeoulDate } from "@/lib/incoming";
 import { civicPlaces } from "@/lib/map/civic-places";
-import { boardsFor, currentNotices, listNotices, manualNotices, noticeKey, readFields, type ClosedRegistration, type Notice, type Venue } from "./notice-feed";
+import { applyClosure, automaticStatus, boardsFor, currentNotices, listNotices, manualNotices, noticeKey, readFields, type ClosedRegistration, type Notice, type Venue } from "./notice-feed";
 
 const TTL = 6 * 60 * 60 * 1000;
 const MAX_SNAPSHOT_AGE = 24 * 60 * 60 * 1000;
@@ -77,6 +77,10 @@ export async function collectNotices(previous:Refresh|undefined,now:Date,read=re
   // listing window. Otherwise a title-only pass could reopen a closed call.
   const cutoff=shiftSeoulDate(today,-14);
   const expired=Object.fromEntries(Object.entries(previous?.expired??{}).filter(([,day])=>day>=cutoff));
+  // A previously saved explicit status must not reopen on a plain title.
+  for(const item of prior.values()) {
+    if(item.published_at>=cutoff && automaticStatus(item))expired[item.id]=item.published_at;
+  }
   const state:Refresh={turn,refreshed_at:checked,sources:activeSources(previous?.sources),seen:{...previous?.seen},items:[],expired};
   const boards=boardsFor(turn);
   // Three independent lists plus at most one permalink. Never retry, follow
@@ -112,22 +116,20 @@ export async function collectNotices(previous:Refresh|undefined,now:Date,read=re
     state.items.push(row);
     if(!row.start && !row.deadline && !row.apply_from && /osanlibrary\.go\.kr|\.goehs\.kr/.test(new URL(row.url).hostname))pending.push(row);
   }
-  // A missing row proves nothing. Only withdraw the matching automatic
-  // application, never a pinned notice or an independently confirmed event.
+  // A matching title may withdraw signup alone or the whole automatic event.
+  // A missing row proves nothing. Pinned records never enter this map.
   for(const closed of batches.flatMap(batch=>batch.closed)) {
     const key=noticeKey(closed.url);
     const old=prior.get(key);
-    if(!old || listed.has(key) || old.id!==closed.id || old.published_at!==closed.published_at ||
-      old.title.normalize("NFKC").trim()!==closed.title)continue;
+    if(!old || listed.has(key) || old.id!==closed.id || old.published_at!==closed.published_at)continue;
+    const status=automaticStatus(old);
+    if((status?.title??old.title.normalize("NFKC").trim())!==closed.title || status?.status==="cancelled")continue;
+    // Include older cancellations for this generation too: otherwise the
+    // cache merge could reattach an earlier, still ongoing class.
     expired[old.id]=old.published_at;
-    if(!old.start && !old.end) {
-      prior.delete(key);
-      continue;
-    }
-    prior.set(key,{
-      ...old,title:"[접수 마감] "+old.title,summary:"접수가 끝났습니다.",
-      apply_from:undefined,apply_at:undefined,deadline:undefined,deadline_at:undefined,waitlist:undefined,
-    });
+    const updated=applyClosure(old,closed);
+    if(updated)prior.set(key,updated);
+    else prior.delete(key);
   }
   // Count turns of this board, not global turns (schools recur every fourth turn).
   const visit=Math.floor(turn/(boards[0].kind==="library"?2:4));

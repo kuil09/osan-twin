@@ -26,7 +26,3 @@ export function itsKey() {
 export function hrfcoKey() {
   return env("HRFCO_API_KEY");
 }
-
-export function safeKoreaKey() {
-  return env("SAFEKOREA_API_KEY");
-}

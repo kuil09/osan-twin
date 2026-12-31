@@ -327,15 +327,6 @@ function ServiceItem({
 function FeedBody({ id, data }: { id: string; data: unknown }) {
   if (!data || typeof data !== "object") return <span className="small muted">표시할 값이 없습니다.</span>;
   const record = data as Record<string, unknown>;
-  if (id === "safekorea_sms" && Array.isArray(record.messages)) {
-    return (
-      <div className="list">
-        {(record.messages as Array<{ message?: string; region?: string }>).slice(0, 3).map((message, index) => (
-          <span className="small" key={index}>{message.region} · {message.message}</span>
-        ))}
-      </div>
-    );
-  }
   if (id === "airkorea" && record.latest && typeof record.latest === "object") {
     const latest = record.latest as Record<string, unknown>;
     return <span className="small">PM10 {String(latest.pm10Value ?? "—")} · PM2.5 {String(latest.pm25Value ?? "—")} · {String(record.data_time ?? latest.dataTime ?? "")}</span>;

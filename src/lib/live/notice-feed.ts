@@ -112,18 +112,56 @@ function withheld(title:string) {
   return privateOrExpired.test(normalized) || /개인정보|명단|선정(?:결과|자)|당첨(?:결과|자)|합격|배정결과|추첨결과|채용|입찰|모집완료|접수종료|&#|[가-힣][*○◯●][가-힣*○◯●]/.test(compact)
     || /01[016789]\D?\d{3,4}\D?\d{4}/.test(compact);
 }
-export type ClosedRegistration = Pick<Notice,"id"|"url"|"published_at"|"title">;
+type Closure = { title:string; status:"registration"|"cancelled" };
+export type ClosedRegistration = Pick<Notice,"id"|"url"|"published_at"> & Closure;
 
-// Only a standalone status attached to the same title is evidence of closure.
-// A deadline, extension, cancellation instruction or results announcement is not.
-function closedTitle(title:string) {
+// A complete bracketed status at either edge only. A deadline, instructions
+// for cancelling a reservation, or a later correction are not such a status.
+function closedTitle(title:string):Closure|undefined {
   const value=title.normalize("NFKC").trim();
-  if(/연장|취소|재개|정정|변경|추가\s*모집|임박/.test(value))return;
-  const marker=/(?:\[\s*(?:접수\s*종료|신청\s*종료|모집\s*(?:종료|완료))\s*\]|\(\s*(?:접수\s*종료|신청\s*종료|모집\s*(?:종료|완료))\s*\))/;
-  const match=value.match(marker);
-  if(!match || !(value.startsWith(match[0]) || value.endsWith(match[0])))return;
-  const base=value.replace(marker,"").trim();
-  if(base.length>=6 && !withheld(base))return base;
+  const marker=/\[\s*([가-힣\s]+?)\s*\]|\(\s*([가-힣\s]+?)\s*\)/g;
+  for(const match of value.matchAll(marker)) {
+    if(match.index!==0 && match.index+match[0].length!==value.length)continue;
+    const label=(match[1]??match[2]).replace(/\s/g,"");
+    const cancelled=/^(행사|공연|강좌|강의|교육|강연|특강)취소$/.test(label);
+    if(!cancelled && !/^(?:(접수|신청|모집)(종료|마감|마감완료)|모집완료)$/.test(label))continue;
+    const base=(match.index===0?value.slice(match[0].length):value.slice(0,match.index)).trim();
+    if(base.length<6 || withheld(base) || /연장|취소|재개|정정|변경|추가\s*모집|임박|재모집|마감|신청\s*종료|모집\s*종료/.test(base))return;
+    return {title:base,status:cancelled?"cancelled":"registration"};
+  }
+}
+
+export function automaticStatus(item:Notice) {
+  return item.id.startsWith("notice-") ? closedTitle(item.title) : undefined;
+}
+
+export function applyClosure(item:Notice, closure:Closure):Notice|undefined {
+  if(closure.status==="cancelled") {
+    // Build an undated notice so sessions, waitlists and booking milestones
+    // can never restore either the cancelled event or its signup dates.
+    const {id,source,url,published_at,checked_at}=item;
+    return {id,source,url,published_at,checked_at,category:"기관 공지",
+      title:"[행사 취소] "+closure.title,summary:"행사가 취소됐습니다."};
+  }
+  if(!item.start && !item.end)return;
+  return {...item,title:"[접수 마감] "+closure.title,summary:"접수가 끝났습니다.",
+    apply_from:undefined,apply_at:undefined,deadline:undefined,deadline_at:undefined,
+    waitlist:undefined,waiting:undefined,enrollment:undefined,event_booking:undefined};
+}
+
+// Reinterpret saved automatic items too, including snapshots predating
+// status support. Never rewrite reviewed notices or infer a class date.
+function normalizeNotice(item:Notice) {
+  if(!item.id.startsWith("notice-"))return item;
+  const status=automaticStatus(item);
+  const row=status ? applyClosure(item,status) : item;
+  if(!row || withheld(row.title))return;
+  if(row.category==="기관 공지" && row.start &&
+     /강좌|특강|강연|체험교실|독서교실|수강생|교육생/.test(row.title) &&
+     !/휴관|휴강|강사|설문|수요\s*조사|만족도|시설\s*점검|강좌실|대관|대여|강연장/.test(row.title)) {
+    return {...row,category:"강좌"};
+  }
+  return row;
 }
 
 export function listNotices(board:Board,html:string,checked:string,today:string,closed?:ClosedRegistration[]) {
@@ -140,17 +178,17 @@ export function listNotices(board:Board,html:string,checked:string,today:string,
       rows++;
       const [idx,url]=info;
       const title=text(inner.replace(/<span class="sr-only">[^<]*<\/span>/g,""));
-      if(published>today || published<shiftSeoulDate(today,-14) || title.length<6 || title.length>128)break;
+      if(published>today || title.length<6 || title.length>128)break;
       const base=closedTitle(title);
       if(base) {
         // A district table sometimes puts navigation on the row instead of
         // the anchor. Do not assign a neighbouring link's status to this ID.
         if(board.kind==="dong" && (row.match(/goTo\.view\(/g)?.length!==1 ||
           row.match(/<a\b/gi)?.length!==1))break;
-        closed?.push({id:"notice-"+board.key+"-"+idx,url,published_at:published,title:base});
+        closed?.push({id:"notice-"+board.key+"-"+idx,url,published_at:published,...base});
         break;
       }
-      if(withheld(title))break;
+      if(published<shiftSeoulDate(today,-14) || withheld(title))break;
       const performance=board.kind==="arts" && /음악회|콘서트|연주회|뮤지컬|연극|음악극|독주회|독창회/.test(title);
       if(!performance && !/교육|강좌|체험|행사|공연|강연|돌봄|학기|운영|교실|방학|등교|졸업|입학|모집|휴관|지원|부모|안전|독서|축제|특강/.test(title)) break;
       if(identifiers.has(idx))break;
@@ -237,12 +275,12 @@ export function readFields(post:Notice,html:string,venues:Venue[]):Notice {
 export const manualNotices:Notice[]=verified;
 export function currentNotices(items:Notice[],today:string) {
   const keys=new Set<string>();
-  return items.filter(row=>{
+  return items.map(normalizeNotice).filter((row):row is Notice=>{
+    if(!row)return false;
     const key=noticeKey(row.url);
     if(!key || keys.has(key))return false;
-    if(row.id.startsWith("notice-") && withheld(row.title))return false;
     keys.add(key);
     return row.published_at<=today && scheduleCurrent(row,today) &&
-      (row.end || row.deadline || row.published_at>=shiftSeoulDate(today,-14));
+      (!!row.end || !!row.deadline || row.published_at>=shiftSeoulDate(today,-14));
   });
 }

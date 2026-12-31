@@ -87,3 +87,11 @@ TAGO allows 10,000 calls per day per operation (verified, free). The old paths `
 - 운영 전제는 중계 전용 비밀값 `SAFEKOREA_API_KEY`, 승인된 일량 `SAFEKOREA_APPROVED_DAILY`, 이보다 작거나 같은 자체 고정 상한 `SAFEKOREA_DAILY_CAP`, `SAFEKOREA_COST=confirmed-free`, 단일 전용 Durable Object `SafetySmsCache` 바인딩 `SAFEKOREA_CACHE`, 명시적 `SAFEKOREA_ENABLED=true`다. 별도 환경이나 다른 서비스와 키를 공유하지 않는다. 유료 API는 지원하지 않는다.
 - 운영 상한은 자체 제한으로 하루 최대 288건까지 설정 가능하다. 5분에 한 번만 요청이 있을 때 조회하고 시도 전에 한국 날짜별 사용량을 영속 저장한다. 실패도 한 건으로 계산하며 재시도와 추가 페이지 조회는 없다. 응답은 메모리에만 5분간 유지한다. 재시작 시 대기 시간 동안에는 조회 불가를 반환한다.
 - 저장소 루트에서 `node --experimental-strip-types --test scripts/check-safekorea.test.mjs`로 외부 호출 없이 검증한다.
+
+### 앱 연결과 검증
+
+중계에 승인과 비용 제한을 설정하고 모의 검증과 허가된 응답 대조를 마친 경우에만 앱의 전용 환경변수 `OSAN_SAFETY_RELAY_ENABLED=true`와 `DATA_PROXY_BASE`를 설정한다. 주소는 경로나 쿼리가 없는 HTTPS 원점이다. 앱에는 원본 키가 필요 없다. 기능을 끄면 중계 요청을 하지 않고 공식 조회 링크를 유지한다.
+
+집을 등록하지 않아도 [공지·소식](https://osan-twin.vercel.app/#calendar/notices)에서 재난문자·대피시설·침수 지도를 열 수 있다. 집을 등록한 경우 지금 주변에서도 같은 내용을 제공한다. 앱 전용 `GET /api/safety`는 위치나 조회 조건을 받지 않는다. 서버는 동시 요청을 합치며 오류도 45초간 보관하고 5.5초를 넘기면 응답을 포기한다. 6분 이상 지난 피드나 24시간이 지난 문자는 표시하지 않는다. 화면을 떠나거나 접으면 조회를 중단한다. 시각은 공공데이터의 생성일시와 조회 시각으로 구분한다. 원문과 출처를 보존한다.
+
+모의 검증은 저장소 루트에서 `node --experimental-strip-types --test scripts/check-safekorea.test.mjs scripts/check-safety-client.test.mjs`로 실행한다. 화면 검증은 전용 로컬 서버 두 개를 사용한다. 두 번째 서버에만 위 플래그와 `DATA_PROXY_BASE=https://relay.invalid`를 적용한다. `node scripts/check-safety-ui.mjs http://localhost:3000 http://localhost:3001`은 브라우저에서 중계 응답을 대체하며 정부 API를 호출하지 않는다.

@@ -31,11 +31,44 @@ const sources = {
 // Match both the storefront and street when the public shop directory is regenerated.
 type StoreGuide = {
   name: string; road: string; floor?: string; phone?: string;
-  source: string; url: string; checked: string; note: string; feature?: { title:string; url:string };
+  source: string; url: string; checked: string; note: string; hoursText?: string; feature?: { title:string; url:string };
 } & Pick<ShopWithHours, "hours" | "breaks">;
 
 const rounz = { source: "라운즈 제휴 안경원 안내", url: "https://rounz.com/find_store.php", checked: "2026-12-31" };
 const guides: Record<string, StoreGuide> = {
+  "shop-MA0106202201A0208221": {
+    name: "삼성전자서비스 오산휴대폰센터", road: "경기도 오산시 원동로 34", floor: "삼성스토어 오산 2층",
+    source: "삼성전자서비스 센터 안내", url: "https://www.samsungsvc.co.kr/reserve/searchCenter/190", checked: "2026-12-31",
+    note: "스마트폰·태블릿·웨어러블 기기만 수리해요. 접수가 일찍 끝날 수 있어 마감 1시간 전까지 방문하는 걸 권해요.",
+    hours: { 1: "0900-1900", 2: "0900-1900", 3: "0900-1900", 4: "0900-1900", 5: "0900-1900", 6: "0900-1300", 7: null, holiday: null },
+  },
+  "shop-MA0106202201A0056366": {
+    name: "LG전자 오산서비스센터", road: "경기도 오산시 원동로 30-4", floor: "LG베스트샵 오산본점 2층",
+    source: "LG전자 서비스센터 안내", url: "https://www.lge.co.kr/support/find-service-center-365", checked: "2026-12-31",
+    // A weekly grid cannot express the 2nd and 4th Saturday exception or the earlier intake cutoff.
+    hoursText: "평일 09:00~18:00 · 토요일 09:00~13:00 · 매월 둘째·넷째 토요일과 일요일·공휴일 휴무",
+    note: "가전제품과 PC를 수리해요. 점심시간은 12:00~13:00이고 접수는 평일 17:30, 토요일 12:30에 끝나요. 토요일은 점심시간과 겹치니 낮 12시 전에 방문하는 걸 권해요.",
+  },
+  "shop-MA0101202509A0040873": {
+    name: "으뜸플러스안경 오산역점", road: "경기도 오산시 운천로 57", floor: "2층", phone: "031-372-5579",
+    source: "으뜸플러스안경 지점 안내", url: "https://top-plus.co.kr/location/4857", checked: "2026-12-31",
+    hoursText: "10:00~20:30", note: "쉬는 날과 공휴일 영업은 매장에 전화로 확인하세요.",
+  },
+  "shop-MA010120220802460221": {
+    name: "올리브영 오산점", road: "경기도 오산시 대원로 16", phone: "031-373-3008",
+    source: "올리브영 매장 안내", url: "https://m.oliveyoung.co.kr/m/mtn/store/information/B072", checked: "2026-12-31",
+    note: "온라인 주문 상품을 매장에서 찾거나 스마트 반품을 이용할 수 있어요. 기프트카드도 판매해요.",
+  },
+  "shop-MA010120220811779539": {
+    name: "다비치안경 오산역2호점", road: "경기도 오산시 대원로 5", phone: "031-374-4551",
+    source: "다비치안경 매장 찾기", url: "https://davich.com/support/m_findStore", checked: "2026-12-31",
+    note: "주차장과 와이파이를 이용할 수 있어요. 주차 요금은 매장에 문의하세요.",
+  },
+  "shop-MA010120220802940074": {
+    name: "으뜸50안경 오산점", road: "경기도 오산시 대원로 18", floor: "오산제일신협 건물", phone: "031-376-5667",
+    source: "으뜸50안경 매장 찾기", url: "https://en.top50glasses.com/SHOP/?category=L7ae8R6S3N&keyword_type=all&page=5&q=YToyOntzOjEyOiJrZXl3b3JkX3R5cGUiO3M6MzoiYWxsIjtzOjg6ImNhdGVnb3J5IjtzOjEwOiJMN2FlOFI2UzNOIjt9%3Fsort%3DSTREET", checked: "2026-12-31",
+    note: "오산역 인근 오산점이에요. 오산대역점은 내삼미로79번길에 있어요.",
+  },
   "shop-MA010120220808064521": {
     ...rounz, name: "안경박사", road: "경기도 오산시 청학로 108", floor: "1층 101호", phone: "031-372-8777",
     note: "라운즈렌즈를 취급하는 오산궐동점이에요. 필요한 렌즈가 있는지 전화로 확인하세요.",
@@ -112,7 +145,7 @@ export const nearbyShops: ShopWithHours[] = shopRows.map(row => {
     ...(guide?.hours && { hours: guide.hours, breaks: guide.breaks }),
     summary: description.join("\n"), profile: { category: row.category, designation, asOf, prices, description },
     traits: designation ? [row.category, designation] : [row.category],
-    hours_text: null, child_ok: null, start: null, end: null, deadline: null,
+    hours_text: guide?.hoursText ?? null, child_ok: null, start: null, end: null, deadline: null,
     affected: "", comment_how: null, positions: [],
   };
 });

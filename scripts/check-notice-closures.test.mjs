@@ -18,7 +18,7 @@ registerHooks({
 const {collectNotices}=await import("../src/lib/live/local-refresh.ts");
 const {boardsFor,listNotices}=await import("../src/lib/live/notice-feed.ts");
 const {loadNeighborhood}=await import("../src/lib/local-data.ts");
-const {agendaFor}=await import("../src/lib/event-calendar.ts");
+const {agendaFor,periodGroup}=await import("../src/lib/event-calendar.ts");
 const {isApplication}=await import("../src/lib/life-timing.ts");
 
 const now=new Date("2026-12-31T10:00:00+09:00");
@@ -122,4 +122,98 @@ test("문화재단 프로그램은 제목에 공연이 없어도 공지로 읽�
   assert.equal(agenda.notices.length,4);
   assert.deepEqual(agenda.days,[]);
   assert.deepEqual(listNotices(library,names.map((name,n)=>row(name,971234+n)).join(""),today,today),[]);
+});
+
+
+const jan=new Date("2027-01-01T12:00:00+09:00");
+const course="새해 도서관 겨울방학 독서 강좌 수강생 모집";
+const courseBody="<h2>"+course+'</h2><section class="conArea">신청기간: 2027.1.1 ~ 2027.1.10<br>교육기간: 2027.1.11 ~ 2027.2.20</section>';
+async function collectCourse(name,old=[],at=jan) {
+  const calls=[];
+  const state=await collectNotices({turn:3,items:old,sources:{},seen:{}},at,async url=>{
+    calls.push(url);
+    if(url===library.list)return row(name,911111,"2027.01.01");
+    if(url.endsWith("postIdx=911111"))return courseBody.replace(course,name);
+    throw Error("offline");
+  });
+  assert.equal(calls.length,name===course&&!old.length ? 4 : 3);
+  return state.items;
+}
+async function shown(items){
+  const feed=await loadNeighborhood("2027-01-01",items);
+  return feed.events.filter(e=>e.id==="notice-library-911111");
+}
+
+test("자동 강좌와 저장된 기관 공지는 강좌 탭에서 수업과 신청 기간을 구별한다",async()=>{
+  const [fresh]=await collectCourse(course);
+  assert.equal(fresh.category,"강좌");
+  const saved={...fresh,category:"기관 공지"};
+  const [event]=await shown([saved]);
+  assert.equal(saved.category,"기관 공지");
+  assert.equal(periodGroup(event),"class");
+  assert.equal(isApplication(event,jan),true);
+  assert.deepEqual(agendaFor([event],"2027-01-01",jan).days,["2027-01-01","2027-01-10"]);
+  for(const [title,category,group] of [
+    ["신년 강좌 만족도 설문","기관 공지","service"],
+    ["강좌 강사 모집","기관 공지","service"],
+    ["도서관 강좌실 대관 운영","기관 공지","service"],
+    [course,"가정통신문","school"],
+  ])assert.equal(periodGroup((await shown([{...saved,title,category}]))[0]),group);
+});
+
+test("명시적 마감은 신청만 제거하고, 행사 취소는 수업 일정까지 내린다. 저장분도 같다",async()=>{
+  const [fresh]=await collectCourse(course);
+  for(const label of ["[접수 마감]","(신청마감)","［모집 마감］","[행사 취소]","[강좌취소]"]){
+    const name=label+" "+course;
+    const cancelled=label.includes("취소");
+    const saved={...fresh,category:"기관 공지",title:name};
+    const updated=await collectCourse(name,[fresh]);
+    assert.deepEqual(await collectCourse(course,[saved]),updated);
+    assert.deepEqual(await collectCourse(course,updated),updated);
+    for(const items of [[saved],updated,await collectCourse(name)]) {
+      const events=await shown(items);
+      const agenda=agendaFor(events,"2027-01-01",jan);
+      assert.deepEqual(agenda.days,[]);
+      assert.deepEqual(agenda.applications,[]);
+      if(!items.length)continue;
+      const [event]=events;
+      assert.equal(isApplication(event,jan),false);
+      assert.equal(event.deadline,null);
+      assert.equal(event.apply_from,undefined);
+      if(cancelled){
+        assert.match(event.title,/취소/);
+        assert.equal(event.start,null);
+        assert.equal(event.end,null);
+        assert.deepEqual(agenda.periods,[]);
+        assert.equal(agenda.notices.length,1);
+      }else{
+        assert.equal(event.start,"2027-01-11");
+        assert.equal(event.end,"2027-02-20");
+        assert.equal(agenda.periods.length,1);
+        assert.equal(periodGroup(event),"class");
+        assert.equal((await collectCourse("[행사 취소] "+course,items))[0].start,undefined);
+      }
+    }
+  }
+});
+
+test("14일 넘은 게시물은 새로 수집하지 않되 같은 글의 기간 중 취소는 반영한다",async()=>{
+  const [fresh]=await collectCourse(course);
+  const later=new Date("2027-01-19T10:00:00+09:00");
+  assert.deepEqual(await collectCourse("[행사 취소] "+course,[fresh],later),[]);
+  const [closed]=await collectCourse(course+" (접수 마감)",[fresh],later);
+  assert.equal(closed.deadline,undefined);
+  assert.equal(closed.end,"2027-02-20");
+});
+
+test("마감일 안내·일부 마감·취소 방법·재모집을 전체 종료로 오인하지 않는다",()=>{
+  for(const name of [
+    "[접수 마감일] "+course, "[접수 마감 임박] "+course, "[일부 모집 마감] "+course,
+    "[행사 취소 안내] "+course, "[행사 취소] 정정 "+course, "[접수 마감] "+course+" 추가 모집",
+    "[강좌] 겨울방학 [신청 마감] 특별반 모집",course+" (신청 취소 방법)",
+  ]) {
+    const closed=[];
+    listNotices(library,row(name),now.toISOString(),today,closed);
+    assert.deepEqual(closed,[],name);
+  }
 });

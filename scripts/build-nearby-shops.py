@@ -43,6 +43,16 @@ SELECTION = {
     "세마동": "안경진정성세마역점 워시팡팡무인셀프빨래방오산세교점 상진철물 빵꾸똥꾸문구야오산세교점 브아르플라워 잔차닷컴 워시엔조이셀프빨래방오산세교점",
     "초평동": "코코옷수선 밝은안경콘택트 신동아옷수선 플라워웨이 무한공구 아이앤디안경원 석희열린문구",
 }
+# Names used by the official store locators, matched to a single SEMAS id and address.
+# A neighbouring business or a sales floor in the same building is not the repair shop.
+STATION_SHOPS = {
+    "MA010120220802460221": ("올리브영오산점", "대원로 16", "올리브영 오산점", "화장품"),
+    "MA010120220802940074": ("으뜸50안경", "대원로 18", "으뜸50안경 오산점", "안경·렌즈"),
+    "MA010120220811779539": ("다비치안경오산역2호점", "대원로 5", "다비치안경 오산역2호점", "안경·렌즈"),
+    "MA0101202509A0040873": ("으뜸플러스안경오산역점", "운천로 57", "으뜸플러스안경 오산역점", "안경·렌즈"),
+    "MA0106202201A0208221": ("삼성전자서비스모바일오산센터", "원동로 34", "삼성전자서비스 오산휴대폰센터", "전자제품 수리"),
+    "MA0106202201A0056366": ("엘지전자오산서비스센터", "원동로 30-4", "LG전자 오산서비스센터", "전자제품 수리"),
+}
 LICENSED = {
     ("세탁업", "세탁소"): "세탁소", ("이용업", "미용실"): "이발소",
     ("네일미용업", "네일숍"): "네일숍", ("일반미용업", "미용실"): "미용실",
@@ -128,7 +138,12 @@ def build(retail, hygiene):
                       lat=lat, lon=lng, industry=kind)
         licensed = license_index.get(key, [])
         category = LICENSED.get((licensed[0]["업종명"], kind)) if len(licensed) == 1 else None
-        if key in discount:
+        if x["상가업소번호"] in STATION_SHOPS:
+            expected, address, title, label = STATION_SHOPS[x["상가업소번호"]]
+            if raw != expected or road != "경기도 오산시 " + address or category:
+                raise ValueError("Check station shop identity: " + raw)
+            record.update(name=title, category=label, evidence="market")
+        elif key in discount:
             if kind not in ("미용실", "네일숍"):
                 raise ValueError(raw)
             label, offers = discount[key]
@@ -187,6 +202,8 @@ def build(retail, hygiene):
         result.append(rec)
     if sum(x["evidence"] == "price" for x in result) != 6:
         raise ValueError("Review price list, address or boundary changes")
+    if not {"shop-" + key for key in STATION_SHOPS}.issubset(r["id"] for r in result):
+        raise ValueError("Review missing or duplicate station shops")
     return sorted(result, key=lambda x: (x["dong"], x["name"]))
 
 

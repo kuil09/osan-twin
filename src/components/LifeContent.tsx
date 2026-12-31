@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { centerOffice, centerRows, centerVisit, type Timetable } from "@/lib/center-visit";
 import courses from "@/lib/community-courses.json";
 import { addSchedule } from "@/lib/schedule-file";
 import { exhibitionToday, isCourse, applicationTiming, currentApplication, eventSessions, milestoneLabel, milestoneTime, isApplication, referenceLabel, type DatedNotice, type ApplicationDates } from "@/lib/life-timing";
@@ -19,6 +20,8 @@ type Content = ApplicationDates & DatedNotice & {
   reference_date?: string;
   source?: string;
   place?: string;
+  lat?: number | null;
+  lon?: number | null;
   audience?: string;
   benefit?: string;
   contact?: string;
@@ -33,41 +36,51 @@ function shortDay(date: string) {
   return Number(date.slice(5, 7)) + "월 " + Number(date.slice(8, 10)) + "일";
 }
 
-type Timetable = {
-  samples?:boolean;
-  rows:{
-    name:string; when:string; room:string; price?:number;
-    venue?:{address:string;lat:number;lon:number};
-    code?:string; first?:string; last?:string; tip?:string;
-  }[];
-};
-
 const timetables:Record<string,Timetable> = courses;
 
-function CenterCourses({ table }:{table:Timetable}) {
-  const [weekday, setWeekday] = useState("전체");
-  const available = (slot:string) => weekday==="전체" || slot.split(" ")[0].includes(weekday);
-  const rows = table.rows.flatMap(row=>{
-    const slots=row.when.split(" / ").filter(available);
-    return slots.length ? [{...row,slots}] : [];
-  });
+function CenterCourses({ table, item, visit }:{table:Timetable;item:Content;visit?:string}) {
+  const day=centerVisit(item,visit);
+  const office=centerOffice(item);
+  const [choice,setChoice]=useState(day ? "선택일" : "전체");
+  const rows=centerRows(table,choice,day);
+  const selected=choice==="선택일" && day;
+  const offsite=table.rows.some(row=>row.venue);
+  const first=table.samples && table.rows.every(row=>row.first) ? table.rows.map(row=>row.first!).sort()[0] : null;
+  const status=selected
+    ? !selected.inTerm ? "운영 기간에 포함되지 않는 날이에요."
+      : first && selected.date<first ? "대표 강좌는 "+shortDay(first)+"부터 시작해요."
+      : rows.length ? (table.samples ? "대표 강좌 중 " : "")+selected.weekday+"요일 시간표 · "+rows.length+"개 반"
+      : (table.samples ? "대표 강좌 중 " : "공고 시간표에 ")+selected.weekday+"요일 수업이 없어요."
+    : (choice==="전체" ? "전체" : choice+"요일")+" "+rows.length+"개 반";
   const allFees=table.rows.every(r=>r.price===table.rows[0].price) && table.rows[0].price;
-  return <section className="center-timetable" aria-label="강좌 시간표">
+  return <section className="center-timetable" aria-label="강좌 시간표" style={{overflowWrap:"anywhere"}}>
     <div className="course-head">
       <h3>{table.samples ? "대표 강좌" : "공고 기준 시간표"}</h3>
       {allFees && <span>한 반 {allFees/10000}만 원</span>}
     </div>
-    {table.rows.some(row=>row.venue) && <p className="small muted">지도는 센터 위치예요. 하모니카와 노래교실은 아래 교육장으로 오세요.</p>}
-    {!table.samples && <div role="group" aria-label="수업 요일">
-      {["전체","월","화","수","목","금"].map(day=><button type="button" key={day} aria-pressed={weekday===day}
-        onClick={()=>setWeekday(day)}>{day}</button>)}
+    {office && <div className="small">
+      <small>주관 센터 · {office.name}<br/>{office.address}</small>
+      <div><a target="_blank" rel="noreferrer" aria-label={office.name+" 길찾기"}
+        href={destinationHref(office.name,office.lat,office.lon)}>센터 길찾기 ↗</a></div>
     </div>}
-    {!table.samples && <div role="status" className="small muted">{weekday==="전체" ? "전체" : weekday+"요일"} {rows.length}개 반</div>}
-    <ul>
+    {offsite && <p className="small muted">하모니카와 노래교실은 외부 교육장에서 열려요. 각 반의 길찾기를 확인하세요.</p>}
+    {day && <button type="button" aria-pressed={!!selected} onClick={()=>setChoice("선택일")}
+      style={{width:"100%"}}>{day.label} 기준</button>}
+    {(!table.samples || day) && <>
+      <div role="group" aria-label="수업 요일" style={table.samples ? {gridTemplateColumns:"1fr"} : undefined}>
+        {(table.samples ? ["전체"] : ["전체","월","화","수","목","금"]).map(filter=>
+          <button type="button" key={filter} aria-pressed={choice===filter} onClick={()=>setChoice(filter)}>{filter}</button>)}
+      </div>
+      <div role="status" className="small muted">{status}
+        {selected && selected.inTerm && selected.holiday && <strong>{selected.holiday} · 공휴일 수업 여부는 센터에 확인하세요.</strong>}
+        {selected && selected.inTerm && !selected.holiday && rows.length>0 && <small> · 실제 수업일은 센터에 확인하세요.</small>}
+      </div>
+    </>}
+    {!!rows.length && <ul>
       {rows.map(row=><li key={row.name}>
         <div className="course-head"><b>{row.name}</b>{!allFees && row.price && <span>{row.price/10000}만 원</span>}</div>
         {row.slots.map(slot=><span key={slot} className="course-time">{slot}</span>)}
-        {(row.room || row.first) && <small>{[row.room,row.first && row.last && shortDay(row.first)+" – "+shortDay(row.last)].filter(Boolean).join(" · ")}</small>}
+        <small>{[row.room || "강의실은 센터에 문의하세요.",row.first && row.last && shortDay(row.first)+" – "+shortDay(row.last)].filter(Boolean).join(" · ")}</small>
         {row.venue && <>
           <small>{row.venue.address}</small>
           <a target="_blank" rel="noreferrer" aria-label={row.name+" · "+row.room+" 길찾기"}
@@ -77,8 +90,8 @@ function CenterCourses({ table }:{table:Timetable}) {
         {row.code && <a target="_blank" rel="noreferrer" aria-label={row.name+" 교육포털 시간표"}
           href={"https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode="+row.code+"&edcTy=LFT"}>교육포털 시간표 ↗</a>}
       </li>)}
-    </ul>
-    <p className="small muted">공휴일 휴강이나 보강 일정은 센터에 문의하세요.</p>
+    </ul>}
+    {!selected && <p className="small muted">공휴일 휴강이나 보강 일정은 센터에 문의하세요.</p>}
   </section>;
 }
 
@@ -132,7 +145,7 @@ export function LifeContent({ item:source, visit }: { item: Content; visit?:stri
           {centerPhone && <a href={"tel:"+centerPhone} aria-label={centerPhone+" 전화 문의"}>문의 {centerPhone}</a>}
           {url && <a href={url} target="_blank" rel="noreferrer">{label} ↗</a>}
         </div>
-        <CenterCourses key={item.id} table={table}/>
+        <CenterCourses key={item.id+":"+visit} table={table} item={item} visit={visit}/>
         <h3>수강 안내</h3>
       </>}
       {inquiry && contact}

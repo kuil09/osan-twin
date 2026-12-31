@@ -1,0 +1,106 @@
+// node --experimental-strip-types --test scripts/check-center-visit.test.mjs
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import { test } from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import ts from "typescript";
+
+const src=new URL("../src/",import.meta.url);
+registerHooks({
+  resolve(id,ctx,next){
+    if(!ctx.parentURL?.startsWith(src.href) || !(id.startsWith("@/") || id.startsWith("."))) return next(id,ctx);
+    const url=id.startsWith("@/") ? new URL(id.slice(2),src) : new URL(id,ctx.parentURL);
+    return id.endsWith(".json") ? {url:url.href,shortCircuit:true,importAttributes:{type:"json"}} : next(url.href+".ts",ctx);
+  },
+  load(url,ctx,next){
+    if(!url.endsWith(".tsx"))return next(url,ctx);
+    const {outputText}=ts.transpileModule(readFileSync(new URL(url),"utf8"),{
+      fileName:url,compilerOptions:{jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext},
+    });
+    return {format:"module",source:outputText,shortCircuit:true};
+  },
+});
+const {LifeContent}=await import("../src/components/LifeContent.tsx");
+const {loadNeighborhood}=await import("../src/lib/local-data.ts");
+const {centerOffice,centerRows,centerVisit}=await import("../src/lib/center-visit.ts");
+const {calendarPath,calendarRoute}=await import("../src/lib/calendar-link.ts");
+const tables=JSON.parse(readFileSync("src/lib/community-courses.json","utf8"));
+const today="2027-01-01";
+const centers=(await loadNeighborhood(today)).events.filter(e=>e.community_term);
+const find=dong=>centers.find(x=>x.dong===dong);
+const show=(item,visit)=>renderToStaticMarkup(createElement(LifeContent,{item,visit}));
+const count=html=>html.match(/<li>/g)?.length??0;
+
+test("날짜 링크로 연 7개 동에서 선택한 요일을 먼저 표시하고 월별 상세는 전체 89개 반을 유지한다",()=>{
+  const monday={"중앙동":1,"대원1동":12,"대원2동":4,"남촌동":8,"신장1동":0,"세마동":6,"초평동":9};
+  assert.equal(centers.length,7);
+  for(const item of centers){
+    const path=calendarPath({view:"periods",date:"2027-01-04",group:"class",periodDay:true},today,item.id);
+    const route=calendarRoute(path);
+    assert.equal(route.entry,item.id);
+    assert.ok(route.periodDay);
+    const html=show(item,route.date);
+    assert.match(html,/aria-pressed="true"[^>]*>1월 4일\(월\) 기준/);
+    assert.match(html,/aria-pressed="false"[^>]*>전체</);
+    assert.equal(count(html),monday[item.dong],item.dong);
+    const table=tables[item.id];
+    assert.equal(centerRows(table,"전체",centerVisit(item,route.date)).length,table.rows.length);
+    assert.equal(count(show(item)),table.rows.length);
+    const sunday=show(item,"2027-01-31");
+    assert.equal(count(sunday),0);
+    assert.match(sunday,table.samples?/대표 강좌 중 일요일 수업이 없어요/:/공고 시간표에 일요일 수업이 없어요/);
+  }
+  assert.equal(centers.reduce((sum,item)=>sum+count(show(item)),0),89);
+});
+
+test("대표 강좌 첫 수업과 공휴일, 앞뒤 기간을 구분하고 정규 수업 확정을 단정하지 않는다",()=>{
+  const item=find("신장1동");
+  assert.match(show(item,"2027-01-04"),/대표 강좌는 1월 5일부터 시작/);
+  assert.match(show(item,"2027-01-05"),/<b>요가<\/b>/);
+  assert.doesNotMatch(show(item,"2027-01-05"),/<b>노래교실<\/b>/);
+  assert.match(show(item,"2027-01-06"),/<b>노래교실<\/b>/);
+  assert.match(show(item,"2027-02-09"),/설날 대체공휴일 · 공휴일 수업 여부는 센터에 확인/);
+  for(const date of ["2027-01-01","2027-04-27"]){
+    assert.match(show(item,date),/운영 기간에 포함되지 않는 날/);
+    assert.equal(count(show(item,date)),0);
+  }
+  assert.equal(centerVisit(item,"2027-02-29"),undefined);
+  const table={rows:[{name:"검증",when:"화",first:"2027-01-12",last:"2027-01-19",room:""}]};
+  const on=date=>centerRows(table,"선택일",centerVisit(item,date));
+  assert.equal(on("2027-01-05").length,0);
+  assert.match(on("2027-01-12")[0].slots[0],/시간은 센터에 문의/);
+  assert.equal(on("2027-01-19").length,1);
+  assert.equal(on("2027-01-26").length,0);
+});
+
+test("반별 복수 시간표에서 다른 요일 시간을 빼고 초평 월요일의 미확정 반은 제외한다",()=>{
+  const table=tables[find("대원1동").id];
+  const harmonica=weekday=>centerRows(table,weekday).find(r=>r.name==="하모니카").slots;
+  assert.deepEqual(harmonica("화"),["화 10:00–12:00"]);
+  assert.deepEqual(harmonica("목"),["목 13:00–15:00"]);
+  assert.doesNotMatch(show(find("초평동"),"2027-01-04"),/<b>우쿨렐레\(야간\)<\/b>/);
+  assert.match(show(find("초평동"),"2027-01-06"),/수\(공고\) 19:00–21:00/);
+  assert.match(show(find("남촌동"),"2027-01-04"),/강의실은 센터에 문의/);
+});
+
+test("주관 센터 주소는 좌표와 이름이 모두 맞을 때만 연결하고 교회와 목적지를 분리한다",()=>{
+  for(const item of centers){
+    const office=centerOffice(item);
+    const html=show(item);
+    assert.ok(html.includes(office.address));
+    assert.ok(html.includes("link/to/"+encodeURIComponent(office.name)+","+item.lat+","+item.lon));
+    assert.equal(centerOffice({...item,lat:item.lat+0.00001}),undefined);
+    assert.equal(centerOffice({...item,place:"이름 불일치"}),undefined);
+  }
+  assert.match(show(find("남촌동")),/청학로 80, 남촌동 복합청사/);
+  const daewon=find("대원2동");
+  const html=show(daewon);
+  assert.equal(html.match(/map.kakao.com\/link\/to\//g).length,3);
+  assert.match(html,/더테라스퀘어 가동 1층/);
+  assert.match(html,/더테라스퀘어 나동/);
+  for(const {venue,room} of tables[daewon.id].rows.filter(r=>r.venue)){
+    assert.ok(html.includes("link/to/"+encodeURIComponent(room)+","+venue.lat+","+venue.lon));
+  }
+});

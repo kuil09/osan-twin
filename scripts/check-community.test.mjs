@@ -54,11 +54,23 @@ test("비활성 경로에서 등록·검토를 거부하고 공개 목록을 비
   assert.deepEqual((await (await offReports.GET()).json()).reports,[]);
 });
 
-test("공개 가게 261개만 받으며 행정기관, 임의 식별자, 본문 속 개인정보를 저장하지 않는다",async()=>{
-  assert.equal(shopIds.length,261);
+test("가게 목록에 있는 지점만 허용하고 같은 건물의 다른 상가와 공공시설은 제외한다",()=>{
+  const excluded=new Set(["pl-001","pl-002","pl-003","pl-004","pl-005"]);
+  const pilot=JSON.parse(read("data/places.json")).items.filter(row=>!excluded.has(row.id));
+  assert.equal(pilot.length,21);
+  assert.deepEqual(new Set(shopIds),new Set([...pilot,...shops].map(row=>row.id)));
+  for (const row of shops) {
+    assert.deepEqual(publicShop(row.id),{id:row.id,name:row.name,lat:row.lat,lon:row.lon});
+  }
+  assert.equal(publicShop("shop-MA010120220811779539")?.name,"다비치안경 오산역2호점");
+  assert.equal(publicShop("shop-MA0101202508A0024648"),undefined); // 대원로 5 보청기점
+  assert.equal(publicShop("shop-MA0101202410A0096460"),undefined); // 대원로 8-3 한의원
+  for(const id of excluded)assert.equal(publicShop(id),undefined);
+});
+
+test("공개 가게만 받으며 행정기관, 임의 식별자, 본문 속 개인정보를 저장하지 않는다",async()=>{
   assert.equal(cleanProposal("오늘만 무료로 1개 더 드립니다."),"오늘만 무료로 1개 더 드립니다.");
   assert.equal(cleanProposal("가상로12번길 34-1"),null);
-  for(const shop of shops)assert.equal(publicShop(shop.id)?.name,shop.name);
   assert.ok(publicShop("pl-006"));
   for(const id of ["pl-001","pl-002","pl-004",123,null,"unknown"]){
     assert.equal((await reports.POST(req({...report,target_id:id}))).status,400);

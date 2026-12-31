@@ -14,7 +14,7 @@ registerHooks({
     if (id === "next/server") return mock("export const NextResponse=Response;");
     if (id === "@/lib/live/proxy") return mock("export const dataProxyBase=()=>globalThis.testBase,proxyUrl=p=>dataProxyBase()?dataProxyBase()+p:'';");
     if (id === "@/lib/live/kma") return mock("export function getKmaWeather(){throw Error()}");
-    if (id === "@/lib/live/keys") return mock("export const airKoreaKey=()=>'',gbisKey=airKoreaKey,hrfcoKey=airKoreaKey,itsKey=airKoreaKey,kmaKey=airKoreaKey,safeKoreaKey=airKoreaKey;");
+    if (id === "@/lib/live/keys") return mock("export const airKoreaKey=()=>'',gbisKey=airKoreaKey,hrfcoKey=airKoreaKey,itsKey=airKoreaKey,kmaKey=airKoreaKey;");
     if (id === "./water-reading") return next(id+".ts",ctx);
     if (id.startsWith("@/")) return next(new URL("../src/"+id.slice(2)+".ts",import.meta.url).href,ctx);
     return next(id,ctx);

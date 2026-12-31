@@ -73,7 +73,7 @@ test("음식점·공공시설과 추정 영업정보를 제외하고 점포별 �
   for (const s of nearbyShops) {
     assert.ok(isLocalShop(s) && !isDining(s), s.title);
     assert.equal(s.kind, "place");
-    assert.equal(s.hours_text, null);
+    if (s.hours_text) assert.ok(["LG전자 오산서비스센터","으뜸플러스안경 오산역점"].includes(s.title));
     assert.equal(s.child_ok, null);
     if (s.title === "경스바이크") assert.equal(s.phone, "070-4120-7493");
     else assert.match(s.phone, /^(?:031-[1-9]\d{2,3}-\d{4})?$/);
@@ -110,8 +110,8 @@ test("종량제봉투 판매소는 오산도시공사 목록의 지점명과 도
 const { shopListing, shopDirectory } = await import("../src/lib/home-range.ts");
 const { openState } = await import("../src/lib/live/hours.ts");
 test("경스바이크는 목록에서만 요일별 영업과 점심시간을 구분한다", () => {
-  const [s] = nearbyShops.filter(s => s.hours);
-  assert.deepEqual(nearbyShops.filter(s => s.hours).map(s => s.title), ["경스바이크"]);
+  const s = nearbyShops.find(s => s.title === "경스바이크");
+  assert.deepEqual(nearbyShops.filter(s => s.hours).map(s => s.title).sort(), ["경스바이크","삼성전자서비스 오산휴대폰센터"]);
   assert.equal(s.url, "https://duck3312.cafe24.com/");
   assert.equal(s.extra_url, "https://www.giant-bicycles.com/kr/clickcollect");
   assert.equal(s.checked_at, "2026-12-31");
@@ -157,8 +157,8 @@ test("쿠우쿠우의 매장·놀이시설 근거를 구분하고 공휴일과 �
 });
 
 test("매장 안내와 주문 수령 안내를 출처 탭에 한 번씩 제공한다",()=>{
-  assert.equal(new Set(shopReferences.map(item=>item.url)).size,7);
-  assert.equal(shopReferences.length,7);
+  assert.equal(new Set(shopReferences.map(item=>item.url)).size,shopReferences.length);
+  assert.ok(shopReferences.length>=13);
   for(const name of ["경스바이크","드림디포오산점","에덴바이크"]) {
     const shop=nearbyShops.find(item=>item.title===name);
     assert.equal(shopReferences.filter(ref=>ref.url===shop.url&&ref.checked_at===shop.checked_at).length,1);
@@ -234,4 +234,57 @@ test("수상한감자탕은 지번과 도로명을 함께 표시하고 음식점
   assert.equal(row.coordinate_reference_date, "2026-09-30");
   assert.ok(haversineM(row.lat, row.lon, 37.1448891737688, 127.071429777676) < 1);
   assert.ok(isDining(row) && isDining({ traits: [row.category] }));
+});
+
+test("오산역 생활권 여섯 지점은 상가 원본의 ID·건물과 공식 지점 안내가 일치한다", async () => {
+  const { sourceHref } = await import("../src/lib/incoming.ts");
+  const home = {lat:37.14547, lon:127.06671};
+  const list = shopDirectory(home, [], nearbyShops);
+  const cases = [
+    ["MA0106202201A0208221","삼성전자서비스 오산휴대폰센터","원동로 34, 삼성스토어 오산 2층",undefined,"www.samsungsvc.co.kr"],
+    ["MA0106202201A0056366","LG전자 오산서비스센터","원동로 30-4, LG베스트샵 오산본점 2층",undefined,"www.lge.co.kr"],
+    ["MA0101202509A0040873","으뜸플러스안경 오산역점","운천로 57, 2층","031-372-5579","top-plus.co.kr"],
+    ["MA010120220802460221","올리브영 오산점","대원로 16, 1층","031-373-3008","m.oliveyoung.co.kr"],
+    ["MA010120220811779539","다비치안경 오산역2호점","대원로 5","031-374-4551","davich.com"],
+    ["MA010120220802940074","으뜸50안경 오산점","대원로 18, 오산제일신협 건물","031-376-5667","en.top50glasses.com"],
+  ];
+  for (const [key,name,address,phone,host] of cases) {
+    const s = list.find(x=>x.id==="shop-"+key);
+    assert.equal(s.name,name);
+    assert.equal(s.addr,"경기도 오산시 "+address);
+    assert.ok(s.dist_m<=1000);
+    assert.equal(s.tel,phone);
+    assert.equal(s.child_ok,null);
+    assert.equal(s.checked_at,"2026-12-31");
+    assert.equal(new URL(sourceHref(s.url)).hostname,host);
+    assert.ok(shopReferences.some(ref=>ref.url===s.url && ref.checked_at===s.checked_at && ref.title.includes(name)));
+  }
+  assert.ok(!list.some(x=>/PS&M|^LG전자 베스트샵/.test(x.name)));
+  assert.notEqual(list.find(s=>s.name==="으뜸50안경 오산점").tel,nearbyShops.find(s=>s.title==="으뜸50안경 오산대역점").phone);
+});
+
+test("오산휴대폰센터는 평일과 토요일 마감이 다르고 일요일·공휴일·대체공휴일은 쉰다", () => {
+  const center=nearbyShops.find(s=>s.title==="삼성전자서비스 오산휴대폰센터");
+  const state=iso=>shopListing(center,0,new Date(iso+"+09:00"));
+  assert.match(center.summary,/스마트폰·태블릿·웨어러블.*마감 1시간 전/);
+  for (const [at,open] of [["2026-12-31T18:59",true],["2026-12-31T19:00",false],
+    ["2027-01-01T11:00",false],["2027-01-02T08:59",false],["2027-01-02T09:00",true],
+    ["2027-01-02T13:00",false],["2027-01-03T11:00",false],["2027-02-06T11:00",false],
+    ["2027-02-09T11:00",false],["2027-02-10T11:00",true]]) assert.equal(state(at).open,open,at);
+});
+
+test("월별 예외·접수 마감·일부 요일 안내를 일반 영업 상태로 추정하지 않는다", () => {
+  const get=name=>shopListing(nearbyShops.find(s=>s.title===name),0,new Date("2027-01-09T10:00+09:00"));
+  const lg=get("LG전자 오산서비스센터");
+  assert.match(lg.hours_text,/평일 09:00~18:00.*토요일 09:00~13:00.*둘째·넷째.*일요일·공휴일 휴무/);
+  assert.match(lg.summary,/가전제품과 PC.*12:00~13:00.*평일 17:30.*토요일 12:30/);
+  assert.doesNotMatch(lg.summary,/10월 23일|11월 10일|판매점|031-831-5740/);
+  const olive=get("올리브영 오산점");
+  assert.match(olive.summary,/스마트 반품/);
+  assert.doesNotMatch(olive.summary,/09:30|22:30/);
+  assert.equal(get("으뜸플러스안경 오산역점").hours_text,"10:00~20:30");
+  for (const s of [lg,olive,get("으뜸플러스안경 오산역점"),get("으뜸50안경 오산점"),get("다비치안경 오산역2호점")]) {
+    assert.equal(s.open,null);
+    assert.equal(s.hours,undefined);
+  }
 });

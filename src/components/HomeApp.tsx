@@ -28,6 +28,7 @@ import { Neighborhood } from "./Neighborhood";
 import trafficCameras from "@/lib/map/traffic-cameras.json";
 import { BusPanel, platformRoutes, type BusStop } from "./BusPanel";
 import { useArrivals } from "@/lib/live/use-arrivals";
+import { SafetyResources } from "./SafetyResources";
 import { WaterLevelPanel } from "./WaterLevelPanel";
 import { WeatherPanel } from "./WeatherPanel";
 import { todayWeatherLabel, weatherKind, weatherTime, type Dust } from "@/lib/weather-status";
@@ -268,12 +269,14 @@ function SitePanel({ site, onClose, onBack, previous, articles, openArticle, ret
 export function HomeApp({
   communityEnabled,
   localReview,
+  safetyEnabled,
   weather: initialWeather,
   apartments,
   fallback,
 }: {
   communityEnabled: boolean;
   localReview: boolean;
+  safetyEnabled?: boolean;
   weather: WeatherView;
   apartments: Apartment[];
   fallback: { lat: number; lon: number; name: string; dong: string };
@@ -626,7 +629,7 @@ export function HomeApp({
 
   const retrySchedule=()=>{setPublicSchedule(undefined);setPublicRetry(n=>n+1)};
   const schedule=sheet==="news" && (scheduleItems || (!linkedEntry && calendar.view==="notices")
-    ? <EventCalendar state={calendar} showPeriods={day=>changeView("periods",day)}
+    ? <EventCalendar safetyEnabled={safetyEnabled} state={calendar} showPeriods={day=>changeView("periods",day)}
         items={home && !editing ? orderForHome(home,scheduleItems ?? []) : scheduleItems ?? []}
         regional={scheduleData?.events}
         select={selectCalendar} linkedEntry={linkedEntry}
@@ -1042,16 +1045,7 @@ export function HomeApp({
               <h2><SheetIcon name="today" />지금 주변</h2>
               <Neighborhood lat={home.lat} lon={home.lon} />
               <OsanCatalog home={home} />
-              <details className="city-list">
-                <summary>재난문자·대피시설·침수 지도</summary>
-                <a className="today-row" target="_blank" rel="noreferrer" href="https://www.safekorea.go.kr/safekorea-kor/ctim/cmsg/calamitySms.do?menuSn=34&amp;firstYn=Y">
-                  <strong>국민안전24 재난문자 조회 ↗</strong>
-                  <span className="small">대상 지역에서 경기도와 오산시를 선택하고 조회 기간을 정하세요.</span>
-                </a>
-                <a className="today-row" target="_blank" rel="noreferrer" href="https://www.safekorea.go.kr/safekorea-kor/flsm/flsm/facilitiesSafteyMap.do?menuSn=2">대피시설과 쉼터 지도 ↗</a>
-                <p className="small">생활안전지도에서 오산시를 고른 뒤 어린이 안전지도나 도시침수지도, 침수흔적도를 선택하세요. 과거 침수 범위는 현재 도로 통제 상황과 다를 수 있어요.</p>
-                <a className="today-row" target="_blank" rel="noreferrer" href="https://www.safemap.go.kr/main/smap.do?flag=2">생활안전지도 열기 ↗</a>
-              </details>
+              <SafetyResources enabled={safetyEnabled}/>
               <a href="#site-osan-idream" className="today-row">아이드림센터 자유놀이 예약·요금</a>
               <a href="#site-malgeumteo-camping" className="today-row">맑음터공원 캠핑장 예약·요금</a>
               <button type="button" className="today-row" onClick={() => openDaily("weather")}>{todayWeatherLabel(weather)}</button>

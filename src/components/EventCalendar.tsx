@@ -8,10 +8,12 @@ import { clayIcon, lifeIcon } from "@/lib/clay-icons";
 import { exhibitionToday, courseTitle, isCourse } from "@/lib/life-timing";
 import { seoulDay } from "@/lib/service-day";
 import type { LifeItem, NearbyPayload } from "./HomeApp";
+import { SafetyResources } from "./SafetyResources";
 import { BulletinBoard } from "./BulletinBoard";
 import "./event-calendar.css";
 
 type Props = {
+  safetyEnabled?:boolean;
   state:CalendarState;
   items:LifeItem[];
   select:(state:CalendarState)=>void;
@@ -27,7 +29,7 @@ function caption(day:string) {
   return d.month+"월 "+d.dayOfMonth+"일 ("+d.name+")";
 }
 
-export default function EventCalendar({state,items,select,linkedEntry,showPeriods,open,location,regional}:Props) {
+export default function EventCalendar({safetyEnabled,state,items,select,linkedEntry,showPeriods,open,location,regional}:Props) {
   const panel=useRef<HTMLDivElement>(null);
   const [feedback,setFeedback]=useState<{view:CalendarState["view"];date:string;text:string}>();
   const now=new Date();
@@ -219,6 +221,7 @@ export default function EventCalendar({state,items,select,linkedEntry,showPeriod
       <h3>동네 공지</h3>
       {notices.map(item=>row(item,[item.published_at ? item.published_at.slice(0,10).replaceAll("-",".")+" 게시" : ""].filter(Boolean)))}
     </>}
+    <SafetyResources enabled={safetyEnabled}/>
     <BulletinBoard today={today} items={items} regional={regional}/>
   </div>;
   return <div className="cal-body" ref={panel}>

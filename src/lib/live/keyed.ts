@@ -1,7 +1,7 @@
 import { cached } from "@/lib/live/cache";
 import { getKmaWeather } from "@/lib/live/kma";
 import { getWaterLevel } from "@/lib/live/water";
-import { airKoreaKey, gbisKey, hrfcoKey, itsKey, kmaKey, safeKoreaKey } from "@/lib/live/keys";
+import { airKoreaKey, gbisKey, hrfcoKey, itsKey, kmaKey } from "@/lib/live/keys";
 import { dataProxyBase, proxyUrl } from "@/lib/live/proxy";
 import { fetchJson, fetchText, sanitizeError } from "@/lib/live/sanitize";
 import { dataGoKrUrl } from "@/lib/live/service-key";
@@ -65,14 +65,6 @@ const SPECS = [
     signup: "https://www.hrfco.go.kr/web/openapiPage/openApi.do",
     ttl: 10 * 60_000,
   },
-  {
-    id: "safekorea_sms",
-    label: "행정안전부 긴급재난문자",
-    env: "SAFEKOREA_API_KEY",
-    cadence: "5분",
-    signup: "https://www.safetydata.go.kr/",
-    ttl: 5 * 60_000,
-  },
 ] as const;
 
 function keyOf(name: string) {
@@ -81,8 +73,7 @@ function keyOf(name: string) {
   if (name === "KMA_APIHUB_KEY") return kmaKey();
   if (name === "ITS_API_KEY") return itsKey();
   if (name === "HRFCO_API_KEY") return hrfcoKey();
-  if (name === "SAFEKOREA_API_KEY") return safeKoreaKey();
-  return (process.env[name] ?? "").trim();
+  return "";
 }
 
 function directKey(name: string) {
@@ -205,39 +196,13 @@ async function fetchAirKorea(apiKey: string) {
   return { station: "오산동", latest, data_time: latest.dataTime ?? null };
 }
 
-async function fetchSafeKorea(apiKey: string) {
-  const url =
-    "https://www.safetydata.go.kr/V2/api/DSSP-IF-00247?" +
-    new URLSearchParams({
-      serviceKey: apiKey,
-      pageNo: "1",
-      numOfRows: "30",
-      returnType: "json",
-    }).toString();
-  const obj = await fetchJson<{ body?: Array<Record<string, string>> }>(url, 10000);
-  const messages = (obj.body ?? [])
-    .filter((item) => {
-      const blob = `${item.RCPTN_RGN_NM ?? ""}${item.MSG_CN ?? ""}`;
-      return ["오산", "경기도 전체", "경기 남부"].some((key) => blob.includes(key));
-    })
-    .slice(0, 15)
-    .map((item) => ({
-      id: item.SN,
-      created_at: item.CRT_DT,
-      region: item.RCPTN_RGN_NM,
-      message: item.MSG_CN,
-      step: item.EMRG_STEP_NM,
-    }));
-  return { messages };
-}
-
 async function loadFeed(id: (typeof SPECS)[number]["id"], apiKey: string) {
   if (id === "gbis_bus") return fetchGbis(apiKey);
   if (id === "its_traffic") return fetchIts();
   if (id === "kma_weather") return apiKey && !dataProxyBase() ? fetchKma(apiKey) : getKmaWeather();
   if (id === "airkorea") return fetchAirKorea(apiKey);
   if (id === "hrfco_water") return getWaterLevel(apiKey);
-  return fetchSafeKorea(apiKey);
+  throw new Error("지원하지 않는 자료입니다");
 }
 
 export async function getKeyedFeeds(waterOnly = false): Promise<FeedState[]> {
@@ -246,8 +211,8 @@ export async function getKeyedFeeds(waterOnly = false): Promise<FeedState[]> {
     if (waterOnly && spec.id !== "hrfco_water") continue;
     const apiKey = directKey(spec.env);
     const proxied = (spec.id === "its_traffic" || spec.id === "airkorea" || spec.id === "kma_weather" || spec.id === "hrfco_water" || spec.id === "gbis_bus") && Boolean(dataProxyBase());
-    // 재난문자는 중계 경로가 열리면 여기에 붙입니다.
-    if (spec.id === "gbis_bus" || spec.id === "safekorea_sms" || (spec.id === "its_traffic" && !dataProxyBase()) || (!apiKey && !proxied)) {
+    // Emergency messages use the dedicated, opt-in /api/safety route only.
+    if (spec.id === "gbis_bus" || (spec.id === "its_traffic" && !dataProxyBase()) || (!apiKey && !proxied)) {
       out.push({
         id: spec.id,
         label: spec.label,

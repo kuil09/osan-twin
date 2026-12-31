@@ -1,3 +1,4 @@
+import { safetyEndpoint } from "@/lib/live/safety-relay";
 import { communityEnabled, localReview } from "@/lib/community-mode";
 import { HomeApp } from "@/components/HomeApp";
 import { readDataJson } from "@/lib/data";
@@ -31,6 +32,7 @@ export default async function HomePage() {
     <HomeApp
       communityEnabled={communityEnabled}
       localReview={localReview}
+      safetyEnabled={!!safetyEndpoint()}
       weather={live.weather}
       fallback={fallback}
       apartments={apts.complexes.map((item) => ({
