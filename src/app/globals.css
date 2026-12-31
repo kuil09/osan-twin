@@ -629,6 +629,7 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 .city-list input { width: 100%; box-sizing: border-box; padding: 10px; font-size: 16px; border-radius: 12px; border: 1px solid var(--line); }
 .city-list small { color: #735740; }
 .city-list .chip-btn { margin: 2px; }
+.city-list .parking-free { color: #17614d; font-size: .9rem; }
 
 /* Use a name and a readable service state even if colour cannot be perceived. */
 .time-label[data-tone], .opening-state {

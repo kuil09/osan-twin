@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { readDataJson } from "@/lib/data";
 import { haversineM } from "@/lib/format";
+import parking from "@/lib/map/parking.json";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,7 @@ async function loadFacilities() {
     if (geometry.type !== "Point" || !properties.n || properties.prec !== "exact") continue;
     const [lon, lat] = geometry.coordinates;
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
-    if (properties.t === "parking_lot" && !properties.n.includes("공영")) continue;
+    if (properties.t === "parking_lot") continue; // Newer operator inventory below.
     if (!categories.some(([key]) => key === properties.t)) continue;
     const entries = grouped.get(properties.t) ?? [];
     entries.push({ geometry, properties });
@@ -44,7 +45,11 @@ export async function GET(request: Request) {
 
   const records = facilities ??= await loadFacilities();
   const groups = categories.map(([key, label]) => {
-    const items = (records.get(key) ?? []).map(({ properties, geometry }) => {
+    const items = key === "parking_lot" ? parking.rows.map(({ referenceDate, ...lot }) => ({
+      ...lot,
+      distance: Math.round(haversineM(lat, lon, lot.lat, lot.lon)),
+      reference_date: referenceDate || null,
+    })) : (records.get(key) ?? []).map(({ properties, geometry }) => {
       const [destLon, destLat] = geometry.coordinates;
       return {
         name: properties.n.trim(),
@@ -53,8 +58,8 @@ export async function GET(request: Request) {
         distance: Math.round(haversineM(lat, lon, destLat, destLon)),
         reference_date: properties.reference_date || null,
       };
-    }).sort((a, b) => a.distance - b.distance).slice(0, 5);
-    return { key, label, items };
+    });
+    return { key, label, items: items.sort((a, b) => a.distance - b.distance).slice(0, 5) };
   });
   return NextResponse.json({ groups }, { headers: { "Cache-Control": "private, no-store" } });
 }

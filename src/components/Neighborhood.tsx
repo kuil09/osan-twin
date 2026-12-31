@@ -4,7 +4,10 @@ import { useEffect, useState } from "react";
 
 type Group = {
   key: string; label: string;
-  items: Array<{ name: string; address: string; distance: number; lat: number; lon: number; reference_date: string | null }>;
+  items: Array<{
+    name: string; address: string; distance: number; lat: number; lon: number; reference_date: string | null;
+    hours?: string; spaces?: number; free?: string; fee?: string;
+  }>;
 };
 
 export function Neighborhood({ lat, lon }: { lat: number; lon: number }) {
@@ -45,14 +48,19 @@ function NearbyList({ lat, lon }: { lat: number; lon: number }) {
           </button>
         ))}
       </div>
-      <p className="small muted">등록한 집에서 직선거리 순으로 최대 5곳을 표시해요. 이용 가능 여부는 방문 전에 확인해 주세요.</p>
+      <p className="small muted">우리집에서 직선거리로 가까운 5곳까지 보여드려요.
+        {category === "parking_lot" && " 주차면수는 전체 규모예요. 빈자리는 현장에서 확인해 주세요."}
+      </p>
       {selected?.items.map(item => (
         <a key={`${item.name}-${item.lat}-${item.lon}`} className="today-row"
           href={`https://map.kakao.com/link/to/${encodeURIComponent(item.name)},${item.lat},${item.lon}`}
           target="_blank" rel="noopener noreferrer">
           <strong>{item.name} · {item.distance < 1000 ? `${item.distance}m` : `${(item.distance / 1000).toFixed(1)}km`}</strong>
+          {item.free && <b className="parking-free">{item.free}</b>}
+          {item.fee && <span className="small">{item.fee}</span>}
+          {item.hours && <span className="small">운영 {item.hours} · 총 {item.spaces}면</span>}
           {item.address && <span className="small">{item.address}</span>}
-          <small>{item.reference_date && `기준일 ${item.reference_date} · `}길찾기 ↗</small>
+          <small>{item.reference_date && `${item.spaces ? "위치 " : ""}기준일 ${item.reference_date} · `}길찾기 ↗</small>
         </a>
       ))}
       {!selected?.items.length && <p>위치가 확인된 시설이 없어요.</p>}

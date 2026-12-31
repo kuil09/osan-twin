@@ -235,7 +235,7 @@ export async function getOpenPlaces() {
   const libraryRows = events.verified_services.libraries
     .filter((item) => item.lat != null && item.lon != null)
     .map((item) => {
-      const hours = libraryHours(item.hours, now);
+      const hours = libraryHours(item.hours, now, item.name);
       const state = openState(hours, now);
       return {
         id: item.name,

@@ -23,10 +23,28 @@ function load(path, base = import.meta.url) {
 }
 
 const { seoulDay } = load("../src/lib/service-day");
-const { hourText, activity, medicalHours, openState } = load("../src/lib/live/hours");
+const { hourText, activity, medicalHours, openState, libraryHours } = load("../src/lib/live/hours");
+const { libraryDay, isCityLibrary } = load("../src/lib/map/libraries");
 const { siteActivity, siteStatus, siteSchedule, nextClosure } = load("../src/lib/map/site-status");
 const { sites } = load("../src/lib/map/sites");
 const kst = (date, time = "12:00") => new Date(`${date}T${time}:00+09:00`);
+test("7개 도서관은 같은 월요일에도 관별로 문을 여는 날이 다르다", () => {
+  for (const name of ["중앙","꿈두레","초평","햇살마루","소리울","청학","양산"]) {
+    const branch = "오산시 " + name + "도서관";
+    const early = ["중앙","꿈두레","초평","햇살마루"].includes(name);
+    const regular = name === "햇살마루" ? "0900-2000" : "0900-2200";
+    for (const [date, expected] of [
+      ["2026-12-31","0900-1800"], ["2027-01-01",null], ["2027-01-03","0900-1800"],
+      ["2027-01-04", early ? null : regular], ["2027-01-11", early ? regular : null],
+      ["2027-02-06",null], ["2027-02-09",undefined],
+    ]) {
+      const at = kst(date);
+      assert.equal(libraryDay(branch, at), expected, branch+" "+date);
+      assert.equal(openState(libraryHours(null,at,branch),at).open, expected === undefined ? null : Boolean(expected));
+    }
+  }
+  assert.equal(isCityLibrary("학교 중앙도서관"),false);
+});
 function site(id) {
   const match = sites.find(row => row.id === id);
   assert.ok(match, id);

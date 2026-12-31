@@ -16,10 +16,25 @@ try {
   const summary=async text=>page.locator("summary").filter({hasText:text}).first().click();
   await click("지금 주변");
   await summary("가까운 생활시설");
+  await page.locator(".parking-free").first().waitFor();
+  const lots = page.locator('a[href^="https://map.kakao.com/link/to/"]');
+  assert.equal(await lots.count(), 5);
+  for (const row of await lots.allTextContents()) {
+    assert.match(row, /총 \d+면/);
+    assert.match(row, /무료/);
+  }
   await click("어린이집");
   await page.locator('a[href^="https://map.kakao.com/link/to/"]').first().waitFor();
   await summary("가까운 생활시설");
   await summary("생활정보 검색");
+  await click("종량제봉투");
+  await page.getByText(/종량제봉투 판매소 · 462건/).waitFor();
+  await page.getByLabel("오산 생활정보 검색").fill("쓰레기봉투 세마동 당근식자재");
+  await page.getByText("당근식자재마트",{exact:true}).waitFor();
+  await click("주차장");
+  await page.getByText(/공영주차장 · 26건/).waitFor();
+  await page.getByLabel("오산 생활정보 검색").fill("주차장 운암");
+  await page.getByText(/총 586면/).waitFor();
   await click("헌옷통");
   await page.getByText("서동로 103-14",{exact:true}).first().waitFor();
   await page.getByLabel("오산 생활정보 검색").fill("캐리어");

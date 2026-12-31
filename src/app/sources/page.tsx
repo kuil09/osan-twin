@@ -1,4 +1,7 @@
 import catalog from "@/lib/osan-catalog.json";
+import parking from "@/lib/map/parking.json";
+import stores from "@/lib/bag-stores.json";
+import { librarySource } from "@/lib/map/libraries";
 import metro from "@/lib/map/osan-metro.json";
 import rail from "@/lib/map/osan-rail.json";
 import civic from "@/lib/civic.json";
@@ -9,6 +12,13 @@ import { publicHref } from "@/lib/incoming";
 import { loadNeighborhood, type LifeRecord } from "@/lib/local-data";
 
 type Reference = { title: string; url?: string | null; source?: string; checked_at?: string };
+
+function positionSource(name: string, source: string): Reference {
+  const url = source.match(/https:\/\/\S+/)?.[0];
+  const note = source.startsWith("data/facilities.") ? "같은 도로명주소에 있는 건물의 대표 위치"
+    : source.startsWith("소상공인") ? "소상공인시장진흥공단 상가정보 · 2026-09-30 기준" : "";
+  return { title: [name + " 위치", note].filter(Boolean).join(" · "), url, checked_at: "2026-12-31" };
+}
 
 function references(records: LifeRecord[]): Reference[] {
   return records.flatMap(item => [
@@ -30,13 +40,23 @@ export default async function SourcesPage() {
       {title:"우주항공청 2027년 월력요항",url:"https://www.kasa.go.kr/prog/plcyBrf/brief/kor/sub01_01_04/view.do?plcyBrfNo=431"},
       {title:"관공서의 공휴일에 관한 규정",url:"https://www.law.go.kr/lsInfoP.do?chrClsCd=010102&lsiSeq=285779&viewCls=lsRvsDocInfoR"},
     ]],
+    ["주차·봉투 판매소·도서관", [
+      {title:parking.source, url:parking.url, checked_at:parking.asOf},
+      {title:"공영주차장별 위치와 주차면수", url:"https://parking.osuc.or.kr/park/introduction", checked_at:parking.asOf},
+      {title:"은빛개울공원 제1 부설주차장 유료 운영 안내",url:"https://parking.osuc.or.kr/board/NOTICE/BOARD_NUM_20261203102227"},
+      {title:"오산도시공사 주차장별 요금 안내",url:"https://www.osuc.or.kr/cms/content/view/202"},
+      {title:stores.source, url:stores.url, checked_at:stores.asOf},
+      {title:"오산시 도서관 이용시간과 휴관일",url:librarySource,checked_at:"2026-12-31"},
+      {title:"도서관 명절·정기 휴관 안내",url:"https://www.osanlibrary.go.kr/jungang/menu/10120/contents/40038/contents.do"},
+      {title:"도서관 운영 변경 공지",url:"https://www.osanlibrary.go.kr/intro/menu/10050/bbs/20001/bbsPostList.do"},
+    ]],
     ["오산시 생활정보", catalog.items.map(i=>({title:i.name,url:i.url,checked_at:catalog.asOf}))],
     ["시청 공지와 공개 활동", [{title:"오산시청 공지사항",url:"https://www.osan.go.kr/portal/bbs/list.do?ptIdx=111&mId=0301010000"}, ...civic.map(i=>({title:i.role+" · "+i.title,url:i.url}))]],
     ["지도에서 찾을 수 있는 장소", sites.flatMap(site => [
       { title: site.name + (site.referenceDate ? " · "+site.referenceDate+" 기준" : ""), url: site.url, checked_at: site.checkedAt ?? "2026-12-31" },
       ...(site.hoursSource ? [{title:site.name + " 운영시간", url:site.hoursSource, checked_at:site.checkedAt}] : []),
       ...(site.coordSource && site.coordSource !== site.url ? [
-        { title: site.name + " 위치" + (site.coordSource.startsWith("https://") ? "" : " · " + site.coordSource), url: site.coordSource.startsWith("https://") ? site.coordSource : null, checked_at: "2026-12-31" },
+        positionSource(site.name, site.coordSource),
       ] : []),
     ])],
     ["매장 휴점 안내", [
@@ -168,7 +188,9 @@ SOFTWARE.`}</pre>
           <li>소식과 날씨가 바로 갱신되지 않으면 저장된 목록과 값을 보여 줍니다. 연결되지 않은 실시간 항목은 값을 만들지 않습니다.</li>
           <li>버스 위치는 경기도 버스정보에서 받은 정류장 순번을 좌표로 옮긴 값입니다. 노선 선은 정류장을 순서대로 이은 것이며 도로 경로가 아닙니다.</li>
           <li>약국과 병의원 영업 여부는 국립중앙의료원 요일·공휴일 시간으로 한국 시간에 맞춰 계산합니다. 점심시간과 임시 휴무는 반영하지 않습니다.</li>
-          <li>도서관 영업 여부는 공개된 평일·토요일 운영시간과 정기 휴관 규칙으로 계산합니다.</li>
+          <li>도서관은 자료실 기준으로 주말과 공휴일, 관별 월요일 휴관을 반영합니다. 햇살마루는 어린이자료실 기준입니다. 임시 변경은 도서관 공지를 확인해 주세요.</li>
+          <li>주차장 총면수와 운영 요금은 오산도시공사 주차포털 자료입니다. 삼미는 두 요금표의 단가가 달라 안내에서 제외했습니다. 은빛개울공원 두 곳은 공사 지도에 표시된 위치입니다.</li>
+          <li>종량제봉투 판매소는 공사 목록에서 상호와 주소가 구체적으로 기재된 오산 지역 등록 내역을 골랐습니다. 목록에는 과거 상호가 남아 있을 수 있습니다.</li>
         </ul>
       </section>
 

@@ -1,4 +1,5 @@
 import { DAY_MS, seoulDay } from "../service-day";
+import { isCityLibrary, libraryDay } from "../map/libraries";
 
 export type HoursMap = Record<string, string | null | undefined>;
 export type Activity = { tone: "open" | "soon" | "later" | "closed" | "unknown"; text: string };
@@ -85,10 +86,12 @@ export function medicalHours(hours: HoursMap): HoursMap {
 }
 
 type LibraryHours = { weekday?: string; saturday?: string; closed?: string };
-export function libraryHours(info?: LibraryHours | null, at = new Date()): HoursMap {
+export function libraryHours(info?: LibraryHours | null, at = new Date(), name = ""): HoursMap {
   const hours: HoursMap = {};
-  if (!info) return hours;
   const day = seoulDay(at);
+  // A dated exception must never be reused for the same weekday next week.
+  if (isCityLibrary(name)) return { [day.day]: libraryDay(name, at) };
+  if (!info) return hours;
   const spanOf = (s?: string) => s?.replaceAll(":", "").replace(/\s/g,"").replace("~","-");
   for (let i=1;i<=5;i++) hours[i] = spanOf(info.weekday);
   hours[6] = spanOf(info.saturday);

@@ -121,7 +121,7 @@ export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong
     if (library.lat == null || library.lon == null) continue;
     const dist = haversineM(lat, lon, library.lat, library.lon);
     if (dist > radius) continue;
-    const hours = libraryHours(library.hours, now);
+    const hours = libraryHours(library.hours, now, library.name);
     const state = openState(hours, now);
     places.push({
       id: library.name,
@@ -134,7 +134,7 @@ export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong
       open: state.open,
       closing_soon: state.closingSoon,
       closes_at: state.closesAt,
-      source: library.hours_source ?? "공공데이터포털 도서관",
+      source: "오산시 도서관 자료실 운영시간",
       checked_at: events.generated_at_kst,
     });
   }
