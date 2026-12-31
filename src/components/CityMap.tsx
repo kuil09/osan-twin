@@ -299,6 +299,23 @@ function markerMesh(records: MarkerRecord[], color: number, radius: number, mobi
   return mesh;
 }
 
+// Only pass map-owned subtrees. Instance buffers live on the mesh, not
+// on its geometry. A building and its cutaway can share the same material.
+function disposeMapMeshes(branch: THREE.Object3D) {
+  const geometries = new Set<THREE.BufferGeometry>();
+  const materials = new Set<THREE.Material>();
+  branch.removeFromParent();
+  branch.traverse(object => {
+    if (!(object instanceof THREE.Mesh)) return;
+    if (object instanceof THREE.InstancedMesh) object.dispose();
+    geometries.add(object.geometry);
+    if (Array.isArray(object.material)) object.material.forEach(m => materials.add(m));
+    else materials.add(object.material);
+  });
+  geometries.forEach(geometry => geometry.dispose());
+  materials.forEach(material => material.dispose());
+}
+
 export function CityMap({
   variant = "city",
   focus = null,
@@ -608,11 +625,7 @@ export function CityMap({
 
     const replaceMesh = (key: LayerKey, mesh: THREE.Object3D) => {
       const previous = groups[key];
-      if (previous) {
-        root.remove(previous);
-        const disposable = previous as THREE.Mesh;
-        disposable.geometry?.dispose();
-      }
+      if (previous) disposeMapMeshes(previous);
       mesh.visible = layersRef.current[key];
       groups[key] = mesh;
       root.add(mesh);
@@ -710,12 +723,7 @@ export function CityMap({
           if (mesh && mesh.instanceMatrix.count >= items.length) {
             writeInstances(mesh, items, size);
           } else {
-            if (mesh) {
-              group.remove(mesh);
-              mesh.dispose();
-              mesh.geometry.dispose();
-              if (!Array.isArray(mesh.material)) mesh.material.dispose();
-            }
+            if (mesh) disposeMapMeshes(mesh);
             const next = create(items, index);
             group.add(next);
             if (index === 0 && group.children.length === 2) group.children.reverse();
@@ -774,13 +782,7 @@ export function CityMap({
 
     const clearRoute = () => {
       if (!routeLine) return;
-      root.remove(routeLine);
-      for (const child of routeLine.children) {
-        if (!(child instanceof THREE.InstancedMesh)) continue;
-        child.dispose();
-        child.geometry.dispose();
-        child.material.dispose();
-      }
+      disposeMapMeshes(routeLine);
       routeLine = null;
     };
     const drawRoute = (route: RouteShape) => {
@@ -960,7 +962,7 @@ export function CityMap({
           const records = markersFromPoints(batch.map(m=>({lat:m.lat,lon:m.lon,props:{kind,id:m.id}})),terrainGrid,projector,1);
           let mesh = extras.get(kind);
           if (!mesh || mesh.instanceMatrix.count < batch.length) {
-            if (mesh) { root.remove(mesh); mesh.dispose(); mesh.geometry.dispose(); (mesh.material as THREE.Material).dispose(); }
+            if (mesh) disposeMapMeshes(mesh);
             mesh = markerMesh(records,0xffffff,kind==="home"?31:kind==="stop"?17:21,mobile,1,kind);
             extras.set(kind,mesh);
             root.add(mesh);
@@ -2219,8 +2221,7 @@ export function CityMap({
         pendingGauge = payload;
         if (!payload) {
           if (gaugeMesh) {
-            root.remove(gaugeMesh);
-            gaugeMesh.geometry.dispose();
+            disposeMapMeshes(gaugeMesh);
             gaugeMesh = null;
           }
           gaugePoint = null;
@@ -2427,39 +2428,15 @@ export function CityMap({
       renderer.domElement.removeEventListener("contextmenu", onContext);
       renderer.domElement.removeEventListener("keydown", onKey);
       previewObserver.disconnect();
-      if (groups.flood instanceof THREE.Mesh) {
-        groups.flood.geometry.dispose();
-        groups.flood.material.dispose();
-      }
       districtFloor?.dispose();
       window.clearTimeout(wheelTimer);
       trafficMeshRef.current?.dispose();
       trafficMeshRef.current = null;
-      maskHosts?.remainder.geometry.dispose();
       lens.dispose();
-      if (gaugeMesh) {
-        gaugeMesh.geometry.dispose();
-        gaugeMesh = null;
-      }
-      for (const mesh of [...extras.values(), ...(groups.civic?.children??[])]) {
-        if (!(mesh instanceof THREE.InstancedMesh)) continue;
-        mesh.geometry.dispose();
-        mesh.material.dispose();
-        mesh.dispose();
-      }
-      if (scenery) {
-        for (const mesh of scenery.models) {
-          mesh.geometry.dispose();
-          const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-          materials.forEach(material => material.dispose());
-          if (mesh instanceof THREE.InstancedMesh) mesh.dispose();
-        }
-        for (const mesh of [...scenery.props, ...scenery.groves]) {
-          mesh.geometry.dispose();
-          mesh.material.dispose();
-          mesh.dispose();
-        }
-      }
+      // The district texture, traffic overlay and post-process target have
+      // dedicated owners. Release the remaining map batches exactly once.
+      disposeMapMeshes(root);
+      gaugeMesh = null;
       renderer.dispose();
       renderer.domElement.remove();
       apiRef.current = null;
