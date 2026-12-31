@@ -37,7 +37,8 @@ try {
   await page.waitForTimeout(350);
   await shot("news");
   await label.click();
-  await page.getByText("생활정보 ·",{exact:false}).first().waitFor();
+  await page.getByRole("heading",{name:"우리집 고정 장소"}).waitFor();
+  assert.match(await page.locator(".pin-tabs [aria-pressed=true]").innerText(),/^고정/);
   await page.locator(".sheet-close").click();
   await page.emulateMedia({reducedMotion:"reduce"});
   assert.equal(await home.evaluate(el=>getComputedStyle(el).animationName),"none");

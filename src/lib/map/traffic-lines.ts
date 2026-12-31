@@ -46,7 +46,7 @@ export function createTrafficLines(
   geometry.setIndex(index);
   geometry.setDrawRange(0, 0);
   const mesh = new three.Mesh(geometry, new three.MeshBasicMaterial({
-    vertexColors: true, side: three.DoubleSide, toneMapped: false,
+    vertexColors: true, side: three.DoubleSide, toneMapped: false, fog: false,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
   }));
   mesh.visible = false;

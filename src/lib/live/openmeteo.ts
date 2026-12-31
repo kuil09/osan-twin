@@ -54,6 +54,10 @@ export type WeatherView = {
   wind_ms: number | null;
   wind_kmh: number | null;
   rain_text: string;
+  /** Current accumulation over the provider interval, not the next hour. */
+  precipitation_mm?: number | null;
+  precipitation_interval_s?: number | null;
+  kma_pty?: number | null;
   label: string;
   sky_code: number | null;
   hourly: WeatherHour[];
@@ -68,6 +72,10 @@ export type LivePayload = {
   openmeteo: LiveFile["active_key_free"]["openmeteo"];
 };
 
+function nonnegative(value: unknown) {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
 function fromKma(kma: KmaWeather): WeatherView {
   return {
     source: "kma",
@@ -76,9 +84,12 @@ function fromKma(kma: KmaWeather): WeatherView {
     temp_c: kma.temp_c,
     apparent_c: null,
     humidity: kma.humidity,
-    wind_ms: kma.wind_ms,
+    wind_ms: nonnegative(kma.wind_ms),
     wind_kmh: null,
     rain_text: kma.rain_text,
+    precipitation_mm: nonnegative(kma.rain_mm),
+    precipitation_interval_s: 3600,
+    kma_pty: kma.pty,
     label: kma.label,
     sky_code: kmaSkyCode(kma.pty, kma.sky),
     hourly: kma.hourly,
@@ -101,8 +112,10 @@ function fromOpenMeteo(
     apparent_c: current.apparent_temperature != null && Number.isFinite(Number(current.apparent_temperature)) ? Number(current.apparent_temperature) : null,
     humidity: current.relative_humidity_2m != null && Number.isFinite(Number(current.relative_humidity_2m)) ? Number(current.relative_humidity_2m) : null,
     wind_ms: null,
-    wind_kmh: current.wind_speed_10m != null && Number.isFinite(Number(current.wind_speed_10m)) ? Number(current.wind_speed_10m) : null,
-    rain_text: current.precipitation != null && Number.isFinite(Number(current.precipitation)) ? `${Number(current.precipitation)} mm` : "—",
+    wind_kmh: nonnegative(current.wind_speed_10m),
+    rain_text: nonnegative(current.precipitation) != null ? `${current.precipitation} mm` : "—",
+    precipitation_mm: nonnegative(current.precipitation),
+    precipitation_interval_s: nonnegative(current.interval),
     label: code == null ? "" : weatherLabel(code),
     sky_code: code,
     hourly: hourly.slice(0, 6).map((hour) => ({
@@ -123,7 +136,9 @@ async function fetchWeather(): Promise<Pick<LivePayload["openmeteo"], "weather_c
     "&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m" +
     "&daily=temperature_2m_min,temperature_2m_max,precipitation_probability_max" +
     "&timezone=Asia%2FSeoul&forecast_days=2";
-  const weather = await fetchJson<WeatherResponse>(weatherUrl, 15000);
+  // The parallel KMA batch gets 6.5s first. Keep the combined network
+  // deadline at 15s, with 5s left for startup, parsing and delivery.
+  const weather = await fetchJson<WeatherResponse>(weatherUrl, 8_500);
 
   const now = Date.now() + 9 * 3_600_000;
   const hour = new Date(now).toISOString().slice(0,13) + ":00";

@@ -21,11 +21,75 @@ export function todayWeatherLabel(weather:WeatherView, now=Date.now()) {
 }
 
 export function weatherKind(weather:WeatherView, now=Date.now()) {
-  if (!isCurrentWeather(weather,now)) return "clear";
-  if (weather.label.includes("눈")) return "snow";
-  if (/비|소나기|뇌우|빗방울/.test(weather.label)) return "rain";
-  if (/흐|구름|안개/.test(weather.label)) return "cloud";
+  return isCurrentWeather(weather,now) ? labelKind(weather.label) : "clear";
+}
+
+function labelKind(label = "") {
+  if (label.includes("눈")) return "snow";
+  if (/비|소나기|뇌우|빗방울/.test(label)) return "rain";
+  if (/흐|구름|안개/.test(label)) return "cloud";
   return "clear";
+}
+
+export type MapWeather = {
+  weather: "clear" | "cloud" | "rain" | "snow" | "sleet";
+  weatherStrength: number;
+  windMs: number;
+};
+
+// KMA hourly observations become available around :40. Model "current" has
+// 15-minute resolution. Fade out sooner than the 3-hour forecast overview.
+export function mapWeatherExpiresAt(view?: WeatherView) {
+  const stamp = weatherTime(view?.observed_at);
+  if (!Number.isFinite(stamp) || (view?.source !== "kma" && view?.source !== "openmeteo")) return 0;
+  const midnight = ((kstDate(stamp) + 1) * 24 - 9) * hour;
+  // At 00:00–00:39 KST the current KMA base is still 23:00. This grace
+  // applies only to map conditions, never to relative day forecasts or alerts.
+  if (view.source === "kma") return Math.min(stamp + 2 * hour, midnight + 40 * 60_000);
+  return Math.min(midnight, stamp + 45 * 60_000);
+}
+
+function mapKind(view: WeatherView): MapWeather["weather"] {
+  if (view.source === "kma") {
+    // kmaSkyCode uses 67 for mixed precipitation. WMO 67 means freezing rain.
+    if (view.kma_pty === 2 || view.kma_pty === 6 ||
+        (view.kma_pty == null && (view.sky_code === 67 || /진눈깨비|비.*눈|눈.*비/.test(view.label)))) return "sleet";
+    if (view.kma_pty === 3 || view.kma_pty === 7) return "snow";
+    if (view.kma_pty === 1 || view.kma_pty === 4 || view.kma_pty === 5) return "rain";
+  }
+  const code = view.sky_code;
+  if (code != null) {
+    if ([71,73,75,77,85,86].includes(code)) return "snow";
+    if ([51,53,55,56,57,61,63,65,66,67,80,81,82,95,96,99].includes(code)) return "rain";
+    if ([2,3,45,48].includes(code)) return "cloud";
+    if (code === 0 || code === 1) return "clear";
+  }
+  return labelKind(view.label);
+}
+
+// Unitless rendering density, not a precipitation forecast or a warning
+// threshold. Use only current PTY/WMO, never POP or accumulated rain alone.
+export function mapWeatherProps(view?: WeatherView, now = Date.now()): MapWeather {
+  if (!view || !recent(weatherTime(view.observed_at), now) || now >= mapWeatherExpiresAt(view)) {
+    return {weather:"clear",weatherStrength:0,windMs:0};
+  }
+  const weather = mapKind(view);
+  const wind = view.wind_ms ?? (view.wind_kmh != null ? view.wind_kmh / 3.6 : 0);
+  const windMs = Number.isFinite(wind) && wind >= 0 ? wind : 0;
+  let weatherStrength = .5;
+  if (weather === "cloud") {
+    weatherStrength = view.sky_code === 2 ? .4 : view.sky_code === 3 ? .85 : .65;
+  } else if (weather !== "clear") {
+    const amount = view.precipitation_mm;
+    const seconds = view.precipitation_interval_s;
+    if (amount != null && Number.isFinite(amount) && amount >= 0 &&
+        seconds != null && seconds > 0 && Number.isFinite(seconds)) {
+      weatherStrength = Math.min(1, .18 + .32 * Math.sqrt(amount * 3600 / seconds));
+    } else if (view.kma_pty != null && [5,6,7].includes(view.kma_pty)) {
+      weatherStrength = .18;
+    }
+  }
+  return {weather,weatherStrength,windMs};
 }
 
 export function airReadings(data?: Dust, now=Date.now()) {

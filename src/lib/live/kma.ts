@@ -121,7 +121,7 @@ function directUrl(path: string, apiKey: string, baseDate: string, baseTime: str
 async function readItems<T>(url: string) {
   const payload = await fetchJson<{
     response?: { header?: { resultCode?: string }; body?: { items?: { item?: T | T[] } } };
-  }>(url, 12000);
+  }>(url, 6_500); // Leave room for the sequential weather fallback within the 20s client timeout.
   if (payload.response?.header?.resultCode && payload.response.header.resultCode !== "00") {
     throw new Error(payload.response.header.resultCode);
   }

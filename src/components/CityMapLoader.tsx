@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { LocalPost, useLocalPosts } from "./LocalPosts";
 import type { MapPost } from "@/lib/map/post-label";
 import { useHomePins } from "@/lib/home-pins";
+import { useMapWeather } from "@/lib/live/use-map-weather";
 import { useArrivals } from "@/lib/live/use-arrivals";
 import { stopKey } from "@/lib/stop-directory";
 import { StopDetails, useStopDirectory } from "./BusStops";
@@ -26,6 +27,7 @@ export function CityMapLoader() {
   },[baseRequest]);
   const [id,setId]=useState("");
   const pins=useHomePins();
+  const {mapWeather}=useMapWeather();
   const {all,markers:platforms}=useStopDirectory();
   const {posts,videos,retryVideos}=useLocalPosts();
   const [post,selectPost]=useState<MapPost>();
@@ -50,7 +52,7 @@ export function CityMapLoader() {
   }, []);
 
   return <>
-    <CityMap markers={[...markers,...platforms]} baseRequest={baseRequest} preview={stop}
+    <CityMap {...mapWeather} markers={[...markers,...platforms]} baseRequest={baseRequest} preview={stop}
       localPosts={sheet ? undefined : posts} placeVideos={videos} onPost={p=>{selectPost(p);setSheet("post")}}
       activeId={stop ? stopKey(stop) : undefined}
       onMarker={item=>{

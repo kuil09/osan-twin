@@ -41,7 +41,7 @@ import { useArrivals } from "@/lib/live/use-arrivals";
 import { SafetyResources } from "./SafetyResources";
 import { WaterLevelPanel } from "./WaterLevelPanel";
 import { WeatherPanel } from "./WeatherPanel";
-import { todayWeatherLabel, weatherKind, weatherTime, type Dust } from "@/lib/weather-status";
+import { todayWeatherLabel, weatherTime } from "@/lib/weather-status";
 import { HealthList, type HealthKind } from "./HealthList";
 import { homeHealth, type MedicalBatch } from "@/lib/home-health";
 import { DailyBrief } from "./DailyBrief";
@@ -51,6 +51,7 @@ import { courseTitle, milestoneTime, applicationTiming, currentApplication, even
 import { currentArticle, currentEvents, currentVenue } from "@/lib/current-articles";
 import { LifeContent } from "./LifeContent";
 import type { Activity, HoursMap } from "@/lib/live/hours";
+import { useMapWeather } from "@/lib/live/use-map-weather";
 import type { WeatherView } from "@/lib/live/openmeteo";
 import { sites, type Site } from "@/lib/map/sites";
 import { pollJson } from "@/lib/live/client-cache";
@@ -296,8 +297,7 @@ export function HomeApp({
   const [registerMap,setRegisterMap]=useState<"loading"|"ready"|"failed">("loading");
   const [mapAttempt,setMapAttempt]=useState(0);
   const [pin, setPin] = useState({ lat: fallback.lat, lon: fallback.lon });
-  const [weather, setWeather] = useState(initialWeather);
-  const [air, setAir] = useState<Dust>();
+  const { weather = initialWeather, air, mapWeather } = useMapWeather();
   const [snapshot, setNearby] = useState<NearbyPayload | null>(null);
   type Failure = { lat: number; lon: number; retry: () => void; asOf: string | null; pending?: boolean };
   const [failure, setFailure] = useState<Failure>();
@@ -542,15 +542,6 @@ export function HomeApp({
     }, 0, (retry,asOf)=>setFailure({lat:home.lat,lon:home.lon,retry,asOf}));
   }, [home, editing]);
 
-  useEffect(() => {
-    if (!home) return;
-    return pollJson<{weather: WeatherView; openmeteo?:{air_current?: Dust}}>("/api/live", 900_000, payload => {
-      if (!payload) return;
-      setWeather(payload.weather);
-      setAir(payload.openmeteo?.air_current);
-    });
-  }, [home]);
-
   const saveHome = () => {
     if (!candidate.inside || registerMap!=="ready") return;
     const next = { name: candidate.name, address: candidate.address, dong: candidate.dong, lat: candidate.lat, lon: candidate.lon };
@@ -750,7 +741,7 @@ export function HomeApp({
     const groups=groupVenueNews(scheduleItems ?? [],[],[],[publicSite]);
     const articles=[...groups.values()].find(group=>group.venue && group.name===publicSite.name)?.items;
     return <main className="map-page home-page">
-      <CityMap variant="home" activeId={publicSite.name} markers={stops.markers} onMarker={selectPlatform} roadFeed={roadFeed} focus={publicSite} busMode="off" weather={weatherKind(weather)} />
+      <CityMap variant="home" activeId={publicSite.name} markers={stops.markers} onMarker={selectPlatform} roadFeed={roadFeed} focus={publicSite} busMode="off" {...mapWeather} />
       {sheet==="site" ?
         <SitePanel videos={videos} pins={pins} onBack={back} previous={previousLabel} key={publicSite.id} site={publicSite} onClose={closeSite} articles={articles} openArticle={openArticle}
           retrySchedule={wantsSchedule && !registerNearby && publicSchedule===null ? retrySchedule : undefined}/>
@@ -793,7 +784,7 @@ export function HomeApp({
           {editing && <button className="edit-house" type="button" onClick={() => { setEditing(false); setNearHome(true); setRecenter(n => n + 1); }}>취소</button>}
           {registerMap!=="failed" && <span className="pin-help">{registerMap==="loading" ? "지도를 불러오고 있어요." : "지도를 움직여 집을 가운데에 맞춰 주세요"}</span>}
         </div>}
-        <CityMap key={mapAttempt} onMapState={setRegisterMap} onMedical={setMedical} roadFeed={roadFeed} variant="register" recenter={recenter} focus={pin} busMode="off" weather={weatherKind(weather)}
+        <CityMap key={mapAttempt} onMapState={setRegisterMap} onMedical={setMedical} roadFeed={roadFeed} variant="register" recenter={recenter} focus={pin} busMode="off" {...mapWeather}
           localPosts={sheet ? undefined : posts} placeVideos={videos} onPost={openPost}
           markers={browsingCameras ? [...cameraMarkers,...stops.markers] : registerMarkers}
           onCenterChange={independent || trafficOpen || publicOpen ? undefined : setPin}
@@ -1025,7 +1016,7 @@ export function HomeApp({
         preview={preview}
         roadFeed={roadFeed}
         focus={home}
-        weather={weatherKind(weather)}
+        {...mapWeather}
         busMode="nearby" onVehicles={setVehicles}
         nearbyRoutes={platformRoutes(busStop)}
         markers={sheet === "cameras" ? [...cameraMarkers,...stops.markers] : markers}

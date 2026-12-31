@@ -35,6 +35,8 @@ import { groundBuses, roadSurface } from "@/lib/map/bus-ground";
 import { busGeometry, pinGeometry, facilityGeometry } from "@/lib/map/miniatures";
 import { clay } from "claymation/kit";
 import { drapeFacilities, miniatureScene } from "@/lib/map/landmarks";
+import type { MapWeather } from "@/lib/weather-status";
+import { isPrecipitating, surfaceAmounts, weatherSurface } from "@/lib/map/precipitation";
 import { createTiltShift } from "@/lib/map/tilt-shift";
 import {
   BUILDING_CLASSES,
@@ -294,7 +296,7 @@ function markerMesh(records: MarkerRecord[], color: number, radius: number, mobi
 // Uploading that singleton registers a dispose listener for each renderer,
 // retaining its canvas after navigation. Give this map one local texture
 // handle with the same pixels. Never dispose the shared original.
-function mapLightingTexture(root: THREE.Group) {
+function mapLightingTexture(root: THREE.Group, surface: {value:THREE.Vector2}) {
   let local: THREE.Texture | undefined;
   const prepared = new WeakSet<THREE.Material>();
   const prepare = (material: THREE.Material) => {
@@ -302,9 +304,10 @@ function mapLightingTexture(root: THREE.Group) {
     prepared.add(material);
     const compile = material.onBeforeCompile;
     const cacheKey = material.customProgramCacheKey();
-    material.customProgramCacheKey = () => cacheKey;
+    material.customProgramCacheKey = () => cacheKey + "-weather";
     material.onBeforeCompile = function (shader, renderer) {
       compile.call(this, shader, renderer);
+      weatherSurface(shader,surface,material.userData.snowCover ?? 1);
       if (!shader.uniforms.dfgLUT) return;
       // WebGLRenderer supplies the LUT *after* onBeforeCompile, on each draw.
       shader.uniforms.dfgLUT = {
@@ -353,7 +356,7 @@ export function CityMap({
   baseRequest, onMapState,
   variant = "city",
   focus = null,
-  weather = "clear",
+  weather = "clear", weatherStrength = .5, windMs = 0,
   busMode = "city",
   nearbyRoutes = [],
   markers = [],
@@ -367,7 +370,9 @@ export function CityMap({
   onMapState?: (status:"loading"|"ready"|"failed")=>void;
   variant?: "city" | "home" | "register";
   focus?: { lat: number; lon: number } | null;
-  weather?: "clear" | "cloud" | "rain" | "snow";
+  weather?: MapWeather["weather"];
+  weatherStrength?: number;
+  windMs?: number;
   busMode?: "city" | "nearby" | "off";
   nearbyRoutes?: string[];
   markers?: HomeMarker[];
@@ -412,8 +417,8 @@ export function CityMap({
   variantRef.current = variant;
   const onCenterChangeRef = useRef(onCenterChange);
   onCenterChangeRef.current = onCenterChange;
-  const weatherRef = useRef(weather);
-  weatherRef.current = weather;
+  const weatherRef = useRef<MapWeather>({weather,weatherStrength,windMs});
+  weatherRef.current = {weather,weatherStrength,windMs};
   const activeRef = useRef(activeId);
   activeRef.current = activeId;
   const postsRef = useRef(localPosts);
@@ -530,15 +535,24 @@ export function CityMap({
     if (!container || !labelHost) return;
 
     const mobile = window.innerWidth < 860;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const reduced = motion.matches;
     const renderer = new THREE.WebGLRenderer({
       antialias: !mobile || window.devicePixelRatio <= 1,
       alpha: false,
       powerPreference: "high-performance",
       preserveDrawingBuffer: mobile,
     });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.25 : 1.7));
-    renderer.setSize(container.clientWidth, container.clientHeight);
+    // Bound the extra GPU frame retained during precipitation to the same
+    // area as the lens target. CSS sizes the canvas independently of DPR.
+    const pixelRatio = (width:number,height:number) => Math.min(
+      window.devicePixelRatio || 1, mobile ? 1.25 : 1.7,
+      isPrecipitating(weatherRef.current.weather)
+        ? Math.sqrt((mobile ? 1_600_000 : 4_000_000) / (width * height)) : Infinity,
+      renderer.capabilities.maxTextureSize / Math.max(width, height),
+    );
+    const w=Math.max(1, container.clientWidth), h=Math.max(1, container.clientHeight);
+    renderer.setDrawingBufferSize(w,h,pixelRatio(w,h));
     renderer.shadowMap.enabled = false;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -577,15 +591,29 @@ export function CityMap({
     // Weather belongs to the existing lights. Applying CSS to both nested
     // .map-canvas elements used to square the rain filter and dim road colours.
     // KST is a visual day/night cue, not an inferred sunrise or live sky model.
-    let lightMinute = -1, lightSky = weatherRef.current;
+    const surfaceWeather={value:new THREE.Vector2()};
+    const air=new THREE.Fog(0xd8e9f3,50000,60000);
+    scene.fog=air;
+    let lightMinute = -1, lightSky = weatherRef.current.weather, lightStrength = -1;
     const updateLight = () => {
-      const minute = Math.floor(Date.now() / 60000), sky = weatherRef.current;
-      if (lightMinute === minute && lightSky === sky) return;
+      const {weather:sky,weatherStrength:strength}=weatherRef.current;
+      const minute = Math.floor(Date.now() / 60000);
+      const precip = isPrecipitating(sky);
+      air.near=sky==="clear" ? 50000 : orbit.radius*(precip ? 1.01 : 1.18);
+      air.far=sky==="clear" ? 60000 : orbit.radius*(precip ? 2.77-strength*.58 : 3.9);
+      if (lightMinute === minute && lightSky === sky && lightStrength===strength) return;
       lightMinute = minute;
       lightSky = sky;
+      lightStrength=strength;
+      surfaceAmounts(weatherRef.current,surfaceWeather.value);
       const hour = ((minute + 540) % 1440) / 60;
       const day = THREE.MathUtils.smoothstep(hour, 5.5, 8) * (1 - THREE.MathUtils.smoothstep(hour, 17, 20));
-      const cover = sky === "rain" ? 1 : sky === "cloud" ? .63 : sky === "snow" ? .42 : 0;
+      const cover = (sky === "rain" ? 1 : sky==="sleet" ? .85 : sky === "cloud" ? .63 : sky === "snow" ? .54 : 0)*(.62+.52*strength);
+      air.color.setHex(sky==="snow" ? 0xf2faff : sky==="rain" ? 0x9fb5cb : 0xd4e2f3).multiplyScalar(.6+.4*day);
+      if (scene.background instanceof THREE.Color) {
+        if (sky==="clear") scene.background.setHex(0xf3dcc6);
+        else scene.background.copy(air.color);
+      }
       // Soften the directional light under clouds; let the hemisphere
       // illuminate shaded walls without flattening the whole scene.
       key.intensity = 1.57 + day * (.83 - .61 * cover);
@@ -599,11 +627,11 @@ export function CityMap({
 
     const root = new THREE.Group();
     scene.add(root);
-    const releaseLightingTexture = mapLightingTexture(root);
+    const releaseLightingTexture = mapLightingTexture(root,surfaceWeather);
 
     const lens = createTiltShift(renderer, scene, camera, { mobile, reduced });
     const focusProjection = new THREE.Vector3();
-    let wheelTimer = 0;
+    let navigationTimer = 0;
     let previouslyNear: boolean | undefined;
     const neighborhoodRadius = mobile ? 1420 : 1840;
     const inNeighborhood = () => orbit.radius < neighborhoodRadius;
@@ -712,7 +740,7 @@ export function CityMap({
 
     let drawnPlaces: OpenPlace[] | undefined;
     let liveLabels: HomeMarker[] = [];
-    const drawLive = () => {
+    const drawLive = (interpolating=false) => {
       if (!sceneReady || !pendingLive || !terrainGrid || !projector) return;
       const now = performance.now();
       const buses = pendingLive.buses.flatMap((bus) => {
@@ -787,7 +815,7 @@ export function CityMap({
       updatePair("buses", [city, village], scale.bus, (items, index) =>
         vehicleMesh(items, index ? 0x329b78 : 0xe9704f, scale.bus, index === 1));
       if (drawnPlaces === pendingLive.places) {
-        requestPresent(1);
+        if (!interpolating) requestPresent(1);
         return;
       }
       drawnPlaces = pendingLive.places;
@@ -830,7 +858,7 @@ export function CityMap({
             kind === "libraries" ? 19 : 13, mobile, scale.place, kind));
       });
       lastLifeScale = "";
-      requestPresent(1);
+      if (!interpolating) requestPresent(1);
     };
 
     const clearRoute = () => {
@@ -1106,7 +1134,7 @@ export function CityMap({
       const posts=postsRef.current;
       if(!posts?.length || !onPostRef.current ||
         activeRef.current || detailRef.current || previousView || document.hidden ||
-        orbit.radius>postRadius || wheelTimer || pointers.size || !projector || !terrainGrid) {
+        orbit.radius>postRadius || navigationTimer || pointers.size || !projector || !terrainGrid) {
         resetPost();
         return;
       }
@@ -1675,7 +1703,7 @@ export function CityMap({
       });
     };
 
-    const render = () => {
+    const render = (settled:boolean) => {
       updateLight();
       placeCamera();
       const near = inNeighborhood();
@@ -1700,24 +1728,30 @@ export function CityMap({
       const point = active && focusProjection.set(drawX(active), drawY(active) + 16, drawZ(active)).project(camera);
       const focusY = point && Math.abs(point.z) <= 1 && Math.abs(point.x) <= 1 ? (1 - point.y) / 2 :
         previousView ? (1 - focusProjection.copy(target).project(camera).y) / 2 : null;
-      lens.render({radius: orbit.radius, moving: pointers.size > 0 || wheelTimer !== 0, focusY});
+      lens.render({radius: orbit.radius, moving: navigationTimer !== 0, settled, focusY, sky:weatherRef.current});
       drawLabels();
     };
 
     let frame = 0;
     let presentFrames = 0;
+    let contextLost = false;
     const requestPresent = (frames = 1) => {
       if (!sceneReady) return;
       presentFrames = Math.max(presentFrames, frames);
-      if (!frame && !disposed && !document.hidden) frame = requestAnimationFrame(loop);
+      if (!frame && !disposed && !contextLost && !document.hidden) frame = requestAnimationFrame(loop);
     };
     function loop() {
       frame = 0;
-      if (disposed || document.hidden) return;
-      if (busAnimUntil > performance.now()) drawLive();
+      if (disposed || contextLost || document.hidden) return;
+      // Recompute once beyond the interpolation deadline to hit the exact
+      // destination before caching. No per-frame copies while a bus moves.
+      if (busAnimUntil) {
+        busAnimUntil = 0;
+        drawLive(true);
+      }
       presentFrames = Math.max(0, presentFrames - 1);
-      render();
-      if (presentFrames || busAnimUntil > performance.now()) requestPresent();
+      render(!presentFrames && !busAnimUntil);
+      if (presentFrames || busAnimUntil) requestPresent();
     }
 
     let lastWidth = 0;
@@ -1725,12 +1759,13 @@ export function CityMap({
     const resize = () => {
       const width = Math.max(1, container.clientWidth);
       const height = Math.max(1, container.clientHeight);
-      if (width === lastWidth && height === lastHeight) return;
+      const ratio=pixelRatio(width,height);
+      if (contextLost || (width === lastWidth && height === lastHeight && ratio === renderer.getPixelRatio())) return;
       lastWidth = width;
       lastHeight = height;
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
-      renderer.setSize(width, height);
+      renderer.setDrawingBufferSize(width, height, ratio);
       lens?.setSize();
       requestPresent();
     };
@@ -1741,13 +1776,22 @@ export function CityMap({
     window.visualViewport?.addEventListener("scroll", onViewport);
     const onVisible = () => {
       if (document.visibilityState === "visible") requestPresent(3);
-      else resetPost();
+      else { lens.pause(); resetPost(); }
     };
+    motion.addEventListener("change", onVisible);
     document.addEventListener("visibilitychange", onVisible);
     const onContextLost = (event: Event) => {
+      contextLost = true;
+      cancelAnimationFrame(frame);
+      frame = 0;
+      lens.pause();
       event.preventDefault();
     };
-    const onContextRestored = () => requestPresent(4);
+    const onContextRestored = () => {
+      contextLost = false;
+      resize();
+      requestPresent(4);
+    };
     renderer.domElement.addEventListener("webglcontextlost", onContextLost);
     renderer.domElement.addEventListener("webglcontextrestored", onContextRestored);
 
@@ -2207,12 +2251,20 @@ export function CityMap({
         renderer.domElement.style.cursor = "grabbing";
       }
     };
+    // Capturing a pointer does not mean the camera is still moving. Let
+    // rain and snow resume if a finger rests in the middle of a gesture.
+    const markMoving = () => {
+      window.clearTimeout(navigationTimer);
+      navigationTimer = window.setTimeout(() => { navigationTimer = 0; requestPresent(); }, 130);
+    };
     const onPointerMove = (event: PointerEvent) => {
       if (!pointers.has(event.pointerId)) return;
       const prev = pointers.get(event.pointerId)!;
       pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
       const dx = event.clientX - prev.x;
       const dy = event.clientY - prev.y;
+      if (!dx && !dy) return;
+      markMoving();
       gesture.moved += Math.hypot(dx, dy);
       if (pointers.size >= 2) {
         const [a, b] = [...pointers.values()];
@@ -2286,6 +2338,8 @@ export function CityMap({
         return;
       }
       if (pointers.size === 0) {
+        window.clearTimeout(navigationTimer);
+        navigationTimer = 0;
         requestPresent();
         renderer.domElement.style.cursor = "grab";
         const tapSlop = gesture.pointerType === "touch" || gesture.pointerType === "pen" ? 16 : 6;
@@ -2315,8 +2369,7 @@ export function CityMap({
     };
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
-      window.clearTimeout(wheelTimer);
-      wheelTimer = window.setTimeout(() => { wheelTimer = 0; requestPresent(); }, 130);
+      markMoving();
       orbit.radius = THREE.MathUtils.clamp(orbit.radius * (event.deltaY > 0 ? 1.08 : 0.92), 180, 16000);
       requestPresent(1);
     };
@@ -2324,6 +2377,7 @@ export function CityMap({
     const onKey = (event: KeyboardEvent) => {
       if (!projector) return;
       handleMapKey(event, target, orbit, resetView, () => {
+        markMoving();
         clampTarget();
         publishCenter();
         requestPresent(1);
@@ -2530,7 +2584,7 @@ export function CityMap({
         clampTarget();
         requestPresent(3);
       },
-      redraw: () => requestPresent(),
+      redraw: () => { resize(); requestPresent(); },
       redrawLabels: () => {
         if (sceneReady && !frame && !document.hidden && !disposed) drawLabels();
       },
@@ -2586,6 +2640,7 @@ export function CityMap({
 
         const waterMesh = new THREE.Mesh(buildWater(water, terrain, projector), clayMat(0xffffff, { detail: 0.35, scale: 0.06, mobile, shine: 0.62 }));
         waterMesh.receiveShadow = true;
+        waterMesh.material.userData.snowCover=0;
         root.add(waterMesh);
         groups.water = waterMesh;
 
@@ -2601,6 +2656,8 @@ export function CityMap({
         roadMeshes.traffic.update(roadFeedRef.current);
         roadMesh.receiveShadow = true;
         railMesh.receiveShadow = true;
+        roadMesh.material.userData.snowCover=.20;
+        railMesh.material.userData.snowCover=.28;
         root.add(roadMesh, railMesh);
         groups.roads = roadMesh;
         groups.rail = railMesh;
@@ -2693,6 +2750,7 @@ export function CityMap({
       observer.disconnect();
       window.visualViewport?.removeEventListener("resize", onViewport);
       window.visualViewport?.removeEventListener("scroll", onViewport);
+      motion.removeEventListener("change", onVisible);
       document.removeEventListener("visibilitychange", onVisible);
       renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
       renderer.domElement.removeEventListener("webglcontextrestored", onContextRestored);
@@ -2709,7 +2767,7 @@ export function CityMap({
       renderer.domElement.removeEventListener("keydown", onKey);
       previewObserver.disconnect();
       districtFloor?.dispose();
-      window.clearTimeout(wheelTimer);
+      window.clearTimeout(navigationTimer);
       trafficMeshRef.current?.dispose();
       trafficMeshRef.current = null;
       lens.dispose();
@@ -2732,7 +2790,7 @@ export function CityMap({
 
   useEffect(() => {
     apiRef.current?.redraw();
-  }, [detail, villageOpen, villageOnly, selectedRoute, sceneMarkers, activeId, variant, weather]);
+  }, [detail, villageOpen, villageOnly, selectedRoute, sceneMarkers, activeId, variant, weather, weatherStrength, windMs]);
 
   useEffect(() => {
     apiRef.current?.redrawLabels();

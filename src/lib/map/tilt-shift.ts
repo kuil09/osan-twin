@@ -1,9 +1,14 @@
 import * as THREE from "three";
+import type { MapWeather } from "@/lib/weather-status";
+import { createPrecipitation, isPrecipitating } from "./precipitation";
 import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
 
 type LensFrame = {
   radius: number;
   moving?: boolean;
+  /** Only cache the final frame of a camera or bus transition. */
+  settled?: boolean;
+  sky?: MapWeather;
   /** Screen-space height of the selected point, measured from the top (0–1). */
   focusY?: number | null;
 };
@@ -118,7 +123,17 @@ export function createTiltShift(
   }
   setSize();
 
-  function render({ radius, moving = false, focusY }: LensFrame) {
+  let particles:ReturnType<typeof createPrecipitation>|undefined;
+  function render({ radius, moving = false, settled = true, focusY, sky }: LensFrame) {
+    const wet=isPrecipitating(sky?.weather);
+    if (wet!==Boolean(target.depthTexture)) {
+      // Dry weather incurs no depth resolve, depth sampler or particle pass.
+      target.dispose();
+      target.resolveDepthBuffer=wet;
+      target.depthTexture=wet ? new THREE.DepthTexture(target.width,target.height) : null;
+      particles?.dispose();
+      particles=wet ? createPrecipitation(renderer,camera,compact) : undefined;
+    }
     // Give a close-up building a wider sharp band. At city scale let the
     // street grid recede, without blurring the center when the selection moves.
     const zoomOut = THREE.MathUtils.smoothstep(Math.log(Math.max(radius, 1)), Math.log(300), Math.log(9000));
@@ -135,12 +150,15 @@ export function createTiltShift(
       renderer.setRenderTarget(previous);
     }
     quad.render(renderer);
+    if (particles && sky && target.depthTexture) particles.render(sky,radius,target.depthTexture,settled && !moving);
   }
 
   return {
     setSize,
     render,
+    pause() { particles?.stop(); },
     dispose() {
+      particles?.dispose();
       quad.dispose();
       material.dispose();
       target.dispose();
