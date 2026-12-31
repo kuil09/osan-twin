@@ -1,3 +1,4 @@
+import { buildImmediately } from "./build-tasks";
 import type { FeatureCollection, Geometry } from "geojson";
 import * as THREE from "three";
 import { createTrafficLines, type TrafficSpan } from "./traffic-lines";
@@ -611,7 +612,11 @@ function roadRuns(lines: LonLat[][]) {
   return runs;
 }
 
-export function buildRoads(
+export function buildRoads(...args: Parameters<typeof roadSteps>) {
+  return buildImmediately(roadSteps(...args));
+}
+
+export function* roadSteps(
   collection: FeatureCollection,
   terrain: TerrainGrid,
   projector: Projector,
@@ -623,7 +628,9 @@ export function buildRoads(
   // Preserve OSM overpasses when roadRuns merges adjacent ways. Grouping the
   // whole route by name alone would put both decks at the same height at a JC.
   const bridges = new Set<string>();
+  let work = 0;
   for (const feature of collection.features) {
+    if (++work % 256 === 0) yield;
     const props = feature.properties ?? {};
     const rail = props.st === "rail";
     const motorway = props.c === "motorway";
@@ -687,6 +694,7 @@ export function buildRoads(
     const runs = roadRuns(group.lines);
     group.lines = [];
     for (const run of runs) for (const part of clipLine(run, terrain.bounds)) {
+      if (++work % 128 === 0) yield;
       const samples: LonLat[] = [];
       const elevated = new Set<number>();
       for (let i = 0; i < part.length; i++) {
@@ -750,7 +758,10 @@ export function buildRoads(
   const traffic = new Builder();
   const spans: TrafficSpan[] = [];
   for (const { lines, width, lift, color, rail, style, road, profile } of groups.values()) {
-    for (const line of lines) addRibbon(rail ? rails : roads, line, width, lift, color, projector, terrain, fallback, style, heights, profile);
+    for (const line of lines) {
+      if (++work % 128 === 0) yield;
+      addRibbon(rail ? rails : roads, line, width, lift, color, projector, terrain, fallback, style, heights, profile);
+    }
     if (!road || road === "-") continue;
     // A plain strip shares the deck's samples, joint miters and junction heights.
     const start = traffic.tri.length * 3;
@@ -760,6 +771,7 @@ export function buildRoads(
     if (end > start) spans.push({ road, start, end });
   }
   for (const { point, width, color, rail, count } of nodes.values()) {
+    if (++work % 256 === 0) yield;
     if (count < 2 || !heights.has(point)) continue;
     const { x, z } = projector.xz(...point);
     const y = heights.get(point)!;
@@ -815,7 +827,11 @@ function liftRoom(points: XZ[], faces: number[][]) {
   };
 }
 
-export function buildBuildings(
+export function buildBuildings(...args: Parameters<typeof buildingSteps>) {
+  return buildImmediately(buildingSteps(...args));
+}
+
+export function* buildingSteps(
   collection: FeatureCollection,
   terrain: TerrainGrid,
   projector: Projector,
@@ -827,6 +843,7 @@ export function buildBuildings(
   for (const feature of collection.features) {
     const props = feature.properties ?? {};
     const id = records.length;
+    if (id && id % 256 === 0) yield;
     const height = Number(props.h);
     const ground = Number(props.e);
     const rgFl = props.rg_fl == null || props.rg_fl === "" ? null : Number(props.rg_fl);

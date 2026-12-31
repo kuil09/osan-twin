@@ -12,6 +12,7 @@ import { useTraffic, type RoadFeed } from "./Traffic";
 import { pollJson } from "@/lib/live/client-cache";
 import { siteActivity } from "@/lib/map/site-status";
 import { createDistrictFloor } from "@/lib/map/district-floor";
+import { buildInSlices, yieldMapTask } from "@/lib/map/build-tasks";
 import { hostBuildingMask } from "@/lib/map/host-buildings";
 import { handleMapKey, placeMapCamera } from "@/lib/map/camera";
 import { layoutFacilities } from "@/lib/map/facility-layout";
@@ -33,11 +34,12 @@ import {
 } from "@/lib/labels";
 import {
   buildingClay,
-  buildBuildings,
+  buildingSteps,
   buildDongs,
   buildFlood,
   buildLanduse,
-  buildRoads,
+  roadSteps,
+  type buildRoads,
   buildTerrain,
   buildWater,
   createProjector,
@@ -345,7 +347,13 @@ export function CityMap({
   const activeRef = useRef(activeId);
   activeRef.current = activeId;
   const markersRef = useRef(markers);
-  markersRef.current = markers;
+  // HomeApp also renders for unrelated sheet and weather changes. Keep
+  // the complete JSON marker payload (including detail text and hours) so
+  // a changed click target or status always invalidates the previous batch.
+  if (markersRef.current !== markers && JSON.stringify(markersRef.current) !== JSON.stringify(markers)) {
+    markersRef.current = markers;
+  }
+  const sceneMarkers = markersRef.current;
   const onMarkerRef = useRef(onMarker);
   onMarkerRef.current = onMarker;
   const [status, setStatus] = useState("지도를 불러오는 중");
@@ -396,6 +404,7 @@ export function CityMap({
     zoomBy: (factor: number) => void;
     lookAt: (lat: number, lon: number) => void;
     redraw: () => void;
+    redrawLabels: () => void;
   } | null>(null);
 
   useEffect(() => {
@@ -491,6 +500,8 @@ export function CityMap({
     let gaugeDetail: GaugePayload | null = null;
     let pendingGauge: GaugePayload | null = null;
     let disposed = false;
+    let sceneReady = false;
+    const stopped = () => disposed;
     let storesRequested = false;
     let lastLifeScale = "";
     let selectedMark = "";
@@ -545,7 +556,7 @@ export function CityMap({
     };
 
     const placeGauge = () => {
-      if (!pendingGauge || !terrainGrid || !projector) return;
+      if (!sceneReady || !pendingGauge || !terrainGrid || !projector) return;
       if (!Number.isFinite(pendingGauge.lon) || !Number.isFinite(pendingGauge.lat)) return;
       if (sampleTerrain(terrainGrid, pendingGauge.lon, pendingGauge.lat) == null) return;
       const records = markersFromPoints(
@@ -572,7 +583,7 @@ export function CityMap({
     let drawnPlaces: OpenPlace[] | undefined;
     let liveLabels: HomeMarker[] = [];
     const drawLive = () => {
-      if (!pendingLive || !terrainGrid || !projector) return;
+      if (!sceneReady || !pendingLive || !terrainGrid || !projector) return;
       const now = performance.now();
       const buses = pendingLive.buses.flatMap((bus) => {
         if (villageOnlyRef.current && !bus.is_village) return [];
@@ -1333,6 +1344,7 @@ export function CityMap({
     let frame = 0;
     let presentFrames = 0;
     const requestPresent = (frames = 1) => {
+      if (!sceneReady) return;
       presentFrames = Math.max(presentFrames, frames);
       if (!frame && !disposed && !document.hidden) frame = requestAnimationFrame(loop);
     };
@@ -2061,7 +2073,10 @@ export function CityMap({
         clampTarget();
         requestPresent(3);
       },
-      redraw: () => requestPresent(3),
+      redraw: () => requestPresent(),
+      redrawLabels: () => {
+        if (sceneReady && !frame && !document.hidden && !disposed) drawLabels();
+      },
     };
 
     (async () => {
@@ -2102,6 +2117,8 @@ export function CityMap({
         panLimit.minZ = Math.min(northWest.z, southEast.z) - margin;
         panLimit.maxZ = Math.max(northWest.z, southEast.z) + margin;
 
+        await yieldMapTask();
+        if (disposed) return;
         const terrainMeshes = buildTerrain(terrain, projector);
         const terrainMesh = new THREE.Mesh(terrainMeshes.terrain, clayMat(0xffffff, { detail: 1.05, scale: 0.055, mobile, shine: 0.2 }));
         terrainMesh.receiveShadow = true;
@@ -2121,7 +2138,10 @@ export function CityMap({
         root.add(waterMesh);
         groups.water = waterMesh;
 
-        const roadMeshes = buildRoads(roads, terrain, projector);
+        await yieldMapTask();
+        if (disposed) return;
+        const roadMeshes = await buildInSlices(roadSteps(roads, terrain, projector), stopped);
+        if (disposed || !roadMeshes) return;
         const roadMesh = new THREE.Mesh(roadMeshes.roads, clayMat(0xffffff, { detail: 0.3, scale: 0.07, mobile, shine: 0.22 }));
         const railMesh = new THREE.Mesh(roadMeshes.rails, clayMat(0xffffff, { detail: 0.3, scale: 0.07, mobile, shine: 0.2 }));
         trafficMeshRef.current = roadMeshes.traffic;
@@ -2132,11 +2152,16 @@ export function CityMap({
         root.add(roadMesh, railMesh);
         groups.roads = roadMesh;
         groups.rail = railMesh;
+        await yieldMapTask();
+        if (disposed) return;
         scenery = miniatureScene(landuse, roads, terrain, projector, mobile);
         railMesh.add(...scenery.props);
         landuseMesh.add(...scenery.groves);
 
-        const built = buildBuildings(buildingsJson, terrain, projector);
+        await yieldMapTask();
+        if (disposed) return;
+        const built = await buildInSlices(buildingSteps(buildingsJson, terrain, projector), stopped);
+        if (disposed || !built) return;
         buildingPick = built.pick;
         maskHosts = hostBuildingMask(built.geometry, built.pick);
         buildingRecords = built.records;
@@ -2150,6 +2175,8 @@ export function CityMap({
         root.add(buildings);
         groups.buildings = buildings;
 
+        await yieldMapTask();
+        if (disposed) return;
         const dongBuilt = buildDongs(dongs, terrain, projector);
         dongRecords = dongBuilt.records;
         districtFloor = createDistrictFloor(dongs,terrain,projector,terrainMesh,landuseMesh);
@@ -2180,6 +2207,9 @@ export function CityMap({
           if (variantRef.current !== "city") home.radius = orbit.radius = mobile ? 920 : 1280;
         }
 
+        // Only submit a complete scene. Pending feeds may have arrived
+        // between work slices, so consume the latest snapshots here.
+        sceneReady = true;
         ensureLayers(layersRef.current);
         applyLayers(layersRef.current);
         drawLive();
@@ -2190,7 +2220,7 @@ export function CityMap({
         resize();
         requestPresent();
       } catch (error) {
-        setStatus(error instanceof Error ? error.message : "지도를 불러오지 못했습니다");
+        if (!disposed) setStatus(error instanceof Error ? error.message : "지도를 불러오지 못했습니다");
       }
     })();
 
@@ -2256,7 +2286,11 @@ export function CityMap({
 
   useEffect(() => {
     apiRef.current?.redraw();
-  }, [detail, toolsOpen, villageOpen, villageOnly, selectedRoute, markers, activeId]);
+  }, [detail, villageOpen, villageOnly, selectedRoute, sceneMarkers, activeId, variant]);
+
+  useEffect(() => {
+    apiRef.current?.redrawLabels();
+  }, [toolsOpen]);
 
   const focusLat = focus?.lat, focusLon = focus?.lon;
   useEffect(() => {
