@@ -201,3 +201,24 @@ test("#81 통합 포털과 지점 주소가 다른 같은 글을 한 번만 세�
   assert.doesNotMatch(html, /postIdx=566667/);
   assert.match(html, /href="tel:/);
 });
+
+test("#86 최근 게시일보다 실제 모집·운영 종료일을 우선하고 같은 건물에 공지를 한 번만 싣는다", async () => {
+  const { groupVenueNews } = await import("../src/lib/map/venue-news.ts");
+  const { facilityCount } = await import("../src/components/FacilityDetails.tsx");
+  const { municipalCalendar } = await import("../src/lib/municipal-calendar.ts");
+  const posts = municipalCalendar("2026-12-31");
+  const date="2027-02-02";
+  const south=posts.find(e=>e.id==="youth-onycc-242");
+  const southern="오산남부종합사회복지관";
+  const hosts=[{name:southern,lat:37.138604,lon:127.072311},{name:"세교복지타운",lat:37.17765,lon:127.0451}];
+  const groups = [...groupVenueNews(posts,[],[],hosts).values()];
+  const center = groups.find(g=>g.name===southern);
+  assert.deepEqual(center.items,[south]);
+  assert.equal(facilityCount(southern,date),facilityCount(southern,date,[south])+1);
+  assert.equal(facilityCount(southern,"2027-02-03"),facilityCount(southern,"2027-02-03",[south]));
+  const segyo = groups.find(g=>g.name==="세교복지타운");
+  assert.deepEqual(segyo.items.map(e=>e.place).sort(),["세교복지타운 수영장","오산세교종합사회복지관"]);
+  assert.equal(facilityCount(segyo.name,"2026-12-31"),facilityCount(segyo.name,"2026-12-31",segyo.items)+2);
+  const gym = posts.find(e=>e.place==="오산스포츠센터");
+  assert.equal(facilityCount(gym.place,"2026-12-31"),facilityCount(gym.place,"2026-12-31",[gym])+1);
+});

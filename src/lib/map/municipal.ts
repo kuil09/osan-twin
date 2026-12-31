@@ -4,7 +4,7 @@ import welfare from "./municipal-welfare.json";
 import libraries from "./municipal-libraries.json";
 import { parks, peacePark } from "./parks";
 
-export type FacilityNotice = {title:string;date:string;url:string};
+export type FacilityNotice = {title:string;date:string;url:string;through?:string};
 export type Facility = {
   name:string; homepage:string; manager:string; phone:string; phoneLabel?:string; noticeUrl?:string;
   padStation?:{ placement:string; phone:string };
@@ -21,7 +21,8 @@ const parents:Record<string,string> = {
 
 export function municipalEntries(name:string) {
   const park = [...parks,peacePark].find(p=>p.name === name);
-  const matches = facilities.filter(f=>f.name===name || (f.name==="죽미체육공원" && /^죽미체육공원 [12]$/.test(name)));
+  const matches = facilities.filter(f=>f.name===name || (f.name==="죽미체육공원" &&
+    /^죽미체육공원 (?:[12]|다목적체육관)$/.test(name)));
   // A related site may have a separate building. Only put tenants that
   // actually share a facility under the same door.
   const tenants = facilities.filter(f=>(parents[f.name] ?? f.parent)===name &&
@@ -31,6 +32,7 @@ export function municipalEntries(name:string) {
 
 export function recentBulletins(f:Facility, today:string) {
   const cutoff = Date.parse(today)-30*86400000;
-  return (f.notices ?? []).filter(item => Date.parse(item.date) >= cutoff && item.date <= today)
+  return (f.notices ?? []).filter(item => item.date <= today &&
+    (item.through ? item.through >= today : Date.parse(item.date) >= cutoff))
     .sort((a,b)=>b.date.localeCompare(a.date));
 }

@@ -1,9 +1,12 @@
 import type { LifeRecord } from "./local-data";
 import culture from "./map/municipal-culture.json";
+import libraries from "./map/municipal-libraries.json";
+import welfare from "./map/municipal-welfare.json";
 
 type Schedule = Pick<LifeRecord, "place" | "title" | "summary"> &
   Partial<Pick<LifeRecord, "start" | "end" | "highlights" | "apply_from" | "apply_at" |
-    "deadline" | "deadline_at" | "audience" | "category" | "address">> & { post: string };
+    "deadline" | "deadline_at" | "audience" | "category" | "address" | "phone" | "contact">> &
+  ({ post: string } | { id: string; url: string; category: string });
 
 const januaryClosures = (...dates: string[]) =>
   dates.map(day => ({ day: "2027-01-" + day, label: "휴관" }));
@@ -57,22 +60,74 @@ const schedules: Schedule[] = [
     audience: "2015~2020년생 초등학생. 접수일 기준 주민등록상 오산시 거주자이거나 오산시 학교에 다녀야 합니다.",
     summary: "1월 11일부터 2월 5일까지 월~금요일 오후 2시부터 2시 50분까지 수영 기초부터 배영까지 배웁니다. 입문 A·B반은 각 25명이며 수강료는 5만 5천 원입니다.\n1월 4일 오전 6시부터 5일 오후 8시까지 온라인 선착순으로 신청합니다. 대기 신청은 6일 오전 6시부터 오후 8시까지 받습니다. 7일에 대기 명단을 공지하고 8일까지 빈자리가 생기면 순서대로 연락합니다.",
   },
+  {
+    id: "youth-onycc-242", url: "https://onycc.or.kr/bbs/board.php?bo_table=notice&wr_id=242",
+    place: "오산남부청소년문화의집", category: "청소년 동아리",
+    title: "오산남부청소년문화의집 2027년 자치동아리 모집",
+    apply_from: "2026-11-17", deadline: "2027-02-02",
+    audience: "오산시 9~24세 청소년",
+    summary: "영어 멘토링·메이크업·축제 기획·사진 동아리의 새 회원과 운동·밴드·봉사 등 새 동아리를 모집합니다. 합격일부터 2028년 3월까지 12회 이상 활동합니다.\n모집 공고에 첨부된 개인 또는 단체 신청서를 작성해 2월 2일까지 문화의집 이메일(onycc1@gmail.com)로 보내세요.",
+    contact: "청소년활동팀 031-376-6283",
+  },
+  {
+    id: "youth-ody-97", url: "https://www.odycenter.or.kr/news/news__list.html?bmain=view&uid=97",
+    place: "꿈빛나래청소년문화의집", category: "청소년 공간 운영",
+    title: "꿈빛나래 청소년자유공간 방학 중 평일 오전 11시 개방",
+    start: "2026-12-22", end: "2027-02-26",
+    summary: "겨울방학 중 평일에는 청소년자유공간을 한 시간 일찍 엽니다. 오전 11시부터 오후 7시 50분까지 무료로 이용할 수 있습니다.",
+  },
+  {
+    id: "library-soriul-564394", url: "https://www.osanlibrary.go.kr/soriul/bbs/20001/bbsPostDetail.do?postIdx=564394",
+    place: "오산시 소리울도서관", address: "경기도 오산시 경기대로 102-25", category: "악기 대여",
+    title: "소리울도서관 연말연시 악기 대여 중단",
+    start: "2026-12-31", end: "2027-01-03",
+    summary: "12월 31일부터 1월 3일까지 악기를 새로 빌릴 수 없습니다. 12월 31일은 연장과 연체 반납도 처리하지 않으며 1월 1일은 휴관합니다.\n1월 2일과 3일에는 대여 기간 연장과 연체 반납이 가능합니다.",
+    highlights: ["2027-01-02","2027-01-03"].map(day => ({day,label:"연장·연체 반납 가능"})),
+  },
+  {
+    id: "welfare-segyo-3225", url: "https://www.osgwc.or.kr/bbs/?Act=bbs&subAct=view&bid=notice&seq=3225",
+    place: "오산세교종합사회복지관", category: "교육문화 강좌",
+    title: "오산세교종합사회복지관 1분기 교육문화 강좌",
+    apply_from: "2026-12-14", start: "2027-01-04", end: "2027-03-26",
+    summary: "1월 4일부터 3월 26일까지 12주간 운영합니다. 12월 14일부터 정원이 찰 때까지 선착순으로 접수하므로 신청 전에 남은 자리를 문의하세요.\n복지관 4층 사무실이나 홈페이지 교육문화 메뉴에서 신청할 수 있습니다. 온라인 접수는 정원의 절반까지 받습니다.",
+    phone: "031-290-8510", contact: "교육문화 담당자 031-290-8510",
+  },
+  {
+    id: "welfare-osan-6435", url: "https://www.osanwelfare.co.kr/bbs/?Act=bbs&subAct=view&bid=notice&seq=6435",
+    place: "오산종합사회복지관", category: "초등 돌봄",
+    title: "오산종합사회복지관 겨울방학 배움놀이터와 어린이식당",
+    apply_from: "2026-12-07", deadline: "2026-12-21", deadline_at: "2026-12-21T18:00:00+09:00",
+    start: "2027-01-11", end: "2027-02-26",
+    audience: "2026학년도 초등학교 1~6학년 중 방학에 돌봄이 필요한 아동",
+    summary: "참여 신청은 12월 21일 오후 6시 마감입니다. 선정된 어린이의 일정은 프로그램별로 다릅니다.\n배움놀이터는 1월 11일부터 2월 26일까지 오전 9시 30분과 10시 40분에 50분씩 진행합니다. 월요일 외부 체험은 시간과 장소가 달라질 수 있습니다.\n어린이식당은 1월 11일부터 2월 5일까지 오전 11시 30분부터 낮 12시 30분까지 운영합니다.",
+  },
 ];
+
+function sportsSchedule({post, ...schedule}: Schedule & {post:string}) {
+  return {
+    ...schedule, id: "sports-" + post, category: schedule.category ?? "체육시설 운영",
+    url: "https://www.osansports.or.kr/fmcs/34?action=read&action-value=" + post,
+  };
+}
+
+const facilities = [...culture, ...welfare, ...libraries];
 
 export function municipalCalendar(today: string): LifeRecord[] {
   const result: LifeRecord[] = [];
-  for (const { post, ...schedule } of schedules) {
-    const facility = culture.find(entry => entry.name === schedule.place);
-    const notice = facility?.notices?.find(entry =>
-      entry.url === "https://www.osansports.or.kr/fmcs/34?action=read&action-value=" + post);
+  for (const entry of schedules) {
+    const { id, url, ...schedule } = "post" in entry ? sportsSchedule(entry) : entry;
+    const facility = facilities.find(f => f.name === schedule.place);
+    const notice = facility?.notices?.find(n => n.url === url);
     if (!facility || !notice || notice.date > today) continue;
     const highlights = schedule.highlights?.filter(point => point.day >= today);
-    if (schedule.end ? schedule.end < today : !highlights?.length) continue;
+    const last = schedule.end ?? schedule.deadline;
+    if (last ? last < today : !highlights?.length) continue;
     result.push({
-      id: "sports-" + post, kind: "event", category: "체육시설 운영",
+      id, kind: "event",
       source: facility.manager, checked_at: "2026-12-31", published_at: notice.date, url: notice.url,
       phone: facility.phone, contact: facility.name + " " + facility.phone,
-      address: facility.address ?? "", lat: null, lon: null, dong: "",
+      address: ("address" in facility && facility.address) || "",
+      lat: ("lat" in facility && facility.lat) || null, lon: ("lon" in facility && facility.lon) || null, dong: "",
       start: null, end: null, deadline: null, extra_url: null, hours_text: null,
       affected: "", comment_how: null, positions: [], child_ok: null, traits: [],
       ...schedule, highlights,

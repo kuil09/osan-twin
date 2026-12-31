@@ -2,13 +2,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
+import welfare from "../src/lib/map/municipal-welfare.json" with {type:"json"};
+import libraries from "../src/lib/map/municipal-libraries.json" with {type:"json"};
 import culture from "../src/lib/map/municipal-culture.json" with {type:"json"};
 
 registerHooks({
   resolve(id, context, next) {
+    if (id.startsWith("@/")) id = new URL("../src/" + id.slice(2) + (id.endsWith(".json") ? "" : ".ts"), import.meta.url).href;
     if (id.endsWith(".json")) return { ...next(id, context), importAttributes: { type:"json" } };
-    if (id.startsWith("@/")) return next(new URL("../src/" + id.slice(2) + ".ts", import.meta.url).href,context);
     if (["./life-timing","./service-day"].includes(id)) return next(id + ".ts",context);
+    if (id === "./place-format") return next(id + ".ts",context);
     return next(id,context);
   },
 });
@@ -16,7 +19,9 @@ registerHooks({
 const { municipalCalendar } = await import("../src/lib/municipal-calendar.ts");
 const { agendaFor, offsetDate } = await import("../src/lib/event-calendar.ts");
 const today = "2026-12-31";
-const rows = municipalCalendar(today);
+const all = municipalCalendar(today);
+const rows = all.filter(i=>i.id.startsWith("sports-"));
+const { isApplication } = await import("../src/lib/life-timing.ts");
 const january = agendaFor(rows,"2027-01-01",new Date(today + "T12:00:00+09:00"));
 
 test("6개 일정은 원문과 게시일, 운영기관, 연락처가 일치하고 중복되지 않는다", () => {
@@ -33,13 +38,13 @@ test("6개 일정은 원문과 게시일, 운영기관, 연락처가 일치하�
     assert.ok(row.contact.includes(facility.phone));
     assert.match(row.url,/^https:\/\/www\.osansports\.or\.kr\/fmcs\/34\?action=read&action-value=[0-9a-f]{32}$/);
     assert.ok(row.title && row.summary && row.address);
-    assert.deepEqual([row.lat,row.lon],[null,null]);
+    assert.deepEqual([row.lat,row.lon],[facility.lat,facility.lon]);
   }
 });
 
 test("공지 전과 마지막 일정 다음 날은 제외하고 마지막 날까지 같은 ID를 보존한다", () => {
-  for (const row of rows) {
-    const last = row.end ?? row.highlights.at(-1).day;
+  for (const row of all) {
+    const last = row.end ?? row.deadline ?? row.highlights.at(-1).day;
     const visible = date => municipalCalendar(date).some(r=>r.id===row.id);
     assert.equal(visible(offsetDate(row.published_at,-1)),false);
     assert.equal(visible(row.published_at),true);
@@ -85,4 +90,83 @@ test("초등 수영 특강은 접수 시작·마감 시각만 달력에 표시�
   const at = agendaFor(rows,"2027-01-05",new Date("2027-01-05T11:00:00Z"));
   assert.deepEqual(actions(at),[]);
   assert.ok(at.periods.includes(item));
+});
+
+test("#86 청소년·도서관·복지관 원문 다섯 건을 각 시설과 행사 자료에 한 번씩 연결한다", async () => {
+  const {loadNeighborhood} = await import("../src/lib/local-data.ts");
+  const {events} = await loadNeighborhood(today);
+  const added = all.filter(i => !i.id.startsWith("sports-"));
+  assert.equal(added.length,5);
+  assert.equal(new Set(all.map(i=>i.id)).size,all.length);
+  assert.equal(new Set(all.map(i=>i.url)).size,all.length);
+  for (const item of added) {
+    const facility = [...welfare,...libraries].find(i=>i.name===item.place);
+    const article = facility.notices.find(i=>i.url===item.url);
+    assert.equal(item.published_at,article.date);
+    assert.equal(item.checked_at,"2026-12-31");
+    assert.equal(item.kind,"event");
+    assert.ok(item.address && item.source && item.contact.includes(item.phone));
+    assert.deepEqual(events.filter(i=>i.url===item.url).map(i=>i.id),[item.id]);
+  }
+});
+
+test("#86 30일 지난 모집도 2월 2일까지 마감일과 신청 안내가 남고, 3일 0시부터 제외한다", () => {
+  const id = "youth-onycc-242";
+  const item = all.find(i=>i.id===id);
+  assert.deepEqual([item.apply_from,item.deadline,item.start,item.end],["2026-11-17","2027-02-02",null,null]);
+  assert.match(item.summary,/개인 또는 단체 신청서.*onycc1@gmail\.com/);
+  assert.match(item.contact,/031-376-6283/);
+  const before = new Date("2027-02-02T14:59:59.999Z");
+  const agenda = agendaFor(all,"2027-02-02",before);
+  assert.ok(isApplication(item,before));
+  assert.deepEqual(agenda.byDay.get(item.deadline).filter(e=>e.item.id===id).map(e=>e.labels),[["신청 마감"]]);
+  assert.ok(!agenda.periods.includes(item));
+  assert.equal(isApplication(item,new Date("2027-02-02T15:00:00Z")),false);
+  assert.ok(!municipalCalendar("2027-02-03").some(i=>i.id===id));
+});
+
+test("소리울 악기 대여 중단과 신정 휴관, 주말 연장·연체 반납 처리를 구분한다", () => {
+  const item = all.find(i=>i.id==="library-soriul-564394");
+  assert.deepEqual([item.start,item.end],["2026-12-31","2027-01-03"]);
+  assert.match(item.summary,/12월 31일은 연장과 연체 반납도 처리하지 않으며 1월 1일은 휴관/);
+  const agenda = agendaFor([item],"2027-01-01",new Date(today+"T12:00+09:00"));
+  assert.deepEqual(agenda.periods,[item]);
+  assert.deepEqual(agenda.days,["2027-01-02","2027-01-03"]);
+  for (const day of agenda.days) assert.deepEqual(agenda.byDay.get(day)[0].labels,["연장·연체 반납 가능"]);
+});
+
+test("조기 개방과 복지관 강좌는 월별 한 번만 표시하고 접수 종료 뒤 돌봄 신청을 권하지 않는다", () => {
+  const now = new Date(today+"T12:00+09:00");
+  const agenda = agendaFor(all,"2027-02-01",now);
+  const expected = [
+    ["youth-ody-97","2026-12-22","2027-02-26"],
+    ["welfare-segyo-3225","2027-01-04","2027-03-26"],
+    ["welfare-osan-6435","2027-01-11","2027-02-26"],
+  ];
+  for (const [id,start,end] of expected) {
+    assert.deepEqual(agenda.periods.filter(i=>i.id===id).map(i=>[i.start,i.end]),[[start,end]]);
+    assert.ok(agenda.days.every(day=>!agenda.byDay.get(day).some(e=>e.item.id===id)));
+  }
+  assert.match(all.find(i=>i.id==="youth-ody-97").summary,/평일.*11시.*7시 50분/);
+  const segyo = all.find(i=>i.id==="welfare-segyo-3225");
+  assert.equal(segyo.phone,"031-290-8510");
+  assert.equal(segyo.deadline,null);
+  const care = all.find(i=>i.id==="welfare-osan-6435");
+  assert.match(care.summary,/어린이식당.*2월 5일/);
+  assert.equal(care.deadline_at,"2026-12-21T18:00:00+09:00");
+  assert.equal(isApplication(care,now),false);
+});
+
+test("시설 열한 건 모두 원문 기관 좌표와 연결하고 동명이거나 같은 주소인 곳은 섞지 않는다", () => {
+  for (const record of all) {
+    const venue = [...welfare,...culture,...libraries].find(f=>f.name===record.place);
+    assert.ok(venue.lat>=37.12 && venue.lon>=127 && venue.lat<37.22 && venue.lon<127.12);
+    assert.deepEqual([record.lat,record.lon],[venue.lat,venue.lon]);
+    assert.equal(record.address,venue.address);
+    assert.ok(venue.coordSource);
+    const notice=venue.notices.find(n=>n.url===record.url);
+    assert.equal(notice.through,record.end ?? record.deadline ?? record.highlights.at(-1).day,record.id);
+  }
+  assert.equal(all.find(a=>a.place==="죽미체육공원").lat,37.1791853);
+  assert.equal(all.find(a=>a.id==="welfare-segyo-3225").phone,"031-290-8510");
 });

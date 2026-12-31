@@ -8,6 +8,7 @@ const doors: [string,string,string,string,string?][] = [
   ["오산미니어처빌리지","osan-miniature-village","miniature","가족 전시관"],
   ["오산문화예술회관","arts-hall","theatre","공연장"],
   ["오산오색문화체육센터","osaek-sports","sports","체육시설"],
+  ["죽미체육공원","jukmi-gym","sports","다목적체육관","죽미체육공원 다목적체육관"],
   ["원동초 스포츠센터","wondong-sports","sports","체육시설"],
   ["유엔군 초전기념관","un-memorial","museum","기념관"],
   ["스미스평화관","smith-hall","museum","전시관"],

@@ -231,7 +231,9 @@ export async function loadNeighborhood(today = seoulToday(), notices: Notice[] =
   const now = new Date();
   const reference = today === seoulToday(now) ? now : new Date(today + "T00:00:00+09:00");
   const snapshot = eventsFile?.items ?? [];
+  const municipal = municipalCalendar(today);
   const urls = new Set(snapshot.flatMap(item => [noticeKey(item.url), noticeKey(item.notice_url)]));
+  for (const item of municipal) urls.add(noticeKey(item.url));
   const additions = currentNotices([...manualNotices, ...notices], today).filter(item => !urls.has(noticeKey(item.url)));
   const events = [...additions, ...snapshot] as RawEvent[];
   const activeEvents = events
@@ -414,7 +416,7 @@ export async function loadNeighborhood(today = seoulToday(), notices: Notice[] =
   return {
     pilot,
     today,
-    events: [...activeEvents, ...municipalCalendar(today)],
+    events: [...activeEvents, ...municipal],
     programs,
     waste,
     roads,

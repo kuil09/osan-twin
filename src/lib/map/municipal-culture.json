@@ -33,12 +33,14 @@
       {
         "title": "[오산스포츠센터] 1월 휴관 안내",
         "date": "2026-12-29",
-        "url": "https://www.osansports.or.kr/fmcs/34?action=read&action-value=6b857ac3e2fdf1280a0f2b0020870bc1"
+        "url": "https://www.osansports.or.kr/fmcs/34?action=read&action-value=6b857ac3e2fdf1280a0f2b0020870bc1",
+        "through": "2027-01-17"
       },
       {
         "title": "[오산스포츠센터] 겨울방학 특강 안내",
         "date": "2026-12-22",
-        "url": "https://www.osansports.or.kr/fmcs/34?action=read&action-value=0cea29ae49c0f0e0af3a5d80571d3487"
+        "url": "https://www.osansports.or.kr/fmcs/34?action=read&action-value=0cea29ae49c0f0e0af3a5d80571d3487",
+        "through": "2027-02-05"
       },
       {
         "title": "[오산스포츠센터] 1월 강습진도표(수정)",
@@ -54,9 +56,14 @@
       "https://www.osansports.or.kr/fmcs/30",
       "https://www.osansports.or.kr/fmcs/29",
       "https://www.osansports.or.kr/fmcs/79",
-      "https://www.osansports.or.kr/fmcs/31"
+      "https://www.osansports.or.kr/fmcs/31",
+      "https://www.osansports.or.kr/fmcs/8"
     ],
-    "checkedAt": "2026-12-31"
+    "checkedAt": "2026-12-31",
+    "address": "경기도 오산시 경기동로 33",
+    "lat": 37.1586949219285,
+    "lon": 127.075655140162,
+    "coordSource": "https://www.osansports.or.kr/fmcs/8"
   },
   {
     "name": "오산종합운동장",
@@ -141,7 +148,8 @@
       {
         "title": "[오색] 대체육관, 소체육관 시설환경 개선 공사로 인한 대관 중단 안내(2027. 1. 18.부터 대관 불가)",
         "date": "2026-11-29",
-        "url": "https://www.osansports.or.kr/fmcs/34?action=read&action-value=412f53b1cbb15dbeaf869e4f30bee829"
+        "url": "https://www.osansports.or.kr/fmcs/34?action=read&action-value=412f53b1cbb15dbeaf869e4f30bee829",
+        "through": "2027-03-31"
       }
     ],
     "sources": [
@@ -192,7 +200,8 @@
       {
         "title": "[세교] 2027년 1월 휴관일 안내",
         "date": "2026-12-28",
-        "url": "https://www.osansports.or.kr/fmcs/34?action=read&action-value=62f40065773adfdb40b09e2321367700"
+        "url": "https://www.osansports.or.kr/fmcs/34?action=read&action-value=62f40065773adfdb40b09e2321367700",
+        "through": "2027-01-24"
       }
     ],
     "sources": [
@@ -245,7 +254,8 @@
       {
         "title": "[원동] 원동초스포츠센터 2026.12월~2027.1월 휴관안내",
         "date": "2026-11-23",
-        "url": "https://www.osansports.or.kr/fmcs/34?action=read&action-value=15758e768c31751517d6ac9fd74ed5d4"
+        "url": "https://www.osansports.or.kr/fmcs/34?action=read&action-value=15758e768c31751517d6ac9fd74ed5d4",
+        "through": "2027-01-31"
       }
     ],
     "sources": [
@@ -298,7 +308,8 @@
       {
         "title": "[죽미체육공원] 1월 재개관 안내",
         "date": "2026-11-27",
-        "url": "https://www.osansports.or.kr/fmcs/34?action=read&action-value=70de32094ed31a14dd69b46282ffbcb1"
+        "url": "https://www.osansports.or.kr/fmcs/34?action=read&action-value=70de32094ed31a14dd69b46282ffbcb1",
+        "through": "2027-01-01"
       },
       {
         "title": "죽미체육공원 단체대관 안내",
@@ -313,9 +324,14 @@
       "https://www.osuc.or.kr/cms/content/view/281",
       "https://www.osuc.or.kr/calendar/3/menu/242",
       "https://www.osansports.or.kr/fmcs/139",
-      "https://www.osansports.or.kr/fmcs/31"
+      "https://www.osansports.or.kr/fmcs/31",
+      "https://www.osansports.or.kr/fmcs/122"
     ],
-    "checkedAt": "2026-12-31"
+    "checkedAt": "2026-12-31",
+    "address": "경기도 오산시 수청로 204-26",
+    "lat": 37.1791853,
+    "lon": 127.0438459,
+    "coordSource": "https://www.osansports.or.kr/fmcs/122"
   },
   {
     "name": "오산시립미술관",

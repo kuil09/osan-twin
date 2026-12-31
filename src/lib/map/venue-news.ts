@@ -5,6 +5,14 @@ type VenueMarker = Position & { id: string; label: string; kind: string; lines?:
 type Article = { id: string; place?: string | null; dong?: string; lat: number | null; lon: number | null; url?: string | null };
 type VenueGroup<T> = Position & { name: string; venue: boolean; items: T[] };
 
+const facilityIds: Record<string, [string,string]> = {
+  "www.osansports.or.kr": ["/fmcs/34","action-value"],
+  "www.odycenter.or.kr": ["/news/news__list.html","uid"],
+  "onycc.or.kr": ["/bbs/board.php","wr_id"],
+  "www.osgwc.or.kr": ["/bbs/","seq"],
+  "www.osanwelfare.co.kr": ["/bbs/","seq"],
+};
+
 // A library branch and the integrated portal can serve the same post under
 // different paths. Never use a shared list page as the identity of an article.
 export function bulletinId(url?: string | null) {
@@ -13,10 +21,24 @@ export function bulletinId(url?: string | null) {
     const parsed = new URL(url);
     const post = parsed.searchParams.get("postIdx");
     if (parsed.hostname === "www.osanlibrary.go.kr" && post) return "library:" + post;
+    const spec=facilityIds[parsed.hostname];
+    if (spec && parsed.pathname===spec[0] && parsed.searchParams.has(spec[1])) {
+      parsed.hash="";
+      parsed.searchParams.sort();
+      return parsed.href;
+    }
     const city = parsed.searchParams.get("bIdx");
     if (parsed.hostname === "www.osan.go.kr" && city) return "city:" + city;
   } catch { return; }
 }
+
+// Only use the building that actually hosts the listed tenant.
+const hostNames:Record<string,string> = {
+  "세교복지타운 수영장":"세교복지타운",
+  "오산세교종합사회복지관":"세교복지타운",
+  "오산남부청소년문화의집":"오산남부종합사회복지관",
+  "죽미체육공원":"죽미체육공원 다목적체육관",
+};
 
 function key(name: string) {
   return name.replace(/\s/g, "").replace(/^오산시(?=.+도서관$)/, "").replace(/주민자치센터|주민센터/g, "행정복지센터");
@@ -39,7 +61,7 @@ export function groupVenueNews<T extends Article>(
     const { lat, lon } = item;
     if (lat == null || lon == null) continue;
     const title = item.place?.split(/\s*[(,]| 내 | 대공연장/)[0].trim() || "";
-    const normalized = key(title);
+    const normalized = key(hostNames[title] ?? title);
     // Multiple tenants can share exact coordinates (청학도서관, 남촌동).
     // Match a named campus, including its individual schools, before grouping.
     const anchor = normalized && anchors.find(a =>

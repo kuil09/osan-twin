@@ -213,7 +213,19 @@ const CivicPlacePanel = dynamic(() => import("./CivicPlacePanel").then(m => m.Ci
 const Camping = dynamic(() => import("./Camping").then(m => m.Camping), {ssr:false,loading:()=> <p>캠핑장 이용 안내를 열고 있어요.</p>});
 const StationTimes = dynamic(() => import("./StationTimes").then(m=>m.StationTimes),{ssr:false,loading:()=> <p>시간표를 불러오고 있습니다.</p>});
 
-function SitePanel({ site, onClose, onBack, previous }: { site: Site; onClose: () => void; onBack?: () => void; previous?: string|null }) {
+function VenueArticles({items,open}:{items:LifeItem[];open:(item:LifeItem)=>void}) {
+  return items.map(item => (
+    <button key={item.id} className="today-row" type="button" onClick={() => open(item)}>
+      <span><SheetIcon name={lifeIcon(item)} />{item.title}</span>
+      <span className="small muted date-lines">{joinBits([lifeWhen(item), item.category])}</span>
+    </button>
+  ));
+}
+
+function SitePanel({ site, onClose, onBack, previous, articles, openArticle }: {
+  site: Site; onClose: () => void; onBack?: () => void; previous?: string|null;
+  articles?: LifeItem[]; openArticle?:(item:LifeItem)=>void;
+}) {
   const municipal = hasFacilityDetails(site.name);
   const market = site.model === "market";
   return (
@@ -233,7 +245,11 @@ function SitePanel({ site, onClose, onBack, previous }: { site: Site; onClose: (
         {site.phone && !municipal && <a href={"tel:" + site.phone}>전화 {site.phone}</a>}
         <VisitLink name={site.name} lat={site.lat} lon={site.lon}/>
       </div>}
-      {municipal && <FacilityDetails name={site.name} />}
+      {!!articles?.length && openArticle && <section aria-label="시설 일정과 공지">
+        <h3>일정과 공지</h3>
+        <VenueArticles items={articles} open={openArticle} />
+      </section>}
+      {municipal && <FacilityDetails name={site.name} excludeNotices={articles} />}
     </section>
   );
 }
@@ -584,6 +600,8 @@ export function HomeApp({
   const venueGroups = groupVenueNews(lifeItems.filter(item => item.kind !== 'business' || !isDining(item)), markers, [
     ...openPlaces, ...(nearby?.places ?? []), ...(nearby?.life_places ?? []),
   ], sites);
+  const siteArticles = site && [...venueGroups.values()].find(group=>group.venue && group.name===site.name)?.items;
+  const openArticle = (item:LifeItem) => { setLife(item);setSheet("venueItem"); };
   const venuePlace = venueNews && [...openPlaces, ...(nearby?.places ?? []), ...(nearby?.life_places ?? [])]
     .find(p => p.name===venueNews.name && p.lat===venueNews.lat && p.lon===venueNews.lon);
   for (const marker of markers) {
@@ -658,6 +676,8 @@ export function HomeApp({
   };
   const feed = sheet === "apply" || sheet === "changes" ? feeds[sheet] : null;
   const preview = site ?? (sheet === "cameras" ? camera ?? home :
+    (sheet === "life" || sheet === "venueItem") && life?.lat != null && life.lon != null && life.kind==="event"
+      ? {lat:life.lat,lon:life.lon} :
     sheet === "place" && place?.lat != null && place.lon != null && !(place.kind === "shop" && isDining(place)) ? {lat:place.lat,lon:place.lon} :
     sheet === "civic" ? civic ?? undefined : sheet === "venue" ? venueNews ?? undefined : undefined);
   const previousLabel = previous && ({
@@ -713,7 +733,7 @@ export function HomeApp({
         activeId={site ? site.name : sheet === "cameras" && camera ? "camera:" + camera.id : sheet === "place" ? place?.id : sheet === "civic" ? civic?.label : sheet === "venue" ? venueNews?.name : undefined}
         onMarker={onMarker}
       />
-      {site && <SitePanel key={site.id} site={site} onClose={closeSite} onBack={back} previous={previousLabel} />}
+      {site && <SitePanel key={site.id} site={site} onClose={closeSite} onBack={back} previous={previousLabel} articles={siteArticles} openArticle={openArticle} />}
       {!sheet && !site && <TrafficBar feed={roadFeed} onOpen={setSheet} />}
       {!site && (!sheet || sections.some(section => section.id === sheet)) && <nav className="home-dock" aria-label="동네 정보">
         {sections.map(({ id, label, icon }) => (
@@ -787,12 +807,7 @@ export function HomeApp({
           {sheet === "venue" && venueNews ? (
             <>
               <h2><SheetIcon name="news" />{venueNews.name}</h2>
-              {venueNews.items.map(item => (
-                <button key={item.id} className="today-row" type="button" onClick={() => { setLife(item); setSheet("venueItem"); }}>
-                  <span><SheetIcon name={lifeIcon(item)} />{item.title}</span>
-                  <span className="small muted date-lines">{joinBits([lifeWhen(item), item.category])}</span>
-                </button>
-              ))}
+              <VenueArticles items={venueNews.items} open={openArticle} />
               {markers.some(m=>m.label===venueNews.name && m.id.startsWith("civic:school:")) ?
                 <CivicPlacePanel marker={markers.find(m=>m.label===venueNews.name && m.id.startsWith("civic:school:"))!} home={home} compact /> :
                 <FacilityDetails name={venueNews.name} excludeNotices={venueNews.items}/>}
@@ -804,7 +819,7 @@ export function HomeApp({
           {(sheet === "life" || sheet === "venueItem") && life ? (
             <>
 
-              <h2><SheetIcon name={lifeIcon(life)} />{life.title}</h2>
+              <h2 style={{display:"flex",alignItems:"flex-start",lineHeight:1.4}}><SheetIcon name={lifeIcon(life)} /><span>{life.title}</span></h2>
               <p className="small muted date-lines">{joinBits([lifeWhen(life), life.kind === "business" ? life.dong : life.place || life.dong])}</p>
               <LifeContent item={life} />
               {life.address ? <p className="small muted">{life.address}</p> : null}
