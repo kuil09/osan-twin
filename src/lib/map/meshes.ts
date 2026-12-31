@@ -791,6 +791,18 @@ export function* roadSteps(
 }
 
 type ClayTone = [number, number, number];
+// A short, warm palette for unclassified low-rise blocks. The colour is
+// tied to an existing corner so changing the order of features cannot flicker.
+const lowRoofs: ClayTone[] = [
+  [.78,.29,.17], [.89,.44,.23], [.46,.58,.53], [.84,.36,.22],
+  [.72,.42,.31], [.79,.31,.20], [.39,.51,.61], [.88,.52,.28],
+  [.68,.35,.27], [.80,.43,.26], [.75,.49,.35], [.84,.33,.18],
+];
+function streetRoof(lon: number, lat: number) {
+  const hash = Math.imul(Math.round(lon * 100000), 73856093) ^ Math.imul(Math.round(lat * 100000), 19349663);
+  return lowRoofs[(hash >>> 0) % lowRoofs.length];
+}
+
 const towerTones: ClayTone[] = [
   [0.13, 0.48, 0.48], [0.87, 0.31, 0.20], [0.24, 0.44, 0.74],
   [0.87, 0.54, 0.14], [0.51, 0.33, 0.64], [0.32, 0.57, 0.28],
@@ -866,6 +878,7 @@ export function* buildingSteps(
     // Neighbouring blocks share a colour family, independent of data ordering.
     const district = Math.abs(Math.floor(lon * 320) * 7 + Math.floor(lat * 400) * 5);
     const roof: ClayTone = tower ? towerTones[district % towerTones.length] :
+      height <= 18 && ["yes","residential","house"].includes(records[id].c) ? streetRoof(lon, lat) :
       BUILDING_COLORS[records[id].c] ?? [0.79, 0.27, 0.15];
     const color: [number, number, number] = [
       0.58 + roof[0] * 0.40,
@@ -967,7 +980,8 @@ export function* buildingSteps(
     const height = positions.getY(i + 2) - positions.getY(i);
     const record = records[builder.tri[i / 3]];
     const tower = record.c === "apartments";
-    const cols = Math.min(127, Math.round(width / (tower ? 3.8 : 4.8)));
+    const shortWall = !tower && record.h <= 18 && width >= 1.7 && height >= 2.3;
+    const cols = Math.min(127, Math.max(shortWall ? 1 : 0, Math.round(width / (tower ? 3.8 : 4.8))));
     const rows = Math.min(255, Math.round(tower ? record.rg_fl || record.fl || height / 3.2 : height / 4));
     if (cols && rows) {
       // Reserve the high bit of U for towers without another vertex buffer.
@@ -1035,6 +1049,11 @@ export function buildingClay(material: THREE.MeshPhysicalMaterial) {
           if (bay < 1.0) diffuseColor.rgb *= 1.0 - 0.24 * stripe * detailFade;
           float mullion = 1.0 - smoothstep(0.018 - aa, 0.018 + aa, abs(cell.x));
           pane = mix(pane, vec3(0.95, 0.85, 0.68), mullion);
+        } else {
+          // Clay sill below each pane. Fade before it becomes sub-pixel.
+          vec2 ledge = abs(cell - vec2(0.0, -0.28)) - vec2(0.26, 0.035);
+          float sill = 1.0 - smoothstep(0.02-aa, 0.055+aa, max(ledge.x, ledge.y));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.98,.78,.52), sill * detailFade);
         }
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(frame, pane, glass), rim * detailFade);
         if (tower) {

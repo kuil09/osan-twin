@@ -170,6 +170,16 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
       }
       tree(s * 73, 48, 33, pine);
     }
+    if (model === "mart" || model === "grocery") {
+      // Keep the returns inside the plinth and below the existing roof.
+      // A long display band for the hypermarket, paired panes for the grocer.
+      const large = model === "mart";
+      for (const s of sides) {
+        box(s*74, 64, -11, 6, large ? 20 : 29, large ? 66 : 41, sky);
+        box(s*76, large ? 79 : 48, -11, 9, 7, large ? 71 : 48, paint);
+        box(s*31, 65, -56, large ? 56 : 32, large ? 20 : 29, 6, sky);
+      }
+    }
     if (model === "playroom") {
       // A toy bear with inset ears, a cream muzzle and a bow.
       for (const s of sides) {

@@ -350,6 +350,8 @@ export function CityMap({
   variantRef.current = variant;
   const onCenterChangeRef = useRef(onCenterChange);
   onCenterChangeRef.current = onCenterChange;
+  const weatherRef = useRef(weather);
+  weatherRef.current = weather;
   const activeRef = useRef(activeId);
   activeRef.current = activeId;
   const markersRef = useRef(markers);
@@ -438,7 +440,6 @@ export function CityMap({
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.91;
     renderer.domElement.className = "map-canvas";
     renderer.domElement.style.touchAction = "none";
     renderer.domElement.style.cursor = "grab";
@@ -470,6 +471,28 @@ export function CityMap({
     const rim = new THREE.DirectionalLight(0xffedd7, 0.52);
     rim.position.set(3600, 2400, -4200);
     scene.add(key, fill, rim);
+    // Weather belongs to the existing lights. Applying CSS to both nested
+    // .map-canvas elements used to square the rain filter and dim road colours.
+    // KST is a visual day/night cue, not an inferred sunrise or live sky model.
+    let lightMinute = -1, lightSky = weatherRef.current;
+    const updateLight = () => {
+      const minute = Math.floor(Date.now() / 60000), sky = weatherRef.current;
+      if (lightMinute === minute && lightSky === sky) return;
+      lightMinute = minute;
+      lightSky = sky;
+      const hour = ((minute + 540) % 1440) / 60;
+      const day = THREE.MathUtils.smoothstep(hour, 5.5, 8) * (1 - THREE.MathUtils.smoothstep(hour, 17, 20));
+      const cover = sky === "rain" ? 1 : sky === "cloud" ? .63 : sky === "snow" ? .42 : 0;
+      // Soften the directional light under clouds; let the hemisphere
+      // illuminate shaded walls without flattening the whole scene.
+      key.intensity = 1.57 + day * (.83 - .61 * cover);
+      fill.intensity = .86 + day * (.10 + .28 * cover);
+      rim.intensity = .43 + day * (.11 - .13 * cover);
+      key.color.setHex(0xffefdb).lerp(coolKey, .89 - day * (.89 - .49 * cover));
+      fill.color.setHex(0xfff8ec).lerp(coolFill, .89 - day * (.89 - .47 * cover));
+      renderer.toneMappingExposure = .89 + day * .03;
+    };
+    const coolKey = new THREE.Color(0xcad9ff), coolFill = new THREE.Color(0xc9e6ff);
 
     const root = new THREE.Group();
     scene.add(root);
@@ -1367,6 +1390,7 @@ export function CityMap({
     };
 
     const render = () => {
+      updateLight();
       placeCamera();
       const near = inNeighborhood();
       syncExtras(near);
@@ -2343,7 +2367,7 @@ export function CityMap({
 
   useEffect(() => {
     apiRef.current?.redraw();
-  }, [detail, villageOpen, villageOnly, selectedRoute, sceneMarkers, activeId, variant]);
+  }, [detail, villageOpen, villageOnly, selectedRoute, sceneMarkers, activeId, variant, weather]);
 
   useEffect(() => {
     apiRef.current?.redrawLabels();
