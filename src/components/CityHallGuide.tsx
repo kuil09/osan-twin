@@ -1,3 +1,4 @@
+import { budgetMinutes as minutes } from "@/lib/municipal-minutes";
 import "./city-hall-guide.css";
 
 // National procedures, independent of the city's quarterly handbook. The
@@ -52,7 +53,8 @@ export function CityHallGuide() {
         <small>정부24 내용 확인일 · {p.reviewed}</small>
       </details>)}
       <GuideLink url="https://www.osan.go.kr/portal/bbs/list.do?mId=0112010000&ptIdx=341" label="오산시 분기별 민원사무편람" />
-      <p>시청 게시판에서 신청일에 해당하는 분기의 PDF를 열고 민원명으로 검색하세요. 담당 부서와 적용일, 구비서류가 적힌 쪽을 확인해 두면 문의할 때 편리해요.</p>
+      <p>시청 게시판에서 신청할 때 적용되는 편람을 열고 민원명으로 검색하세요. 본인 신청과 대리 신청의 구비서류가 다를 수 있어요.</p>
+      <p>게시일과 정부24 내용 확인일은 서류 기준이 바뀐 날짜와 다를 수 있어요. 적용일이 적혀 있지 않다면 편람의 담당 부서에 민원명과 쪽수를 알려 주고 확인하세요.</p>
       <p>파일이 열리지 않으면 아래 시청 대표번호로 민원 이름을 말하고 접수 창구와 서류를 확인하세요.</p>
     </details>
     <details>
@@ -62,13 +64,27 @@ export function CityHallGuide() {
       <p>발언은 개인 의견이고, 논의한 안건도 최종 결정과 다를 수 있어요. 첨부 회의록에서 의결 결과를 따로 확인하세요.</p>
       <details>
         <summary>2025년 주민참여예산위원회 회의록</summary>
-        <p>2025년 9월 19일 오후 2시 오산시청 물향기실에서 열린 회의예요. 2026년 예산에 반영할 주민제안사업의 우선순위를 논의했어요.</p>
-        <GuideLink url="https://pb.lofin365.go.kr/cm/fileDownload.do/4000000c7204e7a-2aed-46e3-9e75-6e7dd1c2effd/5436" label="회의록 내려받기 (PDF 14쪽)" />
-        <small>기획예산담당관 · 2025-10-16 등록</small>
-        <p>PDF 첫 장부터 세어 2쪽에 회의 개요, 4쪽에 안건이 있어요. 주민제안사업 참여포상금 대상자 선정 절차는 11~12쪽에서 확인하세요.</p>
-        <p>파일이 열리지 않으면 아래 게시판 조회기간에 2025년 10월 16일을 포함하고 ‘2025년도 주민참여예산위원회 회의록 공개’를 선택하세요.</p>
+        <p><time dateTime={minutes.meeting}>2025년 9월 19일 오후 2시</time> 오산시청 물향기실에서 열린 회의예요.</p>
+        <small>{minutes.department} · {minutes.posted} 등록</small>
+        <p><strong>논의한 내용</strong> · 6~10쪽</p>
+        <p>주민 제안 {minutes.review.received}건 가운데 담당 부서가 {minutes.review.examined}건을 검토했어요. 위원들은 추진 가능한 {minutes.review.feasible}건의 우선순위를 논의했어요.</p>
+        <p>회의 중에는 사업의 시급성과 예산 대비 효과 등을 고려해 달라는 요청이 나왔어요.</p>
+        <p><strong>위원회가 선정한 사업</strong> · 11·13쪽</p>
+        <ul>
+          {minutes.selected.map(project => <li key={project.label}>
+            {project.label}
+            <small>찬성 {project.votes}표 · 사업비 {project.thousandWon % 100000 === 0
+              ? project.thousandWon / 100000 + "억 원"
+              : (project.thousandWon / 10).toLocaleString("ko-KR") + "만 원"}</small>
+          </li>)}
+        </ul>
+        <p>2026년 예산 편성을 위해 선정한 사업이에요. 표에 적힌 사업비는 시의회 심의나 실제 집행 과정에서 달라질 수 있어요.</p>
+        <p>별도 추첨으로 {minutes.rewardRecipients}명을 뽑았어요. 참여포상금 대상자 선정 절차는 11~12쪽에서 확인하세요.</p>
+        <GuideLink url={minutes.attachment} label="회의록 내려받기 (PDF 14쪽)" />
+        <small>PDF 첫 장부터 세어 2쪽에 회의 개요, 4쪽에 안건이 있어요.</small>
+        <p>파일이 열리지 않으면 아래 게시판 조회기간에 2025년 10월 16일을 포함하고 ‘{minutes.title}’를 선택하세요.</p>
       </details>
-      <GuideLink url="https://pb.lofin365.go.kr/osan/committee/committeeOperList" label="주민참여예산위원회 게시판" />
+      <GuideLink url={minutes.board} label="주민참여예산위원회 게시판" />
       <GuideLink url="https://www.osancouncil.go.kr/council/assembly/minutes/committee.do" label="오산시의회 회의별 검색" />
     </details>
   </section>;

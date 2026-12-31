@@ -71,6 +71,8 @@ async function atStop(line: Line, station: string, prefix: string): Promise<Stat
   const data = await shape(line.id);
   if (!data) return info;
   const { stops, start, end, first_last, headway_min } = data;
+  if (end.includes("인천공항")) info.timetable_url = "https://www.gbis.go.kr/service/busInfo/airpIncheonBus.action?cmd=airpIncheon";
+  if (end.includes("김포공항")) info.timetable_url = "https://www.gbis.go.kr/service/busInfo/airpGimpoBus.action?cmd=airpGimpo";
   const holiday = prefix === "holiday";
   const intervals = (holiday ? [listing?.peak, listing?.off_peak] : [headway_min[prefix + "peak"], headway_min[prefix + "off_peak"]])
     .filter((n): n is number => n != null && n > 0);

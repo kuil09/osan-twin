@@ -1,3 +1,4 @@
+import { isFinalOnly } from "@/lib/osan-stops";
 import { cached, peekCache } from "@/lib/live/cache";
 import { busProxyBase } from "@/lib/live/proxy";
 import { fetchGatewayText } from "@/lib/live/sanitize";
@@ -6,6 +7,7 @@ import { stationTimetable, type StationRoute } from "@/lib/live/bus-schedule";
 
 export type ArrivalItem = {
   route_name: string | null;
+  vehicle_type?: string;
   next_stop: string | null;
   predict_min: string | null;
   remain_stops: string | null;
@@ -93,6 +95,11 @@ async function loadArrivals(url: string) {
   return { status: "ok" as const, items, fetchedAt, expiresAt, recheckAt: now + 30_000 };
 }
 
+// GBIS mBusArrival: lowPlate belongs to the individual prediction, not the route.
+const vehicleTypes = new Map([
+  ["1","저상버스"], ["2","2층버스"], ["5","전세버스"], ["6","예약버스"], ["7","트롤리"],
+]);
+
 // Recompute on every read, including local cache hits. If the first bus has
 // already passed, pair the following prediction with its own stop count.
 function predictions(items: Record<string, unknown>[], elapsedMs: number, stationId: string, routes: StationRoute[]): ArrivalItem[] {
@@ -101,16 +108,21 @@ function predictions(items: Record<string, unknown>[], elapsedMs: number, statio
   for (const item of items) {
     const route = textOrNull(item?.routeName);
     if (!route || (item.stationId != null && String(item.stationId) !== stationId)) continue;
+    const flag = textOrNull(item.flag)?.toUpperCase();
+    if (flag === "STOP" || flag === "WAIT") continue;
     // Route names can be shared or abbreviated. Join only a known GBIS
     // route on this directed platform, never the prevailing direction.
     const id = textOrNull(item.routeId)?.replace(/^GGB/, "");
+    if (id && isFinalOnly(stationId, "GGB" + id)) continue;
     const line = id && routes.find(r => r.id === "GGB" + id && r.route_no === route);
     for (const index of [1, 2]) {
       const prediction = textOrNull(item[`predictTime${index}`]);
       if (!prediction || !/^\d+$/.test(prediction)) continue;
       const eta = Number(prediction) - minutes;
       if (eta < 0) continue;
+      const vehicle = vehicleTypes.get(String(item[`lowPlate${index}`]));
       arrivals.push({
+        ...(vehicle && {vehicle_type:vehicle}),
         route_name: route,
         next_stop: line ? line.next_stop : null,
         predict_min: String(eta),

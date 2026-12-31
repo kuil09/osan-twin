@@ -1,5 +1,6 @@
 // node --experimental-strip-types --test scripts/check-bus-arrivals.test.mjs
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { test } from "node:test";
 
@@ -188,7 +189,7 @@ test("#59 공통 다음 정류장 표시는 모든 노선이 같은 경우만 �
   assert.equal((await lookup("223000013")).direction,undefined);
   assert.deepEqual((await lookup("223000267")).directionExamples[0],{route_no:"53",next_stop:"원동푸르지오후문"});
   assert.deepEqual((await lookup("223000268")).directionExamples[0],{route_no:"53",next_stop:"오산마을.한국마트"});
-  assert.equal((await lookup("223000111")).direction,undefined);
+  assert.equal(await stationTimetable("223000111",weekday),null);
   for (const stop of (await loadRelayStops()).stops) {
     const {routes}=await stationTimetable(stop.station_id,weekday);
     const {direction,directionExamples}=platformDirection(routes);
@@ -196,4 +197,75 @@ test("#59 공통 다음 정류장 표시는 모든 노선이 같은 경우만 �
     for (const item of directionExamples??[]) assert.ok(routes.some(row=>
       row.route_no===item.route_no && row.next_stop===item.next_stop));
   }
+});
+
+test("#70 마지막 한 번만 등장하는 노선만 제외하고 같은 정류장의 승차 노선은 보존한다",async t=>{
+  const read=file=>JSON.parse(readFileSync(new URL("../data/"+file,import.meta.url)));
+  const original=read("osan_relay_stops.json").stops;
+  const shapes=new Map(read("bus_routes.json").routes.map(({id,stop_count})=>{
+    const {stops}=read("bus_shapes/"+id+".json");
+    assert.equal(stops.length,stop_count);
+    return [id,stops.map(s=>s.gbis_station_id)];
+  }));
+  const {stops}=await loadRelayStops();
+  const retained=new Map(stops.map(s=>[s.station_id,s.routes]));
+  const {isFinalOnly}=await import("../src/lib/osan-stops.ts");
+  for (const {station_id:id,name,routes} of original) {
+    if(name.includes("미정차"))continue;
+    const expected=routes.filter(route=>{
+      const path=shapes.get(route.id);
+      const final=path.indexOf(id)===path.length-1;
+      assert.equal(isFinalOnly(id,route.id),final,id+" "+route.id);
+      return !final;
+    });
+    assert.deepEqual(retained.get(id)??[],expected,id);
+  }
+  assert.equal(stops.length,430);
+  t.mock.method(globalThis,"fetch",()=>assert.fail("종점 전용 조회 금지"));
+  for(const id of ["223000111","223000211","223000295","223000390","223000406","223000518","223000543"]) {
+    assert.equal(await stationTimetable(id),null);
+    assert.equal((await getStationArrivals(id,"localhost")).status,"unavailable");
+  }
+  assert.equal((await stationTimetable("223000107",weekday)).routes[0].next_stop,"현대빌딩");
+  assert.ok(retained.get("223000294").some(r=>r.route_no==="1550-1"));
+  assert.ok(retained.get("223000407").some(r=>r.route_no==="7"));
+});
+
+test("#70 오산역 공항행 승강장과 반대편의 종착·경유 노선을 구분한다",async()=>{
+  const outbound=(await stationTimetable("223000473",weekday)).routes;
+  const reverse=(await stationTimetable("223000475",weekday)).routes;
+  const gimpo=outbound.find(r=>r.route_no==="8848");
+  assert.deepEqual([gimpo.first,gimpo.last,gimpo.next_stop],["05:10","17:00","오산대역후문"]);
+  assert.match(gimpo.timetable_url,/airpGimpo/);
+  assert.ok(!reverse.some(r=>r.route_no==="8848"));
+  assert.ok(reverse.some(r=>r.route_no==="8834-1"));
+  const incheon=outbound.find(r=>r.route_no==="8834");
+  assert.equal(incheon.first,null);
+  assert.match(incheon.timetable_url,/airpIncheon/);
+});
+
+test("#71 운행중 예측만 사용하고 시간 보정 뒤에도 같은 차량의 특수차량 구분을 유지한다",async t=>{
+  process.env.DATA_PROXY_BASE="https://vehicle-type.invalid";
+  process.env.OSAN_LIVE_BUSES="1";
+  delete process.env.OSAN_DISABLE_LIVE_BUSES;
+  let now=+weekday-3600000, calls=0;
+  t.mock.method(Date,"now",()=>now);
+  const rows=[
+    {routeName:"STOP",flag:"STOP",predictTime1:0},
+    {routeName:"WAIT",flag:"WAIT",predictTime1:0},
+    {routeName:"8848",routeId:241007261,flag:"RUN",predictTime1:0},
+    {routeName:"8834-1",flag:"RUN",lowPlate1:1,lowPlate2:6,predictTime1:0,predictTime2:8},
+    {routeName:"8834",flag:"PASS",predictTime1:3,lowPlate1:0},
+  ];
+  t.mock.method(globalThis,"fetch",async()=>{
+    calls++;
+    return Response.json({response:{msgHeader:{resultCode:0},msgBody:{busArrivalList:rows}}},
+      {headers:{"X-Age":"0","X-GBIS-Refresh-Seconds":"510"}});
+  });
+  const get=async()=> (await getStationArrivals("223000475","localhost")).arrivals
+    .map(a=>[a.route_name,a.predict_min,a.vehicle_type]);
+  assert.deepEqual(await get(),[["8834-1","0","저상버스"],["8834","3",undefined]]);
+  now+=60000;
+  assert.deepEqual(await get(),[["8834","2",undefined],["8834-1","7","예약버스"]]);
+  assert.equal(calls,1);
 });

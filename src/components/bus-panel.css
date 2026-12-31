@@ -51,3 +51,5 @@
   .bus-panel li .bus-line > span { grid-column: 2; }
   .bus-line > strong { max-width: 5em; }
 }
+.bus-line > strong > small { color: inherit; font-size: .72rem; font-weight: 500; }
+.bus-eta .bus-vehicle { color: #124847; font-weight: 750; }

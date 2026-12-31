@@ -1044,6 +1044,11 @@ export function buildingClay(material: THREE.MeshPhysicalMaterial) {
           diffuseColor.rgb = mix(diffuseColor.rgb, glaze, balcony * detailFade);
         }
       }`,
+    ).replace(
+      "#include <opaque_fragment>", `#include <opaque_fragment>
+      // The target is opaque; its final alpha is restored in the lens pass.
+      // Only actual visible walls contribute, so masked hosts leave no mark.
+      gl_FragColor.a = footprint > 0.0 ? smoothstep(.1, 2.4, vFacade.y) : 1.0;`,
     );
   };
   return material;

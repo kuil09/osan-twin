@@ -36,7 +36,32 @@ const fragmentShader = /* glsl */ `
     float y = 1.0 - vUv.y;
     float farBlur = smoothstep(0.0, 0.32, sharp.x - y);
     float nearBlur = smoothstep(0.0, 0.33, y - sharp.y);
-    vec3 color = lens(spread * (0.91 * farBlur + nearBlur));
+    float radius = spread * (0.91 * farBlur + nearBlur);
+    vec3 color;
+    if (moving || radius >= 1.0) {
+      color = lens(radius);
+    } else {
+      vec4 base = textureLod(sceneColor, vUv, 0.);
+      color = radius < .06 ? base.rgb : lens(radius);
+      float sharpWeight = 1. - smoothstep(.0, 1., radius);
+      #ifdef SINGLE_SAMPLE
+        // Only soften high-contrast one-pixel steps. The full-resolution
+        // scene is already multisampled on larger desktop displays.
+        vec3 dx = dFdx(base.rgb), dy = dFdy(base.rgb);
+        float jump = max(dot(dx,dx),dot(dy,dy));
+        if (jump > .004) {
+          vec2 u = vec2(texel.x * .56, 0.);
+          vec2 v = vec2(0., texel.y * .56);
+          vec3 local = (textureLod(sceneColor, vUv-u, 0.).rgb + textureLod(sceneColor, vUv+u, 0.).rgb
+            + textureLod(sceneColor, vUv-v, 0.).rgb + textureLod(sceneColor, vUv+v, 0.).rgb) * .25;
+          color = mix(color, local, .5 * sharpWeight * smoothstep(.004,.03,jump));
+        }
+      #endif
+      // Opaque city walls mark their lower floors in scene alpha. Reuse
+      // the lens mip chain to feather their contact with nearby ground.
+      float mask = 1. - textureLod(sceneColor, vUv + vec2(-1.3, 1.65) * texel, 2.55).a;
+      color *= 1. - min(.29, mask * .75) * base.a * sharpWeight;
+    }
     gl_FragColor = vec4(color, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -75,6 +100,7 @@ export function createTiltShift(
   };
   const material = new THREE.ShaderMaterial({
     uniforms,
+    defines: target.samples > 0 ? {} : { SINGLE_SAMPLE: 1 },
     depthTest: false,
     depthWrite: false,
     vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",

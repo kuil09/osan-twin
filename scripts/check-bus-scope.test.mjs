@@ -141,3 +141,17 @@ test("#59 아침 출발에서 예측 노선이 바뀌면 방향도 함께 바뀌
   assert.match(view("8302",null),/노선별 방향 확인/);
   assert.doesNotMatch(view("8302","오산시청옆",120000),/오산시청옆|3분 후/);
 });
+
+test("#71 도착 예측에 공급된 저상·예약 구분과 운행표 시각의 기준점을 표시한다",async()=>{
+  const stop=(await loadRelayStops()).stops.find(s=>s.station_id==="223000267");
+  const html=renderToStaticMarkup(createElement(BusPanel,{stop:{...stop,dist_m:12},data:{
+    arrivalStatus:"ok",arrivalAt:at(0),scheduleDay:"평일",scheduleAt:"2026-12-31",
+    arrivals:[{route_name:"7",vehicle_type:"저상버스",predict_min:"2"},
+      {route_name:"53",vehicle_type:"예약버스",predict_min:"5"}],
+    routes:[{route_no:"53",id:"fixture",is_village:true,origin:"기점",first:"08:00",last:"08:00"}],
+  }}));
+  assert.match(html,/저상버스.*2분 후.*예약버스.*5분 후/);
+  assert.match(html,/마을버스/);
+  assert.match(html,/기점 출발/);
+  assert.equal(html.match(/08:00/g).length,1);
+});

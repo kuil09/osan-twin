@@ -41,7 +41,7 @@ test("시청 민원편람과 정부24 개별 민원 안내를 분리하고 시�
   assert.match(html, /위임장과 양쪽 신분증/);
   assert.match(html, /파일이 열리지 않으면/);
   assert.match(html, /pb\.lofin365\.go\.kr\/osan\/committee\/committeeOperList/);
-  assert.match(html, /2025년 9월 19일 오후 2시 오산시청 물향기실/);
+  assert.match(html, /2025년 9월 19일 오후 2시<\/time> 오산시청 물향기실/);
   assert.match(html, /기획예산담당관 · 2025-10-16 등록/);
   assert.ok(html.includes('href="https://pb.lofin365.go.kr/cm/fileDownload.do/4000000c7204e7a-2aed-46e3-9e75-6e7dd1c2effd/5436"'));
   assert.match(html, /회의록 내려받기 \(PDF 14쪽\)/);
@@ -49,6 +49,22 @@ test("시청 민원편람과 정부24 개별 민원 안내를 분리하고 시�
   assert.match(html, /참여포상금 대상자 선정 절차는 11~12쪽/);
   assert.match(html, /오산시의회 회의별 검색/);
   assert.doesNotMatch(show("오산시보건소"), /분기별 편람/);
+});
+
+test("위원회 검토·발언·선정 결과를 구분하고 천원 단위를 만원으로 표시한다", async () => {
+  const { budgetMinutes: minutes } = await import("../src/lib/municipal-minutes.ts");
+  const { examined, underway, declined, feasible } = minutes.review;
+  assert.equal(examined, underway + declined + feasible);
+  const html = show("오산시청");
+  assert.match(html, /게시일과 정부24 내용 확인일.*적용일/);
+  assert.match(html, /주민 제안 51건.*46건을 검토.*7건의 우선순위/);
+  assert.match(html, /요청이 나왔어요.*위원회가 선정한 사업.*11·13쪽/);
+  assert.match(html, /횡단보도.*찬성 11표 · 사업비 2억 원/);
+  assert.match(html, /오산 커리어 점프업.*찬성 5표 · 사업비 500만 원/);
+  assert.match(html, /청소년 문화존.*찬성 2표 · 사업비 300만 원/);
+  assert.match(html, /실제 집행 과정에서 달라질 수 있어요/);
+  assert.match(html, /별도 추첨으로 20명/);
+  assert.doesNotMatch(JSON.stringify(minutes), /010-\d{3,4}-\d{4}|대상자 명단/);
 });
 
 test("센터별 자유수영 시간, 강습, 신정 휴관, 원동초 공사 기간을 구별한다", t => {

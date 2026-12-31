@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import terminals from "./live/bus-terminals.json";
 
 export type RelayStop = {
   station_id: string;
@@ -19,10 +20,21 @@ export function isBoardingStop(stop: { name: string }) {
   return !stop.name.includes("미정차");
 }
 
+// Derived from complete bus_shapes paths, checked for drift in check-bus-arrivals.
+// This small index avoids loading all 137 route geometries on a cold start.
+const endings: Record<string, string[] | undefined> = terminals;
+export function isFinalOnly(stationId:string, routeId:string) {
+  return endings[stationId]?.includes(routeId) ?? false;
+}
+
 export async function loadRelayStops() {
   if (cache) return cache;
   const raw = JSON.parse(await readFile(path.join(process.cwd(), "data", "osan_relay_stops.json"), "utf8")) as StopFile;
-  cache = { ...raw, stops: raw.stops.filter(isBoardingStop) };
+  const stops = raw.stops.filter(isBoardingStop).flatMap(stop => {
+    const routes = stop.routes.filter(route => !isFinalOnly(stop.station_id,route.id));
+    return routes.length ? [{...stop,routes}] : [];
+  });
+  cache = { ...raw, stops };
   return cache;
 }
 
