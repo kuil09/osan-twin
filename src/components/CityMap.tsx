@@ -629,7 +629,8 @@ export function CityMap({
     scene.add(root);
     const releaseLightingTexture = mapLightingTexture(root,surfaceWeather);
 
-    const lens = createTiltShift(renderer, scene, camera, { mobile, reduced });
+    const makeLens = () => createTiltShift(renderer, scene, camera, {mobile, reduced:motion.matches});
+    let lens = makeLens();
     const focusProjection = new THREE.Vector3();
     let navigationTimer = 0;
     let previouslyNear: boolean | undefined;
@@ -1784,10 +1785,13 @@ export function CityMap({
       contextLost = true;
       cancelAnimationFrame(frame);
       frame = 0;
-      lens.pause();
+      // Release the old context's targets before Three allocates new GL
+      // handles. A resize during suspension must not delete stale textures.
+      lens.dispose();
       event.preventDefault();
     };
     const onContextRestored = () => {
+      lens = makeLens();
       contextLost = false;
       resize();
       requestPresent(4);
@@ -2770,7 +2774,7 @@ export function CityMap({
       window.clearTimeout(navigationTimer);
       trafficMeshRef.current?.dispose();
       trafficMeshRef.current = null;
-      lens.dispose();
+      if (!contextLost) lens.dispose();
       // The district texture, traffic overlay and post-process target have
       // dedicated owners. Release the remaining map batches exactly once.
       disposeMapMeshes(root);

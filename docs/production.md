@@ -60,7 +60,9 @@ Chrome이 설치된 경우 `npm start -- --hostname 127.0.0.1`을 실행한 뒤 
 ## 공개 전후 확인
 
 - Vercel Production에서 지정한 버전의 빌드와 DB 검증 성공을 확인합니다. 지도·출처·가까운 정류장·통계 철회와 [커뮤니티 차단](../src/features/community/README.md)을 확인합니다. `OSAN_ENABLE_COMMUNITY`는 끄고 광고는 연결하지 않습니다.
-- [중계기](../relay/README.md)의 운영 버전과 앱을 따로 확인합니다. `DATA_PROXY_BASE` 미설정 시 기본 경로는 [버스](../src/lib/live/proxy.ts)와 [교통](../src/lib/live/its.ts)에서 지정된 운영 호스트에만 적용됩니다. DB와 직접 ITS 키가 있으면 속도 조회는 DB 예약을 우선합니다. 중계와 직접 경로가 같은 외부 한도를 중복 소비하지 않는지 점검합니다.
+- [중계기](../relay/README.md)의 운영 버전과 앱을 따로 확인합니다. `DATA_PROXY_BASE` 미설정 시 기본 경로는 [버스](../src/lib/live/proxy.ts), [교통](../src/lib/live/its.ts), [기상청](../src/lib/live/kma.ts), [오산천 수위](../src/lib/live/water.ts)에서 지정된 운영 호스트에만 적용됩니다. 환경 변수를 빈 문자열로 명시하면 기본 경로를 끕니다. DB와 직접 ITS 키가 있으면 속도 조회는 DB 예약을 우선합니다. 중계와 직접 경로가 같은 외부 한도를 중복 소비하지 않는지 점검합니다.
+- 도로 소통과 돌발은 서비스별로 조회 수요가 있을 때 5분 간격으로 갱신을 시도합니다. 중계는 월 900회 안에서 남은 기간을 고려해 호출을 분산합니다. 5분마다 항상 관측값이 들어오지는 않습니다. 소통은 각 도로의 측정 시각, 돌발은 마지막 정상 응답 시각이 10분 이상이면 표시를 중단합니다. 중계의 `refresh`와 앱 `/api/traffic`의 `fetchedAt`, `/api/its?only=events`의 `events`로 확인합니다.
+- `/api/live`에서 기상청 초단기실황을 먼저 확인합니다. 실황이 없거나 만료되면 Open-Meteo의 현재 추정값을 사용합니다. 과거 저장본과 예보만으로 비나 눈을 내리지 않습니다. `/api/feeds?only=water`에서 탑동대교 수위의 `observedAt`과 `stale`을 확인합니다. 현재 설정의 통합 테스트는 `node scripts/check-precipitation.mjs http://localhost:3000`으로 실행합니다. 모의 응답을 쓰며 실제 운영 값을 바꾸지 않습니다.
 - 저장소의 GBIS 중계는 위치·도착 각각 한국 날짜당 850회, 직접 ITS 속도 조회는 DB에서 월 900회까지 예약합니다. 카메라·기상 등 다른 호출에는 이 숫자를 적용하지 않습니다. 재난문자 중계는 승인량·비용·상한 확인 전 차단합니다. 승인 여부와 실제 잔량은 공급자 계정에서 확인하며 한도를 소진해 시험하지 않습니다.
 - [Vercel 지출 관리](https://vercel.com/docs/spend-management), [Neon 지출 제한](https://neon.com/docs/introduction/spending-limits), 중계 호스팅과 API별 요금제를 확인합니다. 실제 적용 가능한 상한, 알림 수신자, 초과 시 중단 방식, 연결·저장·전송·복구 비용을 기록합니다. 알림만 설정된 항목에는 별도 중단 담당자를 정합니다. 앱의 요청 제한은 전체 비용 상한을 보장하지 않습니다.
 

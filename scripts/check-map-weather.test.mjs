@@ -133,7 +133,7 @@ test("기상청 요청이 모두 지연돼도 20초 안에 대체 예보와 대�
     "@/lib/live/cache":{cached:async (key,ttl,loader)=>loader()},
     "@/lib/live/sanitize":{fetchJson:async (url,limit)=>{
       times.push({url,limit});
-      if (url.startsWith("/kma/")) throw Error("timeout");
+      if (url.includes("/kma/")) throw Error("timeout");
       if (url.includes("air-quality")) return {current:{time,pm10:8}};
       return {current:{time,temperature_2m:3,interval:900,precipitation:.2,weather_code:61}};
     }},
@@ -148,10 +148,62 @@ test("기상청 요청이 모두 지연돼도 20초 안에 대체 예보와 대�
   assert.equal(payload.weather.source,"openmeteo");
   assert.equal(payload.openmeteo.air_current.pm10,8);
   assert.equal(times.length,5);
-  const kma=times.filter(x=>x.url.startsWith("/kma/"));
+  const kma=times.filter(x=>x.url.includes("/kma/"));
   assert.equal(kma.length,3);
   const batch = Math.max(...kma.map(x=>x.limit));
   const forecast = times.find(x=>x.url.includes("/forecast")).limit;
   const air = times.find(x=>x.url.includes("air-quality")).limit;
   assert.ok(Math.max(batch+forecast,air)<=15_000);
+});
+
+test("운영 호스트만 공용 기상청 중계를 쓰고 일부 예보 실패에도 실황을 보존한다",async t=>{
+  t.mock.timers.enable({apis:["Date"],now:start+30*60_000});
+  const env={VERCEL_ENV:"production"};
+  const visited=[];
+  let baseTime="0900",baseDate="20270101",direct="";
+  const provider=load("live/kma",{
+    "@/lib/live/keys":{kmaKey:()=>direct},
+    "@/lib/live/proxy":load("live/proxy",{},{process:{env}}),
+    "@/lib/live/cache":{cached:async (key,ttl,fn)=>fn()},
+    "@/lib/live/sanitize":{fetchJson:async url=>{
+      const {hostname,pathname}=new URL(url);
+      visited.push([hostname,pathname]);
+      if (!/ncst$/i.test(pathname)) throw Error("forecast offline");
+      const item=[["T1H","-2"],["WSD","1.5"],["PTY","3"],["RN1","0.4"]].map(([category,obsrValue])=>({
+        category,obsrValue,baseDate,baseTime,
+      }));
+      return {response:{header:{resultCode:"00"},body:{items:{item}}}};
+    }},
+  });
+  const map="osan-twin.vercel.app";
+  for (const host of ["",map+".example","localhost","other.vercel.app"]) await assert.rejects(provider.getKmaWeather(host));
+  env.DATA_PROXY_BASE="";
+  await assert.rejects(provider.getKmaWeather(map));
+  delete env.DATA_PROXY_BASE;
+  env.VERCEL_ENV="preview";
+  await assert.rejects(provider.getKmaWeather(map));
+  assert.deepEqual(visited,[]);
+  env.VERCEL_ENV="production";
+  const weather=await provider.getKmaWeather(map+":443");
+  assert.equal(weather.label,"눈");
+  assert.equal(weather.pty,3);
+  assert.equal(weather.wind_ms,1.5);
+  assert.equal(weather.rain_mm,.4);
+  assert.deepEqual(weather.days,[]);
+  assert.deepEqual(weather.hourly,[]);
+  assert.equal(visited.length,3);
+  for(const [host] of visited) assert.equal(host,"osan-twin-data.under-09.workers.dev");
+  baseTime="0700";
+  await assert.rejects(provider.getKmaWeather(map),/최근 기상청/);
+  baseTime="1000";
+  await assert.rejects(provider.getKmaWeather(map),/최근 기상청/);
+  baseTime="0900";baseDate="20261232";
+  await assert.rejects(provider.getKmaWeather(map),/최근 기상청/);
+  baseDate="20270101";
+  direct="test-fixture";
+  await provider.getKmaWeather(map);
+  assert.equal(visited.at(-1)[0],"apihub.kma.go.kr");
+  env.DATA_PROXY_BASE="https://relay.example/";
+  await provider.getKmaWeather(map);
+  assert.equal(visited.at(-1)[0],"relay.example");
 });

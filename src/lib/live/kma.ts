@@ -1,6 +1,6 @@
 import { cached } from "@/lib/live/cache";
 import { kmaKey } from "@/lib/live/keys";
-import { dataProxyBase, proxyUrl } from "@/lib/live/proxy";
+import { busProxyBase, dataProxyBase } from "@/lib/live/proxy";
 import { fetchJson } from "@/lib/live/sanitize";
 
 const NX = "62";
@@ -24,10 +24,7 @@ export type KmaWeather = {
   days: Array<{ date: string; name: string; tmn: number | null; tmx: number | null; pop: number | null }>;
 };
 
-function keyOf() {
-  if (dataProxyBase()) return "";
-  return kmaKey();
-}
+type WeatherSource = { relay: string; apiKey: string };
 
 function asList<T>(value: T | T[] | null | undefined): T[] {
   if (!value) return [];
@@ -130,37 +127,22 @@ async function readItems<T>(url: string) {
   return items;
 }
 
-async function loadNcst() {
-  const apiKey = keyOf();
-  if (!apiKey) {
-    const url = proxyUrl("/kma/ncst");
-    if (!url) throw new Error("기상청 실황이 없습니다");
-    return readItems<NcstItem>(url);
-  }
+async function loadNcst({apiKey,relay}:WeatherSource) {
+  if (relay) return readItems<NcstItem>(relay + "/kma/ncst");
   const now = kstParts();
   const base = now.minute < 40 ? shiftHour(now.date, now.hour, -1) : { date: now.date, hour: now.hour };
   return readItems<NcstItem>(directUrl("getUltraSrtNcst", apiKey, base.date, `${String(base.hour).padStart(2, "0")}00`, "30"));
 }
 
-async function loadUltra() {
-  const apiKey = keyOf();
-  if (!apiKey) {
-    const url = proxyUrl("/kma/ultrafcst");
-    if (!url) throw new Error("기상청 초단기예보가 없습니다");
-    return readItems<FcstItem>(url);
-  }
+async function loadUltra({apiKey,relay}:WeatherSource) {
+  if (relay) return readItems<FcstItem>(relay + "/kma/ultrafcst");
   const now = kstParts();
   const base = now.minute < 45 ? shiftHour(now.date, now.hour, -1) : { date: now.date, hour: now.hour };
   return readItems<FcstItem>(directUrl("getUltraSrtFcst", apiKey, base.date, `${String(base.hour).padStart(2, "0")}30`, "200"));
 }
 
-async function loadVilage() {
-  const apiKey = keyOf();
-  if (!apiKey) {
-    const url = proxyUrl("/kma/vilage");
-    if (!url) throw new Error("기상청 단기예보가 없습니다");
-    return readItems<FcstItem>(url);
-  }
+async function loadVilage({apiKey,relay}:WeatherSource) {
+  if (relay) return readItems<FcstItem>(relay + "/kma/vilage");
   const now = kstParts();
   const slots = [2, 5, 8, 11, 14, 17, 20, 23];
   let date = now.date;
@@ -198,13 +180,24 @@ function rainText(value: string | undefined) {
   return value;
 }
 
-async function fetchKmaWeather(): Promise<KmaWeather> {
-  if (!keyOf() && !dataProxyBase()) throw new Error("기상청 연결이 없습니다");
-  const [ncst, ultra, vilage] = await Promise.all([
-    cached("kma-ncst", 10 * 60_000, loadNcst),
-    cached("kma-ultra", 10 * 60_000, loadUltra),
-    cached("kma-vilage", 30 * 60_000, loadVilage),
+export async function getKmaWeather(host=""): Promise<KmaWeather> {
+  const configured = dataProxyBase();
+  const apiKey = configured ? "" : kmaKey();
+  // A request host can only select the known production relay. Never
+  // construct an upstream URL from a Host or X-Forwarded-Host value.
+  const relay = apiKey ? "" : configured || (host && busProxyBase(host));
+  if (!apiKey && !relay) throw new Error("기상청 연결이 없습니다");
+  const source={apiKey, relay};
+  const [observation, short, daily] = await Promise.allSettled([
+    cached("kma-ncst", 10 * 60_000, () => loadNcst(source)),
+    cached("kma-ultra", 10 * 60_000, () => loadUltra(source)),
+    cached("kma-vilage", 30 * 60_000, () => loadVilage(source)),
   ]);
+  // A forecast outage cannot erase observed rain or snow.
+  if (observation.status==="rejected") throw observation.reason;
+  const ncst = observation.value;
+  const ultra = short.status==="fulfilled" ? short.value : [];
+  const vilage = daily.status==="fulfilled" ? daily.value : [];
   const obs = Object.fromEntries(ncst.map((item) => [item.category ?? "", item.obsrValue ?? ""]));
   const temp = num(obs.T1H);
   if (temp == null) throw new Error("기상청 기온이 없습니다");
@@ -238,9 +231,19 @@ async function fetchKmaWeather(): Promise<KmaWeather> {
   });
   const baseDate = ncst[0]?.baseDate;
   const baseTime = ncst[0]?.baseTime;
-  if (!baseDate || !baseTime) throw new Error("기상청 실황 시각이 없습니다");
+  if (!baseDate || !baseTime || !/^\d{8}([01]\d|2[0-3])00$/.test(baseDate+baseTime)) {
+    throw new Error("기상청 실황 시각이 없습니다");
+  }
+  const observed = `${baseDate.slice(0, 4)}-${baseDate.slice(4, 6)}-${baseDate.slice(6, 8)}T${baseTime.slice(0, 2)}:00:00+09:00`;
+  const stamp = Date.parse(observed);
+  const age = Date.now()-stamp;
+  if (!Number.isFinite(stamp) || age<0 || age>=2*3600_000 ||
+      kstParts(new Date(stamp)).date!==baseDate ||
+      (now.date!==baseDate && (now.hour!==0 || now.minute>=40))) {
+    throw new Error("최근 기상청 실황이 없습니다");
+  }
   return {
-    observed_at: `${baseDate.slice(0, 4)}-${baseDate.slice(4, 6)}-${baseDate.slice(6, 8)}T${baseTime.slice(0, 2)}:${baseTime.slice(2, 4)}:00+09:00`,
+    observed_at: observed,
     temp_c: temp,
     humidity: num(obs.REH),
     wind_ms: num(obs.WSD),
@@ -262,8 +265,4 @@ async function fetchKmaWeather(): Promise<KmaWeather> {
     }),
     days: days.filter(d => d.tmn != null || d.tmx != null || d.pop != null),
   };
-}
-
-export async function getKmaWeather() {
-  return fetchKmaWeather();
 }

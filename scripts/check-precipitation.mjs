@@ -21,7 +21,7 @@ async function check(width, screen) {
   page.setDefaultTimeout(25000);
   page.on("pageerror", e=>errors.push(e.message));
   page.on("console", msg=>{
-    if (msg.type()==="error" && /shader|webgl|framebuffer/i.test(msg.text())) errors.push(msg.text().slice(0,200));
+    if ((msg.type()==="error" && /shader|webgl|framebuffer/i.test(msg.text())) || /WebGL: INVALID_OPERATION/.test(msg.text())) errors.push(msg.text().slice(0,200));
   });
   let now=Date.parse("2027-01-01T12:03:00+09:00");
   await page.clock.setFixedTime(now);
@@ -126,6 +126,43 @@ async function check(width, screen) {
     await label.click();
     await page.getByRole("heading",{name:"우리집 고정 장소"}).waitFor();
     await page.locator(".sheet-close").first().click();
+  }
+  if (screen==="register") {
+    // Releasing the old GL resources before restore matters when a mobile
+    // browser reclaims the context in the background and changes orientation.
+    await page.evaluate(()=>{
+      Object.defineProperties(document,{
+        hidden:{value:true,configurable:true},
+        visibilityState:{value:"hidden",configurable:true},
+      });
+    });
+    await visible();
+    await page.waitForTimeout(500);
+    await animation(false,"hidden tab");
+    await page.evaluate(()=>{delete document.hidden;delete document.visibilityState});
+    await visible();
+    await page.waitForTimeout(950);
+    await animation(true,"resumed tab");
+    const supportsLoss=await page.evaluate(()=>{
+      window.loss=window.originalMap.getContext("webgl2").getExtension("WEBGL_lose_context");
+      window.loss?.loseContext();
+      return !!window.loss;
+    });
+    if (supportsLoss) {
+      await page.waitForTimeout(450);
+      await page.setViewportSize({width:486,height:755});
+      await page.waitForTimeout(500);
+      await animation(false,"context lost");
+      const start=await counts();
+      await page.evaluate(()=>window.loss.restoreContext());
+      await page.waitForFunction(n=>window.draws.fall>=n+6,start.fall);
+      await animation(true,"context restored");
+    }
+    await page.setViewportSize({width:1920,height:1200});
+    await page.waitForTimeout(1400);
+    const size=await page.evaluate(()=>window.originalMap.width*window.originalMap.height);
+    assert.ok(size>0 && size<=1_600_000,"mobile DPR budget");
+    await animation(true,"resized");
   }
   // An outage must never pin a stale shower to the map on tab restore.
   current=undefined;

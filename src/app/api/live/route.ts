@@ -3,8 +3,9 @@ import { getLiveWeather } from "@/lib/live/openmeteo";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  const payload = await getLiveWeather();
+export async function GET(request: Request) {
+  const host = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
+  const payload = await getLiveWeather(host);
   // Public city-wide data. Bound edge reuse; a failed estimate should not
   // delay recovery, and no cached response extends the source timestamps.
   const seconds = payload.weather.source === "snapshot" ? 60 : 300;

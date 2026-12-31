@@ -197,7 +197,7 @@ export async function getSnapshotWeather(): Promise<LivePayload> {
   };
 }
 
-export async function getLiveWeather(): Promise<LivePayload> {
+export async function getLiveWeather(host = ""): Promise<LivePayload> {
   const snapshot = await readDataJson<LiveFile>("live.json");
   const base = snapshot.active_key_free.openmeteo;
   const notes: string[] = [];
@@ -208,7 +208,10 @@ export async function getLiveWeather(): Promise<LivePayload> {
   let weatherView: WeatherView | null = null;
 
   try {
-    weatherView = fromKma(await getKmaWeather());
+    weatherView = fromKma(await getKmaWeather(host));
+    // Never mix the bundled model sample into a live KMA observation.
+    weatherCurrent = {};
+    next = [];
     weatherLive = true;
   } catch {
     notes.push("기상 자료 없음");

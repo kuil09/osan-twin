@@ -1,8 +1,8 @@
 import { cached } from "@/lib/live/cache";
 import { getKmaWeather } from "@/lib/live/kma";
-import { getWaterLevel } from "@/lib/live/water";
+import { getWaterLevel, waterRelayUrl } from "@/lib/live/water";
 import { airKoreaKey, gbisKey, hrfcoKey, itsKey, kmaKey } from "@/lib/live/keys";
-import { dataProxyBase, proxyUrl } from "@/lib/live/proxy";
+import { busProxyBase, dataProxyBase, proxyUrl } from "@/lib/live/proxy";
 import { fetchJson, fetchText, sanitizeError } from "@/lib/live/sanitize";
 import { dataGoKrUrl } from "@/lib/live/service-key";
 
@@ -195,21 +195,25 @@ async function fetchAirKorea(apiKey: string) {
   return { station: "오산동", latest, data_time: latest.dataTime ?? null };
 }
 
-async function loadFeed(id: (typeof SPECS)[number]["id"], apiKey: string) {
+async function loadFeed(id: (typeof SPECS)[number]["id"], apiKey: string, host: string) {
   if (id === "gbis_bus") return fetchGbis(apiKey);
   if (id === "its_traffic") return fetchIts();
-  if (id === "kma_weather") return apiKey && !dataProxyBase() ? fetchKma(apiKey) : getKmaWeather();
+  if (id === "kma_weather") return apiKey && !dataProxyBase() ? fetchKma(apiKey) : getKmaWeather(host);
   if (id === "airkorea") return fetchAirKorea(apiKey);
-  if (id === "hrfco_water") return getWaterLevel(apiKey);
+  if (id === "hrfco_water") return getWaterLevel(apiKey, host);
   throw new Error("지원하지 않는 자료입니다");
 }
 
-export async function getKeyedFeeds(waterOnly = false): Promise<FeedState[]> {
+export async function getKeyedFeeds(waterOnly = false, host = ""): Promise<FeedState[]> {
   const out: FeedState[] = [];
   for (const spec of SPECS) {
     if (waterOnly && spec.id !== "hrfco_water") continue;
     const apiKey = directKey(spec.env);
-    const proxied = (spec.id === "its_traffic" || spec.id === "airkorea" || spec.id === "kma_weather" || spec.id === "hrfco_water" || spec.id === "gbis_bus") && Boolean(dataProxyBase());
+    const proxied = spec.id === "hrfco_water"
+      ? Boolean(waterRelayUrl(host, apiKey))
+      : spec.id === "kma_weather" && host
+        ? Boolean(busProxyBase(host))
+        : Boolean(dataProxyBase());
     // Emergency messages use the dedicated, opt-in /api/safety route only.
     if (spec.id === "gbis_bus" || (spec.id === "its_traffic" && !dataProxyBase()) || (!apiKey && !proxied)) {
       out.push({
@@ -225,7 +229,7 @@ export async function getKeyedFeeds(waterOnly = false): Promise<FeedState[]> {
       continue;
     }
     try {
-      const data = await cached(`feed:${spec.id}`, spec.ttl, () => loadFeed(spec.id, apiKey));
+      const data = await cached(`feed:${spec.id}`, spec.ttl, () => loadFeed(spec.id, apiKey, host));
       out.push({
         id: spec.id,
         label: spec.label,

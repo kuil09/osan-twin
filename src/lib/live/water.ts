@@ -1,5 +1,5 @@
 import { GAUGE_CODE, GAUGE_NAME, observation, waterAge, WATER_INTERVAL } from "./water-reading";
-import { proxyUrl } from "@/lib/live/proxy";
+import { busProxyBase, proxyUrl } from "@/lib/live/proxy";
 import { fetchJson } from "@/lib/live/sanitize";
 
 export type WaterPoint = {
@@ -159,12 +159,20 @@ export function directWater(levels: RawRow[], stations: RawRow[]) {
   });
 }
 
+// Explicit settings win. Only a keyless production request may use the
+// shared relay. The host is an allowlist input, never part of the URL.
+export function waterRelayUrl(host: string, apiKey: string) {
+  if (apiKey) return proxyUrl("/hrfco/waterlevel");
+  const base = busProxyBase(host);
+  return base ? base + "/hrfco/waterlevel" : "";
+}
+
 // feed:hrfco_water owns the ten-minute cache and request coalescing. The relay
 // already retries upstream failures. Never multiply those attempts here.
-export async function getWaterLevel(apiKey = "") {
+export async function getWaterLevel(apiKey = "", host = "") {
   const started = Date.now();
   try {
-    const url = proxyUrl("/hrfco/waterlevel");
+    const url = waterRelayUrl(host, apiKey);
     if (url) return normalize(await fetchJson<ProxyWater>(url, 8000));
     if (!apiKey) throw new Error("오산천 수위 연결이 없습니다");
     const base = "https://api.hrfco.go.kr/" + encodeURIComponent(apiKey) + "/waterlevel/";
