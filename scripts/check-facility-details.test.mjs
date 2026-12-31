@@ -158,3 +158,46 @@ test("공원 관리와 대관을 구분하고 공용 공지의 실제 운영기�
   assert.match(show("죽미체육공원 1"), /체육시설 대관/);
   assert.match(show("죽미령평화공원"), /목록에서 보기/);
 });
+
+test("#81 같은 건물의 행정복지센터와 도서관 공지를 구분하고 학교의 기존 표찰을 유지한다", async () => {
+  const { groupVenueNews } = await import("../src/lib/map/venue-news.ts");
+  const shared = { lat:37.1562238, lon:127.0654768 };
+  const markers = [
+    { ...shared, kind:"life", id:"office", label:"남촌동 행정복지센터" },
+    { ...shared, kind:"library", id:"library", label:"오산시 청학도서관" },
+    { lat:37.15431, lon:127.06261, kind:"life", id:"school", label:"오산고등학교 · 오산중학교" },
+    { lat:37.1523139, lon:127.073136, kind:"life", id:"center", label:"중앙동 행정복지센터" },
+  ];
+  const articles = [
+    { ...shared, id:"parking", place:"청학도서관 (남촌동복합청사)" },
+    { ...shared, id:"office-event", place:"남촌동 주민자치센터" },
+    { ...shared, id:"other", place:"다른 기관" },
+    { lat:37.15430591, lon:127.06261, id:"school-event", place:"오산중학교 (경기도 오산시)" },
+    { lat:37.15234, lon:127.07313, id:"lesson", place:"중앙동 주민자치센터" },
+  ];
+  for (const order of [markers, markers.toReversed()]) {
+    const groups = groupVenueNews(articles, order, [], []);
+    assert.equal(groups.size, 5);
+    for (const [key,id] of [["library","parking"],["office","office-event"],["school","school-event"],["center","lesson"]]) {
+      assert.deepEqual(groups.get(key)?.items.map(a=>a.id), [id]);
+    }
+  }
+});
+
+test("#81 통합 포털과 지점 주소가 다른 같은 글을 한 번만 세고 목록 링크는 별개로 둔다", async () => {
+  const { groupVenueNews } = await import("../src/lib/map/venue-news.ts");
+  const { facilityCount } = await import("../src/components/FacilityDetails.tsx");
+  const branch = facilities.find(f => f.name === "오산시 소리울도서관");
+  const post = branch.notices.find(n => n.url.includes("postIdx=566667"));
+  const item = {lat:37.13259349,lon:127.0749143,place:"소리울도서관",id:"lesson",
+    url:"https://www.osanlibrary.go.kr/intro/menu/10035/bbs/20001/bbsPostDetail.do?postIdx=566667"};
+  const board = "https://www.osanlibrary.go.kr/intro/";
+  const rows = [item,{...item,id:"duplicate",url:post.url},{...item,id:"a",url:board},{...item,id:"b",url:board}];
+  const [group] = groupVenueNews(rows, [], [], []).values();
+  assert.deepEqual(group.items.map(a=>a.id), ["lesson","a","b"]);
+  const name = branch.name;
+  assert.equal(facilityCount(name,post.date,[item]),facilityCount(name,post.date)-1);
+  const html = renderToStaticMarkup(createElement(FacilityDetails,{name,excludeNotices:[item]}));
+  assert.doesNotMatch(html, /postIdx=566667/);
+  assert.match(html, /href="tel:/);
+});

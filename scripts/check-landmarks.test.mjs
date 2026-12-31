@@ -130,6 +130,7 @@ for (const mobile of [false, true]) {
     scene.syncSites(new Date("2026-12-31T12:00:00+09:00"));
     const { boxes, parts } = measure([...scene.models, ...markerMeshes(markers, mobile)]);
     checkGroves(scene,records,boxes,mobile,t);
+    checkSiteView(scene,boxes,mobile,t);
     const duplicates = ids => ids.filter((id, i) => ids.indexOf(id) !== i);
     const missing = expected.filter(id => !boxes.has(id));
     const extra = [...boxes.keys()].filter(id => !expected.includes(id));
@@ -261,4 +262,81 @@ function checkGroves(scene, records, facilities, mobile, t) {
   scene.reserveGroves(records);
   scene.syncGroves(entire,height,20000);
   assert.deepEqual(new Set(readTrees().keys()),new Set(unblocked.keys()));
+}
+
+function checkSiteView(scene, boxes, mobile, t) {
+  const batches=scene.models.filter(m=>m.isInstancedMesh);
+  const width=mobile?390:1280, height=mobile?788:735;
+  const camera=new THREE.PerspectiveCamera(38,width/height,2,40000);
+  const frustum=new THREE.Frustum(), matrix=new THREE.Matrix4();
+  const snapshot=()=>{
+    const out=new Map();
+    for(const [batch,mesh] of batches.entries()){
+      const ids=mesh.userData.siteIds;
+      assert.equal(ids.length,mesh.count);
+      for(const [i,id] of ids.entries()){
+        const parts=out.get(id)??[];
+        parts.push([batch,...mesh.instanceMatrix.array.subarray(i*16,i*16+16),
+          ...mesh.instanceColor.array.subarray(i*3,i*3+3)]);
+        out.set(id,parts);
+      }
+    }
+    return out;
+  };
+  const versions=()=>batches.map(m=>[m.instanceMatrix.version,m.instanceColor.version]);
+  const triangles=()=>batches.reduce((n,m)=>n+(m.geometry.index?.count??m.geometry.attributes.position.count)*m.count/3,0);
+  const original=snapshot(), all=triangles();
+  const {x,z}=projector.xz(127.07219722,37.13439722);
+  const target=new THREE.Vector3(x,0,z);
+  const validate=()=>{
+    scene.syncSiteView(camera);
+    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    const seen=snapshot();
+    for(const id of original.keys()) if(frustum.intersectsBox(boxes.get(id))){
+      assert.ok(seen.has(id),"화면 경계에서 시설 누락 "+id);
+    }
+    for(const [id,parts] of seen) assert.deepEqual(parts,original.get(id),"배치 ID·행렬·시간별 색상 "+id);
+    const before=versions();
+    scene.syncSiteView(camera);
+    assert.deepEqual(versions(),before);
+  };
+
+  for(const [radius,theta] of [[180,-.42],[mobile?920:1280,-.42],[4100,.35],[595,1.4]]){
+    placeMapCamera(camera,target,{radius,theta,phi:mobile ? .9 : .98},terrain,projector);
+    if (theta>1) camera.setViewOffset(width,height,mobile?0:154,mobile?110:0,width,height);
+    validate();
+    if(radius<=1280) assert.ok(triangles()<all*.35);
+    t.diagnostic(`전용 시설 반경 ${radius} · 삼각형 ${all} → ${triangles()}`);
+  }
+  camera.clearViewOffset();
+  const market=scene.siteRecords.find(item=>item.props.name==="오산오색시장");
+  const bounds=boxes.get(market.props.id);
+  bounds.getCenter(target);
+  placeMapCamera(camera,target,{radius:360,theta:1.25,phi:.78},terrain,projector);
+  validate();
+  // A ray through a packed instance still resolves to its own site.
+  const mesh=batches.find(m=>m.userData.siteIds.includes(market.props.id));
+  const instance=mesh.userData.siteIds.indexOf(market.props.id);
+  mesh.getMatrixAt(instance,matrix);
+  const centre=new THREE.Vector3().setFromMatrixPosition(matrix);
+  const ray=new THREE.Raycaster(centre.clone().add(new THREE.Vector3(0,200,0)),new THREE.Vector3(0,-1,0));
+  const hits=ray.intersectObject(mesh,false);
+  assert.ok(hits.some(hit=>mesh.userData.siteIds[hit.instanceId]===market.props.id));
+
+  // Re-enter at night. Parts hidden during the clock change must receive
+  // the same colours as when a fully visible city updates in place.
+  const whole=new THREE.OrthographicCamera(-20000,20000,20000,-20000,1,50000);
+  whole.position.set(0,20000,0);
+  whole.up.set(0,0,-1);
+  whole.lookAt(0,0,0);
+  whole.updateMatrixWorld();
+  const night=new Date("2026-12-31T02:00:00+09:00"), day=new Date("2026-12-31T12:00:00+09:00");
+  scene.syncSites(night);
+  scene.syncSiteView(whole);
+  const returned=snapshot();
+  scene.syncSites(day);
+  assert.deepEqual(snapshot(),original);
+  scene.syncSites(night);
+  assert.deepEqual(snapshot(),returned);
+  scene.syncSites(day);
 }

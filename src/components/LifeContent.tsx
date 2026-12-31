@@ -70,7 +70,7 @@ export function LifeContent({ item }: { item: Content }) {
   const url = safeHttpUrl(item.url);
   const extra = safeHttpUrl(item.extra_url);
   const accepting = isApplication(item);
-  const label = school ? "학교 홈페이지" : show ? expired ? "공연 안내" : "예매 안내"
+  const label = school ? (url?.includes("selectNttInfo.do") ? "학교 가정통신문" : "학교 홈페이지") : show ? expired ? "공연 안내" : "예매 안내"
     : program ? "지원 사업 안내" : item.kind === "road" || item.kind === "change" ? referenceLabel(url)
     : upcoming && accepting ? "모집 공고"
     : item.kind === "business" ? "공고 읽기" : item.id === "ev-008" ? "설문 참여 안내"

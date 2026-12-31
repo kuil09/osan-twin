@@ -43,6 +43,8 @@ test("학사일정은 학교 홈페이지와 교무실 또는 대표 번호로 �
   }
   assert.match(detail(event("ev-016")), /tel:031-374-2304/);
   assert.match(detail(event("ev-014")), /selectSchdulMainList/);
+  assert.match(detail(event("ev-014")), /nttSn=1352837/);
+  assert.match(detail(event("ev-014")), /5층 강당/);
 });
 
 test("지원 대상과 내용은 한 번만 노출하고 검증된 연락처와 사업 안내를 제공한다", () => {

@@ -25,6 +25,35 @@ const snapshot = read("local_events.json").items;
 const libraries = read("events.json").verified_services.libraries;
 const dongs = new Set(civicPlaces.filter(([kind]) => kind === "community_center").map(([, name]) => name.split(" ")[0]));
 
+test("운암초 겨울 도서관 개방은 독서교실 모집과 구분하고 지난 설문·배부 일정은 내린다", () => {
+  const rows=[1352493,1352520,1352514,1352277].map(sn=>{
+    const matches=manualNotices.filter(item=>item.url.endsWith("nttSn="+sn));
+    assert.equal(matches.length,1);
+    const row=matches[0];
+    assert.equal(row.published_at,sn===1352277?"2026-12-22":"2026-12-23");
+    assert.deepEqual([row.dong,row.lat,row.lon],["대원1동",37.14386,127.0762]);
+    assert.equal(row.url,"https://unam-e.goehs.kr/unam-e/na/ntt/selectNttInfo.do?mi=6381&bbsId=3178&nttSn="+sn);
+    return row;
+  });
+  const [library,care,snacks,paper]=rows;
+  assert.deepEqual([library.start,library.end],["2027-01-06","2027-02-18"]);
+  assert.match(library.summary,/평일 09:00~12:00.*공휴일.*2월 8~9일.*12월 28일/);
+  assert.ok(!isApplication(library,new Date("2026-12-31T10:00:00+09:00")));
+  assert.equal(care.deadline,"2026-12-30");
+  assert.ok(!care.deadline_at);
+  assert.equal(snacks.deadline,"2026-12-30");
+  assert.equal(snacks.deadline_at,"2026-12-30T16:00:00+09:00");
+  assert.ok(isApplication(snacks,new Date("2026-12-30T15:59:00+09:00")));
+  assert.ok(!isApplication(snacks,new Date("2026-12-30T16:01:00+09:00")));
+  assert.equal(paper.end,"2026-12-29");
+  assert.match(paper.summary,/대상 학생에게만.*예정/);
+  assert.deepEqual(currentNotices(rows,"2026-12-30"),[library,care,snacks]);
+  for (const day of ["2026-12-31","2027-01-06","2027-02-18"]) {
+    assert.deepEqual(currentNotices(rows,day),[library]);
+  }
+  assert.deepEqual(currentNotices(rows,"2027-02-19"),[]);
+});
+
 test("학교 일정의 행정동은 지도 대표점의 행정동과 일치한다", () => {
   const corrected = { "ev-014": "대원1동(원동)", "ev-019": "대원1동(원동)", "ev-023": "대원1동(원동)", "ev-016": "초평동(누읍동)" };
   for (const [id, dong] of Object.entries(corrected)) {

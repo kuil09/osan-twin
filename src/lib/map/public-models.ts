@@ -19,6 +19,8 @@ type Anchor = {
   record: MarkerRecord;
   pin: THREE.Vector3;
   height: number;
+  bottom: number;
+  visible: boolean;
   x: number;
   y: number;
   z: number;
@@ -61,7 +63,7 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
     const pin = new THREE.Vector3();
     pins.push({ name, point: pin, kind: model === "station" ? "station" : "civic" });
     const anchor: Anchor = {
-      site, record, pin, height: 0,
+      site, record, pin, height: 0, bottom: 0, visible: true,
       x, y, z, scale: 0, tone: "", moved: false, recolor: false,
     };
     anchors.push(anchor);
@@ -294,7 +296,11 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
       : new THREE.MeshStandardMaterial({ roughness: .8 });
     const mesh = new THREE.InstancedMesh(geometry(), material, parts.length);
     if (vertexColors) mesh.castShadow = true;
-    mesh.userData.siteIds = parts.map(([anchor]) => anchor.site.id);
+    // Picking reads the same compact indices as the draw call.
+    const ids: string[] = [];
+    mesh.userData.siteIds = ids;
+    const sources = new Int32Array(parts.length).fill(-1);
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     const matrix = new THREE.Matrix4(), size = new THREE.Vector3(), color = new THREE.Color(), rotation = new THREE.Euler();
     // Bounds of the actual rotated parts include overhanging awnings and steps.
     mesh.geometry.computeBoundingBox();
@@ -306,12 +312,21 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
       p.radius = Math.max(Number(p.radius), -local.min.x, local.max.x);
       p.halfDepth = Math.max(Number(p.halfDepth), -local.min.z, local.max.z);
       a.height = Math.max(a.height, local.max.y + 3);
+      a.bottom = Math.min(a.bottom,local.min.y);
     }
     updates.push(() => {
       let moved = false, recolor = false;
-      parts.forEach(([a, dx, dy, dz, w, h, d, paint, roll, yaw, pitch], i) => {
+      let count = 0;
+      parts.forEach(([a, dx, dy, dz, w, h, d, paint, roll, yaw, pitch], source) => {
+        if (!a.visible) return;
+        const i = count++;
+        const replaced = sources[i] !== source || i >= mesh.count;
+        if (replaced) {
+          sources[i] = source;
+          ids[i] = a.site.id;
+        }
         // Always transform pristine local offsets, even after multiple relayouts.
-        if (a.moved) {
+        if (replaced || a.moved) {
           const s = a.scale;
           matrix.makeRotationFromEuler(rotation.set(pitch, yaw, roll))
             .scale(size.set(w * s, h * s, d * s))
@@ -319,7 +334,7 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
           mesh.setMatrixAt(i, matrix);
           moved = true;
         }
-        if (a.recolor) {
+        if (replaced || a.recolor) {
           color.setHex(paint);
           if (a.tone === "closed") color.lerp(closed, .89);
           else if (a.tone === "later") color.lerp(later, .73);
@@ -327,11 +342,18 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
           recolor = true;
         }
       });
+      ids.length = mesh.count = count;
       if (moved) {
+        mesh.instanceMatrix.clearUpdateRanges();
+        mesh.instanceMatrix.addUpdateRange(0,count*16);
         mesh.instanceMatrix.needsUpdate = true;
         mesh.boundingBox = mesh.boundingSphere = null;
       }
-      if (recolor && mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      if (recolor && mesh.instanceColor) {
+        mesh.instanceColor.clearUpdateRanges();
+        mesh.instanceColor.addUpdateRange(0,count*3);
+        mesh.instanceColor.needsUpdate = true;
+      }
     });
     meshes.push(mesh);
     return mesh;
@@ -341,6 +363,32 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
   batch(cones, () => new THREE.ConeGeometry(.5,1,12));
   batch(rings, () => new THREE.TorusGeometry(.5, .023, 6, 24));
   const libraryMesh = batch(libraries, () => facilityGeometry("library", mobile), true);
+  const projection = new THREE.Matrix4(), previous = new THREE.Matrix4();
+  const frustum = new THREE.Frustum(), box = new THREE.Box3();
+  let boundsDirty = true;
+
+  // Reserve one world-space box per whole diorama, including awnings,
+  // signs and trees. Never remove individual parts on a viewport edge.
+  function syncSiteView(camera: THREE.Camera) {
+    projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    if (!boundsDirty && previous.equals(projection)) return;
+    previous.copy(projection);
+    boundsDirty = false;
+    frustum.setFromProjectionMatrix(projection);
+    let changed = false;
+    for (const a of anchors) {
+      const w = Number(a.record.props.radius)*a.scale + 1;
+      const d = Number(a.record.props.halfDepth)*a.scale + 1;
+      box.min.set(a.x-w,a.y+a.bottom*a.scale-1,a.z-d);
+      box.max.set(a.x+w,a.y+a.height*a.scale+1,a.z+d);
+      const visible = frustum.intersectsBox(box);
+      if (a.visible === visible) continue;
+      a.visible = visible;
+      changed = true;
+    }
+    if (changed) for (const update of updates) update();
+  }
+
   function syncSites(at: Date) {
     let dirty = false;
     for (const a of anchors) {
@@ -354,6 +402,7 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
       a.moved = a.x !== drawX || a.y !== drawY || a.z !== drawZ || a.scale !== scale;
       a.recolor = a.tone !== tone;
       if (a.moved) {
+        boundsDirty = true;
         a.x = drawX;
         a.y = drawY;
         a.z = drawZ;
@@ -363,8 +412,11 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
       a.tone = tone;
       if (a.moved || a.recolor) dirty = true;
     }
-    if (dirty) for (const update of updates) update();
+    if (dirty) {
+      for (const update of updates) update();
+      for (const a of anchors) a.moved = a.recolor = false;
+    }
   }
   syncSites(new Date());
-  return { meshes, libraryMesh, pins, siteRecords, syncSites };
+  return { meshes, libraryMesh, pins, siteRecords, syncSites, syncSiteView };
 }

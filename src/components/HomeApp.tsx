@@ -18,6 +18,7 @@ import { usePanelStack } from "./usePanelStack";
 import { clayIcon, lifeIcon, placeIcon, type ClayIcon } from "@/lib/clay-icons";
 import dynamic from "next/dynamic";
 import { formatClock, formatDateTime, haversineM, safeHttpUrl } from "@/lib/format";
+import { groupVenueNews } from "@/lib/map/venue-news";
 import { civicPlaces } from "@/lib/map/civic-places";
 import { OsanCatalog } from "./OsanCatalog";
 import { Neighborhood } from "./Neighborhood";
@@ -172,43 +173,6 @@ function dayText(value: string | null | undefined) {
 }
 
 type VenueNews = { name: string; lat: number; lon: number; venue: boolean; items: LifeItem[] };
-
-function groupVenueNews(items: LifeItem[], markers: HomeMarker[], places: NearbyPlace[]) {
-  const groups = new Map<string, VenueNews>();
-  const anchors = [
-    ...sites,
-    ...markers.filter(m => m.kind !== "home" && m.kind !== "stop").map(m => ({
-      name: m.lines?.[0] || places.find(p => p.id === m.id)?.name || m.label,
-      lat: m.lat, lon: m.lon,
-    })),
-  ];
-  const key = (name: string) => name.replace(/\s/g, "").replace(/주민자치센터|주민센터/g, "행정복지센터");
-  for (const item of items) {
-    const { lat, lon } = item;
-    if (lat == null || lon == null) continue;
-    const title = item.place?.split(/\s*[(,]| 내 | 대공연장/)[0].trim() || "";
-    const normalized = key(title);
-    // Some school schedules use more precise coordinates than the campus.
-    // Avoid grouping unrelated tenants solely because their buildings touch.
-    const anchor = anchors.find(a => {
-      if (Math.abs(a.lat - lat) > .001 || Math.abs(a.lon - lon) > .0015) return false;
-      const distance = haversineM(lat, lon, a.lat, a.lon);
-      return distance < 3 || (distance < 110 && a.name.split(" · ").some(n => key(n) === normalized));
-    });
-    const name = anchor?.name || title || item.dong || "동네 소식";
-    const existing = [...groups.values()].find(group => {
-      const distance = haversineM(group.lat, group.lon, lat, lon);
-      return distance < 3 || (distance < 110 && normalized && key(group.name) === normalized);
-    });
-    const id = `venue:${anchor?.lat ?? lat},${anchor?.lon ?? lon}`;
-    const group = existing ?? groups.get(id) ?? {
-      name, lat: anchor?.lat ?? lat, lon: anchor?.lon ?? lon, venue: Boolean(anchor), items: [],
-    };
-    if (!existing) groups.set(id, group);
-    if (!group.items.some(entry => entry.id === item.id)) group.items.push(item);
-  }
-  return groups;
-}
 
 function mapPlaces(payload: NearbyPayload | null) {
   if (!payload) return [] as NearbyPlace[];
@@ -611,16 +575,20 @@ export function HomeApp({
   const today = seoulDay(new Date()).date;
   const venueGroups = groupVenueNews(lifeItems.filter(item => item.kind !== 'business' || !isDining(item)), markers, [
     ...openPlaces, ...(nearby?.places ?? []), ...(nearby?.life_places ?? []),
-  ]);
+  ], sites);
+  const venuePlace = venueNews && [...openPlaces, ...(nearby?.places ?? []), ...(nearby?.life_places ?? [])]
+    .find(p => p.name===venueNews.name && p.lat===venueNews.lat && p.lon===venueNews.lon);
   for (const marker of markers) {
     if (marker.kind !== "life" && marker.kind !== "library") continue;
-    const count = facilityCount(marker.label, today);
+    const notices = venueGroups.get(marker.id)?.items;
+    const count = facilityCount(marker.label, today, notices) + (notices?.length ?? 0);
     if (count) marker.newsCount = count;
   }
   for (const [id, group] of venueGroups) {
+    if (markers.some(m=>m.id===id)) continue;
     markers.push({
       id, kind: "event", lat: group.lat, lon: group.lon,
-      newsCount: group.items.length + facilityCount(group.name, today), venue: group.venue,
+      newsCount: group.items.length + facilityCount(group.name, today, group.items), venue: group.venue,
       label: group.name, image: clayIcon("news"),
     });
   }
@@ -813,7 +781,10 @@ export function HomeApp({
               ))}
               {markers.some(m=>m.label===venueNews.name && m.id.startsWith("civic:school:")) ?
                 <CivicPlacePanel marker={markers.find(m=>m.label===venueNews.name && m.id.startsWith("civic:school:"))!} home={home} compact /> :
-                <FacilityDetails name={venueNews.name}/>}
+                <FacilityDetails name={venueNews.name} excludeNotices={venueNews.items}/>}
+              {venuePlace && <button type="button" className="today-row" onClick={()=>openPlace(venuePlace)}>
+                {venuePlace.kind==="library" ? "도서관 이용시간·길찾기" : "장소 정보·길찾기"} ›
+              </button>}
             </>
           ) : null}
           {(sheet === "life" || sheet === "venueItem") && life ? (

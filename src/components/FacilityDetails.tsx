@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { municipalEntries, recentBulletins, type Facility, type FacilityNotice } from "@/lib/map/municipal";
+import { bulletinId } from "@/lib/map/venue-news";
 import type { ParkSite } from "@/lib/map/parks";
 import { seoulDay } from "@/lib/service-day";
 import { CityHallGuide } from "./CityHallGuide";
@@ -21,8 +22,22 @@ export function hasFacilityDetails(name: string) {
   return Boolean(main || park || tenants.length);
 }
 
-export function facilityCount(name:string,today:string) {
-  const {main,tenants} = lookup(name);
+type ListedNotice = { url?: string | null };
+
+function visibleFacilities(name: string, excludeNotices?: ListedNotice[]) {
+  const entries = lookup(name);
+  if (!excludeNotices?.length) return entries;
+  const shown = new Set(excludeNotices.map(n => bulletinId(n.url)).filter(Boolean));
+  if (!shown.size) return entries;
+  const keep = (row: ListedNotice) => !shown.has(bulletinId(row.url));
+  const filter = (item: Facility) => ({
+    ...item, notices: item.notices?.filter(keep), actions: item.actions?.filter(keep),
+  });
+  return { ...entries, main: entries.main && filter(entries.main), tenants: entries.tenants.map(filter) };
+}
+
+export function facilityCount(name:string,today:string,excludeNotices?: ListedNotice[]) {
+  const {main,tenants} = visibleFacilities(name, excludeNotices);
   return (main ? [main,...tenants] : tenants).reduce((n,item)=>n+recentBulletins(item,today).length,0);
 }
 
@@ -171,8 +186,8 @@ function ParkInfo({ park, main }: { park: ParkSite; main?: Facility }) {
   </div>;
 }
 
-export function FacilityDetails({ name }: { name: string }) {
-  const { main, park, tenants } = lookup(name);
+export function FacilityDetails({ name, excludeNotices }: { name: string; excludeNotices?: ListedNotice[] }) {
+  const { main, park, tenants } = visibleFacilities(name, excludeNotices);
   if (!main && !park && !tenants.length) return null;
   const today = seoulDay(new Date()).date;
   return <section className="facility-details" aria-label={(park?.name ?? main?.name ?? name) + " 이용 안내"}>

@@ -46,6 +46,8 @@ export function noticeKey(value?:string|null) {
     const u=new URL(value);
     if (u.hostname==="www.osanlibrary.go.kr" && u.searchParams.get("postIdx")) return "library:"+u.searchParams.get("postIdx");
     if (u.hostname==="www.osan.go.kr" && u.searchParams.get("bIdx")) return "city:"+u.searchParams.get("bIdx");
+    if (u.hostname.endsWith(".goehs.kr") && /\/selectNttInfo\.do$/.test(u.pathname) && u.searchParams.get("nttSn"))
+      return "school:"+u.hostname+":"+u.searchParams.get("nttSn");
     u.hash=""; u.searchParams.sort();
     return u.href;
   } catch { return ""; }

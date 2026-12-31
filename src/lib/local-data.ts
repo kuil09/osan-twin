@@ -60,6 +60,7 @@ export type LifeRecord = {
 };
 
 type RawEvent = {
+  notice_url?: string;
   published_at?: string;
   id: string;
   title: string;
@@ -227,7 +228,7 @@ export async function loadNeighborhood(today = seoulToday(), notices: Notice[] =
   const now = new Date();
   const reference = today === seoulToday(now) ? now : new Date(today + "T00:00:00+09:00");
   const snapshot = eventsFile?.items ?? [];
-  const urls = new Set(snapshot.map(item => noticeKey(item.url)));
+  const urls = new Set(snapshot.flatMap(item => [noticeKey(item.url), noticeKey(item.notice_url)]));
   const additions = currentNotices([...manualNotices, ...notices], today).filter(item => !urls.has(noticeKey(item.url)));
   const events = [...additions, ...snapshot] as RawEvent[];
   const activeEvents = events
@@ -251,7 +252,7 @@ export async function loadNeighborhood(today = seoulToday(), notices: Notice[] =
         lon: coord(item.lon),
         dong: item.dong ?? "",
         source: item.source ?? "",
-        url: school && item.category!=="가정통신문" ? publicHref(school.url) : publicHref(item.url, item.url_kind),
+        url: school && item.category!=="가정통신문" ? publicHref(item.notice_url) ?? publicHref(school.url) : publicHref(item.url, item.url_kind),
         extra_url: publicHref(school?.schedule ?? (school?.label === "학사일정" ? school.menu : null)),
         checked_at: item.checked_at ?? eventsFile?.generated_at ?? "",
         start: item.start ?? null,

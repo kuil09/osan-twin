@@ -1370,6 +1370,7 @@ export function CityMap({
       placeCamera();
       const near = inNeighborhood();
       syncExtras(near);
+      scenery?.syncSiteView(camera);
       if (layersRef.current.landuse) scenery?.syncGroves(camera,container.clientHeight,orbit.radius);
       syncLifeScale();
       if (homeFocusRef.current && projector && focusRef.current && variantRef.current === "home") {
