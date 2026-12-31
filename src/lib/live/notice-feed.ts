@@ -17,7 +17,7 @@ const schools: Board[] = [
   {key:"woonam-m",name:"운암중학교 가정통신문",kind:"school",list:"https://woonam-m.goehs.kr/woonam-m/na/ntt/selectNttList.do?mi=13877&bbsId=7515"},
 ];
 const services: Board[] = [
-  {key:"child",name:"오산시육아종합지원센터",kind:"child",list:"https://www.osanchild.or.kr/board/list.asp?BoardID=0008"},
+  {key:"child-center",name:"오산시육아종합지원센터",kind:"child",list:"https://www.osanchild.or.kr/board/list.asp?BoardID=0001"},
   {key:"arts",name:"오산문화재단",kind:"arts",list:"https://www.osan.go.kr/arts/contents.do?mId=0101010000"},
   ...["중앙동","대원1동","대원2동","남촌동","신장1동","신장2동","세마동","초평동"].map((dong,i)=>({
     key:"dong-"+i,name:dong+" 행정복지센터",kind:"dong" as const,
@@ -44,10 +44,26 @@ function dateOf(raw:string) {
   if(Number.isFinite(ms) && new Date(ms).toISOString().startsWith(day)) return day;
 }
 
+// The centre's notices and its general childcare news use the same path.
+// Accept one BoardID and one serial only. Discard paging and search state.
+function childPost(url:URL) {
+  if(url.origin!=="https://www.osanchild.or.kr" || url.pathname!=="/board/view.asp")return;
+  const params=[...url.searchParams];
+  const boards=params.filter(([key])=>key.toLowerCase()==="boardid");
+  const serials=params.filter(([key])=>key.toLowerCase()==="sn");
+  if(boards.length!==1 || boards[0][1]!=="0001" || serials.length!==1)return;
+  const id=serials[0][1];
+  if(/^\d{1,12}$/.test(id))return id;
+}
+
 export function noticeKey(value?:string|null) {
   if (!value) return "";
   try {
     const u=new URL(value);
+    if(u.hostname==="www.osanchild.or.kr" && u.pathname==="/board/view.asp") {
+      const id=childPost(u);
+      return id ? "child-center:"+id : "";
+    }
     if (u.hostname==="www.osanlibrary.go.kr" && u.searchParams.get("postIdx")) return "library:"+u.searchParams.get("postIdx");
     if (u.hostname==="www.osan.go.kr" && u.searchParams.get("bIdx")) return "city:"+u.searchParams.get("bIdx");
     if (u.hostname.endsWith(".goehs.kr") && /\/selectNttInfo\.do$/.test(u.pathname) && u.searchParams.get("nttSn"))
@@ -72,8 +88,9 @@ function detail(board:Board,row:string,tag:string) {
       break;
     }
     case "child": {
-      const id=tag.match(/href=['"]view\.asp\?sn=(\d{1,12})&/i)?.[1];
-      if (id && tag.includes("BoardID=0008")) return [id,url.origin+"/board/view.asp?sn="+id+"&BoardID=0008"];
+      const href=tag.match(/\shref=['"](view\.asp\?[^'"]+)['"]/i)?.[1];
+      const id=href && childPost(new URL(href.replace(/&amp;/gi,"&"),url));
+      if(id)return [id,url.origin+"/board/view.asp?BoardID=0001&sn="+id];
       break;
     }
     case "dong": {

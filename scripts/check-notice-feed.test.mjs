@@ -1,4 +1,5 @@
 // node --experimental-strip-types --test scripts/check-notice-feed.test.mjs
+import { readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -111,7 +112,7 @@ test("공유 회차 83272 다음부터 기관 10곳을 5회에 한 번씩, 도�
   for(const three of batch)assert.equal(new Set(three.map(b=>b.list)).size,3);
   for(let i=0;i<=15;i++){
     const keys=batch.slice(i,i+5).flatMap(a=>a.slice(1).map(b=>b.key));
-    assert.deepEqual(keys.sort(),["arts","child","dong-0","dong-1","dong-2","dong-3","dong-4","dong-5","dong-6","dong-7"]);
+    assert.deepEqual(keys.sort(),["arts","child-center","dong-0","dong-1","dong-2","dong-3","dong-4","dong-5","dong-6","dong-7"]);
   }
 });
 
@@ -217,4 +218,35 @@ test("공유 DB 실행권을 얻은 회차만 수집하고 다음 방문은 저�
   await kickLocalRefresh();
   assert.equal(leases.length,2);
   assert.equal(calls.length,3);
+});
+
+test("육아종합지원센터의 센터 공지와 보육·교육 뉴스는 원문 번호가 같아도 합치지 않는다",async()=>{
+  const child=boardsFor(1).find(b=>b.kind==="child");
+  const sources=JSON.parse(readFileSync(new URL("../data/sources.json",import.meta.url),"utf8")).items;
+  const neis=sources.find(s=>s.id==="src-007");
+  assert.ok(neis.needs_api_key && !neis.auto_refreshable);
+  assert.equal(sources.find(s=>s.id==="src-006").url, child.list);
+  assert.equal(child.list,"https://www.osanchild.or.kr/board/list.asp?BoardID=0001");
+  const html=query=>'<tr><td class="alignLeft"><a href="view.asp?'+query+'" class="subject">2027년 어린이안전교육 연간일정 안내</a></td><td>2026.12.21</td></tr>';
+  const official=html("sn=12005&page=1&search=&SearchString=&BoardID=0001&Cate=");
+  const wrong=["sn=12005&BoardID=0008","sn=12005&BoardID=0001&boardid=0008","sn=12005&BoardID=00012","sn=12005&BoardID=0001&sn=111","sn=12005&search=BoardID=0001"];
+  for(const query of wrong)assert.throws(()=>listNotices(child,html(query),now.toISOString(),today));
+  const [item]=listNotices(child,official,now.toISOString(),today);
+  assert.equal(item.url,"https://www.osanchild.or.kr/board/view.asp?BoardID=0001&sn=12005");
+  assert.equal(item.published_at,"2026-12-21");
+  assert.equal(item.start,undefined);
+  assert.equal(item.deadline,undefined);
+  const old={...item,id:"notice-child-12005",url:"https://www.osanchild.or.kr/board/view.asp?sn=12005&BoardID=0008"};
+  assert.equal(noticeKey(old.url),"");
+  assert.equal(noticeKey(item.url),noticeKey("https://www.osanchild.or.kr/board/view.asp?sn=12005&page=1&BoardID=0001"));
+  const calls=[];
+  const state=await collectNotices({turn:0,sources:{child:{status:"ok",titles:1}},items:[old]},now,async url=>{
+    calls.push(url);
+    if(url===child.list)return official;
+    throw Error("offline");
+  });
+  assert.equal(calls.length,3);
+  assert.deepEqual(state.items,[item]);
+  assert.equal(state.sources.child,undefined);
+  assert.equal(state.sources["child-center"].titles,1);
 });

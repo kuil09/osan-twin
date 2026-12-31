@@ -68,7 +68,7 @@ test("8개 동에 각각 원문을 열 수 있는 최신 공지가 있으며 다
   assert.equal(dongs.size, 8);
   for (const today of ["2026-12-31", "2027-01-04"]) {
     const { events } = await loadNeighborhood(today);
-    const live = currentNotices(manualNotices, today);
+    const live = currentNotices(manualNotices, today).filter(n => n.id !== "osan-wings-53491");
     assert.deepEqual(new Set(live.map(n => n.dong)), dongs);
     for (const item of live) {
       const current = events.find(e => e.id === item.id);
@@ -116,4 +116,24 @@ test("추가 접수와 기존 수강생 일정, 개방과 휴관을 구분하고
   assert.ok(!(await loadNeighborhood("2027-01-05")).events.some(e => e.id === care.id));
   assert.ok(!(await loadNeighborhood("2027-01-09")).events.some(e => e.id === "school-maehol-h-1353496"));
   assert.equal(currentNotices(manualNotices, "2027-03-01").length, 0);
+});
+
+test("오산청년봉사단은 모집일과 마감일만 쓰고 거주지·활동일·시각·좌표를 추정하지 않는다", async () => {
+  const id = "osan-wings-53491";
+  const entry = manualNotices.find(n => n.id === id);
+  assert.equal(entry.published_at, "2026-12-09");
+  assert.equal(entry.apply_from, "2026-12-09");
+  assert.equal(entry.deadline, "2027-01-15");
+  assert.match(entry.audience, /활동하려는 19~39세/);
+  assert.match(entry.summary, /붙임 1·2/);
+  for (const field of ["lat","lon","dong","place","start","end","apply_at","deadline_at"]) assert.equal(entry[field],undefined);
+  const url = new URL(entry.url);
+  assert.equal(url.origin,"https://eminwon.osan.go.kr");
+  assert.equal(url.searchParams.get("not_ancmt_mgt_no"),"53491");
+  assert.deepEqual(currentNotices([entry],"2026-12-08"),[]);
+  const duplicate = {...entry,id:"notice-duplicate",url:entry.url+"#body"};
+  const live = (await loadNeighborhood("2027-01-15",[duplicate])).events.filter(e=>noticeKey(e.url)===noticeKey(entry.url));
+  assert.deepEqual(live.map(e=>e.id),[id]);
+  assert.ok(isApplication(live[0],new Date("2027-01-15T10:00:00+09:00")));
+  assert.ok(!(await loadNeighborhood("2027-01-16")).events.some(e=>e.id===id));
 });

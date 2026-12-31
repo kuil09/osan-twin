@@ -18,11 +18,20 @@ const memory = globalThis as unknown as {
 
 // The first response reads only the in-process snapshot. Neither a slow board
 // nor the optional database is on the critical path for a home request.
-export function refreshedNotices() { return memory.osanNoticeState?.items ?? []; }
+// Pre-migration snapshots include the centre's news board under "child".
+// Do not show its rows or report its last success as a centre notice check.
+function activeSources(saved?:Record<string,Health>) {
+  const sources={...saved};
+  delete sources.child;
+  return sources;
+}
+export function refreshedNotices() {
+  return (memory.osanNoticeState?.items ?? []).filter(row=>!/^notice-child-\d+$/.test(row.id));
+}
 // A listing sighting never replaces a verified record’s content review date.
 export function refreshHealth() {
   const state=memory.osanNoticeState;
-  return { refreshed_at:state?.refreshed_at ?? null, sources:state?.sources ?? {} };
+  return { refreshed_at:state?.refreshed_at ?? null, sources:activeSources(state?.sources) };
 }
 
 async function readBoard(url:string) {
@@ -61,7 +70,7 @@ export async function collectNotices(previous:Refresh|undefined,now:Date,read=re
   // listing window. Otherwise a title-only pass could reopen a closed call.
   const cutoff=shiftSeoulDate(today,-14);
   const expired=Object.fromEntries(Object.entries(previous?.expired??{}).filter(([,day])=>day>=cutoff));
-  const state:Refresh={turn,refreshed_at:checked,sources:{...previous?.sources},seen:{...previous?.seen},items:[],expired};
+  const state:Refresh={turn,refreshed_at:checked,sources:activeSources(previous?.sources),seen:{...previous?.seen},items:[],expired};
   const boards=boardsFor(turn);
   // Three independent lists plus at most one permalink. Never retry, follow
   // redirects or download attachments. Existing 4-request budget per cycle.
