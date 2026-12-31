@@ -303,6 +303,12 @@ export function fetchCityNotices(timeoutMs: number) {
   return scrapeBoard(...BOARDS[0], cutoffIso(), timeoutMs);
 }
 
+/** Only the official council press board, independently of news RSS. */
+export function fetchCouncilPress(timeoutMs: number) {
+  const [name, url, kind, category, limit] = BOARDS.find(([label]) => label === "오산시의회 언론보도")!;
+  return scrapeBoard(name, url, kind, category, limit, cutoffIso(), timeoutMs);
+}
+
 export type EventsPayload = {
   generated_at_kst: string;
   source_mode: "live" | "snapshot" | "mixed";

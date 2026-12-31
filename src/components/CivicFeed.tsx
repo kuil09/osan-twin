@@ -4,7 +4,10 @@ type Entry={role:string;title:string;url:string;source:string;summary:string;dat
 export function CivicFeed(){
   const [open,setOpen]=useState(false);
   const [role,setRole]=useState("전체");
-  const [feed,setFeed]=useState<{items:Entry[];refreshed:boolean}>();
+  const [feed,setFeed]=useState<{items:Entry[];refreshed:boolean;councilRefreshed:boolean}>();
+  const [query,setQuery]=useState("");
+  const filtered=feed?.items.filter(i=>(role==="전체"||role===i.role)&&
+    [i.title,i.summary,i.source].join(" ").replace(/\s/g,"").includes(query.replace(/\s/g,"")));
   const [error,setError]=useState(false);
   useEffect(()=>{
     if(!open || feed) return;
@@ -21,8 +24,13 @@ export function CivicFeed(){
     {["전체","오산시장","국회의원","시의회"].map(r=>
       <button type="button" key={r} className={role===r?"chip-btn on":"chip-btn"} aria-pressed={role===r} onClick={()=>setRole(r)}>{r}</button>)}
     {feed ? <>
-      <p className="small muted">편집 기준 2026.12.31{feed.refreshed?" · 의원 공식 유튜브 연동":" · 저장한 자료"}</p>
-      {feed.items.filter(i=>role==="전체"||role===i.role).map(i=>
+      <p className="small muted">시장 보도 2026.12.31 편집 · 의원 영상 {feed.refreshed?"연동":"저장본"} · 시의회 보도 {feed.councilRefreshed?"연동":"저장본"}</p>
+      <input type="search" aria-label="활동 주제나 동 이름 검색" placeholder="주제나 동 이름으로 찾기" value={query} onChange={e=>setQuery(e.target.value)}/>
+      {["예산","교통","교육"].map(topic=>
+        <button className="chip-btn" type="button" key={topic} onClick={()=>{setRole("전체");setQuery(topic)}}>{topic} 비교</button>)}
+      {query && <button className="chip-btn" type="button" onClick={()=>setQuery("")}>검색 지우기</button>}
+      {!filtered?.length && <p>게시물에 해당 표현이 없어요. 다른 주제나 지역으로 검색해 보세요.</p>}
+      {filtered?.map(i=>
         <article key={i.url} className="today-row">
           <small>{i.role} · {i.date} 게시</small>
           <strong>{i.title}</strong>
