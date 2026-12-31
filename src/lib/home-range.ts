@@ -1,5 +1,5 @@
 import { haversineM } from "./format";
-import { applicationTiming,onMilestone,validMilestones,milestoneLabel,type DatedNotice } from "./life-timing";
+import { applicationTiming,waitlistFor,eventSessions,onMilestone,validMilestones,milestoneLabel,type DatedNotice } from "./life-timing";
 import type { LifeRecord } from "./local-data";
 import type { NearbyPlace } from "./nearby";
 
@@ -57,21 +57,26 @@ export function orderForHome<T extends LocalItem>(home:Home, events:T[]) {
 export function tomorrowNotice<T extends LocalItem>(home:Home, events:T[], date:string) {
   const candidates=events.flatMap(source=>{
     const point=validMilestones(source).find(m=>m.day===date);
-    const item=point ? onMilestone(source,point) : source;
+    const waiting=waitlistFor(source);
+    const sessions=eventSessions(source,date);
+    const item=point ? onMilestone(source,point) : waiting && waiting.deadline===date ? waiting :
+      sessions.length ? {...source,session_day:date} : source;
     if (!["event","program","change","road"].includes(item.kind)) return [];
     const {rank,distance}=locationMatch(home,item);
     if (rank===3) return [];
     const due=item.deadline?.slice(0,10)===date;
     const opening=item.apply_from?.slice(0,10)===date;
     const special=item.highlights?.find(h=>h.day===date && (!item.start || date>=item.start) && (!item.end || date<=item.end));
-    if (!due && !opening && !special && item.start?.slice(0,10)!==date) return [];
+    if (!due && !opening && !special && !sessions.length && item.start?.slice(0,10)!==date) return [];
     const times=applicationTiming(item);
     const action=item.category?.includes("공연") ? "예매" : item.kind==="change" ? "의견" : "신청";
-    const label=due ? [action+" 마감",times.time] : opening ? [action+" 시작",times.opening] :
-      item.event_label ? [milestoneLabel(item)] : special ? [special.label] :
+    const first=sessions[0];
+    const label=item.waiting ? ["대기 신청",times.opening+"–"+times.time] : due ? [action+" 마감",times.time] : opening ? [action+" 시작",times.opening] :
+      item.event_label ? [milestoneLabel(item)] :
+      first ? [first.label ?? (item.category?.includes("공연") ? "공연" : "내일 일정"),first.time] : special ? [special.label] :
       [item.kind==="road" ? "통제 시작" : item.category?.includes("학사일정") ? "학교 일정" : "내일 일정"];
     // Within the same area a precise change of hours outranks a generic schedule.
-    return [{item,rank,distance,exact:!!(item.event_label || special),priority:due?0:opening?1:2, label:label.filter(Boolean).join(" ")}];
+    return [{item,rank,distance,exact:!!(item.event_label || first || special),priority:due?0:opening?1:2, label:label.filter(Boolean).join(" ")}];
   });
   return candidates.sort((a,b)=>a.priority-b.priority || a.rank-b.rank || Number(b.exact)-Number(a.exact) || a.distance-b.distance)[0];
 }

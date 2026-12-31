@@ -594,6 +594,7 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
   background: #f5e4d4; color: #74391e; border-radius: 15px;
   font-size: .9rem; font-weight: 700; border: none;
 }
+.life-content .session-save { margin-top: 6px; font-variant-numeric: tabular-nums; }
 .home-clay-marker.open span, .map-life.open-now span { background: #15664f; color: white; }
 .home-clay-marker.closing-soon span, .map-life.closing-soon span { background: #a6361b; color: white; }
 .arrival-row { padding: 10px 0; border-bottom: 1px solid var(--line); }

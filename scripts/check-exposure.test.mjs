@@ -209,3 +209,16 @@ test("같은 학교의 일반 학사일정보다 등교 시각 변경을 먼저 
   assert.equal(chosen?.label,"등교 시각 변경");
   assert.equal(chosen.item.id,"letter-woonam-m-1354553");
 });
+
+test("내일 준비는 대기 접수와 이튿날 공연을 해당 날짜에 맞게 고른다",async()=>{
+  const {events}=await loadNeighborhood("2026-12-31");
+  const course=events.find(i=>i.waitlist);
+  const home={lat:course.lat,lon:course.lon,dong:"중앙동"};
+  const waiting=tomorrowNotice(home,[course],"2027-01-06");
+  assert.equal(waiting?.label,"대기 신청 06:00–20:00");
+  assert.equal(waiting.item.waiting,true);
+  const musical=events.find(i=>i.id==="ev-009");
+  const next=tomorrowNotice(musical,[musical],"2027-01-17");
+  assert.equal(next?.label,"공연 11:00");
+  assert.equal(next.item.session_day,"2027-01-17");
+});

@@ -79,16 +79,20 @@ test("원동초 공사와 오색 대관 중단의 대상·기간을 구분하고
   for(const entries of january.byDay.values()) assert.ok(entries.every(e=>e.item!==won && e.item!==osaek));
 });
 
-test("초등 수영 특강은 접수 시작·마감 시각만 달력에 표시하고 마감 뒤에도 수업 기간은 남긴다", () => {
+test("초등 수영 특강은 본접수와 대기 신청이 각각 만료돼도 수업 기간을 남긴다", () => {
   const item = january.periods.find(r=>r.place==="오산스포츠센터");
   assert.deepEqual([item.start,item.end],["2027-01-11","2027-02-05"]);
   assert.match(item.summary,/대기 신청은 6일/);
   const actions = agenda=>agenda.days.flatMap(day=>agenda.byDay.get(day)).filter(e=>e.item.id===item.id);
   assert.deepEqual(actions(january).map(e=>[e.day,...e.labels]),[
-    ["2027-01-04","신청 시작 06:00"],["2027-01-05","신청 마감 20:00"],
+    ["2027-01-04","신청 시작 06:00"],["2027-01-05","신청 마감 20:00"],["2027-01-06","대기 신청 06:00–20:00"],
   ]);
   const at = agendaFor(rows,"2027-01-05",new Date("2027-01-05T11:00:00Z"));
-  assert.deepEqual(actions(at),[]);
+  assert.equal(actions(at).length,1);
+  assert.equal(actions(at)[0].item.waiting,true);
+  const after=agendaFor(rows,"2027-01-06",new Date("2027-01-06T11:00:00Z"));
+  assert.deepEqual(actions(after),[]);
+  assert.equal(after.periods.filter(row=>row.id===item.id).length,1);
   assert.ok(at.periods.includes(item));
 });
 

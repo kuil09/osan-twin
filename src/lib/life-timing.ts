@@ -1,7 +1,13 @@
 import { seoulDay } from "@/lib/service-day";
 
 export type Milestone = { day:string; label:string; title:string; summary:string; at?:string };
+export type Session = { at:string; minutes?:number; label?:string };
+export type Waitlist = { day:string; opens:string; closes:string };
 export type DatedNotice = {
+  sessions?:Session[];
+  session_day?:string;
+  waitlist?:Waitlist;
+  waiting?:boolean;
   milestones?:Milestone[];
   event_label?:string;
   event_at?:string;
@@ -31,6 +37,7 @@ export function onMilestone<T extends DatedNotice>(item:T, point:Milestone) {
   return {
     ...item, title:point.title, summary:point.summary, start:point.day, end:point.day,
     event_label:point.label, event_at:point.at, highlights:undefined,
+    sessions:undefined,session_day:undefined,waitlist:undefined,waiting:undefined,
     milestones:item.milestones?.filter(other=>other.day>point.day),
     apply_from:undefined,apply_at:undefined,deadline:undefined,deadline_at:undefined,
   } as T;
@@ -47,6 +54,39 @@ export function validMilestones(item:DatedNotice) {
 export function milestoneLabel(item:DatedNotice & {start?:string|null}) {
   const time=localTime(confirmedTime(item.start??undefined,item.event_at));
   return [item.event_label,time].filter(Boolean).join(" ");
+}
+
+// Only times qualified by their source and by a verified event day are
+// offered for import. A session with unknown duration has no invented end.
+export function eventSessions(item:DatedNotice & {start?:string|null;end?:string|null}, day=item.session_day) {
+  const times=new Map<number, {day:string; start:number; end?:number; time:string; label?:string}>();
+  if (!item.start) return [];
+  for (const session of item.sessions??[]) {
+    const start=Date.parse(session.at);
+    if (!Number.isFinite(start)) continue;
+    const date=seoulDay(new Date(start)).date;
+    if ((day && date!==day) || date<item.start || date>(item.end||item.start) ||
+      confirmedTime(date,session.at)===null || times.has(start)) continue;
+    const minutes=session.minutes;
+    const end=minutes && Number.isInteger(minutes) && minutes>0 && minutes<=1440 ? start+minutes*60000 : undefined;
+    times.set(start,{day:date,start,end,time:localTime(start),label:session.label});
+  }
+  return [...times.values()].sort((a,b)=>a.start-b.start);
+}
+
+// One application can have a separately announced, one-day waiting list.
+// Retain the original record for the map and period listing.
+export function waitlistFor<T extends DatedNotice & ApplicationDates & {title:string;start?:string|null}>(item:T) {
+  const slot=item.waitlist;
+  if (!slot || !item.deadline || slot.day<=item.deadline || (item.start && slot.day>=item.start)) return;
+  const opens=confirmedTime(slot.day,slot.opens), closes=confirmedTime(slot.day,slot.closes);
+  if (opens==null || closes==null || closes<=opens) return;
+  return {...item,waitlist:undefined,waiting:true,title:item.title+" 대기 신청",
+    apply_from:slot.day,apply_at:slot.opens,deadline:slot.day,deadline_at:slot.closes};
+}
+
+export function currentApplication<T extends DatedNotice & ApplicationDates & {title:string;start?:string|null}>(item:T,now=new Date()):T {
+  return item.waitlist && applicationTiming(item,now).expired ? waitlistFor(item) ?? item : item;
 }
 
 export function applicationTiming(item: ApplicationDates, now = new Date()) {
@@ -72,7 +112,8 @@ type EventInfo = ApplicationDates & DatedNotice & ChangeDates & {
   title: string; category?: string; start?:string|null; end?:string|null; published_at?:string;
 };
 
-export function isApplication(item:EventInfo, now = new Date()) {
+export function isApplication(source:EventInfo, now = new Date()) {
+  const item=currentApplication(source,now);
   if (item.bid_closes_at || item.category?.includes("공연") || item.category?.includes("학사일정")) return false;
   if (/결과|선정자|합격자|신청\s*취소|접수\s*(?:종료|마감\s*완료)|모집\s*완료/.test(item.title)) return false;
   if (applicationTiming(item,now).expired) return false;
@@ -85,7 +126,8 @@ export function isApplication(item:EventInfo, now = new Date()) {
   return !!item.apply_from;
 }
 
-export function eventDates(item:EventInfo & {kind?:string}, now = new Date()) {
+export function eventDates(source:EventInfo & {kind?:string}, now = new Date()) {
+  const item=currentApplication(source,now);
   const show = item.category?.includes("공연");
   const day = (s?:string|null) => s?.slice(0,10).replaceAll("-", ".") || "";
   if (item.bid_closes_at) {
@@ -93,17 +135,24 @@ export function eventDates(item:EventInfo & {kind?:string}, now = new Date()) {
     if (Number.isFinite(at)) return (at>now.getTime() ? "업체 입찰 마감 " : "업체 입찰 종료 ") +
       day(seoulDay(new Date(at)).date)+" "+localTime(at);
   }
-  const period = [day(item.start),item.end!==item.start && day(item.end)].filter(Boolean).join(" ~ ");
+  const period = item.session_day ? day(item.session_day) :
+    [day(item.start),item.end!==item.start && day(item.end)].filter(Boolean).join(" ~ ");
   const when = item.kind === "business" && item.deadline ? "공고 " : show ? "공연 " : /수강생|교육생|강좌|교실|특강/.test(item.title) ? "수업 " : "";
-  const action = show ? "예매" : item.kind === "change" ? "의견" : "신청";
+  const action = item.waiting ? "대기 신청" : show ? "예매" : item.kind === "change" ? "의견" : "신청";
   const { expired, time, opening, upcoming } = applicationTiming(item,now);
   const start = day(item.apply_from) + (opening ? " "+opening : "");
   const range = item.apply_from && !expired ? start+" ~ " : "";
   const labels:string[]=[];
-  if (item.deadline) labels.push(action + (expired ? " 마감됨 " : upcoming ? " 예정 " : range ? " " : " 마감 ") +
+  if (item.waiting && !expired) labels.push("대기 신청 "+start+" ~ "+time);
+  else if (item.deadline) labels.push(action + (expired ? " 마감됨 " : upcoming ? " 예정 " : range ? " " : " 마감 ") +
       range + day(item.deadline) + (time ? " " + time : ""));
   else if (item.apply_from && isApplication(item,now)) {
     labels.push(upcoming ? "신청 시작 "+start : start+"부터 신청 · 잔여 자리 문의");
+  }
+  const waiting=waitlistFor(item);
+  if (waiting) {
+    const slot=applicationTiming(waiting,now);
+    labels.push("대기 신청 "+day(waiting.apply_from)+" "+slot.opening+" ~ "+slot.time);
   }
   if (period) labels.push(item.event_label ? period+" · "+milestoneLabel(item) : when+period);
   if (!period && item.highlights?.length) {

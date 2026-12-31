@@ -34,7 +34,7 @@ import { homeHealth, type MedicalBatch } from "@/lib/home-health";
 import { DailyBrief } from "./DailyBrief";
 import { pollNearby } from "@/lib/live/poll-nearby";
 import { Traffic, TrafficBar, useTraffic, IncidentRows } from "./Traffic";
-import { applicationTiming, changeIsCurrent, isApplication, eventDates as lifeWhen, referenceLabel, type DatedNotice, type ApplicationDates } from "@/lib/life-timing";
+import { applicationTiming, currentApplication, eventSessions, waitlistFor, changeIsCurrent, isApplication, eventDates as lifeWhen, referenceLabel, type DatedNotice, type ApplicationDates } from "@/lib/life-timing";
 import { LifeContent } from "./LifeContent";
 import type { Activity, HoursMap } from "@/lib/live/hours";
 import type { WeatherView } from "@/lib/live/openmeteo";
@@ -326,6 +326,9 @@ export function HomeApp({
       const {opens,at} = applicationTiming(item);
       if(item.apply_from) boundaries.push(opens ?? Date.parse(item.apply_from+"T00:00:00+09:00"));
       if(item.deadline) boundaries.push(at ?? Date.parse(item.deadline+"T00:00:00+09:00")+86_400_000);
+      const waiting=waitlistFor(item);
+      if (waiting) boundaries.push(Date.parse(waiting.apply_at),Date.parse(waiting.deadline_at));
+      for (const slot of eventSessions(item)) boundaries.push(slot.start);
       if(item.start) boundaries.push(Date.parse(item.start+"T00:00:00+09:00"));
     }
     const next = Math.min(...boundaries.filter(t=>t>now));
@@ -738,7 +741,7 @@ export function HomeApp({
     apply: {
       title: "모집·지원", icon: "recruitment",
       description: "",
-      items: (nearby?.local_events ?? []).filter(item=>isApplication(item)).sort((a,b)=>(a.deadline||a.apply_from||"").localeCompare(b.deadline||b.apply_from||"")),
+      items: (nearby?.local_events ?? []).map(item=>currentApplication(item,now)).filter(item=>isApplication(item,now)).sort((a,b)=>(a.deadline||a.apply_from||"").localeCompare(b.deadline||b.apply_from||"")),
     },
     changes: {
       title: "동네 변화", icon: "development",

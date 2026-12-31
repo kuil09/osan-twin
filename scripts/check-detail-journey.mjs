@@ -22,7 +22,7 @@ const save=async(re,date)=>{
   await sheet.getByRole("button",{name:re}).click();
   const file=await pending;
   const ics=await readFile(await file.path(),"utf8");
-  assert.ok(ics.includes("DTSTART;VALUE=DATE:"+date));
+  assert.ok(ics.includes((date.includes("T") ? "DTSTART:" : "DTSTART;VALUE=DATE:")+date));
   const uid=ics.match(/UID:([^\r\n]+)/)[1];
   await file.delete();
   return uid;
@@ -69,7 +69,7 @@ try {
   await select("김장훈");
   await shot("event");
   const a=await save(/예매 마감 저장/,"20270129");
-  const b=await save(/공연 일정 저장/,"20270130");
+  const b=await save(/17:00 공연 일정 저장/,"20270130T080000Z");
   assert.notEqual(a,b);
   await close();
   assert.deepEqual(errors,[]);

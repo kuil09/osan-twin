@@ -96,7 +96,7 @@ test("세교3 고시와 도면은 한 사업으로 묶고 주민 의견 마감�
 test("콘서트 예매 마감과 공연은 다른 날짜와 UID로 저장하고 종료 후 마감 버튼을 숨긴다", async t => {
   t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2027-01-28T20:15:00+09:00") });
   const concert = event("ev-010");
-  assert.match(detail(concert), /1월 29일 예매 마감 저장.*1월 30일 공연 일정 저장/s);
+  assert.match(detail(concert), /1월 29일 예매 마감 저장.*1월 30일 17:00 공연 일정 저장/s);
   const files = [];
   t.mock.method(URL, "createObjectURL", blob => { files.push(blob.text()); return "blob:fixture"; });
   globalThis.document = { createElement: () => ({ click() {} }) };
@@ -107,7 +107,7 @@ test("콘서트 예매 마감과 공연은 다른 날짜와 UID로 저장하고 
   save(concert);
   const [deadline, show] = await Promise.all(files);
   assert.match(deadline, /UID:ev-010-deadline-.*\r\n[\s\S]*DTSTART;VALUE=DATE:20270129\r\nDTEND;VALUE=DATE:20270130/);
-  assert.match(show, /UID:ev-010-schedule-.*\r\n[\s\S]*DTSTART;VALUE=DATE:20270130\r\nDTEND;VALUE=DATE:20270131/);
+  assert.match(show, /UID:ev-010-schedule-.*\r\n[\s\S]*DTSTART:20270130T080000Z\r\nDTEND:20270130T100000Z/);
   t.mock.timers.setTime(Date.parse("2027-01-30T00:00:00+09:00"));
   assert.doesNotMatch(detail(concert), /예매 마감 저장|예매 안내/);
   assert.match(detail(concert), /공연 일정 저장/);
@@ -188,4 +188,74 @@ test("공고 게시일과 선착순 개시 시각, 수업을 구분하고 개강
   assert.doesNotMatch(detail(cls),/신청 안내|신청 시작/);
   assert.equal(eventDates(cls),"수업 2027.01.19 ~ 2027.02.11");
   assert.ok((await loadNeighborhood()).events.some(x=>x.id===cls.id));
+});
+
+test("공연 회차는 선택한 날짜만 저장하며 시작한 공연을 다시 예약하도록 유도하지 않는다", async t=>{
+  const {eventSessions}=await import("../src/lib/life-timing.ts");
+  const {calendarFile}=await import("../src/lib/schedule-file.ts");
+  t.mock.timers.enable({apis:["Date"],now:Date.parse("2027-01-17T10:40:00+09:00")});
+  const musical={...event("ev-009"),session_day:"2027-01-17"};
+  const html=detail(musical);
+  assert.match(html,/1월 17일 11:00 공연 일정 저장.*1월 17일 14:00 공연 일정 저장/);
+  assert.doesNotMatch(html,/1월 16일|010-\d/);
+  assert.match(html,/한 회에 70분/);
+  const slots=eventSessions(musical);
+  assert.deepEqual(slots.map(s=>s.time),["11:00","14:00"]);
+  const files=slots.map(slot=>calendarFile(musical,slot.day,"schedule",slot));
+  assert.notEqual(files[0].filename,files[1].filename);
+  assert.notEqual(files[0].content.match(/UID:.*/)[0],files[1].content.match(/UID:.*/)[0]);
+  assert.match(files[0].content,/DTSTART:20270117T020000Z\r\nDTEND:20270117T031000Z/);
+  assert.match(files[1].content,/DTSTART:20270117T050000Z\r\nDTEND:20270117T061000Z/);
+  assert.ok(files.every(file=>file.content.split("\r\n").every(line=>Buffer.byteLength(line)<=75)));
+  assert.match(files[0].content.replace(/\r\n /g,""),/SUMMARY:뮤지컬 헬로카봇/);
+  t.mock.timers.setTime(Date.parse("2027-01-17T11:00:00+09:00"));
+  assert.doesNotMatch(detail(musical),/11:00 공연 일정 저장/);
+  assert.match(detail(musical),/14:00 공연 일정 저장/);
+  t.mock.timers.setTime(Date.parse("2027-01-17T14:00:00+09:00"));
+  assert.doesNotMatch(detail(musical),/공연 일정 저장|예매 안내/);
+});
+
+test("원문 범위가 확실한 방학은 마지막 날을 포함하고 등교·학부모 입장·졸업식은 각각 저장한다",async t=>{
+  const {calendarFile}=await import("../src/lib/schedule-file.ts");
+  const {eventSessions}=await import("../src/lib/life-timing.ts");
+  t.mock.timers.enable({apis:["Date"],now:Date.parse("2027-01-06T12:00:00+09:00")});
+  const term=event("ev-016");
+  assert.match(detail(term),/12월 31일 ~ 2월 28일 일정 저장/);
+  assert.match(calendarFile(term,term.start,"schedule").content,/DTSTART;VALUE=DATE:20261231\r\nDTEND;VALUE=DATE:20270301/);
+  const high=event("school-maehol-h-1353496");
+  const elementary=event("letter-osanwonil-e-1354398");
+  assert.deepEqual(eventSessions(high).map(s=>s.time),["09:30","10:40","11:00"]);
+  assert.match(detail(elementary),/1월 7일 10:40 졸업장 수여식 저장/);
+  const slot=eventSessions(high)[1];
+  const file=calendarFile(high,slot.day,"schedule",slot).content;
+  assert.match(file,/DTSTART:20270108T014000Z/);
+  assert.doesNotMatch(file,/DTEND/);
+  assert.deepEqual(eventSessions({...high,sessions:[{at:"2027-01-08T10:00"},{at:"2027-01-07T11:00:00Z"}]}),[]);
+});
+
+test("수영 대기 신청은 1월 6일 하루만 받고 20시가 되면 신청·저장 동작을 닫는다",async t=>{
+  const {currentApplication,applicationTiming,isApplication,eventDates,waitlistFor}=await import("../src/lib/life-timing.ts");
+  const {calendarFile}=await import("../src/lib/schedule-file.ts");
+  t.mock.timers.enable({apis:["Date"],now:Date.parse("2027-01-05T19:59:59+09:00")});
+  const course=local.events.find(s=>s.category==="체육 강좌");
+  assert.equal(currentApplication(course),course);
+  assert.match(eventDates(course),/대기 신청 2027.01.06 06:00 ~ 20:00/);
+  t.mock.timers.tick(1000);
+  const waiting=currentApplication(course);
+  assert.equal(waiting.waiting,true);
+  assert.equal(waiting.deadline,"2027-01-06");
+  assert.equal(applicationTiming(waiting).upcoming,true);
+  assert.ok(isApplication(course));
+  assert.match(detail(course),/대기 시작 저장/);
+  assert.match(calendarFile(waiting,waiting.apply_from,"opening").content,/DTSTART:20270105T210000Z/);
+  assert.match(calendarFile(waiting,waiting.deadline,"deadline").content,/DTSTART:20270106T110000Z/);
+  t.mock.timers.setTime(Date.parse("2027-01-06T06:00:00+09:00"));
+  assert.doesNotMatch(detail(course),/대기 시작 저장/);
+  assert.match(detail(course),/대기 마감 저장/);
+  assert.equal(isApplication(course),true);
+  t.mock.timers.setTime(Date.parse("2027-01-06T20:00:00+09:00"));
+  assert.equal(isApplication(course),false);
+  assert.doesNotMatch(detail(course),/대기 시작 저장|대기 마감 저장|대기 신청 안내/);
+  assert.equal(waitlistFor({...course,waitlist:{...course.waitlist,closes:course.waitlist.opens}}),undefined);
+  assert.equal(waitlistFor({...course,waitlist:{...course.waitlist,day:course.start}}),undefined);
 });

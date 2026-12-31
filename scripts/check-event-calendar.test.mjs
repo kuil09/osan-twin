@@ -26,15 +26,15 @@ const summary = (agenda,id) => rows(agenda,id).map(row => [row.day, ...row.label
 
 test("실제 공연은 1~2일만, 예매 마감은 별도 날짜에, 학사일정은 해당 학교별로 표시한다", () => {
   const agenda = agendaFor(events, january, now);
-  assert.deepEqual(summary(agenda,"ev-009"), [["2027-01-16","공연"],["2027-01-17","공연"]]);
-  assert.deepEqual(summary(agenda,"ev-010"), [["2027-01-29","예매 마감"],["2027-01-30","공연"]]);
+  assert.deepEqual(summary(agenda,"ev-009"), [["2027-01-16","공연 11:00 · 14:00 · 16:30"],["2027-01-17","공연 11:00 · 14:00"]]);
+  assert.deepEqual(summary(agenda,"ev-010"), [["2027-01-29","예매 마감"],["2027-01-30","공연 17:00"]]);
   for (const id of ["ev-015","ev-022","ev-023"]) {
     assert.deepEqual(summary(agenda,id), [["2027-01-07","학사일정"]]);
   }
   assert.ok(!agenda.periods.some(item => ["ev-009","ev-010","ev-023"].includes(item.id)));
 });
 
-test("장기 강좌와 3일 방학은 겹치는 월에 한 번씩만 보이고 접수 시작일은 달력에 남는다", () => {
+test("장기 강좌와 겨울방학은 겹치는 월에 한 번씩만 보이고 접수 시작일은 달력에 남는다", () => {
   const term = event("ev-001"), vacation = event("ev-016"), classItem = event("ev-007");
   const items = [term, vacation, classItem, {...term}, {...classItem}];
   const agenda = agendaFor(items,january,now);
@@ -152,7 +152,7 @@ test("실제 동네 API에 휴관·재개관과 강습일이 포함되고 게시
   const closed = rows.find(e => e.item.place === "오산스포츠센터").item;
   assert.equal(eventDates(closed,now),"휴관 2027.01.01 · 2027.01.03 · 2027.01.17");
   const swimming = sports.find(item => item.category==="체육 강좌");
-  assert.deepEqual(summary(agenda,swimming.id),[["2027-01-04","신청 시작 06:00"],["2027-01-05","신청 마감 20:00"]]);
+  assert.deepEqual(summary(agenda,swimming.id),[["2027-01-04","신청 시작 06:00"],["2027-01-05","신청 마감 20:00"],["2027-01-06","대기 신청 06:00–20:00"]]);
   assert.ok(agenda.periods.includes(swimming));
   assert.match(eventDates(swimming,now),/수업 2027.01.11 ~ 2027.02.05/);
 });

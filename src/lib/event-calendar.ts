@@ -1,4 +1,4 @@
-import { applicationTiming, onMilestone, validMilestones, milestoneLabel, type DatedNotice, type ApplicationDates } from "./life-timing";
+import { applicationTiming, eventSessions, waitlistFor, onMilestone, validMilestones, milestoneLabel, type DatedNotice, type ApplicationDates } from "./life-timing";
 import { DAY_MS, seoulDay } from "./service-day";
 
 export type CalendarItem = ApplicationDates & DatedNotice & {
@@ -92,6 +92,11 @@ export function agendaFor<T extends CalendarItem>(items:T[], date:string, now:Da
       entry.priority=Math.min(priority,entry.priority);
       byDay.set(day,list);
     };
+    const standby=waitlistFor(item);
+    if (standby) {
+      const slot=applicationTiming(standby,now);
+      if (!slot.expired) add(standby.deadline, "대기 신청 "+slot.opening+"–"+slot.time,0,standby);
+    }
     const actions=validMilestones(item);
     for (const point of actions) {
       const dated=onMilestone(item,point);
@@ -109,8 +114,15 @@ export function agendaFor<T extends CalendarItem>(items:T[], date:string, now:Da
     } else if (start) {
       const label=item.event_label ? milestoneLabel(item) : booking ? "공연" : item.category?.includes("학사일정") ? "학사일정" :
         !end ? "시작" : "행사";
-      add(start,label,2);
-      if (end && end!==start) add(end,label,2);
+      for (const day of end && end!==start ? [start,end] : [start]) {
+        const slots=eventSessions(item,day);
+        if (!slots.length) {
+          add(day,label,2);
+          continue;
+        }
+        const times=slots.map(slot=>[slot.label,slot.time].filter(Boolean).join(" ")).join(" · ");
+        add(day,(booking ? "공연 " : "")+times,2,{...item,session_day:day});
+      }
     } else if (end) add(end,"종료",2);
     // Hand-verified exceptions (a library closure, for example) can fall
     // inside a longer period. No inferred dates from a notice title.

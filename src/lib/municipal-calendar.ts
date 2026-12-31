@@ -4,7 +4,7 @@ import libraries from "./map/municipal-libraries.json";
 import welfare from "./map/municipal-welfare.json";
 
 type Schedule = Pick<LifeRecord, "place" | "title" | "summary"> &
-  Partial<Pick<LifeRecord, "start" | "end" | "highlights" | "apply_from" | "apply_at" |
+  Partial<Pick<LifeRecord, "start" | "end" | "highlights" | "waitlist" | "apply_from" | "apply_at" |
     "deadline" | "deadline_at" | "audience" | "category" | "address" | "phone" | "contact">> &
   ({ post: string } | { id: string; url: string; category: string });
 
@@ -56,6 +56,7 @@ const schedules: Schedule[] = [
     category: "체육 강좌",
     apply_from: "2027-01-04", apply_at: "2027-01-04T06:00:00+09:00",
     deadline: "2027-01-05", deadline_at: "2027-01-05T20:00:00+09:00",
+    waitlist: { day:"2027-01-06", opens:"2027-01-06T06:00:00+09:00", closes:"2027-01-06T20:00:00+09:00" },
     start: "2027-01-11", end: "2027-02-05",
     audience: "2015~2020년생 초등학생. 접수일 기준 주민등록상 오산시 거주자이거나 오산시 학교에 다녀야 합니다.",
     summary: "1월 11일부터 2월 5일까지 월~금요일 오후 2시부터 2시 50분까지 수영 기초부터 배영까지 배웁니다. 입문 A·B반은 각 25명이며 수강료는 5만 5천 원입니다.\n1월 4일 오전 6시부터 5일 오후 8시까지 온라인 선착순으로 신청합니다. 대기 신청은 6일 오전 6시부터 오후 8시까지 받습니다. 7일에 대기 명단을 공지하고 8일까지 빈자리가 생기면 순서대로 연락합니다.",

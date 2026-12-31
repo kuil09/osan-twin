@@ -266,6 +266,7 @@ export async function loadNeighborhood(today = seoulToday(), notices: Notice[] =
         milestones:item.milestones,
         event_label:item.event_label,
         event_at:item.event_at,
+        sessions:item.sessions,
         category: item.category,
         title: item.title,
         summary: item.summary ?? "",
