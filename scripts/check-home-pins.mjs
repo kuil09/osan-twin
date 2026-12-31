@@ -160,6 +160,23 @@ try {
       await page.waitForURL("**/#civic");
       await page.locator(".civic-roles").waitFor();
       await shot("08-public");
+      await page.reload({waitUntil:"domcontentloaded"});
+      await page.locator(".civic-roles").waitFor();
+      await page.goto(new URL("/#pins",root).href,{waitUntil:"domcontentloaded"});
+      await page.reload({waitUntil:"domcontentloaded"});
+      await waitPins();
+      await row("stop:"+remote.station_id).waitFor();
+      await page.goto(new URL("/sources",root).href,{waitUntil:"domcontentloaded"});
+      await page.locator(".home-storage summary").click();
+      await click("고정 장소 4곳 삭제");
+      await click("모두 고정 해제");
+      assert.deepEqual(await readPins(page),[]);
+      await page.locator(".home-storage [role=status]").filter({hasText:"고정한 장소를 지웠어요."}).waitFor();
+      await page.goto(new URL("/#pins",root).href,{waitUntil:"domcontentloaded"});
+      await waitPins();
+      await page.locator('.saved-shortcut[aria-label="우리집 고정 장소 0곳"]').waitFor();
+      assert.deepEqual(await readPins(page),[]);
+      console.log(width,"deep links, PIN privacy removal OK");
       console.log(width,"452 platforms · directions · remote · terminal · 5 pins · reload · delete · civic dock · before registration OK");
     }catch(error){
       await page.screenshot({path:out+"/"+width+"-error.png"}).catch(()=>{});

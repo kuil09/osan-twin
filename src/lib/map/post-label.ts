@@ -1,6 +1,6 @@
 export type MapPost = {
   id:string; name:string; lat:number; lon:number; title:string;
-  date:string; time?:string; source:string; url:string;
+  date:string; time?:string; through?:string; source:string; url:string;
 };
 type Point = {x:number;z:number};
 type Box = {left:number;right:number;top:number;bottom:number};
@@ -40,7 +40,7 @@ export function focusedPost(posts:MapPost[], target:Point, radius:number,
   let nearest=radius*.155;
   for(const post of posts) {
     if(!post.title.trim() || !post.name.trim() || !/^\d{4}-\d\d-\d\d$/.test(post.date) ||
-       post.date>today || !Number.isFinite(post.lat) || !Number.isFinite(post.lon))continue;
+       post.date>today || (post.through && post.through<today) || !Number.isFinite(post.lat) || !Number.isFinite(post.lon))continue;
     const {x,z}=xz(post.lon,post.lat);
     const distance=Math.hypot(x-target.x,z-target.z);
     if(distance>nearest || !Number.isFinite(distance))continue;

@@ -13,6 +13,7 @@ test("같은 장소는 최신 글 하나만 선택하고 줌아웃 또는 다른
   assert.equal(pick([first,next,{...next,time:"10:00"},{...next,date:"2027-01-02"}]),next);
   assert.equal(pick([next,far],990),far);
   assert.equal(pick([next,far],500),undefined);
+  assert.equal(pick([{...next,through:"2026-12-31"}]),undefined);
   assert.equal(pick([first],0,951),undefined);
   assert.equal(pick([first],0,950),first);
   assert.equal(pick([first],50,180),undefined);

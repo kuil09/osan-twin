@@ -1,11 +1,11 @@
-type Entry = { pending: Promise<unknown>; finishedAt: number | null };
+type Entry = { pending: Promise<unknown>; finishedAt: number | null; retryAt?: number };
 const responses = new Map<string, Entry>();
 
 // Only public, same-origin feeds belong here. Keep in-flight requests across
 // Strict Mode replays and quick switches between the map and home screen.
 export function cachedJson<T>(url: string, ttlMs: number): Promise<T> {
   const hit = responses.get(url);
-  if (hit && (hit.finishedAt === null || Date.now() - hit.finishedAt < ttlMs)) {
+  if (hit && (hit.finishedAt === null || (Date.now() - hit.finishedAt < ttlMs && (hit.retryAt == null || Date.now() < hit.retryAt)))) {
     return hit.pending as Promise<T>;
   }
   // Do not pin an unresolved request forever across tabs within the app.
@@ -34,7 +34,8 @@ export function cachedJson<T>(url: string, ttlMs: number): Promise<T> {
 }
 
 // Resume at the original expiry, even when joining another view's request.
-export function pollJson<T>(url: string, ttlMs: number, receive: (data: T | null) => void, retryMs = ttlMs) {
+export function pollJson<T>(url: string, ttlMs: number, receive: (data: T | null) => void,
+  retryMs = ttlMs, incomplete?: (value: T) => boolean) {
   let timer = 0;
   let stopped = false;
   let loading = false;
@@ -51,7 +52,17 @@ export function pollJson<T>(url: string, ttlMs: number, receive: (data: T | null
     void cachedJson<T>(url, ttlMs).catch(() => null).then(value => {
       if (stopped) return;
       loading = false;
-      due = value == null ? Date.now() + retryMs : (responses.get(url)?.finishedAt ?? Date.now()) + ttlMs;
+      const entry = responses.get(url);
+      if (value == null) {
+        due = Date.now() + retryMs;
+      } else {
+        const at = entry?.finishedAt ?? Date.now();
+        // Partial JSON is useful immediately, but must not remain fresh for
+        // the entire normal TTL when a consumer remounts or the tab wakes.
+        const early = incomplete?.(value);
+        due = at + (early ? Math.min(retryMs, ttlMs) : ttlMs);
+        if (early && entry) entry.retryAt = due;
+      }
       receive(value);
       refresh();
     });

@@ -191,3 +191,29 @@ test("#49 재시도 실패가 이어지면 10초, 30초, 1분 간격으로 늦�
     t.mock.timers.tick(1);await flush();assert.equal(calls,previous+1);
   }
 });
+
+test("#138 부분 응답은 1분 뒤 합쳐서 다시 읽고 완전한 응답은 30분 유지한다",async t=>{
+  let calls=0;
+  const rows=[];
+  const visibility=browser(t,async()=>Response.json({partial:++calls===1,number:calls}));
+  const start=()=>pollJson("/api/local-posts",1800_000,v=>rows.push(v.number),60_000,v=>v.partial);
+  const initial=start();
+  await flush();
+  t.mock.timers.tick(30_000);
+  initial();
+  const stop=start(), mirror=start();
+  t.after(stop);t.after(mirror);
+  await flush();
+  assert.equal(calls,1);
+  t.mock.timers.tick(29_999);
+  assert.equal(calls,1);
+  t.mock.timers.tick(1);await flush();
+  assert.equal(calls,2);
+  assert.deepEqual(rows,[1,1,1,2,2]);
+  t.mock.timers.tick(1799_999);
+  assert.equal(calls,2);
+  visibility(true);t.mock.timers.tick(120_000);
+  assert.equal(calls,2);
+  visibility();await flush();
+  assert.equal(calls,3);
+});

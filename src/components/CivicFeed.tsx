@@ -14,9 +14,9 @@ function References({feed,today}:{feed:Feed;today:string}) {
   return <footer className="civic-references">
     <p>회의는 개최일, 보도와 영상은 게시일 기준입니다. 임시회의록은 교정 전이고 제안은 확정된 사업과 다를 수 있어요.</p>
     <p>{feed.checkedAt && <>{feed.checkedAt} 한국시간 조회 · </>}
-      {duringTerm("오산시장",today) && <>시장 블로그 {feed.mayorRefreshed?"목록 연결":feed.items.some(i=>i.role==="오산시장" && publication(i))?"저장본":"목록 대기 중"} · </>}
-      {duringTerm("국회의원",today) && <>의원 영상 {feed.refreshed?"목록 연결":"저장본"} · </>}
-      시의회 보도 {feed.councilRefreshed?"목록 연결":"저장본"}<br/>
+      {duringTerm("오산시장",today) && <>시장 블로그 {feed.mayorRefreshed?"최신 목록":feed.items.some(i=>i.role==="오산시장" && publication(i))?"저장본":feed.checkedAt?"일시적으로 읽을 수 없음":"불러오는 중"} · </>}
+      {duringTerm("국회의원",today) && <>의원 영상 {feed.refreshed?"최신 목록":"저장본"} · </>}
+      시의회 보도 {feed.councilRefreshed?"최신 목록":"저장본"}<br/>
       회의록은 {reviewed}까지 확인한 선별 자료입니다. 저장본은 원문 수정·삭제가 늦게 반영될 수 있어요.</p>
     <details>
       <summary>공식 기록과 현역 의원 확인</summary>
@@ -110,7 +110,7 @@ export function CivicFeed() {
     if (!value || !Array.isArray(value.items)) {setFailed(true);return}
     setFeed(value);
     setFailed(false);
-  },60_000),[retry]);
+  },60_000,result=>result.partial===true),[retry]);
 
   return <section className="civic-feed" aria-label="시장·국회의원·시의회 활동">
     <h2>시장·국회의원·시의회 활동</h2>

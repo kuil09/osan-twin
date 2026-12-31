@@ -10,6 +10,9 @@ export const dynamic = "force-dynamic";
 const channel = "UC4MYU9cTj7bbmw78J29VtuA";
 const feedUrl = `https://www.youtube.com/feeds/videos.xml?channel_id=${channel}`;
 const key = "civic:mp-council:" + channel;
+const fullTtl = 30 * 60_000;
+const retryTtl = 60_000;
+
 function plainTitle(value: string) {
   return value.replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'")
     .replace(/&amp;/g, "&").replace(/&lt;|&gt;|[<>\u202a-\u202e\u2066-\u2069]/gi, "")
@@ -74,13 +77,23 @@ function councilNews(rows: TwinEvent[]): Item[] {
 }
 
 export async function GET() {
-  const result = await cached<Feed>(key, 30 * 60_000, async () => {
+  // Keep successful sources warm when a single publisher is unavailable.
+  // Coalesce the combined response for only a minute during recovery.
+  const ttl = peekCache<Feed>(key)?.partial ? retryTtl : fullTtl;
+  const result = await cached<Feed>(key, ttl, async () => {
     const checkedAt = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 16).replace("T", " ");
     const today = checkedAt.slice(0, 10);
+    const mpActive = duringTerm("국회의원", today);
+    const mayorActive = duringTerm("오산시장", today);
     const [videos, press, mayor] = await Promise.all([
-      duringTerm("국회의원", today) ? latestVideos().catch(() => null) : null,
-      fetchCouncilPress(3000).then(result => councilNews(result.items)).catch(() => []),
-      duringTerm("오산시장", today) ? mayorFeed().catch(()=>null) : null,
+      mpActive ? cached("civic:videos:" + channel, fullTtl, latestVideos).catch(() => null) : null,
+      cached("civic:press", fullTtl, async () => {
+        const board = await fetchCouncilPress(4200);
+        const articles = councilNews(board.items);
+        if (!articles.length) throw new Error("No verified council articles");
+        return articles;
+      }).catch(() => null),
+      mayorActive ? mayorFeed().catch(()=>null) : null,
     ]);
     const previous = peekCache<Feed>(key)?.items ?? [];
     const blog=mayor ?? previous.filter(row=>row.role==="오산시장" && row.url.startsWith("https://blog.naver.com/yooa0618/"));
@@ -92,16 +105,18 @@ export async function GET() {
         return item;
       }),
       ...(videos ?? previous.filter(item => item.role === "국회의원")),
-      ...(press.length ? press : previous.filter(item => item.role === "시의회")),
+      ...(press ?? previous.filter(item => item.role === "시의회")),
     ];
-    if (!press.length && !previous.length) {
+    if (!press && !previous.length) {
       const snapshot = await getSnapshotEvents().catch(() => null);
       if (snapshot) updates.push(...councilNews(snapshot.events));
     }
-    return { checkedAt, mayorRefreshed:mayor!==null, items: combine(updates, today, civic), refreshed: videos !== null, councilRefreshed: press.length > 0 };
+    const partial = (mayorActive && !mayor) || (mpActive && !videos) || !press;
+    return { checkedAt, partial, items: combine(updates, today, civic),
+      mayorRefreshed: mayor !== null, refreshed: videos !== null, councilRefreshed: press !== null };
   });
   const current = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   return Response.json({ ...result, items: result.items.filter(item => duringTerm(item.role, current)) }, {
-    headers: { "Cache-Control": "public, max-age=60, s-maxage=1800" },
+    headers: { "Cache-Control": result.partial ? "public, max-age=15, s-maxage=60" : "public, max-age=60, s-maxage=1800" },
   });
 }

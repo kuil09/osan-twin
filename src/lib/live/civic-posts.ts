@@ -48,6 +48,22 @@ function mentions(text:string) {
   return [...found];
 }
 
+// A passing reference in a roundup, signature or city-wide budget does not
+// place the story at that building. In a route announcement, named stations
+// can be actual endpoints even when only the body lists them.
+function mapMentions(title:string,tags:string,description:string) {
+  if (/예산안|현장노트|주간\s*소식|한눈에\s*보는/.test(title)) return [];
+  const anchors=mentions(title+" "+tags);
+  if (/버스|셔틀|운행\s*노선/.test(title) && /노선|경유|승차|정차/.test(description)) {
+    const compact=description.replace(/\s/g,"");
+    for(const station of mentions(description)) {
+      if (!station.endsWith("역") || anchors.includes(station) || anchors.length>=5) continue;
+      if (["에서","으로","→","정류장","출발","도착","승차"].some(w=>compact.includes(station+w))) anchors.push(station);
+    }
+  }
+  return anchors;
+}
+
 const entities: Record<string,string> = {
   quot:'"', apos:"'", amp:"&", lt:"<", gt:">", nbsp:" ",
 };
@@ -100,9 +116,10 @@ export function parseCivicPosts(xml:string,role:Role,now:Date):Post[] {
     const title=field(item,"title").replace(/\s*[<〈]시민(?:e)?기자(?:단)?\s+[^>〉]+[>〉]$/,"").trim();
     if (!title || title.length>180 || unsafe.test(title) || /^\[?(?:사적|개인|일상)(?:[\s\]:]|$)/.test(title)) continue;
     const description=field(item,"description").replace(/<[^>]*>/g," ");
-    const text=[title,field(item,"tag"),description].join(" ");
+    const tags=field(item,"tag");
+    const text=[title,tags,description].join(" ");
     if (excluded.test(text.replace(/\s/g,""))) continue;
-    const found=mentions(text);
+    const found=mapMentions(title,tags,description);
     result.set(url,{role,title,url,date:post.date,time:post.time,source,stage:"블로그 게시",summary:"",
       ...(found.length ? {mentions:found} : {})});
   }

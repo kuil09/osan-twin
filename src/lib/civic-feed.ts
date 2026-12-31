@@ -9,7 +9,7 @@ export type Entry = {
   stage: string; meeting?: boolean; time?: string; also?: string; areas?: string[]; topics?: string[];
   relatedUrl?: string; relatedLabel?: string;
 };
-export type Feed = { mayorRefreshed?:boolean; items: Entry[]; refreshed: boolean; councilRefreshed: boolean; checkedAt: string };
+export type Feed = { partial?:boolean; mayorRefreshed?:boolean; items: Entry[]; refreshed: boolean; councilRefreshed: boolean; checkedAt: string };
 
 export function duringTerm(role: string, date: string) {
   const term = terms[role as keyof typeof terms];

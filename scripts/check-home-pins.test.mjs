@@ -14,7 +14,7 @@ registerHooks({
 });
 const {stopDirectory,stopMarkers,stopsFrom,homePlatform,otherPlatform,alternatives,stopKey}=await import("../src/lib/stop-directory.ts");
 const {pinIds,togglePin,savePins}=await import("../src/lib/home-pins.ts");
-const {mapPosts}=await import("../src/lib/live/map-posts.ts");
+const {mapPosts,safeDuringOutage}=await import("../src/lib/live/map-posts.ts");
 const stop=(n,name,lon,extra={})=>({name,lat:37.15,lon,station_id:String(223000000+n),station_no:String(24000+n),routes:[],...extra});
 const main=stop(1,"역 앞",127.071), second=stop(2,"역앞",127.072);
 const other=stop(3,"학교 앞",127.0711),far=stop(4,"역 앞",127.09),next=stop(5,"시장",127.0902);
@@ -85,4 +85,27 @@ test("공개 장소명만 연결하고 14일 내 장소별 최신 글과 정정�
   assert.equal(posts[0].title,"해맞이 행사 취소");
   assert.equal(new Set(posts.map(s=>s.id)).size,3);
   assert.ok(posts.every(s=>s.lat&&s.lon&&!s.mentions));
+});
+
+test("신정 휴관과 해맞이 취소·원 공고를 한국 자정에 함께 내리고 뒤늦은 재홍보로 취소를 덮지 않는다",()=>{
+  const row=(n,title,name,date="2026-12-31")=>({title,date,url:"https://blog.naver.com/osan_si/"+n,mentions:[name]});
+  const place="독산성과 세마대지";
+  const rows=[
+    row(1,"2027년 독산성 해맞이 공식 행사 취소 안내",place,"2026-12-30"),
+    row(2,"2027년 정미년 독산성 해맞이 행사",place),
+    row(3,"2026년 마지막 해넘이 · 2027년 새해 첫 해돋이 시간",place),
+    row(4,"오산아이드림센터 2027년 1월 1일 신정 휴관 안내","오산아이드림센터","2026-12-30"),
+    row(5,"1월 1일(금)~3일 휴관 안내","오산시청"),
+  ];
+  const before=new Date("2027-01-01T23:59:59.999+09:00"),after=new Date(+before+1);
+  const cards=mapPosts(rows,before);
+  assert.equal(cards.length,3);
+  assert.match(cards.find(card=>card.name===place).title,/취소/);
+  assert.equal(cards.find(card=>card.name===place).through,"2027-01-01");
+  assert.deepEqual(mapPosts(rows,after).map(card=>card.through),["2027-01-03"]);
+  assert.equal(mapPosts(rows,new Date("2027-01-04T00:00:00+09:00")).length,0);
+  assert.equal(safeDuringOutage(rows[0].title),true);
+  assert.equal(safeDuringOutage(rows[1].title),false);
+  assert.equal(safeDuringOutage(rows[2].title),false);
+  assert.equal(safeDuringOutage("산업단지 통근버스 노선"),true);
 });

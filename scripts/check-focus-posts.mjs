@@ -10,8 +10,9 @@ const out=process.env.SHOT_DIR || "/tmp/osansrc/focus-posts";
 await mkdir(out,{recursive:true});
 const example={id:"yooa0618-224537879326-독산성과 세마대지",name:"독산성과 세마대지",
   lat:37.1828,lon:127.019,title:"2027년 독산성 해맞이 공식 행사 취소 안내",date:"2026-12-31",
-  time:"11:44",source:"조용호 시장 블로그",url:"https://blog.naver.com/yooa0618/224537879326"};
-const fixture=process.argv.includes("--fixture");
+  time:"11:44",through:"2027-01-01",source:"조용호 시장 블로그",url:"https://blog.naver.com/yooa0618/224537879326"};
+const midnight=process.argv.includes("--midnight");
+const fixture=midnight||process.argv.includes("--fixture");
 const feed=fixture?{posts:[example]}:await (await fetch(new URL("/api/local-posts",root))).json();
 const post=feed.posts.find(row=>row.name===example.name);
 assert.ok(post,"No public post at 독산성. Use --fixture to replay 2027-01-01.");
@@ -22,7 +23,8 @@ try{
   for(const width of [390,1280]) {
     const page=await browser.newPage({viewport:{width,height:844},timezoneId:"Asia/Seoul",reducedMotion:"reduce",serviceWorkers:"block"});
     page.setDefaultTimeout(12000);
-    if(fixture)await page.clock.setFixedTime(new Date("2027-01-01T09:00:00+09:00"));
+    if(midnight)await page.clock.install({time:new Date("2027-01-01T23:51:00+09:00")});
+    else if(fixture)await page.clock.setFixedTime(new Date("2027-01-01T09:00:00+09:00"));
     const errors=[],reads=[];
     page.on("pageerror",err=>errors.push(err.message));
     await page.addInitScript(({lat,lon})=>localStorage.setItem("osan-home",JSON.stringify({
@@ -64,6 +66,15 @@ try{
       });
       assert.deepEqual(overlaps,[]);
       await shot("01-card");
+      if(midnight){
+        await page.clock.fastForward(10*60*1000);
+        await card.waitFor({state:"detached"});
+        assert.deepEqual(reads,[""]);
+        assert.deepEqual(errors,[]);
+        await shot("05-expired");
+        console.log(width,"KST midnight expiry without a network refresh OK");
+        continue;
+      }
       await card.click();
       const detail=page.locator(".local-post");
       await detail.waitFor();

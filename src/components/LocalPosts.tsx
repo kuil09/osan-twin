@@ -11,13 +11,31 @@ export function useLocalPosts() {
   const [posts,setPosts]=useState<MapPost[]>([]);
   useEffect(()=>{
     let stop:(()=>void)|undefined;
+    let midnight=0;
+    function expire() {
+      clearTimeout(midnight);
+      const now=Date.now();
+      const today=seoulDay(new Date(now)).date;
+      const cutoff=seoulDay(new Date(now-13*DAY_MS)).date;
+      setPosts(current=>{
+        const active=current.filter(p=>p.date>=cutoff && p.date<=today && (!p.through || p.through>=today));
+        return active.length===current.length ? current : active;
+      });
+      midnight=window.setTimeout(expire,Date.parse(today+"T00:00:00+09:00")+DAY_MS-now+20);
+    }
+    document.addEventListener("visibilitychange",expire);
     const timer=window.setTimeout(()=>{
-      stop=pollJson<{posts:MapPost[]}>("/api/local-posts",30*60_000,result=>{
-        const cutoff=seoulDay(new Date(Date.now()-13*DAY_MS)).date;
-        setPosts(Array.isArray(result?.posts) ? result.posts.filter(p=>p.date>=cutoff) : []);
-      },60_000);
+      stop=pollJson<{posts:MapPost[];partial?:boolean}>("/api/local-posts",30*60_000,result=>{
+        setPosts(Array.isArray(result?.posts) ? result.posts : []);
+        expire();
+      },60_000,result=>result.partial===true);
     },1600);
-    return ()=>{clearTimeout(timer); stop?.()};
+    return ()=>{
+      clearTimeout(timer);
+      clearTimeout(midnight);
+      document.removeEventListener("visibilitychange",expire);
+      stop?.();
+    };
   },[]);
   return posts;
 }

@@ -57,7 +57,9 @@ test("공지 본문·개인·후원·선거와 연락처 제외, 시설명만 �
   assert.deepEqual(parse(item({desc:"정치자금 안내"})+item({tags:"후원"})+item({category:"일상"})),[]);
   const [post]=parse(item({title:"오산시 청소년과 오산시 청년의 공원 산책",tags:"오산역,세마역",
     desc:"본문 비공개 고인돌공원에서 오산시립미술관으로. 오산역, 초평동, 오산시청, 오산대역"}));
-  assert.deepEqual(post.mentions,["오산역","세마역","고인돌공원","오산시립미술관","초평동"]);
+  assert.deepEqual(post.mentions,["오산역","세마역"]);
+  const tagged=parse(item({tags:"고인돌공원,오산시립미술관,오산역,세마역,독산성,오산대역"}))[0];
+  assert.deepEqual(tagged.mentions,["고인돌공원","오산시립미술관","오산역","세마역","독산성과 세마대지"]);
   assert.equal(post.summary,"");
   assert.ok(!JSON.stringify(post).includes("본문 비공개"));
   assert.equal(parse(item({title:"오산시 청년과 오산시 청소년, 오산 역사 탐방"}))[0].mentions,undefined);
@@ -82,4 +84,12 @@ test("시장과 시청 RSS 각각 고정 요청, 불통·응답 오류를 정상
   assert.deepEqual(requested,[mayor,city].map(id=>"https://rss.blog.naver.com/"+id+".xml"));
   await assert.rejects(recentCityPosts(now));
   assert.deepEqual(parse(""),[]);
+});
+
+test("단순한 본문 언급과 주간 모음은 제외하고 경유지로 명시된 역은 연결한다",()=>{
+  assert.equal(parse(item({title:"내년도 예산안 확정",desc:"대원2동 행정복지센터 신청사 토지보상비"}))[0].mentions,undefined);
+  assert.equal(parse(item({title:"12월 셋째주 조용호의 현장노트",desc:"오산대역에서 마켓",tags:"오산대역"}))[0].mentions,undefined);
+  assert.equal(parse(item({title:"공원 소개",desc:"오산시청에서 발행한 안내입니다."}))[0].mentions,undefined);
+  const [route]=parse(item({title:"2027년 산업단지 출퇴근버스 운행",desc:"오산역에서 출발하는 1노선, 세마역에서 출발하는 2노선. 오산대역 인근은 미운행."}));
+  assert.deepEqual(route.mentions,["오산역","세마역"]);
 });

@@ -149,7 +149,44 @@ test("시장 블로그 게시물과 시의회 공식 회의록은 서로 구분�
   const html=renderToStaticMarkup(createElement(CivicActivities,{feed:{items:[personal,...rows],mayorRefreshed:true,checkedAt:reviewed}}));
   assert.match(html,/조용호 시장 개인 블로그/);
   assert.match(html,/차지호 의원 채널 영상/);
-  assert.match(html,/시장 블로그 목록 연결/);
+  assert.match(html,/시장 블로그 최신 목록/);
   assert.match(html,/오산시의회 제308회 본회의 임시회의록/);
   assert.match(html,/href="https:\/\/blog.naver.com\/yooa0618\/1234"/);
+});
+
+test("#138 시의회 지연 중에는 새 영상과 기존 기록을 함께 보내고 누락된 제공처만 다시 읽는다",async t=>{
+  const {runInNewContext}=await import("node:vm");
+  const {cached,peekCache}=await import("../src/lib/live/cache.ts");
+  const source=readFileSync(new URL("../src/app/api/civic-feed/route.ts",import.meta.url),"utf8");
+  const script=ts.transpileModule(source,{
+    compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext},
+  }).outputText;
+  let now=Date.parse("2027-01-01T02:00:00+09:00"),press=0,videos=0,blog=0;
+  t.mock.method(Date,"now",()=>now);
+  const channel="UC4MYU9cTj7bbmw78J29VtuA";
+  const xml="<feed><name>미남 차지호</name><uri>https://www.youtube.com/channel/"+channel+
+    "</uri><entry><yt:channelId>"+channel+"</yt:channelId><yt:videoId>12345678901</yt:videoId><title>오산시 교통 소식</title><published>2026-12-31T15:12:00Z</published></entry></feed>";
+  const get=runInNewContext(script.replace(/^import .*$/gm,"").replace(/^export /gm,"")+"\nGET",{
+    AbortSignal,URL,Response,Date,combine,duringTerm,civic:rows,cached,peekCache,
+    mayorFeed:()=>cached("civic:blog:mayor",1800_000,async()=>{blog++;return []}),
+    getSnapshotEvents:async()=>null,
+    fetch:async()=>{videos++;return new Response(xml)},
+    fetchCouncilPress:async()=>({items:++press===1?[]:[{
+      published_at_kst:"2027-01-01",title:"시의회 새 보도",
+      sources:[{publisher:"오산시의회 언론보도",url:"https://www.osancouncil.go.kr/council/kr/pressBBSview.do?uid="+"c".repeat(32)}],
+    }]}),
+  });
+  const first=await get(), partial=await first.json();
+  assert.equal(partial.partial,true);
+  assert.ok(partial.items.some(i=>i.title==="오산시 교통 소식"));
+  assert.ok(partial.items.some(i=>i.role==="시의회"));
+  assert.match(first.headers.get("Cache-Control"),/s-maxage=60$/);
+  now+=59_999;
+  await get();assert.deepEqual([press,videos,blog],[1,1,1]);
+  now++;
+  const [next,other]=await Promise.all([get(),get()]);
+  assert.equal((await next.json()).partial,false);
+  assert.ok((await other.json()).items.some(i=>i.title==="시의회 새 보도"));
+  assert.match(next.headers.get("Cache-Control"),/s-maxage=1800$/);
+  assert.deepEqual([press,videos,blog],[2,1,1]);
 });

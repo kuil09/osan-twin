@@ -1,7 +1,7 @@
 import { readDataJson } from "@/lib/data";
 import { cached } from "@/lib/live/cache";
 import { cityFeed, mayorFeed } from "@/lib/live/civic-posts";
-import { mapPosts } from "@/lib/live/map-posts";
+import { mapPosts, safeDuringOutage } from "@/lib/live/map-posts";
 
 export const dynamic="force-dynamic";
 
@@ -18,9 +18,8 @@ export async function GET() {
   // Suppress promotional event headlines until both lists are current.
   const rows=[...(city ?? []),...(mayor ?? [])];
   const complete=city!==null && mayor!==null;
-  const posts=mapPosts(complete ? rows : rows.filter(row=>!/행사|예정|축제|모집|해맞이|개최|참여|신청/.test(row.title) ||
-    /취소|연기|중단/.test(row.title)),new Date(),libraries);
-  return Response.json({posts},{
+  const posts=mapPosts(complete ? rows : rows.filter(row=>safeDuringOutage(row.title)),new Date(),libraries);
+  return Response.json({posts,partial:!complete},{
     headers:{"Cache-Control":complete ? "public, max-age=60, s-maxage=1800" : "public, max-age=15, s-maxage=60"},
   });
 }
