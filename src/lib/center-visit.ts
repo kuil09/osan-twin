@@ -1,3 +1,4 @@
+import courses from "@/lib/community-courses.json";
 import { civicPlaces } from "@/lib/map/civic-places";
 import { checkedDay, seoulDay } from "@/lib/service-day";
 
@@ -47,4 +48,33 @@ export function centerRows(table:Timetable, choice:string, visit?:ReturnType<typ
       .map(slot=>/\d\d?:\d\d/.test(slot) ? slot : [slot,"시간은 센터에 문의하세요."].filter(Boolean).join(" · "));
     return slots.length ? [{...row,slots}] : [];
   });
+}
+
+export const timetables:Record<string,Timetable> = courses;
+
+// A match means the date falls in the posted course period and the weekly
+// timetable includes this weekday. A holiday never implies a class is held.
+export function centerOverview<T extends CenterTerm & {id:string;dong?:string}>(terms:T[], date?:string) {
+  const day=date && terms.length ? centerVisit(terms[0],date) : undefined;
+  if (!day?.inTerm) return;
+  const samples:string[]=[];
+  let total=0;
+  const counts=new Map<string,number>();
+  for (const item of terms) {
+    const table=timetables[item.id];
+    if (!table) continue;
+    if (table.samples && item.dong) samples.push(item.dong);
+    const count=centerRows(table,"선택일",day).length;
+    counts.set(item.id,count);
+    total+=count;
+  }
+  if (!counts.size) return;
+  return {
+    counts,total,day,
+    caption:total
+      ? day.weekday+"요일 시간표 · "+total+"개 반"
+      : "수록된 시간표에 "+day.weekday+"요일 수업이 없어요.",
+    holiday:day.holiday ? day.holiday+" 수업 여부는 센터에 확인하세요." : null,
+    samples:samples.length ? "대표 강좌만 수록 · "+samples.join("·") : null,
+  };
 }

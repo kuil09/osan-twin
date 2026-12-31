@@ -249,7 +249,7 @@ test("공유 링크에 등록된 달력 탭, 공개 일정, 유효한 일자만 
   }
   const today="2026-12-31";
   for(const [state,entry,hash] of [
-    [{view:"month",date:"2027-01-05"},"family-idream-453","#calendar/day/2027-01-05/family-idream-453"],
+    [{view:"month",date:"2027-01-05",periodDay:true},"family-idream-453","#calendar/day/2027-01-05/family-idream-453"],
     [{view:"periods",date:"2027-01-01"},undefined,"#calendar/periods/2027-01"],
     [{view:"periods",date:"2027-01-01",group:"class"},"ev-001","#calendar/periods/2027-01/class/ev-001"],
     [{view:"periods",date:"2027-01-04",periodDay:true},undefined,"#calendar/periods/2027-01-04"],

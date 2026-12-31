@@ -67,6 +67,14 @@ try {
         const row=document.querySelector(".cal-selected .cal-row");
         return row && row.getBoundingClientRect().bottom <= panel.getBoundingClientRect().bottom;
       });
+      const explore=selected.locator(".cal-explore");
+      assert.match(await explore.getAttribute("aria-label"),/1월 4일.*장기 행사 \d+건/);
+      assert.ok(await explore.evaluate(b=>{
+        const rect=b.getBoundingClientRect();
+        const first=document.querySelector(".cal-selected .cal-row").getBoundingClientRect();
+        return b.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2))
+          && rect.bottom<=first.top+1 && rect.height>=44;
+      }));
       await shot("jan4");
       assert.equal(calls.filter(p=>p.includes("notices")).length,0);
       const quiet=panel.locator('.cal-grid button:not(:disabled)').filter({hasNot:page.locator(".cal-marks i")}).first();
@@ -107,7 +115,7 @@ try {
       assert.match(await selected.innerText(),/예매 마감[\s\S]*김장훈/);
       await day("2027-01-30").click();
       assert.match(await selected.innerText(),/공연[\s\S]*김장훈/);
-      await selected.locator("button").first().click();
+      await selected.locator(".cal-row").filter({hasText:"김장훈"}).click();
       await page.locator(".life-content").waitFor();
       await page.locator(".sheet-back").click();
       await day("2027-01-30").waitFor();

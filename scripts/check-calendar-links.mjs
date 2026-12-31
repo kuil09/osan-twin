@@ -92,9 +92,13 @@ try{
       await shot("special");
       await page.goBack();
       await panel.locator('[data-day="2027-01-05"][aria-pressed=true]').waitFor();
+      await click("장기 행사");
+      await panel.locator(".period-scope button[aria-pressed=true]").filter({hasText:"1월 5일 포함"}).waitFor();
+      assert.equal(page.url(),base+"/#calendar/periods/2027-01-05");
       const jan4=base+"/#calendar/periods/2027-01-04/class";
       await page.goto(jan4);
       await entry("art-5926").waitFor();
+      assert.equal(await panel.locator(".sheet-back").count(),0);
       assert.match(await entry("art-5926").innerText(),/1월 4일 휴관/);
       assert.doesNotMatch(await entry("art-5443").innerText(),/휴관/);
       assert.equal(await entry("ev-007").count(),0);
@@ -107,6 +111,7 @@ try{
       await panel.locator(".exhibit-today").filter({hasText:"1월 4일 휴관"}).waitFor();
       await page.goBack();
       await entry("art-5926").waitFor();
+      assert.equal(await panel.locator(".sheet-back").count(),0);
       assert.equal(page.url(),jan4);
       await panel.locator(".period-scope button").last().click();
       await entry("ev-007").waitFor();

@@ -709,7 +709,7 @@ export function HomeApp({
             key={sheet+String(depth)} aria-label={sheet==="news"?"행사·공지":"상세 안내"}>
             <div className="panel-actions">
               {calendarTabs}
-              {previous==="news" && <button type="button" className="sheet-back" onClick={back}>‹ 행사·공지</button>}
+              {sheet!=="news" && previous==="news" && <button type="button" className="sheet-back" onClick={back}>‹ 행사·공지</button>}
               <button className="sheet-close" type="button" onClick={()=>setSheet(null)}>닫기</button>
             </div>
             {schedule}
@@ -947,7 +947,7 @@ export function HomeApp({
         <section key={sheet+depth} aria-label="상세 안내" className={`home-sheet detail-sheet${sections.some(({ id }) => id === sheet) ? " dock-sheet" : ""}${sheet === "news" ? " calendar-sheet" : ""}`}>
           <div className="panel-actions">
             {calendarTabs}
-            {previousLabel && <button type="button" className="sheet-back" onClick={back}>‹ {previousLabel}</button>}
+            {previousLabel && !(sheet==="news" && previous==="news") && <button type="button" className="sheet-back" onClick={back}>‹ {previousLabel}</button>}
             <button className="sheet-close" type="button" onClick={() => setSheet(null)}>닫기</button>
           </div>
           {unavailable && ["health","today","place","apply","news","changes","bus","life","venue","venueItem"].includes(sheet) && (

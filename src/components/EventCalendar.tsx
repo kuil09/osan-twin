@@ -6,6 +6,7 @@ import { agendaFor, includesPeriodDay, applicationCaption, periodOrder, periodGr
   type AgendaEntry, type CalendarState } from "@/lib/event-calendar";
 import { clayIcon, lifeIcon } from "@/lib/clay-icons";
 import { exhibitionToday, courseTitle, isCourse } from "@/lib/life-timing";
+import { centerOverview } from "@/lib/center-visit";
 import { seoulDay } from "@/lib/service-day";
 import type { LifeItem, NearbyPayload } from "./HomeApp";
 import { SafetyResources } from "./SafetyResources";
@@ -194,14 +195,26 @@ export default function EventCalendar({safetyEnabled,state,items,select,linkedEn
       const firstEntry=entries[0];
       if(entries.length===1) return row(firstEntry,[]);
       const title="주민자치센터 문화강좌 · "+firstEntry.community_term;
+      const visit=oneDay ? centerOverview(entries,date) : undefined;
       return <div className="cal-term" role="group" tabIndex={-1} key={firstEntry.id} aria-label={title}>
         <span className="cal-line">{formatRange(firstEntry,first.slice(0,4),today)}</span>
         <strong>{title}</strong>
+        {visit && <div className="cal-term-day">
+          {visit.holiday && <span className="cal-special">{visit.holiday}</span>}
+          <span>{visit.caption}</span>
+          {visit.samples && <small>{visit.samples}</small>}
+        </div>}
         <div className="cal-centers">
-          {entries.map(item=><button key={item.id} data-entry={item.id} type="button" aria-label={item.dong+" 문화강좌 시간표"}
-            onClick={event=>{event.currentTarget.focus({preventScroll:true});open(item)}}>
-            {item.dong}<span aria-hidden="true">›</span>
-          </button>)}
+          {entries.map(item=>{
+            const count=visit?.counts.get(item.id);
+            const hint=visit?.total && count!=null ? (count ? count+"개 반" : "해당 반 없음") : "";
+            return <button key={item.id} data-entry={item.id} type="button"
+              aria-label={item.dong+" 문화강좌 시간표"+(hint ? " · "+hint : "")}
+              onClick={event=>{event.currentTarget.focus({preventScroll:true});open(item)}}>
+              <span>{item.dong}{hint && <small>{hint}</small>}</span>
+              <span aria-hidden="true">›</span>
+            </button>;
+          })}
         </div>
       </div>;
     });
@@ -284,15 +297,18 @@ export default function EventCalendar({safetyEnabled,state,items,select,linkedEn
       </div>
       <div className="cal-key"><span><i/>행사·일정</span><span><i className="cal-action"/>접수 시작·마감</span></div>
       <section aria-label="선택한 날" className="cal-selected">
-        <h3 aria-live="polite" aria-atomic="true">
-          <span>{date===today && "오늘 · "}{caption(date)}</span>
-          <small>{seoulDay(new Date(date)).holiday}</small>
-          {selected.length>0 && <b aria-label={selected.length+"건"}>{selected.length}</b>}
-        </h3>
+        <div className="cal-date-head">
+          <h3 aria-live="polite" aria-atomic="true">
+            <span>{date===today && "오늘 · "}{caption(date)}</span>
+            {selected.length>0 && <b aria-label={selected.length+"건"}>{selected.length}</b>}
+            <small>{seoulDay(new Date(date)).holiday}</small>
+          </h3>
+          {!!overlapping.length && <button type="button" className="cal-explore" onClick={()=>showPeriods(date)}
+            aria-label={caption(date)+" 포함 · 장기 행사 "+overlapping.length+"건"}>
+            장기 행사 <b>{overlapping.length}</b><span aria-hidden="true">›</span>
+          </button>}
+        </div>
         {selected.length ? selected.map(entryRow) : <p className="cal-empty">이날의 개별 일정은 없어요.</p>}
-        {!!overlapping.length && <button type="button" className="cal-explore" onClick={()=>showPeriods(date)}>
-          {month[0].month}월 {Number(date.slice(-2))}일 포함 · 장기 행사 {overlapping.length}건 <span aria-hidden="true">›</span>
-        </button>}
       </section>
       {nextDay && <section className="cal-next" aria-label="다음 일정">
         <button type="button" onClick={()=>change(nextDay,true,true)}>다음 일정 · {caption(nextDay)} <span aria-hidden="true">›</span></button>

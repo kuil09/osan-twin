@@ -24,7 +24,7 @@ registerHooks({
 });
 const {LifeContent}=await import("../src/components/LifeContent.tsx");
 const {loadNeighborhood}=await import("../src/lib/local-data.ts");
-const {centerOffice,centerRows,centerVisit}=await import("../src/lib/center-visit.ts");
+const {centerOffice,centerRows,centerVisit,centerOverview}=await import("../src/lib/center-visit.ts");
 const {calendarPath,calendarRoute}=await import("../src/lib/calendar-link.ts");
 const tables=JSON.parse(readFileSync("src/lib/community-courses.json","utf8"));
 const today="2027-01-01";
@@ -103,4 +103,19 @@ test("주관 센터 주소는 좌표와 이름이 모두 맞을 때만 연결하
   for(const {venue,room} of tables[daewon.id].rows.filter(r=>r.venue)){
     assert.ok(html.includes("link/to/"+encodeURIComponent(room)+","+venue.lat+","+venue.lon));
   }
+});
+
+test("7개 동 목록은 월간 운영과 날짜별 요일 시간표·공휴일·대표 강좌를 구분한다",()=>{
+  assert.equal(centerOverview(centers),undefined);
+  assert.equal(centerOverview(centers,"2027-01-03"),undefined);
+  const monday=centerOverview(centers,"2027-01-04");
+  assert.equal(monday.total,40);
+  assert.equal(monday.counts.get("center-2027-daewon1"),12);
+  assert.equal(monday.counts.get("center-2027-sinjang1"),0);
+  assert.match(monday.samples,/중앙동/);
+  assert.match(monday.samples,/신장1동/);
+  const sunday=centerOverview(centers,"2027-01-31");
+  assert.equal(sunday.total,0);
+  assert.match(sunday.caption,/일요일 수업이 없어요/);
+  assert.match(centerOverview(centers,"2027-02-09").holiday,/설날 대체공휴일/);
 });

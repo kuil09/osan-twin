@@ -38,7 +38,7 @@ export function calendarRoute(hash:string):PublicCalendar|undefined {
   if (route==="notices" && pieces.length===3 && publicId.test(stamp))return {view:"notices",entry:stamp};
   if (route==="day" && dateOnly(stamp) &&
       (pieces.length===3 || (pieces.length===4 && publicId.test(filter)))) {
-    return {view:"month",date:stamp,...(filter && {entry:filter})};
+    return {view:"month",date:stamp,periodDay:true,...(filter && {entry:filter})};
   }
   const group=groups.find(name=>name===filter);
   const periodDay=dateOnly(stamp);

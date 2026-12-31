@@ -47,6 +47,20 @@ try {
         for(const [id,dong,count,all] of cases) {
           const entry=page.locator('[data-entry="'+id+'"]');
           await entry.waitFor();
+          assert.equal(await page.locator(".calendar-sheet .sheet-back").count(),0);
+          const roster=page.locator(".cal-term-day");
+          if(day==="04") {
+            assert.match(await roster.innerText(),/월요일 시간표 · 40개 반/);
+            assert.match(await roster.innerText(),/대표 강좌만 수록/);
+            assert.ok((await entry.innerText()).includes(count ? count+"개 반" : "해당 반 없음"));
+          }else{
+            assert.match(await roster.innerText(),/일요일 수업이 없어요/);
+            assert.doesNotMatch(await entry.innerText(),/개 반/);
+          }
+          if(dong==="중앙동"){
+            await roster.evaluate(el=>el.parentElement.scrollIntoView({block:"center"}));
+            await snap(day+"-roster");
+          }
           await entry.click();
           await table.waitFor();
           assert.equal(page.url(),list+"/"+id);

@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { centerOffice, centerRows, centerVisit, type Timetable } from "@/lib/center-visit";
-import courses from "@/lib/community-courses.json";
+import { centerOffice, centerRows, centerVisit, timetables, type Timetable } from "@/lib/center-visit";
 import { addSchedule } from "@/lib/schedule-file";
 import { exhibitionToday, isCourse, applicationTiming, currentApplication, eventSessions, milestoneLabel, milestoneTime, isApplication, referenceLabel, type DatedNotice, type ApplicationDates } from "@/lib/life-timing";
 import { safeHttpUrl, destinationHref } from "@/lib/format";
@@ -36,7 +35,6 @@ function shortDay(date: string) {
   return Number(date.slice(5, 7)) + "월 " + Number(date.slice(8, 10)) + "일";
 }
 
-const timetables:Record<string,Timetable> = courses;
 
 function CenterCourses({ table, item, visit }:{table:Timetable;item:Content;visit?:string}) {
   const day=centerVisit(item,visit);
@@ -72,7 +70,7 @@ function CenterCourses({ table, item, visit }:{table:Timetable;item:Content;visi
           <button type="button" key={filter} aria-pressed={choice===filter} onClick={()=>setChoice(filter)}>{filter}</button>)}
       </div>
       <div role="status" className="small muted">{status}
-        {selected && selected.inTerm && selected.holiday && <strong>{selected.holiday} · 공휴일 수업 여부는 센터에 확인하세요.</strong>}
+        {selected && selected.inTerm && selected.holiday && <strong> · {selected.holiday} · 공휴일 수업 여부는 센터에 확인하세요.</strong>}
         {selected && selected.inTerm && !selected.holiday && rows.length>0 && <small> · 실제 수업일은 센터에 확인하세요.</small>}
       </div>
     </>}
