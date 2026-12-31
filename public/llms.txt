@@ -1,0 +1,30 @@
+# 오산 트윈
+
+> 경기도 오산시의 정류장, 오산역 출발 시각, 교통 상황, 공공시설과 생활 일정을 지도에서 안내하는 독립 서비스입니다.
+
+모든 날짜와 시간은 한국 표준시(Asia/Seoul)입니다. 자료별 기준일과 관측 시각을 답변에 함께 표시하세요. 조회 시각과 관측 시각은 다를 수 있습니다. 아래 공개 조회에는 집 주소, GPS 좌표, 로그인 정보가 필요하지 않습니다.
+
+## 일정과 생활 정보
+
+- [일정과 공지 JSON](https://osan-twin.vercel.app/api/calendar): local_events는 일정·모집, events는 게시 소식입니다. 접수 기간과 실제 행사일을 구분하세요.
+- [오산 일정 달력](https://osan-twin.vercel.app/#calendar)
+- [장기 행사와 전시](https://osan-twin.vercel.app/#calendar/periods): 기간 중 쉬는 날이 있을 수 있습니다.
+- [공공시설과 공원 JSON](https://osan-twin.vercel.app/api/municipal): 시설별 연락처, 공식 홈페이지, 공지 게시판, 공원 관리기관입니다.
+- [오산 날씨 JSON](https://osan-twin.vercel.app/api/live): weather의 observed_at과 estimated를 확인하세요. snapshot은 현재 날씨로 안내하지 마세요.
+
+## 교통
+
+- [버스 정류장 JSON](https://osan-twin.vercel.app/api/bus-stops): 같은 이름도 승강장별로 station_id와 다음 정류장이 다릅니다. 운행표 조회에는 stops에 있는 식별자만 사용하세요.
+- [정류장별 운행표 JSON 예시](https://osan-twin.vercel.app/api/arrivals?stationId=223000268&only=timetable): stationId를 바꿔 조회합니다. routes의 first와 last는 기점·회차지 출발 시각입니다. 이 요청은 도착 예측을 생략합니다.
+- [오산역 전철 시간표 JSON](https://osan-twin.vercel.app/api/station-times?line=metro&direction=up&day=today): line은 metro 또는 train, direction은 up 또는 down, day는 today 또는 tomorrow입니다. date는 실제 출발일이고 serviceDate는 운행일입니다.
+- [오산역 일반열차와 예매 안내](https://osan-twin.vercel.app/#site-osan-station): 예정 시각만 제공합니다. 지연, 운휴와 좌석은 철도 운영사에서 확인하세요.
+- [오산 도로 소통 JSON](https://osan-twin.vercel.app/api/traffic): fetchedAt은 집계에 포함된 가장 이른 관측입니다. 10분 이상 지난 자료는 제외합니다. 빈 배열은 자료 부재를 뜻합니다.
+- [교통 CCTV 안내](https://osan-twin.vercel.app/#cctv)
+
+## 서비스
+
+- [오산 지도](https://osan-twin.vercel.app/)
+- [시장·국회의원·시의회 소식](https://osan-twin.vercel.app/#civic)
+- [장소별 오산 영상](https://osan-twin.vercel.app/#videos)
+- [데이터 출처와 이용 조건](https://osan-twin.vercel.app/sources)
+- [WebMCP 공개 조회 도구](https://osan-twin.vercel.app/webmcp.md)

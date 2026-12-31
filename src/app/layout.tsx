@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { PublicTools } from "@/components/PublicTools";
 import { AppShell } from "@/components/AppShell";
 import "./theme.css";
 import "./globals.css";
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body>
         <AppShell>{children}</AppShell>
+        <PublicTools />
       </body>
     </html>
   );
