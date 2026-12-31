@@ -38,6 +38,14 @@
       {
         "name": "TAGO_CACHE",
         "class_name": "TagoCache"
+      },
+      {
+        "name": "HRFCO_CACHE",
+        "class_name": "HrfcoCache"
+      },
+      {
+        "name": "CAMERA_CACHE",
+        "class_name": "TrafficCameraCache"
       }
     ]
   },
@@ -58,6 +66,13 @@
       "tag": "v3-tago-cache",
       "new_sqlite_classes": [
         "TagoCache"
+      ]
+    },
+    {
+      "tag": "v4-public-readings",
+      "new_sqlite_classes": [
+        "HrfcoCache",
+        "TrafficCameraCache"
       ]
     }
   ],

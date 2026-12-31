@@ -4,7 +4,9 @@ import { KMA_BASE, KMA_GRIDS, KMA_PATHS, DEFAULT_GRID, kmaBaseTime } from "./kma
 import { ItsCache } from "./its";
 import { safetyConfig, safetyFeed, type SafetyEnv } from "./safekorea";
 export { SafetySmsCache } from "./safekorea";
-import { hrfcoSecrets, hrfcoWaterlevel } from "./hrfco";
+import { hrfcoSecrets, hrfcoCachedWaterlevel } from "./hrfco";
+export { HrfcoCache } from "./hrfco";
+export { TrafficCameraCache } from "./traffic-cameras";
 import { GbisCache } from "./gbis";
 import { TagoCache, TAGO_BATCH_MAX } from "./tago";
 import { TAGO_ROUTE_CITY } from "./tago-routes";
@@ -166,6 +168,7 @@ const PATHS = new Set([
   "/health",
   "/its/traffic",
   "/its/events",
+  "/its/cameras",
   "/hrfco/waterlevel",
   "/safekorea/sms",
 ]);
@@ -606,7 +609,7 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
     }
   }
 
-  if (path === "/its/traffic" || path === "/its/events") {
+  if (path === "/its/traffic" || path === "/its/events" || path === "/its/cameras") {
     const bad = checkParams(url.searchParams, []);
     if (bad) return error(400, bad);
     try {
@@ -616,6 +619,17 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
     } catch {
       console.error(JSON.stringify({ message: "rate limiter unavailable" }));
       return error(503, "Rate limiter unavailable");
+    }
+    if (path === "/its/cameras") {
+      const ns = env.CAMERA_CACHE;
+      const source = ns.get(ns.idFromName("osan-directory"), {locationHint:"apac"});
+      const res = await source.fetch("https://camera-cache/");
+      const body = await res.text();
+      if (variants(env).some(secret => body.includes(secret))) return json({items:[]},503);
+      return new Response(body,{ status:res.status,headers:{
+        "Content-Type":"application/json; charset=utf-8",
+        "Cache-Control":"no-store","X-Content-Type-Options":"nosniff",...CORS,
+      }});
     }
     const service = path === "/its/traffic" ? "traffic" : "events";
     const stub = env.ITS_CACHE.get(env.ITS_CACHE.idFromName("its-" + service));
@@ -643,7 +657,7 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
       console.error(JSON.stringify({ message: "rate limiter unavailable" }));
       return error(503, "Rate limiter unavailable");
     }
-    return hrfcoWaterlevel(url, env, ctx, CORS);
+    return hrfcoCachedWaterlevel(url, env, ctx, CORS);
   }
 
   if (path === "/health") {

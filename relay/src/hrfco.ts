@@ -2,7 +2,7 @@
 const GAUGE = "1101645";
 const TTL = 600;
 const INFO_TTL = 24 * 60 * 60;
-const TEN_MINUTES = 10 * 60 * 1000;
+const TEN_MINUTES = TTL * 1000;
 
 type Row = Record<string, unknown>;
 type HrfcoEnv = { HRFCO_API_KEY?: string };
@@ -55,7 +55,8 @@ function iso(v: unknown): string | null {
   if (typeof v !== "string" || !/^\d{12}$/.test(v)) return null;
   const s = v.slice(0, 4) + "-" + v.slice(4, 6) + "-" + v.slice(6, 8) + "T" +
     v.slice(8, 10) + ":" + v.slice(10, 12) + ":00+09:00";
-  return Number.isFinite(Date.parse(s)) ? s : null;
+  const ms = Date.parse(s);
+  return Number.isFinite(ms) && stamp(ms) === v ? s : null;
 }
 
 export function hrfcoSecrets(env: unknown): string[] {
@@ -134,7 +135,7 @@ function points(rows: Row[]): Point[] {
   for (const r of rows) {
     const observedAt = iso(r.ymdhm);
     const level = num(r.wl);
-    if (observedAt && level !== null) {
+    if (observedAt && Date.parse(observedAt) <= Date.now() && level !== null) {
       out.push({ observedAt, level, flow: num(r.fw), elevation: num(r.seawl) });
     }
   }
@@ -162,17 +163,7 @@ type GaugeInfo = {
   } | null;
 };
 
-async function gaugeInfo(origin: string, env: HrfcoEnv): Promise<GaugeInfo | null> {
-  const cacheKey = new Request(new URL("/__proxy_cache/hrfco/v1/info/" + GAUGE, origin));
-  try {
-    const hit = await caches.default.match(cacheKey);
-    if (hit) {
-      const saved = await hit.json() as { expires: number; info: GaugeInfo };
-      if (saved.expires > Date.now()) return saved.info;
-    }
-  } catch {
-    console.error(JSON.stringify({ message: "HRFCO info cache read failed" }));
-  }
+async function gaugeInfo(env: HrfcoEnv): Promise<GaugeInfo | null> {
   try {
     const rows = await request(env, "waterlevel/info.json");
     const r = rows[0];
@@ -206,14 +197,7 @@ async function gaugeInfo(origin: string, env: HrfcoEnv): Promise<GaugeInfo | nul
       floodWarning: r.fstnyn === "Y" ? true : r.fstnyn === "N" ? false : null,
       thresholds: hasThresholds ? thresholds : null,
     };
-    try {
-      await caches.default.put(cacheKey, new Response(scrub(JSON.stringify({ expires: Date.now() + INFO_TTL * 1000, info }), env), {
-        headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=" + INFO_TTL },
-      }));
-    } catch {
-      console.error(JSON.stringify({ message: "HRFCO info cache write failed" }));
-    }
-    return info;
+    return JSON.parse(scrub(JSON.stringify(info), env)) as GaugeInfo;
   } catch {
     console.error(JSON.stringify({ message: "HRFCO info unavailable" }));
     return null;
@@ -238,7 +222,7 @@ async function loadSeries(env: HrfcoEnv): Promise<Point[]> {
   }
   const latest = points(await request(env, suffix + ".json"));
   if (!latest.length) throw rangeError ?? new UpstreamError(502);
-  return latest;
+  return latest.sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt));
 }
 
 function levelStatus(level: number, info: GaugeInfo | null): string | null {
@@ -256,107 +240,169 @@ function levelStatus(level: number, info: GaugeInfo | null): string | null {
   return "정상";
 }
 
-export async function hrfcoWaterlevel(url: URL, env: HrfcoEnv, ctx: ExecutionContext, cors: Record<string, string>): Promise<Response> {
-  const respond = (body: string, status: number, headers: Record<string, string> = {}) =>
-    new Response(scrub(body, env), {
-      status,
-      headers: {
-        "Content-Type": "application/json; charset=utf-8",
-        "X-Content-Type-Options": "nosniff",
-        "Cache-Control": "no-store",
-        ...cors,
-        ...headers,
-      },
-    });
-  if (url.search) return respond(JSON.stringify({ error: "Unsupported query parameter" }), 400);
-  if (!env.HRFCO_API_KEY?.trim()) {
-    return respond(JSON.stringify({ error: "Service credential is not configured" }), 503);
+type Snapshot = {code: string; series: Point[]; fetched: number};
+type StoredInfo = {info: GaugeInfo; expires: number};
+type Result = {sample?: Snapshot; info?: GaugeInfo; hit: boolean};
+const ENDPOINT = "/hrfco/waterlevel";
+
+function currentTime(sample?: Snapshot) {
+  const current = sample?.series.at(-1);
+  if (!sample || !Number.isFinite(sample.fetched) || sample.code !== GAUGE || !current || !Number.isFinite(current.level)) return NaN;
+  const time = Date.parse(current.observedAt);
+  if (!Number.isFinite(time) || iso(stamp(time)) !== current.observedAt ||
+      time > sample.fetched || sample.fetched > Date.now()) return NaN;
+  return time;
+}
+
+function errorResponse(status = 503, cors: Record<string,string> = {}) {
+  return Response.json({error: "Water level unavailable"}, {status,headers: {
+    ...cors, "Cache-Control":"no-store", "X-Content-Type-Options":"nosniff",
+  }});
+}
+
+// One SQLite-backed object for the fixed gauge across all Worker locations.
+// Persist the attempt before I/O so a failed call or restart cannot bypass
+// the 10-minute interval. Metadata has its own 24h lifetime, never a gate.
+export class HrfcoCache {
+  private state: DurableObjectState;
+  private env: HrfcoEnv;
+  private pending?: Promise<Result>;
+  constructor(state: DurableObjectState, env: unknown) {
+    this.state = state;
+    this.env = env as HrfcoEnv;
   }
 
-  const cacheKey = new Request(new URL("/__proxy_cache/hrfco/v1/waterlevel/" + GAUGE, url.origin));
-  try {
-    const hit = await caches.default.match(cacheKey);
-    if (hit) {
-      const expires = Number(hit.headers.get("X-Cache-Expires"));
-      if (expires > Date.now()) {
-        const remaining = Math.max(0, Math.floor((expires - Date.now()) / 1000));
-        return respond(await hit.text(), 200, {
-          "X-Cache": "HIT",
-          "Cache-Control": "public, max-age=" + remaining,
-        });
-      }
-      await hit.body?.cancel();
+  private async read(): Promise<Result> {
+    const store = this.state.storage;
+    const [sample, attempted, saved] = await Promise.all([
+      store.get<Snapshot>("sample"), store.get<number>("attempt"), store.get<StoredInfo>("info"),
+    ]);
+    const now = Date.now();
+    const info = saved?.info.code === GAUGE && saved.expires > now ? saved.info : undefined;
+    const last = Math.max(attempted ?? 0, sample?.fetched ?? 0);
+    if (last <= now && now - last < TEN_MINUTES) return {sample,info,hit:true};
+    await store.put("attempt", now);
+    let metadata = info;
+    if (!metadata) {
+      this.state.waitUntil(gaugeInfo(this.env).then(async value => {
+        if (!value) return;
+        metadata = value;
+        await store.put("info", {info:value,expires:Date.now()+INFO_TTL*1000});
+      }).catch(()=>{}));
     }
-  } catch {
-    console.error(JSON.stringify({ message: "HRFCO cache read failed" }));
+    const refresh = this.update(sample);
+    this.state.waitUntil(refresh.catch(()=>{}));
+    // Leave time for the application to return the last verified observation.
+    // On a cold start keep waiting: the caller may leave but storage must fill.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const fresh = sample && Date.now()-currentTime(sample) < 6*TEN_MINUTES
+        ? await Promise.race([refresh, new Promise<undefined>(resolve => {
+            timer = setTimeout(() => resolve(undefined), 5_000);
+          })])
+        : await refresh;
+      return {sample:fresh ?? sample, info:metadata, hit:!fresh};
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
+    }
   }
 
-  return await (async () => {
-      try {
-        const [series, info] = await Promise.all([loadSeries(env), gaugeInfo(url.origin, env)]);
-        const current = series[series.length - 1];
-        const body = scrub(JSON.stringify({
-          source: "한강홍수통제소",
-          gauge: info ? {
-            code: info.code,
-            name: info.name,
-            address: info.address,
-            detailAddress: info.detailAddress,
-            agency: info.agency,
-            latitude: info.latitude,
-            longitude: info.longitude,
-            datumElevation: info.datumElevation,
-            floodWarning: info.floodWarning,
-          } : {
-            code: GAUGE,
-            name: "오산시(탑동대교)",
-            address: "경기도 오산시",
-            detailAddress: null,
-            agency: null,
-            latitude: null,
-            longitude: null,
-            datumElevation: null,
-            floodWarning: null,
-          },
-          currentLevel: current.level,
-          observedAt: current.observedAt,
-          timezone: "Asia/Seoul",
-          flow: current.flow,
-          elevation: current.elevation,
-          units: { level: "m", flow: "m³/s", elevation: "EL.m" },
-          status: levelStatus(current.level, info),
-          thresholds: info?.thresholds ?? null,
-          intervalMinutes: 10,
-          series,
-          fetchedAt: new Date().toISOString(),
-          cacheSeconds: TTL,
-        }), env);
-        const result = respond(body, 200, {
-          "X-Cache": "MISS",
-          "Cache-Control": "public, max-age=" + TTL,
-        });
-        // If metadata temporarily failed, retry on the next request rather than
-        // keeping an incomplete response for ten minutes.
-        if (info) {
-          const stored = new Response(body, {
-            headers: {
-              "Content-Type": "application/json; charset=utf-8",
-              "Cache-Control": "public, max-age=" + TTL,
-              "X-Cache-Expires": String(Date.now() + TTL * 1000),
-            },
-          });
-          ctx.waitUntil(caches.default.put(cacheKey, stored).catch(() => {
-            console.error(JSON.stringify({ message: "HRFCO cache write failed" }));
-          }));
-        } else {
-          result.headers.set("Cache-Control", "no-store");
-        }
-        return result;
-      } catch (e) {
-        const upstreamStatus = e instanceof UpstreamError ? e.status : 502;
-        console.error(JSON.stringify({ message: "HRFCO upstream error", status: upstreamStatus }));
-        const status = upstreamStatus === 503 ? 503 : upstreamStatus === 504 ? 504 : 502;
-        return respond(JSON.stringify({ error: "HRFCO water level is unavailable" }), status, { "X-Cache": "BYPASS" });
+  private async update(sample?: Snapshot): Promise<Snapshot | undefined> {
+    const series = await loadSeries(this.env).catch(()=>[]);
+    const checked = Date.now();
+    const measured = Date.parse(series.at(-1)?.observedAt ?? "");
+    if (!Number.isFinite(measured) || measured > checked || checked-measured >= 6*TEN_MINUTES ||
+        measured < currentTime(sample)) return;
+    const fresh = {code:GAUGE,series,fetched:checked};
+    await this.state.storage.put("sample",fresh);
+    return fresh;
+  }
+
+  async fetch(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    if (request.method !== "GET" || url.pathname !== ENDPOINT || url.search) return errorResponse(400);
+    if (!this.env.HRFCO_API_KEY?.trim()) return errorResponse();
+    try {
+      if (!this.pending) {
+        this.pending = this.read().finally(()=>{ this.pending=undefined; });
+        this.state.waitUntil(this.pending.catch(()=>{}));
       }
-    })();
+      const {sample,info,hit} = await this.pending;
+      return hrfcoWaterlevel(sample,info ?? null,hit,this.env);
+    } catch {
+      return errorResponse();
+    }
+  }
+}
+
+// Only a constant internal path crosses the object boundary. Keep consuming
+// the response if the caller disconnects while the first observation loads.
+export async function hrfcoCachedWaterlevel(url: URL, env: { HRFCO_CACHE: DurableObjectNamespace },
+  ctx: ExecutionContext, cors: Record<string,string>): Promise<Response> {
+  if (url.pathname !== ENDPOINT || url.search) return errorResponse(400,cors);
+  try {
+    const ns = env.HRFCO_CACHE;
+    const stub = ns.get(ns.idFromName("hrfco-"+GAUGE), {locationHint:"apac"});
+    const pending = stub.fetch("https://gauge.internal"+ENDPOINT).then(async response => ({
+      status:response.status, cache:response.headers.get("X-Cache"), body:await response.text(),
+    }));
+    ctx.waitUntil(pending.then(()=>{},()=>{}));
+    const {status,cache,body} = await pending;
+    if (status !== 200) return errorResponse(503,cors);
+    return new Response(scrub(body,env),{headers:{
+      ...cors, "Content-Type":"application/json; charset=utf-8", "X-Content-Type-Options":"nosniff",
+      "Cache-Control":"no-store", "X-Cache":cache ?? "BYPASS",
+    }});
+  } catch {
+    return errorResponse(503,cors);
+  }
+}
+
+function hrfcoWaterlevel(sample:Snapshot|undefined, info:GaugeInfo|null, hit:boolean, env:HrfcoEnv) {
+  const age = Date.now() - currentTime(sample);
+  if (!sample || !Number.isFinite(age) || age < 0 || age >= 6*TEN_MINUTES) return errorResponse();
+  const stale = age >= 2*TEN_MINUTES || Date.now()-sample.fetched >= TEN_MINUTES;
+  const series = sample.series;
+  const current = series[series.length - 1];
+  const body = scrub(JSON.stringify({
+    source: "한강홍수통제소",
+    gauge: info ? {
+      code: info.code,
+      name: info.name,
+      address: info.address,
+      detailAddress: info.detailAddress,
+      agency: info.agency,
+      latitude: info.latitude,
+      longitude: info.longitude,
+      datumElevation: info.datumElevation,
+      floodWarning: info.floodWarning,
+    } : {
+      code: GAUGE,
+      name: "오산시(탑동대교)",
+      address: "경기도 오산시",
+      detailAddress: null,
+      agency: null,
+      latitude: null,
+      longitude: null,
+      datumElevation: null,
+      floodWarning: null,
+    },
+    currentLevel: current.level,
+    observedAt: current.observedAt,
+    timezone: "Asia/Seoul",
+    flow: current.flow,
+    elevation: current.elevation,
+    units: { level: "m", flow: "m³/s", elevation: "EL.m" },
+    status: levelStatus(current.level, info),
+    thresholds: info?.thresholds ?? null,
+    intervalMinutes: 10,
+    series,
+    fetchedAt: new Date(sample.fetched).toISOString(),
+    cacheSeconds: TTL,
+    stale,
+  }),env);
+  return new Response(body,{headers:{
+    "Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store",
+    "X-Cache":stale ? "STALE" : hit ? "HIT" : "MISS",
+  }});
 }
