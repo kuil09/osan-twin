@@ -5,7 +5,7 @@ export type Session = { at:string; minutes?:number; label?:string };
 export type Waitlist = { day:string; opens:string; closes:string };
 export type DatedNotice = {
   // One source and one listing. The outer dates only bound its visibility.
-  period_parts?:{label:string; start:string; end:string}[];
+  period_parts?:{label:string; start:string; end:string; restricted?:boolean}[];
   sessions?:Session[];
   session_day?:string;
   waitlist?:Waitlist;

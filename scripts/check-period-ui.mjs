@@ -8,11 +8,13 @@ const out=process.env.SHOT_DIR;
 if(out)await mkdir(out,{recursive:true});
 const browser=await chromium.launch({channel:"chrome",args:["--enable-unsafe-swiftshader"]});
 try {
-  const context=await browser.newContext({timezoneId:"America/Los_Angeles",serviceWorkers:"block",reducedMotion:"reduce"});
+  const context=await browser.newContext();
   const payload=await (await context.request.get(base+"/api/calendar")).json();
+  await context.close();
   for(const width of [320,390,1280]){
-    const page=await context.newPage();
-    await page.setViewportSize({width,height:width===320?568:850});
+    const page=await browser.newPage({timezoneId:"America/Los_Angeles",serviceWorkers:"block",reducedMotion:"reduce",
+      hasTouch:width<800,isMobile:width<800,viewport:{width,height:width===320?568:850}});
+
     page.setDefaultTimeout(12000);
     const errors=[],calls=[];
     page.on("pageerror",e=>errors.push(e.message));
@@ -25,9 +27,8 @@ try {
       return r.fulfill({status:503,json:{}});
     });
     try{
-      await page.clock.install({time:new Date("2027-02-05T23:54:00+09:00")});
-      await page.clock.pauseAt(new Date("2027-02-05T23:59:58+09:00"));
-      await page.goto(base+"/#calendar",{waitUntil:"domcontentloaded"});
+      await page.clock.install({time:new Date("2027-02-05T23:59:10+09:00")});
+      await page.goto(base+"/#calendar/periods",{waitUntil:"domcontentloaded"});
       const panel=page.locator(".calendar-sheet");
       const back=page.locator(".detail-sheet .sheet-back");
       const periods=panel.getByRole("button",{name:"장기 행사",exact:true});
@@ -39,8 +40,12 @@ try {
         assert.ok(await item.evaluate(n=>[n,...n.querySelectorAll("span,strong,small")].every(el=>el.scrollWidth<=el.clientWidth+2||!el.clientWidth)));
         if(out)await page.screenshot({path:out+"/"+width+"-"+name+".png",animations:"disabled"});
       };
-      await periods.click();
+      await periods.waitFor();
       await club.waitFor();
+      // Let the app hydrate with a ticking clock. Freezing during hydration can
+      // suspend React's reveal of an already received calendar response.
+      await page.clock.pauseAt(new Date("2027-02-05T23:59:58+09:00"));
+      assert.equal(await periods.getAttribute("aria-pressed"),"true");
       assert.equal(await club.count(),1);
       assert.doesNotMatch(await club.innerText(),/어린이식당 종료/);
       await club.click();
@@ -67,6 +72,10 @@ try {
         assert.equal(await row.count(),1);
         assert.match(await row.innerText(),/평일 이용 종료/);
         assert.match(await row.innerText(),text);
+        const states=await row.locator(".period-dates .cal-line").evaluateAll(lines=>
+          lines.map(el=>[el.dataset.tone,getComputedStyle(el).color]));
+        assert.deepEqual(states.map(line=>line[0]),["restricted","ended"]);
+        assert.notEqual(states[0][1],states[1][1]);
         await snap(row,"library");
       }
       await unam.click();

@@ -1,5 +1,6 @@
 "use client";
 
+import { calendarView } from "@/lib/calendar-link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 // The calendar unmounts when an article opens. A stable identifier lets
@@ -87,7 +88,7 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
 
   useEffect(() => {
     const pop = (event: PopStateEvent) => {
-      if ((location.hash.startsWith("#site-") || location.hash==="#calendar") && event.state?.osanStack !== session.current) return;
+      if ((location.hash.startsWith("#site-") || calendarView(location.hash)) && event.state?.osanStack !== session.current) return;
       const index = event.state?.osanStack === session.current ? event.state.level : 0;
       if (at.current !== index) visit(index);
     };

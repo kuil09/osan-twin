@@ -2,7 +2,8 @@
 
 import { homeCandidate, type Apartment } from "@/lib/home-candidate";
 import { HOME_RADIUS_M, orderForHome, shopDirectory, locationMatch } from "@/lib/home-range";
-import type { CalendarState } from "@/lib/event-calendar";
+import type { CalendarState, CalendarView } from "@/lib/event-calendar";
+import { calendarHash, calendarView } from "@/lib/calendar-link";
 import type { LifeRecord } from "@/lib/local-data";
 import { isDining } from "@/lib/public-exposure";
 
@@ -362,16 +363,17 @@ export function HomeApp({
   const setSheet = useCallback((next:Sheet|null,hash?:string,adopt?:boolean) => {
     if (isUsageEvent(next)) recordUsage(next);
     if (next === "site" && adopt && hash?.startsWith("#site-osan-station")) recordUsage("station");
-    openPanel(next,next==="news" ? "#calendar" : hash,adopt);
+    openPanel(next,next==="news" ? hash ?? calendarHash("month") : hash,adopt);
   }, [openPanel]);
   const site = sheet === "site" ? selectedSite : undefined;
   const closeSite = useCallback(() => setSheet(null),[setSheet]);
   useEffect(() => {
     const readSite = (event?:HashChangeEvent) => {
       const route = location.hash;
-      if (route==="#calendar" && !ownsEntry()) {
+      const view=calendarView(route);
+      if (view && !ownsEntry()) {
         if (!event) history.replaceState(history.state, "", location.pathname+location.search);
-        setCalendar({view:"month"});
+        setCalendar({view});
         setSheet("news",route,Boolean(event));
         return;
       }
@@ -506,13 +508,20 @@ export function HomeApp({
     if (rank===2 || !Number.isFinite(distance)) return caption;
     return joinBits([caption, "집에서 직선 "+distanceText(distance)]);
   };
+  const changeView=(view:CalendarView,restoreFocus=false)=>{
+    const panel=document.querySelector<HTMLElement>(".calendar-sheet");
+    if(panel)panel.scrollTop=0;
+    if (location.hash!==calendarHash(view) && ownsEntry()) {
+      history.replaceState(history.state,"",location.pathname+location.search+calendarHash(view));
+    }
+    setCalendar(previous=>({...previous,view,...(restoreFocus ? {group:'all' as const} : {})}));
+    if (restoreFocus) requestAnimationFrame(()=>{
+      panel?.querySelector<HTMLButtonElement>('.calendar-switch button[aria-pressed="true"]')?.focus({preventScroll:true});
+    });
+  };
   const calendarTabs=sheet==="news" && <div role="group" aria-label="행사·공지" className="calendar-switch">
       {([["month","일정 달력"],["periods","장기 행사"],["notices","공지·소식"]] as const).map(([view,label])=>
-        <button type="button" key={view} aria-pressed={calendar.view===view} onClick={event=>{
-          const sheet=event.currentTarget.closest<HTMLElement>(".detail-sheet");
-          if (sheet) sheet.scrollTop=0;
-          setCalendar(previous=>({...previous,view}));
-        }}>{label}</button>)}
+        <button type="button" key={view} aria-pressed={calendar.view===view} onClick={()=>changeView(view)}>{label}</button>)}
     </div>;
   const expiredChange=life && (life.kind==="change" || life.kind==="road") && !changeIsCurrent(life,now);
   const article=(sheet === "life" || sheet === "venueItem") && life ? (
@@ -547,7 +556,7 @@ export function HomeApp({
   const scheduleItems=scheduleData?.local_events;
   const retrySchedule=()=>{setPublicSchedule(undefined);setPublicRetry(n=>n+1)};
   const schedule=sheet==="news" && (scheduleItems || calendar.view==="notices"
-    ? <EventCalendar state={calendar}
+    ? <EventCalendar state={calendar} showPeriods={()=>changeView("periods",true)}
         items={home && !editing ? orderForHome(home,scheduleItems ?? []) : scheduleItems ?? []}
         regional={scheduleData?.events}
         select={date=>setCalendar(current=>({...current,date}))}

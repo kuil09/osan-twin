@@ -69,6 +69,13 @@ try {
       });
       await shot("jan4");
       assert.equal(calls.filter(p=>p.includes("notices")).length,0);
+      const quiet=panel.locator('.cal-grid button:not(:disabled)').filter({hasNot:page.locator(".cal-marks i")}).first();
+      await quiet.click();
+      await panel.locator(".cal-explore").click();
+      await page.waitForFunction(()=>document.activeElement?.textContent==="장기 행사");
+      assert.equal(page.url(),base+"/#calendar/periods");
+      await control("일정 달력").click();
+      await day("2027-01-04").click();
       await control("장기 행사").click();
       assert.equal(await row("ev-001").count(),1);
       assert.equal(await row("ev-007").count(),1);

@@ -239,3 +239,13 @@ test("기간이 다른 한 공지는 월별 한 건으로 남고 식당·개방 
     assert.ok(!stale.periods.some(i=>i.id===id));
   }
 });
+
+test("공유 링크에는 지정된 공개 달력 탭만 허용한다", async()=>{
+  const {calendarHash,calendarView}=await import("../src/lib/calendar-link.ts");
+  for(const view of ["month","periods","notices"]) {
+    assert.equal(calendarView(calendarHash(view)),view);
+  }
+  for(const fragment of ["#calendar/periods/0","#calendar/","", "#calendar/house","#calendarfoo"]) {
+    assert.equal(calendarView(fragment),undefined);
+  }
+});

@@ -39,7 +39,7 @@ test("운암초 겨울 도서관 개방은 독서교실 모집과 구분하고 �
   assert.deepEqual([library.start,library.end],["2027-01-06","2027-02-26"]);
   assert.deepEqual(library.period_parts,[
     {label:"평일 이용",start:"2027-01-06",end:"2027-02-18"},
-    {label:"이용 제한",start:"2027-02-19",end:"2027-02-26"},
+    {label:"이용 제한",start:"2027-02-19",end:"2027-02-26",restricted:true},
   ]);
   assert.match(library.summary,/평일 09:00~12:00.*공휴일.*2월 8~9일.*12월 28일/);
   assert.ok(!isApplication(library,new Date("2026-12-31T10:00:00+09:00")));

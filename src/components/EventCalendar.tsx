@@ -15,6 +15,7 @@ type Props = {
   items:LifeItem[];
   select:(date:string)=>void;
   selectGroup:(group:PeriodGroup)=>void;
+  showPeriods:()=>void;
   open:(item:LifeItem)=>void;
   location:(item:LifeItem)=>string;
   regional?:NearbyPayload["events"];
@@ -25,7 +26,7 @@ function caption(day:string) {
   return d.month+"월 "+d.dayOfMonth+"일 ("+d.name+")";
 }
 
-export default function EventCalendar({state,items,select,selectGroup,open,location,regional}:Props) {
+export default function EventCalendar({state,items,select,selectGroup,showPeriods,open,location,regional}:Props) {
   const panel=useRef<HTMLDivElement>(null);
   const now=new Date();
   const today=seoulDay(now).date;
@@ -80,16 +81,34 @@ export default function EventCalendar({state,items,select,selectGroup,open,locat
     }
     if (to) { e.preventDefault();change(to,true); }
   };
+  function periodSummary(item:LifeItem) {
+    const dates=formatRange(item,first.slice(0,4),today);
+    const parts=item.period_parts;
+    if (!parts?.length) {
+      const restricted=/휴관|운영 중단|이용 중단|대관 중단|대여 중단|출입 제한/.test(item.title);
+      return <span className="cal-line" data-tone={restricted ? "restricted" : undefined}>{dates}</span>;
+    }
+    const lines=dates.split("\n");
+    return <span className="period-dates">{parts.map((part,index)=>({
+      part, line:lines[index], ended:part.end<today,
+    })).sort((a,b)=>Number(a.ended)-Number(b.ended)).map(({part,line,ended})=>
+      <span className="cal-line" key={part.start+part.label}
+        data-tone={ended ? "ended" : part.restricted ? "restricted" : undefined}>{line}</span>
+    )}</span>;
+  }
   function row(item:LifeItem,labels:string[],action=false) {
     // The full street address remains available in the selected notice.
     const where=location(item).replace(/ \(경기도? 오산시 [^)]*\)/g,"");
+    const period=view==="periods";
+    const [venue,...distance]=where.split(" · ");
+    const subtitle=period && item.title.includes(venue) ? distance.join(" · ") : where;
     return <button className="today-row cal-row" key={item.id} data-entry={item.id} type="button"
       onClick={event=>{event.currentTarget.focus({preventScroll:true});open(item)}}>
       <Image unoptimized alt="" width={32} height={32} src={clayIcon(lifeIcon(item))} />
       <span className="cal-content">
-        {!!labels.length && <span className="cal-line" data-action={action}>{labels.join(" · ")}</span>}
+        {period ? periodSummary(item) : !!labels.length && <span className="cal-line" data-action={action}>{labels.join(" · ")}</span>}
         <strong>{item.title}</strong>
-        {where && <small>{where}</small>}
+        {subtitle && <small>{subtitle}</small>}
       </span>
       <span className="cal-arrow" aria-hidden="true">›</span>
     </button>;
@@ -120,7 +139,7 @@ export default function EventCalendar({state,items,select,selectGroup,open,locat
       </div>}
       {sections.map(({caption,list})=>list.length ? <section className="cal-periods" key={caption}>
         <h4>{caption}<small>{list.length}건</small></h4>
-        {list.map(item=>row(item,[formatRange(item,first.slice(0,4),today)]))}
+        {list.map(item=>row(item,[]))}
       </section> : null)}
       {!visible.length && <p className="cal-empty" role="status">{periods.length ?
         "이달에는 선택한 유형의 일정이 없어요. 전체를 눌러 다른 일정을 볼 수 있어요." :
@@ -153,7 +172,12 @@ export default function EventCalendar({state,items,select,selectGroup,open,locat
           <small>{seoulDay(new Date(date)).holiday}</small>
           {selected.length>0 && <b aria-label={selected.length+"건"}>{selected.length}</b>}
         </h3>
-        {selected.length ? selected.map(entryRow) : <p className="cal-empty">이날은 달력에 등록된 일정이 없어요.</p>}
+        {selected.length ? selected.map(entryRow) : <>
+          <p className="cal-empty">이날은 달력에 등록된 일정이 없어요.</p>
+          {!!periods.length && <button type="button" className="cal-explore" onClick={showPeriods}>
+            {month[0].month}월 장기 행사 {periods.length}건 보기 <span aria-hidden="true">›</span>
+          </button>}
+        </>}
       </section>
       {nextDay && <section className="cal-next" aria-label="다음 일정">
         <button type="button" onClick={()=>change(nextDay,true,true)}>다음 일정 · {caption(nextDay)} <span aria-hidden="true">›</span></button>

@@ -50,8 +50,9 @@ try {
       await panel.locator(".life-content").waitFor();
       await page.goBack();
       await panel.locator('[data-entry="ev-001"]').waitFor();
-      assert.equal(page.url(),base+"/#calendar");
+      assert.equal(page.url(),base+"/#calendar/periods");
       await press("공지·소식");
+      assert.equal(page.url(),base+"/#calendar/notices");
       const facility=panel.locator(".facility-bulletins");
       await facility.locator("summary").click();
       assert.ok(await facility.locator("a").count()>0);
@@ -64,6 +65,7 @@ try {
       assert.doesNotMatch(await panel.innerText(),/공용 버스 중복/);
       await press("일정 달력");
       await press("공지·소식");
+      assert.equal(page.url(),base+"/#calendar/notices");
       await panel.locator("summary").filter({hasText:"오산시청 공식 공지"}).waitFor();
       assert.equal(calls.filter(p=>p==="/api/osan-notices").length,1);
       assert.equal(calls.filter(p=>p==="/api/calendar").length,retry?2:1);
@@ -84,6 +86,23 @@ try {
       await page.goBack();
       await open.waitFor();
       assert.equal(await page.evaluate(()=>localStorage.getItem("osan-home")),null);
+      if(width===390) {
+        for(const [path,view] of [["periods","장기 행사"],["notices","공지·소식"]]) {
+          const requests=calls.filter(r=>r==="/api/nearby").length;
+          // A fresh load must remain usable without location permission.
+          await page.goto(base+"/#calendar/"+path,{waitUntil:"domcontentloaded"});
+          await page.reload({waitUntil:"domcontentloaded"});
+          await panel.locator(view==="장기 행사"?".cal-periods":".cal-notices").first().waitFor();
+          assert.equal(await panel.getByRole("button",{name:view,exact:true}).getAttribute("aria-pressed"),"true");
+          assert.equal(page.url(),base+"/#calendar/"+path);
+          assert.equal(requests,calls.filter(r=>r==="/api/nearby").length);
+          await press("일정 달력");
+          await panel.locator(".cal-selected").waitFor();
+          assert.equal(page.url(),base+"/#calendar");
+          await page.goBack();
+          await open.waitFor();
+        }
+      }
       assert.deepEqual(errors,[]);
       console.log(width,"집 미등록 · 좌표 없는 달력 링크 · 일정/소식/시설 · API 재사용 및 복귀 OK");
     } catch(err) {
