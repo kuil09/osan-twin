@@ -10,7 +10,6 @@ import { Neighborhood } from "./Neighborhood";
 import { CivicFeed } from "./CivicFeed";
 import { CityNotices } from "./CityNotices";
 import { DailyBrief } from "./DailyBrief";
-import { AskTalk } from "./AskTalk";
 import { Traffic, useTraffic } from "./Traffic";
 import { LifeContent } from "./LifeContent";
 import type { HoursMap } from "@/lib/live/hours";
@@ -307,7 +306,6 @@ function SitePanel({ site, onBack }: { site: Site; onBack: () => void }) {
       {site.note && <p className="small">{site.note}</p>}
       {site.model === "station" && <StationTimes />}
       {site.phone && <a href={`tel:${site.phone}`}>{site.phone}</a>}
-      <AskTalk question={site.model === "station" ? "오산역에서 출발하는 일반열차와 1호선의 예매·이용 방법이 어떻게 다른가요?" : `오산시 ${site.name}에 방문하려고 합니다. 운영 시간과 휴무일, 대중교통 이용 방법을 공식 안내와 함께 알려 주세요.`} />
     </section>
   );
 }

@@ -605,9 +605,6 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 .road-row,.speed-legend { display:flex; gap:8px; align-items:center; padding:10px 0; }
 .road-row { justify-content:space-between; border-bottom:1px solid var(--line); }
 .road-row strong,.speed-legend span { border-radius:10px; padding:4px 8px; font-size:.82rem; }
-.talk-help { margin:12px 0; border-top:1px solid var(--line); padding:10px 0; }
-.talk-help summary { cursor:pointer; font-weight:700; }
-.talk-help :is(button,a) {display:inline-block; padding:9px; border-radius:12px; background:#f7e7d6; color:var(--ink); border:none; margin-right:5px; }
 
 .city-list { border: 1px solid var(--line); border-radius: 16px; margin: 10px 0; padding: 0 12px; background: #fffaf3; overflow-wrap: anywhere; }
 .city-list summary { cursor: pointer; padding: 12px 0; font-weight: 700; }
