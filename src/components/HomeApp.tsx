@@ -970,7 +970,12 @@ export function HomeApp({
               <Neighborhood lat={home.lat} lon={home.lon} />
               <OsanCatalog home={home} />
               <details className="city-list">
-                <summary>어린이 안전지도·침수 흔적 보기</summary>
+                <summary>재난문자·대피시설·침수 지도</summary>
+                <a className="today-row" target="_blank" rel="noreferrer" href="https://www.safekorea.go.kr/safekorea-kor/ctim/cmsg/calamitySms.do?menuSn=34&amp;firstYn=Y">
+                  <strong>국민안전24 재난문자 조회 ↗</strong>
+                  <span className="small">대상 지역에서 경기도와 오산시를 선택하고 조회 기간을 정하세요.</span>
+                </a>
+                <a className="today-row" target="_blank" rel="noreferrer" href="https://www.safekorea.go.kr/safekorea-kor/flsm/flsm/facilitiesSafteyMap.do?menuSn=2">대피시설과 쉼터 지도 ↗</a>
                 <p className="small">생활안전지도에서 오산시를 고른 뒤 어린이 안전지도나 도시침수지도, 침수흔적도를 선택하세요. 과거 침수 범위는 현재 도로 통제 상황과 다를 수 있어요.</p>
                 <a className="today-row" target="_blank" rel="noreferrer" href="https://www.safemap.go.kr/main/smap.do?flag=2">생활안전지도 열기 ↗</a>
               </details>

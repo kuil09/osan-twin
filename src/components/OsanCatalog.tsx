@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { cachedJson } from "@/lib/live/client-cache";
-import { addressGroup, catalogFacet, catalogSections, sellerDistrict, type CatalogId, type CatalogSection } from "@/lib/catalog-sections";
+import { addressGroup, catalogFacet, catalogSections, type CatalogId, type CatalogSection } from "@/lib/catalog-sections";
 import { haversineM } from "@/lib/format";
 import { roadAddress, distanceText } from "@/lib/place-format";
 import { CatalogPrice, VisitLink } from "./PlaceDetails";
@@ -49,7 +49,8 @@ function Results({item,home}:{item:CatalogSection; home:Location}) {
   const id=item.id;
   const isBag=id==="bag-stores";
   const isParking=id==="parking";
-  const [district, setDistrict]=useState(sellerDistrict(home.dong));
+  // A seller's registered district can differ from the map district at its own address.
+  const [district, setDistrict]=useState("");
   const [facet, setFacet]=useState("");
   const [sort, setSort]=useState("distance");
   const [limit,setLimit]=useState(10);
@@ -81,7 +82,7 @@ function Results({item,home}:{item:CatalogSection; home:Location}) {
         {["",...districts].map(name=><button key={name} type="button" aria-pressed={chosen===name}
           onClick={()=>{setDistrict(name);setFacet("");setLimit(10)}}>{name||"모든 동"}</button>)}
       </div>
-      <small>대원1·2동은 대원동, 신장1·2동은 신장동에 함께 있어요.</small>
+      <small>판매소 등록 기준으로 동을 나눴어요. 대원1·2동은 대원동, 신장1·2동은 신장동에 함께 있어요.</small>
     </>}
     {choices.length>1 && <div className="catalog-sort">
       <label>{label}

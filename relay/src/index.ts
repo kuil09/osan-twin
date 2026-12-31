@@ -2,6 +2,8 @@ import { GBIS_ROUTES, GBIS_STOPS, TAGO_ROUTES } from "./allowlist";
 import { xmlToJson } from "./xml";
 import { KMA_BASE, KMA_GRIDS, KMA_PATHS, DEFAULT_GRID, kmaBaseTime } from "./kma";
 import { ItsCache } from "./its";
+import { safetyConfig, safetyFeed, type SafetyEnv } from "./safekorea";
+export { SafetySmsCache } from "./safekorea";
 import { hrfcoSecrets, hrfcoWaterlevel } from "./hrfco";
 import { GbisCache } from "./gbis";
 import { TagoCache, TAGO_BATCH_MAX } from "./tago";
@@ -76,6 +78,8 @@ function variants(env: Env): string[] {
   const its = (env as unknown as { ITS_API_KEY?: string }).ITS_API_KEY;
   if (its) credentials.push(its, its.trim());
   credentials.push(...hrfcoSecrets(env));
+  const smsKey = (env as Env & SafetyEnv).SAFEKOREA_API_KEY;
+  if (smsKey) credentials.push(smsKey);
   for (const k of credentials) {
     values.add(k);
     values.add(encodeURIComponent(k));
@@ -163,6 +167,7 @@ const PATHS = new Set([
   "/its/traffic",
   "/its/events",
   "/hrfco/waterlevel",
+  "/safekorea/sms",
 ]);
 
 function resolve(path: string, q: URLSearchParams): Resolved {
@@ -580,6 +585,26 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
     return new Response(null, { status: 204, headers: CORS });
   }
   if (request.method !== "GET") return error(404, "Not found");
+
+  if (path === "/safekorea/sms") {
+    if (url.search) return json(safetyFeed(), 400);
+    const safety = env as Env & SafetyEnv;
+    const cache = safety.SAFEKOREA_CACHE;
+    if (!cache || !safetyConfig(safety)) return json(safetyFeed(), 503);
+    try {
+      const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+      const { success } = await env.RATE_LIMITER.limit({ key: ip });
+      if (!success) return json(safetyFeed(), 429, { "Retry-After": "60" });
+      const stub = cache.get(cache.idFromName("osan-safekorea-sms"));
+      const res = await stub.fetch("https://safety-cache/");
+      if (!res.ok) return json(safetyFeed(), res.status === 429 ? 429 : 503);
+      const text = await res.text();
+      if (variants(env).some(token => text.includes(token))) return json(safetyFeed(), 503);
+      return json(JSON.parse(text));
+    } catch {
+      return json(safetyFeed(), 503);
+    }
+  }
 
   if (path === "/its/traffic" || path === "/its/events") {
     const bad = checkParams(url.searchParams, []);

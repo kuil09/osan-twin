@@ -41,7 +41,12 @@ test("시청 민원편람과 정부24 개별 민원 안내를 분리하고 시�
   assert.match(html, /위임장과 양쪽 신분증/);
   assert.match(html, /파일이 열리지 않으면/);
   assert.match(html, /pb\.lofin365\.go\.kr\/osan\/committee\/committeeOperList/);
+  assert.match(html, /2025년 9월 19일 오후 2시 오산시청 물향기실/);
   assert.match(html, /기획예산담당관 · 2025-10-16 등록/);
+  assert.ok(html.includes('href="https://pb.lofin365.go.kr/cm/fileDownload.do/4000000c7204e7a-2aed-46e3-9e75-6e7dd1c2effd/5436"'));
+  assert.match(html, /회의록 내려받기 \(PDF 14쪽\)/);
+  assert.match(html, /2쪽에 회의 개요, 4쪽에 안건/);
+  assert.match(html, /참여포상금 대상자 선정 절차는 11~12쪽/);
   assert.match(html, /오산시의회 회의별 검색/);
   assert.doesNotMatch(show("오산시보건소"), /분기별 편람/);
 });

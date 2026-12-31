@@ -77,6 +77,8 @@ export default async function SourcesPage() {
     ["생활정보와 안전", [
       {title:"종량제봉투 판매소 위치 · 상호와 건물번호 대조",url:stores.locationSource.url,checked_at:stores.locationSource.asOf},
       {title:"오산시 월별 차량 등록 통계",url:"https://www.osan.go.kr/stats/monthVehicle/list.do?mId=0102020000&CATEGORY=2026"},
+      {title:"행정안전부 국민안전24 재난문자",url:"https://www.safekorea.go.kr/safekorea-kor/ctim/cmsg/calamitySms.do?menuSn=34&firstYn=Y"},
+      {title:"행정안전부 국민안전24 안전지도",url:"https://www.safekorea.go.kr/safekorea-kor/flsm/flsm/facilitiesSafteyMap.do?menuSn=2"},
       {title:"행정안전부 생활안전지도",url:"https://www.safemap.go.kr/main/smap.do?flag=2"},
       {title:"식품의약품안전처 식품안전나라",url:"https://www.foodsafetykorea.go.kr/main.do"},
       {title:"한국교통안전공단 검사 알림",url:"https://main.kotsa.or.kr/portal/contents.do?menuCode=04050200"},

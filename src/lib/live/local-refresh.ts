@@ -131,7 +131,12 @@ async function refresh() {
   const lease=await sql(`insert into local_refresh (id,payload,updated_at) values ('boards-lease','{}',now())
     on conflict (id) do update set updated_at=now()
     where local_refresh.updated_at <= now()-interval '6 hours' returning id`);
-  if(!lease.length)return;
+  if(!lease.length){
+    // Another instance may still be populating the shared snapshot.
+    // Read its result on the next visit instead of remaining empty for 6h.
+    memory.osanNextNoticeCheck=Date.now()+60_000;
+    return;
+  }
   const next=await collectNotices(memory.osanNoticeState,new Date());
   memory.osanNoticeState=next;
   await sql(`insert into local_refresh (id,payload,updated_at) values ($1,$2,now())
@@ -143,7 +148,9 @@ export function kickLocalRefresh() {
   if((memory.osanNextNoticeCheck??0)>Date.now())return Promise.resolve();
   memory.osanNextNoticeCheck=Date.now()+TTL;
   memory.osanNoticeJob=refresh().catch(()=>{
-    // DB errors must not trigger an uncapped, second set of HTTP requests.
+    // Back off database reads after an outage. Only the DB lease holder
+    // can contact boards, so this does not bypass the six-hour source cap.
+    if(process.env.DATABASE_URL?.trim())memory.osanNextNoticeCheck=Date.now()+5*60_000;
   }).finally(()=>{memory.osanNoticeJob=undefined;});
   return memory.osanNoticeJob;
 }

@@ -9,7 +9,7 @@ try {
   const errors=[];
   page.on("pageerror",e=>errors.push(e.message));
   await page.addInitScript(()=>localStorage.setItem("osan-home",JSON.stringify({
-    name:"우리집",lat:37.159429,lon:127.076737,dong:"중앙동",address:"오산시"
+    name:"우리집",lat:37.148084,lon:127.091019,dong:"대원2동",address:"오산시"
   })));
   await page.goto(base,{waitUntil:"domcontentloaded"});
   const click=async text=>page.getByText(text,{exact:true}).first().click();
@@ -33,7 +33,16 @@ try {
   await click("다시 시도");
   await click("종량제봉투");
   await page.getByText(/종량제봉투 판매소 · 462건/).waitFor();
-  await page.getByRole("group",{name:"판매소 지역"}).getByText("세마동").click();
+  // #61. The store at this public test point belongs to 중앙동 in the registry.
+  const district=name=>page.getByRole("group",{name:"판매소 지역"}).getByText(name,{exact:true});
+  const firstStore=page.locator(".catalog-body .today-row").first();
+  assert.equal(await district("모든 동").getAttribute("aria-pressed"),"true");
+  assert.match(await firstStore.textContent(),/오렌지마트.*성호대로 264.*0m/);
+  await district("대원동").click();
+  assert.match(await firstStore.textContent(),/대원마트.*695m/);
+  await district("모든 동").click();
+  assert.match(await firstStore.textContent(),/오렌지마트.*성호대로 264.*0m/);
+  await district("세마동").click();
   await page.getByText(/세마동 등록 내역/).first().waitFor();
   const body=page.locator(".catalog-body");
   const street=body.locator("select").first();
@@ -48,7 +57,16 @@ try {
   }
   await page.getByRole("group",{name:"판매소 지역"}).getByText("남촌동").click();
   assert.equal(await street.inputValue(),"");
-  await body.locator("select").last().selectOption("name");
+  const sort=body.locator("select").last();
+  await sort.selectOption("name");
+  const names=await body.locator(".today-row strong").allTextContents();
+  assert.ok(names.length>1);
+  assert.deepEqual(names,[...names].sort(new Intl.Collator("ko",{numeric:true,sensitivity:"base"}).compare));
+  await district("모든 동").click();
+  assert.equal(await sort.inputValue(),"name");
+  await sort.selectOption("distance");
+  await street.selectOption({label:"성호대로"});
+  assert.match(await firstStore.textContent(),/오렌지마트.*성호대로 264.*0m/);
   await click("주차장");
   await page.getByText(/공영주차장 · 26건/).waitFor();
   await page.getByText(/총 586면/).first().waitFor();
@@ -60,7 +78,7 @@ try {
   await summary("오색전 가맹점");
   assert.equal(await body.locator('a[href*="foodsafetykorea.go.kr"]').count(),3);
   await click("종량제봉투");
-  await page.getByText(/중앙동 등록 내역/).waitFor();
+  await page.getByText(/오산시 등록 내역/).waitFor();
   assert.equal(bagLoads,2);
   assert.equal(fullLoads,0);
   assert.doesNotMatch(await body.innerText(),/2020년|통계/);

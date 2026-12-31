@@ -60,9 +60,15 @@ export function CityHallGuide() {
       <GuideLink url="https://www.osan.go.kr/portal/bbs/list.do?mId=0201060000&ptIdx=169" label="오산시 위원회 회의록" />
       <p>동 이름과 ‘지역사회보장협의체’ 또는 ‘지방세심의위원회’로 찾아보세요. 게시일과 실제 회의일이 다를 수 있어요.</p>
       <p>발언은 개인 의견이고, 논의한 안건도 최종 결정과 다를 수 있어요. 첨부 회의록에서 의결 결과를 따로 확인하세요.</p>
+      <details>
+        <summary>2025년 주민참여예산위원회 회의록</summary>
+        <p>2025년 9월 19일 오후 2시 오산시청 물향기실에서 열린 회의예요. 2026년 예산에 반영할 주민제안사업의 우선순위를 논의했어요.</p>
+        <GuideLink url="https://pb.lofin365.go.kr/cm/fileDownload.do/4000000c7204e7a-2aed-46e3-9e75-6e7dd1c2effd/5436" label="회의록 내려받기 (PDF 14쪽)" />
+        <small>기획예산담당관 · 2025-10-16 등록</small>
+        <p>PDF 첫 장부터 세어 2쪽에 회의 개요, 4쪽에 안건이 있어요. 주민제안사업 참여포상금 대상자 선정 절차는 11~12쪽에서 확인하세요.</p>
+        <p>파일이 열리지 않으면 아래 게시판 조회기간에 2025년 10월 16일을 포함하고 ‘2025년도 주민참여예산위원회 회의록 공개’를 선택하세요.</p>
+      </details>
       <GuideLink url="https://pb.lofin365.go.kr/osan/committee/committeeOperList" label="주민참여예산위원회 게시판" />
-      <p>‘2025년도 주민참여예산위원회 회의록 공개’를 찾으려면 조회기간에 2025년 10월 16일을 포함하세요.</p>
-      <small>기획예산담당관 · 2025-10-16 등록</small>
       <GuideLink url="https://www.osancouncil.go.kr/council/assembly/minutes/committee.do" label="오산시의회 회의별 검색" />
     </details>
   </section>;

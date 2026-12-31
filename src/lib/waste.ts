@@ -33,7 +33,7 @@ export const collectors = [
 export function wasteDistrict(address = "") {
   const local = address.trim().replace(/^(?:경기(?:도)?\s+)?오산시\s+/, "");
   const lot = local.match(/^([가-힣]+동)(?=$|\s+산?\s*\d)/)?.[1];
-  const road = local.match(/^[^\s]+(?:로|길)\s+\d+(?:-\d+)?\s*\(\s*([가-힣]+동)\s*[,)]/)?.[1];
+  const road = local.match(/^[^\s]+(?:로|길)\s+\d+(?:-\d+)?(?:\s*,\s*\d+(?:-\d+)?)*\s*\(\s*([가-힣]+동)\s*[,)]/)?.[1];
   const dong = lot ?? road;
   if (!dong || !collectors.some(company => company.areas.includes(dong))) return;
   const names = local.split(/[\s(),]+/);

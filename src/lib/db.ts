@@ -7,7 +7,15 @@ const cache = globalThis as unknown as { dbPool?: pg.Pool; dbLocal?: Promise<PGl
 
 export async function sql<T = Record<string, unknown>>(text: string, params: unknown[] = []): Promise<T[]> {
   if (databaseUrl !== "") {
-    cache.dbPool ??= new pg.Pool({ connectionString: databaseUrl, max: 5 });
+    if (!cache.dbPool) {
+      cache.dbPool = new pg.Pool({
+        connectionString: databaseUrl, max: 3, idleTimeoutMillis: 5_000,
+        connectionTimeoutMillis: 5_000, query_timeout: 6_000, allowExitOnIdle: true,
+      });
+      // Neon may close idle sockets when the compute suspends. The pool
+      // discards that client and opens a new one on the next query.
+      cache.dbPool.on("error", () => console.warn("Idle database connection closed"));
+    }
     return (await cache.dbPool.query(text, params)).rows as T[];
   }
   cache.dbLocal ??= startLocal().catch((error: unknown) => {

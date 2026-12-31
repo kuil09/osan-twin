@@ -12,7 +12,7 @@ function readCookie(request: Request) {
   const header = request.headers.get("cookie") ?? "";
   for (const part of header.split(";")) {
     const [name, ...rest] = part.trim().split("=");
-    if (name === COOKIE) return decodeURIComponent(rest.join("="));
+    if (name === COOKIE) return rest.join("=");
   }
   return "";
 }
@@ -30,7 +30,8 @@ export function withVisitorCookie(response: NextResponse, visitor: Visitor) {
       httpOnly: true,
       sameSite: "lax",
       path: "/",
-      maxAge: 60 * 60 * 24 * 365,
+      secure: process.env.NODE_ENV === "production",
+      maxAge: 60 * 60 * 24,
     });
   }
   return response;

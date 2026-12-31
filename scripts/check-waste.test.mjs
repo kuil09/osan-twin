@@ -38,6 +38,21 @@ test("법정동 24곳의 업체·전화번호를 보존하고 해당 업체만 �
   }
 });
 
+test("대우(1,2차)처럼 건물번호가 여럿이면 공통 법정동으로 수거업체를 안내한다", () => {
+  const { complexes } = JSON.parse(read("../data/apt_profiles.json"));
+  const daewoo = complexes.find(item => item.name === "대우(1,2차)");
+  assert.ok(daewoo);
+  for (const address of [daewoo.address, "경기도 오산시 청학로173번길 9-1,12, 14-2 (수청동, 아파트)"]) {
+    const { dong, companies } = wasteContacts(address);
+    assert.equal(dong, "수청동");
+    assert.equal(companies[0].name, "대성에코(주)");
+    assert.equal(new Set(companies).size, 5);
+  }
+  for (const address of ["청학로173번길 9, 12", "청학로173번길 9, 아파트 (수청동)", "청학로173번길 9, 12 (수청동, 원동)"]) {
+    assert.deepEqual(wasteContacts(address), { dong: undefined, companies: collectors });
+  }
+});
+
 test("행정동·불명확한 도로명·동명 충돌·다른 시는 우선순위를 부여하지 않는다", () => {
   for (const address of [undefined, "", "오산시", "대원1동", "중앙동", "오산시 서동로 60", "오산시 원동초등학교", "수원시 원동 45", "오산시 원동 3 (세교동)"]) {
     assert.deepEqual(wasteContacts(address), { dong: undefined, companies: collectors });

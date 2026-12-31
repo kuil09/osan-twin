@@ -74,3 +74,16 @@ TAGO allows 10,000 calls per day per operation (verified, free). The old paths `
 - When a refresh is not allowed or fails, the last good response is returned with `X-Stale: 1`. With nothing cached, the relay returns 503 with `Retry-After`.
 - Freshness headers are the same as GBIS, with the `X-TAGO-` prefix: `X-Cache`, `X-Fetched-At`, `X-Age`, `X-Stale`, `X-Stale-Reason`, `X-Empty`, `X-TAGO-Upstream-Called`, `X-TAGO-Refresh-Seconds`, `X-TAGO-Active-Keys`, `X-TAGO-Budget-Used`, `X-TAGO-Budget-Limit`, plus `X-TAGO-City-Code`.
 - GBIS behavior and its Durable Object are unchanged.
+
+## 긴급재난문자 준비 경로 (#5)
+
+현재 외부 호출 한도는 **0건**이다. 이 저장소에는 전용 바인딩과 키, 승인량, 요금 확인, 운영 상한 설정이 없다. 앱에서 이 경로를 자동 조회하지 않는다. [국민안전24 재난문자](https://www.safekorea.go.kr/safekorea-kor/ctim/cmsg/calamitySms.do?menuSn=34&firstYn=Y)에서 경기도와 오산시, 기간을 선택해 직접 조회할 수 있다. [안전시설 지도](https://www.safekorea.go.kr/safekorea-kor/flsm/flsm/facilitiesSafteyMap.do?menuSn=2)도 함께 안내한다.
+
+[행정안전부 긴급재난문자 공식 명세](https://www.safetydata.go.kr/disaster-data/view?dataSn=228)는 DSSP-IF-00247 사용 신청과 서비스키를 요구한다. 제공기관명과 출처 링크를 밝히고 [공공누리 제3유형](https://www.kogl.or.kr/info/license.do)에 따라 문자 원문을 변경하지 않는다. 원문은 HTML로 해석하지 않고 줄바꿈을 유지한다.
+
+- `GET /safekorea/sms`는 쿼리를 받지 않는다. 반환 필드는 `messages[{id,createdAt,region,message,level,category}]`, `fetchedAt`, `unavailable`, `partial`, `source`, `url`이다. `createdAt`은 생성일시(KST), `fetchedAt`은 조회 시작 시각(UTC)이다. 비활성·오류는 503, 한도 초과는 429이며 `unavailable=true`와 빈 배열을 반환한다.
+- 어제부터 오산시로 조회한 첫 100건 중 수신지역에 오산시가 명시된 최근 24시간만 담는다. 전국·경기도 일괄 문자나 동 단위 한정 문자 등이 빠질 수 있어 항상 `partial=true`다. 빈 결과를 재난이나 발송이 없다는 뜻으로 표시하지 않는다.
+- 활성화 전 승인 내역, 이용 조건, 등록 IP 필요 여부, 무료 여부, 승인 일량과 초기화 시각, 중계 인프라 비용 상한을 따로 확인한다. 승인 후 별도 허가된 검증에서 정상 JSON의 `header.resultCode="00"`, `body` 배열, `CRT_DT` 한국 시각 형식, 지역 선택과 빈 결과 처리를 대조해야 한다. 현재 검증은 모의 응답만 사용했다.
+- 운영 전제는 중계 전용 비밀값 `SAFEKOREA_API_KEY`, 승인된 일량 `SAFEKOREA_APPROVED_DAILY`, 이보다 작거나 같은 자체 고정 상한 `SAFEKOREA_DAILY_CAP`, `SAFEKOREA_COST=confirmed-free`, 단일 전용 Durable Object `SafetySmsCache` 바인딩 `SAFEKOREA_CACHE`, 명시적 `SAFEKOREA_ENABLED=true`다. 별도 환경이나 다른 서비스와 키를 공유하지 않는다. 유료 API는 지원하지 않는다.
+- 운영 상한은 자체 제한으로 하루 최대 288건까지 설정 가능하다. 5분에 한 번만 요청이 있을 때 조회하고 시도 전에 한국 날짜별 사용량을 영속 저장한다. 실패도 한 건으로 계산하며 재시도와 추가 페이지 조회는 없다. 응답은 메모리에만 5분간 유지한다. 재시작 시 대기 시간 동안에는 조회 불가를 반환한다.
+- 저장소 루트에서 `node --experimental-strip-types --test scripts/check-safekorea.test.mjs`로 외부 호출 없이 검증한다.
