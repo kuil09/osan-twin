@@ -247,3 +247,20 @@ test("#86 최근 게시일보다 실제 모집·운영 종료일을 우선하고
   const gym = posts.find(e=>e.place==="오산스포츠센터");
   assert.equal(facilityCount(gym.place,"2026-12-31"),facilityCount(gym.place,"2026-12-31",[gym])+1);
 });
+
+test("가족시설 월간표와 달력에서 원문 하나는 배지 한 건으로 합치고 별도 예약과 목록은 유지한다",async()=>{
+  const { bulletinId }=await import("../src/lib/map/venue-news.ts");
+  const { facilityCount }=await import("../src/components/FacilityDetails.tsx");
+  const { municipalCalendar }=await import("../src/lib/municipal-calendar.ts");
+  const day="2027-01-04";
+  const items=municipalCalendar(day).filter(item=>item.id.startsWith("family-"));
+  assert.equal(items.length,2);
+  for (const item of items) {
+    const source=facilities.find(f=>f.name===item.place);
+    assert.ok(source.notices.some(n=>n.url===item.url));
+    assert.ok(source.actions.some(n=>n.url===item.extra_url));
+    assert.ok(bulletinId(item.url));
+    assert.equal(bulletinId(source.noticeUrl),undefined);
+    assert.equal(facilityCount(item.place,day,[item]),facilityCount(item.place,day)-1);
+  }
+});

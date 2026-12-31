@@ -4,16 +4,60 @@ import libraries from "./map/municipal-libraries.json";
 import welfare from "./map/municipal-welfare.json";
 
 type Schedule = Pick<LifeRecord, "place" | "title" | "summary"> &
-  Partial<Pick<LifeRecord, "start" | "end" | "period_parts" | "highlights" | "waitlist" | "apply_from" | "apply_at" |
-    "deadline" | "deadline_at" | "enrollment" | "audience" | "category" | "address" | "phone" | "contact">> &
+  Partial<Pick<LifeRecord, "start" | "end" | "period_parts" | "highlights" | "milestones" | "waitlist" | "apply_from" | "apply_at" |
+    "deadline" | "deadline_at" | "extra_url" | "extra_label" | "enrollment" | "audience" | "category" | "address" | "phone" | "contact">> &
   ({ post: string } | { id: string; url: string; category: string });
 
 const januaryClosures = (...dates: string[]) =>
   dates.map(day => ({ day: "2027-01-" + day, label: "휴관" }));
 
+function januaryTicket(date: string, time: string, program: string) {
+  const day = "2027-01-" + date;
+  return {
+    day, at: day + "T" + time + ":00+09:00", label: program + " 예매 시작",
+    title: "오산아이드림센터 " + program + " 예매 시작",
+    summary: program==="2월 자유놀이" ? "참여하는 어린이 수만큼 예매하세요. 당일에는 남은 자리만 현장에서 발권해요." :
+      program==="공연" ? "공연은 1월 29일과 30일에 열려요. 관람할 날짜를 골라 예매하세요." :
+      "예매가 열리는 날이에요. 실제 체험 날짜와 회차는 센터의 안내에서 확인하세요.",
+  };
+}
+
 // Explicit dates from the operator's notices and attached calendars, checked
 // 2026-12-31. Do not project regular Sunday closures into subsequent months.
 const schedules: Schedule[] = [
+  {
+    id: "family-miniature-59",
+    extra_url: "https://english.osanmv.com/html/board/moim00.asp?board_id=notice&group_name=board&idx_num=5",
+    extra_label: "매표·관람 시간",
+    url: "https://english.osanmv.com/html/board/moim00.asp?board_id=data1&group_name=board&idx_num=59",
+    place: "오산미니어처빌리지", category: "전시관 운영",
+    title: "오산미니어처빌리지 1월 휴관일",
+    summary: "1월 1일 신정과 월요일인 4일, 11일, 18일, 25일에 쉽니다.",
+    highlights: januaryClosures("01","04","11","18","25"),
+  },
+  {
+    id: "family-idream-453",
+    extra_url: "https://www.osanidream.or.kr/book/book_info.asp",
+    extra_label: "예약·취소 방법",
+    url: "https://www.osanidream.or.kr/news/board_view.asp?BoardID=0001&sn=453",
+    place: "오산아이드림센터", category: "놀이·체험 운영",
+    title: "오산아이드림센터 1월 휴관·체험·예매 일정",
+    summary: "신정과 매주 월요일에 쉽니다. 5일은 종일제(09:00~17:30), 6~8일은 평일에도 2부제입니다. 방문 전 예약한 회차를 확인하세요.\n2월 자유놀이는 1월 15일 오전 9시에 예매가 시작됩니다. 레스토랑은 26일, 방송댄스는 27일, 공연은 28일 오후 2시부터 예매합니다. 공연일은 29일과 30일입니다.",
+    milestones: [
+      januaryTicket("15","09:00","2월 자유놀이"),
+      januaryTicket("26","14:00","레스토랑"),
+      januaryTicket("27","14:00","방송댄스"),
+      januaryTicket("28","14:00","공연"),
+    ],
+    highlights: [
+      ...januaryClosures("01","04","11","18","25"),
+      { day: "2027-01-05", label: "종일제 09:00~17:30" },
+      ...["06","07","08"].map(date => ({ day: "2027-01-" + date, label: "평일 2부제" })),
+      { day: "2027-01-29", label: "공연일" },
+      { day: "2027-01-30", label: "공연일" },
+      { day: "2027-01-31", label: "자전거 1·2부" },
+    ].sort((a,b) => a.day.localeCompare(b.day)),
+  },
   {
     post: "6b857ac3e2fdf1280a0f2b0020870bc1",
     place: "오산스포츠센터", address: "경기도 오산시 경기동로 33",
@@ -122,6 +166,8 @@ const facilities = [...culture, ...welfare, ...libraries];
 // Facility location for proximity ordering only. Eligibility stays in audience.
 // Address and boundary checks are offline (see docs/dong-coverage.md).
 const venueDistricts = new Map([
+  ["오산아이드림센터", "세마동"],
+  ["오산미니어처빌리지", "신장2동"],
   ["오산스포츠센터", "중앙동"],
   ["오산오색문화체육센터", "중앙동"],
   ["오산종합사회복지관", "중앙동"],
@@ -142,8 +188,9 @@ export function municipalCalendar(today: string): LifeRecord[] {
     const notice = facility?.notices?.find(n => n.url === url);
     if (!facility || !notice || notice.date > today) continue;
     const highlights = schedule.highlights?.filter(point => point.day >= today);
+    const milestones = schedule.milestones?.filter(point => point.day >= today);
     const last = schedule.end ?? schedule.deadline;
-    if (last ? last < today : !highlights?.length) continue;
+    if (last ? last < today : !highlights?.length && !milestones?.length) continue;
     result.push({
       id, kind: "event",
       source: facility.manager, checked_at: "2026-12-31", published_at: notice.date, url: notice.url,
@@ -153,7 +200,7 @@ export function municipalCalendar(today: string): LifeRecord[] {
       dong: venueDistricts.get(facility.name) ?? "",
       start: null, end: null, deadline: null, extra_url: null, hours_text: null,
       affected: "", comment_how: null, positions: [], child_ok: null, traits: [],
-      ...schedule, highlights,
+      ...schedule, highlights, milestones,
     });
   }
   return result;

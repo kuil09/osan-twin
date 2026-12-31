@@ -1,5 +1,5 @@
 import { addSchedule } from "@/lib/schedule-file";
-import { isCourse, applicationTiming, currentApplication, eventSessions, milestoneLabel, isApplication, referenceLabel, type DatedNotice, type ApplicationDates } from "@/lib/life-timing";
+import { isCourse, applicationTiming, currentApplication, eventSessions, milestoneLabel, milestoneTime, isApplication, referenceLabel, type DatedNotice, type ApplicationDates } from "@/lib/life-timing";
 import { safeHttpUrl } from "@/lib/format";
 import { seoulDay } from "@/lib/service-day";
 import { paragraphs } from "@/lib/place-format";
@@ -40,7 +40,8 @@ export function LifeContent({ item:source }: { item: Content }) {
   const today = seoulDay(now).date;
   const deadline = item.deadline;
   const { expired, time, upcoming, opening } = applicationTiming(item,now);
-  const date = !item.sessions?.length && (school || show || item.event_label) && (item.end || item.start || "") >= today ? item.start : null;
+  const instant=milestoneTime(item);
+  const date = (instant==null || instant>now.getTime()) && !item.sessions?.length && (school || show || item.event_label) && (item.end || item.start || "") >= today ? item.start : null;
   const url = safeHttpUrl(item.url);
   const extra = safeHttpUrl(item.extra_url);
   const accepting = isApplication(item,now);
@@ -102,7 +103,7 @@ export function LifeContent({ item:source }: { item: Content }) {
         </button>
       )}
       {url && <a href={url} target="_blank" rel="noreferrer">{label} ↗</a>}
-      {extra && extra !== url && <a href={extra} target="_blank" rel="noreferrer">{school || item.category==="가정통신문" ? "학사일정" : program ? item.extra_label || "지원 기준" : referenceLabel(extra)} ↗</a>}
+      {extra && extra !== url && <a href={extra} target="_blank" rel="noreferrer">{school || item.category==="가정통신문" ? "학사일정" : item.extra_label || (program ? "지원 기준" : referenceLabel(extra))} ↗</a>}
       {item.checked_at && <p className="small muted">
         {school ? item.source?.includes("계획안") ? item.source : "나이스 학사일정" : program ? (item.payments ? "오산시 조례 · 아이사랑" : "오산시청") : item.source?.split(" (file.")[0]} · {item.checked_at.slice(0, 10).replaceAll("-", ".")} 확인
       </p>}

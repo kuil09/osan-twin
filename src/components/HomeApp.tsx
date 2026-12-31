@@ -36,7 +36,7 @@ import { homeHealth, type MedicalBatch } from "@/lib/home-health";
 import { DailyBrief } from "./DailyBrief";
 import { pollNearby } from "@/lib/live/poll-nearby";
 import { Traffic, TrafficBar, useTraffic, IncidentRows } from "./Traffic";
-import { courseTitle, applicationTiming, currentApplication, eventSessions, waitlistFor, changeIsCurrent, isApplication, eventDates as lifeWhen, referenceLabel, type DatedNotice, type ApplicationDates } from "@/lib/life-timing";
+import { courseTitle, milestoneTime, applicationTiming, currentApplication, eventSessions, waitlistFor, changeIsCurrent, isApplication, eventDates as lifeWhen, referenceLabel, type DatedNotice, type ApplicationDates } from "@/lib/life-timing";
 import { LifeContent } from "./LifeContent";
 import type { Activity, HoursMap } from "@/lib/live/hours";
 import type { WeatherView } from "@/lib/live/openmeteo";
@@ -330,6 +330,8 @@ export function HomeApp({
     const midnight = Date.parse(seoulDay(new Date(now+DAY_MS)).date+"T00:00:00+09:00");
     const boundaries = [midnight, weatherTime(weather.observed_at)+3*60*60_000, weatherTime(air?.time)+3*60*60_000];
     for (const item of [...(nearby?.local_events ?? registerNearby?.local_events ?? publicSchedule?.local_events ?? []), ...(nearby?.changes ?? []), ...(life ? [life] : [])]) {
+      const milestone=milestoneTime(item);
+      if (milestone!=null) boundaries.push(milestone);
       if (item.bid_closes_at) boundaries.push(Date.parse(item.bid_closes_at));
       const {opens,at} = applicationTiming(item);
       if(item.apply_from) boundaries.push(opens ?? Date.parse(item.apply_from+"T00:00:00+09:00"));

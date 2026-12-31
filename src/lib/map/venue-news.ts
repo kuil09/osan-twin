@@ -6,6 +6,8 @@ type Article = { id: string; place?: string | null; dong?: string; lat: number |
 type VenueGroup<T> = Position & { name: string; venue: boolean; items: T[] };
 
 const facilityIds: Record<string, [string,string]> = {
+  "www.osanidream.or.kr": ["/news/board_view.asp","sn"],
+  "english.osanmv.com": ["/html/board/moim00.asp","idx_num"],
   "www.osansports.or.kr": ["/fmcs/34","action-value"],
   "www.odycenter.or.kr": ["/news/news__list.html","uid"],
   "onycc.or.kr": ["/bbs/board.php","wr_id"],

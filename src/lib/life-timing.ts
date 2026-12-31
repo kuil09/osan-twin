@@ -54,8 +54,11 @@ export function validMilestones(item:DatedNotice) {
   }).sort((a,b)=>a.day.localeCompare(b.day));
 }
 
+export function milestoneTime(item:DatedNotice & {start?:string|null}) {
+  return confirmedTime(item.start??undefined,item.event_at);
+}
 export function milestoneLabel(item:DatedNotice & {start?:string|null}) {
-  const time=localTime(confirmedTime(item.start??undefined,item.event_at));
+  const time=localTime(milestoneTime(item));
   return [item.event_label,time].filter(Boolean).join(" ");
 }
 

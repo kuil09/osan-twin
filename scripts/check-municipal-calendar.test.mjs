@@ -97,11 +97,11 @@ test("초등 수영 특강은 본접수와 대기 신청이 각각 만료돼도 
   assert.ok(at.periods.includes(item));
 });
 
-test("#86 청소년·도서관·복지관 원문 다섯 건을 각 시설과 행사 자료에 한 번씩 연결한다", async () => {
+test("#86 청소년·도서관·복지관·가족 시설 원문 일곱 건을 각 시설과 행사 자료에 한 번씩 연결한다", async () => {
   const {loadNeighborhood} = await import("../src/lib/local-data.ts");
   const {events} = await loadNeighborhood(today);
   const added = all.filter(i => !i.id.startsWith("sports-"));
-  assert.equal(added.length,5);
+  assert.equal(added.length,7);
   assert.equal(new Set(all.map(i=>i.id)).size,all.length);
   assert.equal(new Set(all.map(i=>i.url)).size,all.length);
   for (const item of added) {
@@ -162,7 +162,7 @@ test("조기 개방과 복지관 강좌는 월별 한 번만 표시하고 접수
   assert.equal(isApplication(care,now),false);
 });
 
-test("시설 열한 건 모두 원문 기관 좌표와 연결하고 동명이거나 같은 주소인 곳은 섞지 않는다", () => {
+test("시설 일정 모두 원문 기관 좌표와 연결하고 동명이거나 같은 주소인 곳은 섞지 않는다", () => {
   for (const record of all) {
     const venue = [...welfare,...culture,...libraries].find(f=>f.name===record.place);
     assert.ok(venue.lat>=37.12 && venue.lon>=127 && venue.lat<37.22 && venue.lon<127.12);
@@ -170,15 +170,20 @@ test("시설 열한 건 모두 원문 기관 좌표와 연결하고 동명이거
     assert.equal(record.address,venue.address);
     assert.ok(venue.coordSource);
     const notice=venue.notices.find(n=>n.url===record.url);
-    assert.equal(notice.through,record.end ?? record.deadline ?? record.highlights.at(-1).day,record.id);
+    // The January visitor notice remains valid after the last Monday closure.
+    const until = record.id === "family-miniature-59" ? "2027-01-31" :
+      record.end ?? record.deadline ?? record.highlights.at(-1).day;
+    assert.equal(notice.through,until,record.id);
   }
   assert.equal(all.find(a=>a.place==="죽미체육공원").lat,37.1791853);
   assert.equal(all.find(a=>a.id==="welfare-segyo-3225").phone,"031-290-8510");
 });
 
-test("11개 시설 일정의 행정동은 대조한 도로명과 좌표 경계에 일치하고 신청 대상과 구분된다", async () => {
+test("13개 시설 일정의 행정동은 대조한 도로명과 좌표 경계에 일치하고 신청 대상과 구분된다", async () => {
   const { homeDistrict } = await import("../src/lib/home-candidate.ts");
   const expected = new Map([
+    ["오산아이드림센터", ["양산로410번길 20 (양산동)","세마동"]],
+    ["오산미니어처빌리지", ["북삼미로 12 (내삼미동)","신장2동"]],
     ["오산스포츠센터", ["경기동로 33","중앙동"]],
     ["오산오색문화체육센터", ["오산천로 271","중앙동"]],
     ["오산종합사회복지관", ["현충로 104","중앙동"]],
@@ -190,7 +195,7 @@ test("11개 시설 일정의 행정동은 대조한 도로명과 좌표 경계�
     ["꿈빛나래청소년문화의집", ["청학로 125","신장1동"]],
     ["오산세교종합사회복지관", ["수청로 192 4층","신장1동"]],
   ]);
-  assert.equal(all.length, 11);
+  assert.equal(all.length, 13);
   assert.deepEqual(new Set(all.map(i => i.place)), new Set(expected.keys()));
   for (const item of all) {
     const [address, dong] = expected.get(item.place);
@@ -200,4 +205,37 @@ test("11개 시설 일정의 행정동은 대조한 도로명과 좌표 경계�
   }
   assert.equal(all.find(i => i.id === "youth-onycc-242").audience, "오산시 9~24세 청소년");
   assert.match(all.find(i => i.category === "체육 강좌").audience, /오산시 거주자이거나 오산시 학교/);
+});
+
+test("두 가족 시설은 1월 휴관일과 회차를 구분하고 티켓 판매에 임의 마감 시간을 두지 않는다", () => {
+  const family = all.filter(r => r.id.startsWith("family-"));
+  assert.equal(family.length, 2);
+  const now = new Date("2027-01-01T00:00:00+09:00");
+  const agenda = agendaFor(family, "2027-01-01", now);
+  const entries = day => agenda.byDay.get("2027-01-" + day) ?? [];
+  for (const day of ["01","04","11","18","25"]) {
+    assert.deepEqual(entries(day).map(e => e.labels), [["휴관"],["휴관"]]);
+  }
+  assert.deepEqual(entries("05")[0].labels, ["종일제 09:00~17:30"]);
+  for (const day of ["06","07","08"]) assert.deepEqual(entries(day)[0].labels, ["평일 2부제"]);
+  for (const [day, program, time] of [
+    ["15","2월 자유놀이","09:00"], ["26","레스토랑","14:00"],
+    ["27","방송댄스","14:00"], ["28","공연","14:00"],
+  ]) {
+    const [point] = entries(day);
+    assert.equal(entries(day).length, 1);
+    assert.deepEqual(point.labels,[program + " 예매 시작 " + time]);
+    assert.equal(point.item.event_at, "2027-01-" + day + "T" + time + ":00+09:00");
+    assert.equal(point.item.deadline_at, undefined);
+    assert.equal(isApplication(point.item, now), false);
+    assert.equal(point.item.id, "family-idream-453");
+  }
+  assert.deepEqual(entries("29")[0].labels, ["공연일"]);
+  assert.deepEqual(entries("30")[0].labels, ["공연일"]);
+  assert.deepEqual(entries("31")[0].labels, ["자전거 1·2부"]);
+  assert.deepEqual(agenda.periods, []);
+  const remaining = municipalCalendar("2027-01-26").filter(r=>r.id.startsWith("family-"));
+  assert.equal(remaining.length,1);
+  assert.deepEqual(remaining[0].milestones.map(r=>r.day),["2027-01-26","2027-01-27","2027-01-28"]);
+  assert.ok(!municipalCalendar("2027-02-01").some(r=>r.id.startsWith("family-")));
 });

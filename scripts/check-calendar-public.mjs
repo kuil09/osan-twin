@@ -51,6 +51,27 @@ try {
   assert.match(await sheet.innerText(),/휴관 2027\.01\.01 · 2027\.01\.03 · 2027\.01\.17/);
   await shot("closures");
   await page.goBack();
+  const family=date.locator('[data-entry="family-idream-453"]');
+  const village=date.locator('[data-entry="family-miniature-59"]');
+  await village.waitFor();
+  assert.match(await family.innerText(),/휴관/);
+  assert.match(await village.innerText(),/휴관/);
+  await village.click();
+  await sheet.getByRole("link",{name:/매표·관람 시간/}).waitFor();
+  await page.goBack();
+  for(const [dayOfMonth,topic,time] of [["15","2월 자유놀이","09:00"],["28","공연","14:00"]]){
+    await day(dayOfMonth).click();
+    await family.getByText(new RegExp(topic+" 예매 시작 "+time)).first().waitFor();
+    assert.equal(await family.count(),1);
+    await family.click();
+    await sheet.getByRole("link",{name:/예약·취소 방법/}).waitFor();
+    await save(/예매 시작 .*일정 저장/,"202701"+dayOfMonth+(dayOfMonth==="15"?"T000000Z":"T050000Z"));
+    await shot("ticket-"+dayOfMonth);
+    await page.goBack();
+  }
+  await day("29").click();
+  assert.match(await family.innerText(),/공연일/);
+  assert.doesNotMatch(await family.innerText(),/예매 시작/);
   await day("04").click();
   const course=find(date,"겨울방학 수영 특강");
   assert.match(await course.innerText(),/신청 시작 06:00/);

@@ -303,3 +303,19 @@ test("서로 다른 기간은 상세에서 분리하고 전체 기간을 하나�
     assert.equal(html.split(item.url.replaceAll("&","&amp;")).length,2);
   }
 });
+
+test("가족시설 티켓이 열리면 과거 시각을 저장하지 않고 예약·취소 안내와 공연일을 남긴다",async t=>{
+  const {onMilestone}=await import("../src/lib/life-timing.ts");
+  const {calendarFile}=await import("../src/lib/schedule-file.ts");
+  const series=event("family-idream-453");
+  t.mock.timers.enable({apis:["Date"],now:Date.parse("2027-01-28T13:59:59+09:00")});
+  const point=onMilestone(series,series.milestones.find(m=>m.day==="2027-01-28"));
+  assert.match(detail(point),/공연 예매 시작 14:00 일정 저장/);
+  assert.match(calendarFile(point,point.start,"schedule").content,/DTSTART:20270128T050000Z/);
+  t.mock.timers.tick(1000);
+  const html=detail(point);
+  assert.doesNotMatch(html,/일정 저장|마감일 저장/);
+  assert.match(html,/1월 29일과 30일/);
+  assert.match(html,/book_info\.asp.*예약·취소 방법/);
+  assert.match(detail(event("family-miniature-59")),/매표·관람 시간/);
+});
