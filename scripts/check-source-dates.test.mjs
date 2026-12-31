@@ -162,3 +162,19 @@ test("보건소 진료와 건강증진센터 연락처를 구분하고 원본 �
   assert.ok(office.actions.some(a=>a.url==="tel:031-8036-6025"&&a.label.includes("건강증진센터")));
   assert.equal(site.coordDate,"2026-09-30");
 });
+
+test("출처에서 약국·소통·국토부 영상·경기도 공식 재생과 문전 배출 표준자료를 구분한다",async t=>{
+  freeze(t);
+  const html=renderToStaticMarkup(await SourcesPage());
+  const links=[...html.matchAll(/<a href="([^"]+)"[^>]*>([^<]*)<\/a>/g)];
+  const title=url=>links.filter(m=>m[1]===url).map(m=>m[2]).join(" ");
+  const catalog=id=>title("https://www.data.go.kr/data/"+id+"/openapi.do");
+  assert.match(catalog("15000576"),/약국/);
+  assert.doesNotMatch(catalog("15000563"),/약국/);
+  assert.match(catalog("15040463"),/교통소통/);
+  assert.match(catalog("15040466"),/CCTV 화상자료/);
+  assert.match(html,/CCTV 화상자료.{0,180}공공누리 제1유형/);
+  assert.match(title("https://gits.gg.go.kr/web/trafficInfo/webMapInfo.do?opt=3"),/CCTV 검색/);
+  assert.match(title("https://www.data.go.kr/data/15025450/standard.do"),/배출 시간/);
+  assert.doesNotMatch(html,/web\/map\/webMap.do\?opt=3/);
+});

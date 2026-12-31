@@ -27,7 +27,7 @@ npm run dev -- --hostname 127.0.0.1
 ## 운영과 검증
 
 - 운영 기준은 Vercel Production의 Next.js와 Neon Postgres 17입니다. 운영 앱은 제한된 역할로 풀링된 연결을 쓰고 `OSAN_DB_VERIFY_ONLY=1`에서 마이그레이션 이력을 확인합니다. `npm run build`는 Next.js 빌드 뒤 DB 스크립트도 실행합니다. DB 변경 전 [운영 절차](docs/production.md)를 확인하세요.
-- 지도와 공개 정보는 로그인 없이 이용합니다. [가게 제보와 게시](src/features/community/README.md)는 운영에서 닫아 둡니다. [익명 통계와 광고](docs/usage-privacy.md)에서 선택·철회·보관 기준을 설명합니다. 광고는 기본 차단합니다.
+- 지도와 공개 정보는 로그인 없이 이용합니다. [가게 제보와 게시](src/features/community/README.md)는 운영에서 닫아 둡니다. [익명 통계와 광고](docs/usage-privacy.md)에서 선택·철회·보관 기준을 설명합니다. 광고는 기본 차단합니다. [자료 이용 조건 점검](docs/license-audit.md)에서 지도·영상·공공데이터의 고지와 상업 이용 전 확인 사항을 정리했습니다.
 - [출처 및 이용 조건](src/app/sources/page.tsx)과 [공개 소식 갱신](docs/local-notices.md)을 함께 관리합니다. 날씨는 기상청을 우선하고 Open-Meteo 추정값을 구분합니다. 오래된 저장값은 현재 날씨로 쓰지 않습니다.
 
 ## 외부 자료 연결

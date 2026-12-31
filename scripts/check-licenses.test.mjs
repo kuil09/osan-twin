@@ -10,7 +10,7 @@ const read = (file) => readFileSync(new URL("../" + file, import.meta.url), "utf
 test("지도 다운로드는 공개 API의 실제 파일만 가리킨다", () => {
   const allowlist = read("src/lib/data.ts").split("export const DATA_FILES = [")[1].split("] as const")[0];
   const files = mapDownloads.map(([file]) => file);
-  assert.equal(new Set(files).size, 6);
+  assert.equal(new Set(files).size, 7);
   for (const file of files) {
     assert.ok(allowlist.includes(JSON.stringify(file)), file);
     const data = JSON.parse(read("data/" + file));
@@ -51,4 +51,23 @@ test("지도 라이브러리와 글꼴의 고지 전문이 제공된다", () => 
   assert.match(font, /Reserved Font Name Pretendard/);
   assert.match(font, /SIL OPEN FONT LICENSE Version 1.1/);
   assert.match(font, /DISCLAIMER/);
+});
+
+test("시설 지도는 OSM 지점과 대조 좌표에만 ODbL을 명시한다",()=>{
+  const file="facilities.geojson", info=dataNotice(file);
+  const features=JSON.parse(read("data/"+file)).features.map(f=>f.properties);
+  assert.equal(features.filter(p=>p.ds?.startsWith("osm_")).length,25);
+  assert.equal(features.filter(p=>p.cs==="matched_osm").length,1);
+  assert.equal(info.license,odbl);
+  assert.ok(mapDownloads.some(([name])=>name===file));
+  for (const field of ["osm_","matched_osm","나머지 시설"]) assert.ok(info.notice.includes(field));
+});
+
+test("침수 참고 자료는 강수량 자료와 지형 조건을 구분한다",()=>{
+  const file="scenario_flood.json",info=dataNotice(file);
+  const field="top_rainfall_days_openmeteo_2020_2026";
+  assert.ok(JSON.parse(read("data/"+file))[field].length>0);
+  assert.ok(info.attribution.includes("Open-Meteo") && info.attribution.includes(boundaryTerms));
+  assert.ok(info.notice.includes(field));
+  assert.equal(info.license,demTerms);
 });

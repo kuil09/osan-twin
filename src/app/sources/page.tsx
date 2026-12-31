@@ -6,6 +6,7 @@ import { formatDateTime } from "@/lib/format";
 import { DataLicenses } from "@/components/DataLicenses";
 import { PrivacyChoices } from "@/components/PrivacyChoices";
 import { facilities } from "@/lib/map/municipal";
+import { trafficSource } from "@/lib/map/traffic-lines";
 import { wasteSources, wasteCheckedAt } from "@/lib/waste";
 import cameras from "@/lib/map/traffic-cameras.json";
 import schedules from "@/lib/live/restaurant-hours.json";
@@ -72,6 +73,11 @@ export default async function SourcesPage() {
       ...(f.noticeUrl && f.noticeUrl !== f.homepage ? [{title:f.name+" 공지",url:f.noticeUrl,checked_at:f.checkedAt}] : []),
     ])],
     ["생활쓰레기와 재활용", [
+      {title:"문전 배출 시간 · 전국생활쓰레기배출정보표준데이터",url:wasteSources.standard,checked_at:wasteCheckedAt},
+      {title:"음식물쓰레기 배출",url:wasteSources.food,checked_at:wasteCheckedAt},
+      {title:"재활용품 분류",url:wasteSources.sorting,checked_at:wasteCheckedAt},
+      {title:"쓰레기 배출장소 안내",url:wasteSources.placement,checked_at:wasteCheckedAt},
+      {title:"대형폐기물 배출 안내",url:wasteSources.bulkyGuide,checked_at:wasteCheckedAt},
       {title:"오산시 배출 방법", url:wasteSources.disposal,checked_at:wasteCheckedAt},
       {title:"수거 권역과 업체", url:wasteSources.collectors,checked_at:wasteCheckedAt},
       {title:"봉투와 스티커 가격", url:wasteSources.fees,checked_at:wasteCheckedAt},
@@ -80,8 +86,8 @@ export default async function SourcesPage() {
     ["버스와 도로 상황", [
       {title:"경기버스정보 시내버스 첫차·막차·배차 간격",url:"https://www.gbis.go.kr/service/busInfo/metroBus.action?cmd=metroBusList&centerId=4137000000"},
       {title:"경기버스정보 마을버스 시간표",url:"https://www.gbis.go.kr/service/busInfo/townBus.action?cmd=townBus&centerId=4137000000"},
-      {title:"경기도교통정보센터 도로 소통 기준",url:"https://gits.gg.go.kr/web/map/webMap.do?opt=6"},
-      {title:"경기도 교통 CCTV 공개 영상",url:cameras.url,checked_at:cameras.checkedAt},
+      {title:"경기도교통정보센터 도로 소통 기준",url:trafficSource},
+      {title:"경기도교통정보센터 CCTV 검색·재생 화면",url:cameras.url,checked_at:cameras.checkedAt},
     ]],
     ["학교와 행정복지센터", [
       ...civicLinks.map(place=>({title:place.name,url:place.url,checked_at:"2026-12-31"})),
@@ -256,7 +262,7 @@ export default async function SourcesPage() {
           <li>가까운 생활시설의 화장실은 <a href="https://water.gg.go.kr/main/ctzn/restroom.do">경기도 물정보시스템</a>에서 개방시간을 대조한 4곳입니다.
             전기차 충전소는 <a href="https://ev.or.kr/nportal/monitor/evMap.do">한국환경공단 무공해차 통합누리집</a>에서 이용 제한과 위치를 확인한 7곳입니다.
             2026년 12월 31일 확인했으며 위치는 건물 대표점입니다. 무더위쉼터는 <a href="https://www.safekorea.go.kr/safekorea-kor/flsm/flsm/facilitiesSafteyMap.do?menuSn=2&amp;title=무더위쉼터">국민안전24 안전지도</a>에서 확인하세요.</li>
-          <li>다음 원자료는 2020년 기준이어서 기타 시설 지도와 동별 시설 수에서 제외했습니다. 교통 영상은 경기도교통정보센터의 별도 자료입니다. 최신 자료는 공공데이터포털에서 확인하세요.{" "}
+          <li>다음 원자료는 2020년 기준이어서 기타 시설 지도와 동별 시설 수에서 제외했습니다. 교통 영상은 경기도교통정보센터와 국가교통정보센터의 별도 자료입니다. 최신 자료는 공공데이터포털에서 확인하세요.{" "}
             <a href="https://www.data.go.kr/data/15013094/standard.do">CCTV</a> ·{" "}
             <a href="https://www.data.go.kr/data/15012892/standard.do">공중화장실</a> ·{" "}
             <a href="https://www.data.go.kr/data/15013199/standard.do">무더위쉼터</a> ·{" "}

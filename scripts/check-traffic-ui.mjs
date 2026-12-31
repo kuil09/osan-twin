@@ -58,7 +58,7 @@ try {
       await click(a);
       if(!repeat) await page.locator(".traffic-view [role=status]").filter({hasText:"열지 못했어요"}).waitFor();
       else await page.locator(".traffic-view [role=status]").filter({hasText:"불러오고"}).waitFor();
-      assert.match(await page.locator(".camera-player figcaption").innerText(),/테스트 A.*국가교통정보센터/);
+      assert.match(await page.locator(".camera-player figcaption").innerText(),/테스트 A.*국토교통부 국가교통정보센터/);
       assert.equal(await current.locator("b").innerText(),"테스트 A");
       if (!repeat) {
         const retry=page.getByRole("button",{name:"영상 다시 시도",exact:true});

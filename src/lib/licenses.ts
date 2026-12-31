@@ -18,6 +18,7 @@ export const mapDownloads = [
   ["roads.geojson", "도로·철도"],
   ["landuse.geojson", "토지 이용"],
   ["water.geojson", "하천·수계"],
+  ["facilities.geojson", "지도 시설 위치"],
   ["dong_stats.json", "행정동 경계·통계"],
   ["terrain.json", "지형 격자"],
 ] as const;
@@ -34,6 +35,12 @@ export function dataNotice(file: string): DataNotice | undefined {
       };
     case "roads.geojson":
       return { attribution: `${overtureCredit}, TomTom`, license: odbl, notice: "오산시 도로·철도 구간을 추출하고 길이와 행정동 정보를 추가했습니다." };
+    case "facilities.geojson":
+      return {
+        attribution: osmCredit,
+        license: odbl,
+        notice: "시설 중 ds가 osm_으로 시작하는 지점과 cs가 matched_osm인 대조 좌표에 ODbL이 적용됩니다. 오산시 자료를 추출하고 시설 유형과 행정동을 붙였습니다. 나머지 시설은 각 제공기관의 이용 조건을 확인하세요.",
+      };
     case "water.geojson":
     case "landuse.geojson":
       return { attribution: osmCredit, license: odbl, notice: "오산시 범위의 지형지물을 추출하고 행정동 정보를 추가했습니다." };
@@ -43,9 +50,9 @@ export function dataNotice(file: string): DataNotice | undefined {
       return { attribution: demCredit, license: demTerms, notice: "30m 원자료를 60m 격자로 변환했습니다. " + demNotice };
     case "scenario_flood.json":
       return {
-        attribution: `${demCredit} · ${osmCredit} (ODbL 1.0, ${odbl})`,
+        attribution: `${demCredit} · ${osmCredit} (ODbL 1.0, ${odbl}) · Open-Meteo (https://open-meteo.com/, CC BY 4.0, ${boundaryTerms})`,
         license: demTerms,
-        notice: "지형과 수계를 이용한 침수 취약성 추정치입니다. 지형 자료에 적용되는 조건입니다. " + demNotice,
+        notice: "지형과 수계를 이용한 침수 취약성 추정치입니다. 지형 자료에 적용되는 조건입니다. top_rainfall_days_openmeteo_2020_2026은 Open-Meteo의 일별 강수량에서 강수량이 큰 날짜를 추린 값입니다. " + demNotice,
       };
     case "city_stats.json":
       return { attribution: osmCredit, license: odbl, notice: "OSM에서 오산 관련 노선을 선별한 bus_routes_osm 항목에 적용됩니다." };

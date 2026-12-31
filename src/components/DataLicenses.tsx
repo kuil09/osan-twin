@@ -8,7 +8,7 @@ const publicApis = [
   ["경기도 버스 도착 정보", "15080346"],
   ["경기도 버스 위치 정보", "15080648"],
   ["국립중앙의료원 병·의원 찾기", "15000736"],
-  ["국립중앙의료원 약국 정보", "15000563"],
+  ["국립중앙의료원 약국 정보", "15000576"],
 ];
 
 export function DataLicenses() {
@@ -22,6 +22,7 @@ export function DataLicenses() {
       <p className="small">
         오산시 범위로 가공한 공개 지도 자료를 무료로 내려받을 수 있습니다.
         건물·도로·철도·토지 이용·수계 데이터베이스에 ODbL이 적용됩니다.
+        시설은 OpenStreetMap에서 가져온 지점과 대조한 좌표에 적용됩니다.
         행정동 경계와 지형, 결합한 개별 자료는 아래 출처별 조건을 확인하세요.
       </p>
       <div className="row">
@@ -72,6 +73,8 @@ export function DataLicenses() {
           Copernicus DEM GLO-30의 30m 자료를 60m 격자로 변환해 지도와 건물의 지면 높이에 사용했습니다.
           하천과의 거리 및 상대 고도를 이용한 침수 취약성 분석은 오산트윈의 추정치입니다.
         </p>
+        <p>일별 강수량이 큰 날짜는 <a href="https://open-meteo.com/">Open-Meteo</a> 자료에서 추렸습니다.{" "}
+          <a href={boundaryTerms}>CC BY 4.0</a></p>
         <p className="license" lang="en">{demCredit}</p>
         <p className="small">{demNotice}</p>
         <p><a href={demTerms + "#page=2"}>Copernicus WorldDEM-30 이용 조건 제6조 (PDF)</a></p>
@@ -91,7 +94,11 @@ export function DataLicenses() {
             <span>제3자 권리 포함 · <a href="https://www.kogl.or.kr/info/licenseType3.do">공공누리 제3유형 (출처 표시·변경 금지)</a></span>
           </li>
           <li><a href="https://www.hrfco.go.kr/web/openapiPage/openApi.do">한강홍수통제소</a> · 오산천 탑동대교 관측 수위</li>
-          <li><a href="https://www.its.go.kr/opendata/opendataList">국가교통정보센터</a> · 도로별 속도와 돌발 상황</li>
+          <li>국토교통부 국가교통정보센터 · <a href={publicData+"15040463/openapi.do"}>교통소통정보</a>
+            {" · "}<a href="https://www.its.go.kr/opendata/opendataList">돌발 상황</a></li>
+          <li>국토교통부 국가교통정보센터 · <a href={publicData+"15040466/openapi.do"}>CCTV 화상자료</a>
+            <span>직접 재생 영상 · <a href="https://www.kogl.or.kr/info/licenseType1.do">공공누리 제1유형 (출처 표시)</a></span>
+          </li>
           <li>
             {publicApis.map(([name, id], i) => (
               <a key={id} href={publicData + id + "/openapi.do"}>{i ? " · " : ""}{name}</a>

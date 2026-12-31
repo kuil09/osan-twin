@@ -14,7 +14,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <header className="topbar">
         <div className="brand-stack">
           {home ? <strong>오산 트윈</strong> : <Link href="/" className="brand"><strong>오산 트윈</strong></Link>}
-          {home && <a className="osm-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>}
+          {(home || pathname==="/map") && <a className="osm-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>}
         </div>
         <nav className="desktop-nav" aria-label="주요 메뉴">
           <Link href="/" onClick={event => {

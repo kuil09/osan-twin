@@ -2744,7 +2744,7 @@ export function CityMap({
         <button className="chip-btn" type="button" aria-label="확대" onClick={() => apiRef.current?.zoomBy(0.82)}>+</button>
         <button className="chip-btn" type="button" aria-label="축소" onClick={() => apiRef.current?.zoomBy(1.22)}>−</button>
       </div>
-      <p className="map-credit">© OpenStreetMap · © Overture Maps · Copernicus DEM</p>
+      <p className="map-credit">© Overture Maps · Copernicus DEM</p>
       {detail && !(compactUi && villageOpen && detail.tag === "노선") ? (
         <aside className="map-panel map-detail">
           <div className="map-detail-head">

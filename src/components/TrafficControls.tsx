@@ -12,7 +12,7 @@ import "./traffic-controls.css";
 type ControlProps = { feed: RoadFeed | null; onOpen: (panel: "traffic" | "cameras") => void };
 // GITS's public CCTV menu includes its own search, logo and player. The bare
 // map subpage does not initialise the CCTV list in a third-party frame.
-const official = "https://gits.gg.go.kr/web/trafficInfo/webMapInfo.do?opt=3";
+const official = trafficCameras.url;
 
 function Legend() {
   return <span className="road-legend">{[trafficLevels.fast,trafficLevels.medium,trafficLevels.slow].map(level =>
@@ -252,7 +252,7 @@ function Cameras({camera, onCamera}:CameraProps) {
       <strong>{camera.name}</strong><small>{camera.provider} · 이 화면에서 재생</small>
     </button>)}
     {active && playing && <figure className="camera-player">
-      <figcaption>{active.name} · 영상 제공 {active.provider}</figcaption>
+      <figcaption>{active.name} · 영상 제공 국토교통부 {active.provider}</figcaption>
       <CameraPlayer key={active.id} selected={active.id} name={active.name} />
     </figure>}
     {list.length>0 && <h3>경기도 지도에서 찾기</h3>}
@@ -274,7 +274,7 @@ function Cameras({camera, onCamera}:CameraProps) {
         <b>{item.name}</b><small>{item.dong}</small>
       </button>)}
     </div>
-    <p className="small muted">경기도교통정보센터 공개 영상 · {trafficCameras.checkedAt} 재생 점검</p>
+    <p className="small muted">경기도교통정보센터 · {trafficCameras.checkedAt} 지점 기준</p>
   </>;
 }
 

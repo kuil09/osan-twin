@@ -54,7 +54,23 @@ try {
   await shot("sources");
   await page.locator(".source-navlinks a[href='#map-data']").click();
   const files=page.locator("#map-data a[download]");
-  assert.equal(await files.count(),6);
+  assert.equal(await files.count(),7);
+  assert.equal(await files.filter({hasText:"지도 시설 위치"}).getAttribute("href"),"/api/data/facilities.geojson?view=map");
+  for (const query of ["","?view=map"]) {
+    const url=base+"/api/data/facilities.geojson"+query;
+    const file=await (await page.request.get(url)).json();
+    assert.ok(file.features.some(f=>f.properties.ds?.startsWith("osm_")));
+    assert.match(file._license.attribution,/OpenStreetMap/);
+    assert.match(file._license.notice,/matched_osm/);
+    const archive=await page.request.get(url+(query?"&":"?")+"format=gzip");
+    assert.deepEqual(JSON.parse(gunzipSync(await archive.body()).toString()),file);
+  }
+  const flood=await (await page.request.get(base+"/api/data/scenario_flood.json")).json();
+  assert.match(flood._license.attribution,/Open-Meteo/);
+  await page.locator("#live-data summary").click();
+  await page.locator('a[href="https://www.data.go.kr/data/15000576/openapi.do"]').waitFor();
+  await page.locator('a[href="https://www.data.go.kr/data/15040466/openapi.do"]').waitFor();
+  await shot("live-data");
   const data=await page.request.get(base+"/api/data/dong_stats.json?view=map");
   assert.match((await data.json())._license.attribution,/SGIS/);
   const gz=await page.request.get(base+"/api/data/dong_stats.json?view=map&format=gzip");
@@ -91,6 +107,10 @@ try {
   await page.locator(".register-sheet").waitFor();
   assert.equal(await page.evaluate(()=>localStorage.getItem("osan-home")),null);
   assert.equal(actions.length,before);
+  await page.goto(base+"/map",{waitUntil:"domcontentloaded"});
+  await page.locator(".osm-credit").waitFor();
+  assert.equal(await page.locator(".osm-credit").getAttribute("href"),"https://www.openstreetmap.org/copyright");
+  await shot("map-attribution");
   assert.deepEqual(publications,[]);
   assert.deepEqual(errors,[]);
   console.log("Sources, licenses, opt-in, anonymous submission, withdrawal, deletion and 320px OK",local?"local POST":"production with stats intercepted");
