@@ -1,14 +1,11 @@
-import { DAY_MS, seoulDay } from "../service-day";
+import { DAY_MS, checkedDay, seoulDay } from "../service-day";
 import { isCityLibrary, libraryDay } from "../map/libraries";
 
 // A date-only branch review is a Korean civil date. NMC downloads can
 // include a UTC offset or Z; both must display on the Korean calendar.
 export function hoursBasis(stamp?: string) {
-  if (!stamp || !/^\d{4}-\d{2}-\d{2}(?:T.+(?:Z|[+-]\d{2}:\d{2}))?$/.test(stamp)) return "";
-  const at = new Date(stamp);
-  if (!Number.isFinite(at.getTime())) return "";
-  const day = seoulDay(at).date;
-  return "운영시간 기준 " + day.replaceAll("-", ".");
+  const day = checkedDay(stamp);
+  return day ? "운영시간 기준 " + day : "";
 }
 
 export type HoursMap = Record<string, string | null | undefined>;

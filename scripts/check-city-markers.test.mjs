@@ -57,3 +57,18 @@ test("도서관 마커는 하나이며 이용 기간과 제한 기간을 따로 
   assert.equal(rows.length,1);
   assert.equal(markerDetail(rows[0]).lines[0],"평일 이용 종료 2027.01.06 – 2027.02.18\n이용 제한 2027.02.19 – 2027.02.26");
 });
+
+test("시설별 공식 원문만 연결하고 날짜는 확인한 시각의 한국 날짜를 사용한다",()=>{
+  for(const host of ["www.osansports.or.kr","www.osgwc.or.kr","www.odycenter.or.kr","onycc.or.kr",
+    "english.osanmv.com","www.osanidream.or.kr","www.osanwelfare.co.kr"]){
+    const url="https://"+host+"/info/1";
+    assert.equal(officialMapUrl(url),url);
+    for(const bad of [host+".example.com","unknown."+host,host+":8080","user@"+host]){
+      assert.equal(officialMapUrl("https://"+bad+"/info/1"),undefined);
+    }
+  }
+  const dated={...event,source:"오산시",checked_at:"2026-12-31T15:01:00Z"};
+  const rows=cityMarkers({places:[],events:[dated,{...dated,checked_at:"2027-02-29"}],changes:[],programs:[],roads:[],waste:[],businesses:[]});
+  assert.equal(markerDetail(rows[0]).lines.at(-1),"오산시 · 2027.01.01 확인");
+  assert.equal(markerDetail(rows[1]).lines.at(-1),"오산시");
+});

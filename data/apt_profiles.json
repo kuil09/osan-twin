@@ -35,15 +35,15 @@
         },
         "nearest_bus_stop": {
           "name": "은계주공아파트",
-          "dist_m": 144
+          "dist_m": 142
         },
         "nearest_library": {
-          "name": "오산시 중앙도서관",
-          "dist_m": 895
+          "name": "오산시 청학도서관",
+          "dist_m": 750
         },
         "nearest_hospital": {
           "name": "우리의원",
-          "dist_m": 538
+          "dist_m": 533
         }
       }
     },
@@ -73,12 +73,12 @@
           "dist_m": 214
         },
         "nearest_park": {
-          "name": "원동근린공원",
-          "dist_m": 230
+          "name": "운암제6어린이공원",
+          "dist_m": 373
         },
         "nearest_bus_stop": {
           "name": "원리주공아파트.한국병원.이마트",
-          "dist_m": 85
+          "dist_m": 69
         },
         "nearest_library": {
           "name": "오산시 햇살마루도서관",
@@ -86,7 +86,7 @@
         },
         "nearest_hospital": {
           "name": "오산한국병원",
-          "dist_m": 88
+          "dist_m": 89
         }
       }
     },
@@ -116,16 +116,16 @@
           "dist_m": 193
         },
         "nearest_park": {
-          "name": "수청어린이공원",
+          "name": "수청제1어린이공원",
           "dist_m": 57
         },
         "nearest_bus_stop": {
-          "name": "수정주공아파트",
-          "dist_m": 39
+          "name": "수청주공아파트",
+          "dist_m": 61
         },
         "nearest_library": {
-          "name": "오산시 중앙도서관",
-          "dist_m": 1589
+          "name": "쌍용예가도서관",
+          "dist_m": 694
         },
         "nearest_hospital": {
           "name": "세교서울이비인후과의원",
@@ -135,14 +135,14 @@
     },
     {
       "name": "가수주공",
-      "address": "발안로 1419-13 (가수동)",
+      "address": "가수1로 13 (가수동)",
       "haengjeong_dong": "초평동",
       "beopjeong_dong": "가수동",
       "households": "620",
       "buildings": "16",
       "approval_date": "1990-10-05",
-      "lat": 37.146035,
-      "lon": 127.05028,
+      "lat": 37.1455932334041,
+      "lon": 127.051709967119,
       "coord_source": "exact_road_match",
       "transactions_1y": {
         "sale_count": 20,
@@ -155,31 +155,31 @@
       },
       "accessibility_straight_line_m": {
         "nearest_school": {
-          "name": "가수초등학교",
-          "dist_m": 308
+          "name": "가수중학교",
+          "dist_m": 179
         },
         "nearest_park": {
-          "name": "가수어린이공원",
-          "dist_m": 115
+          "name": "청해백역사공원",
+          "dist_m": 36
         },
         "nearest_bus_stop": {
-          "name": "늘푸른오스카빌정문",
-          "dist_m": 111
+          "name": "가수중학교.가수동주공아파트",
+          "dist_m": 152
         },
         "nearest_library": {
           "name": "오산시 초평도서관",
-          "dist_m": 517
+          "dist_m": 575
         },
         "nearest_hospital": {
-          "name": "바른결치과의원",
-          "dist_m": 308
+          "name": "똑소리이비인후과의원",
+          "dist_m": 289
         }
       }
     },
     {
       "name": "한주",
       "address": "동부대로 429-9 (원동)",
-      "haengjeong_dong": "대원2동",
+      "haengjeong_dong": "대원1동",
       "beopjeong_dong": "원동",
       "households": "299",
       "buildings": "4",
@@ -202,12 +202,12 @@
           "dist_m": 364
         },
         "nearest_park": {
-          "name": "원동근린공원",
-          "dist_m": 87
+          "name": "원동제1근린공원",
+          "dist_m": 539
         },
         "nearest_bus_stop": {
-          "name": "원리주공아파트앞.한국병원.이마트",
-          "dist_m": 226
+          "name": "한주아파트",
+          "dist_m": 198
         },
         "nearest_library": {
           "name": "오산시 햇살마루도서관",
@@ -237,20 +237,20 @@
           "dist_m": 47
         },
         "nearest_park": {
-          "name": "수청어린이공원",
+          "name": "수청제1어린이공원",
           "dist_m": 113
         },
         "nearest_bus_stop": {
-          "name": "화성초교",
-          "dist_m": 140
+          "name": "수청주공아파트",
+          "dist_m": 119
         },
         "nearest_library": {
-          "name": "오산시 중앙도서관",
-          "dist_m": 1427
+          "name": "쌍용예가도서관",
+          "dist_m": 839
         },
         "nearest_hospital": {
           "name": "세교서울이비인후과의원",
-          "dist_m": 558
+          "dist_m": 557
         }
       }
     },
@@ -280,22 +280,29 @@
           "dist_m": 72
         },
         "nearest_park": {
-          "name": "궐동어린이1공원",
+          "name": "궐동제1어린이공원",
           "dist_m": 272
         },
         "nearest_bus_stop": {
           "name": "대우아파트",
-          "dist_m": 74
+          "dist_m": 80
         },
         "nearest_library": {
-          "name": "오산시 중앙도서관",
-          "dist_m": 1612
+          "name": "오산시 청학도서관",
+          "dist_m": 825
         },
         "nearest_hospital": {
           "name": "열린치과의원",
-          "dist_m": 115
+          "dist_m": 114
         }
-      }
+      },
+      "residential_roads": [
+        "매홀로 42",
+        "청학로147번길 15",
+        "청학로173번길 12",
+        "청학로173번길 21",
+        "청학로173번길 9"
+      ]
     },
     {
       "name": "신양",
@@ -327,7 +334,7 @@
           "dist_m": 265
         },
         "nearest_bus_stop": {
-          "name": "신양아파트사거리",
+          "name": "운암주공5단지.운암중학교",
           "dist_m": 110
         },
         "nearest_library": {
@@ -335,7 +342,7 @@
           "dist_m": 817
         },
         "nearest_hospital": {
-          "name": "곰플란트치과의원",
+          "name": "수려한한방병원",
           "dist_m": 54
         }
       }
@@ -366,20 +373,20 @@
           "dist_m": 578
         },
         "nearest_park": {
-          "name": "세교2지구 제4호 수변공원",
+          "name": "벌음개울공원",
           "dist_m": 350
         },
         "nearest_bus_stop": {
-          "name": "늘푸른오스카빌후문",
-          "dist_m": 454
+          "name": "신동아아파트1차",
+          "dist_m": 90
         },
         "nearest_library": {
           "name": "오산시 초평도서관",
           "dist_m": 440
         },
         "nearest_hospital": {
-          "name": "세교본정형외과의원",
-          "dist_m": 457
+          "name": "바른수내과의원",
+          "dist_m": 456
         }
       }
     },
@@ -406,29 +413,29 @@
         },
         "nearest_bus_stop": {
           "name": "늘푸름클럽.은계현대아파트",
-          "dist_m": 62
+          "dist_m": 54
         },
         "nearest_library": {
-          "name": "오산시 중앙도서관",
-          "dist_m": 744
+          "name": "오산시 청학도서관",
+          "dist_m": 672
         },
         "nearest_hospital": {
           "name": "우리의원",
-          "dist_m": 482
+          "dist_m": 477
         }
       }
     },
     {
       "name": "청구",
-      "address": "남부대로 300-14 (원동)",
-      "haengjeong_dong": "대원2동",
+      "address": "남부대로 330-14 (원동)",
+      "haengjeong_dong": "대원1동",
       "beopjeong_dong": "원동",
       "households": "320",
       "buildings": "5",
       "approval_date": "1996-09-11",
-      "lat": 37.136053,
-      "lon": 127.068772,
-      "coord_source": "road_interpolated",
+      "lat": 37.1347707977774,
+      "lon": 127.070531169522,
+      "coord_source": "exact_road_match",
       "transactions_1y": {
         "sale_count": 6,
         "sale_avg_manwon": 25767,
@@ -441,30 +448,30 @@
       "accessibility_straight_line_m": {
         "nearest_school": {
           "name": "원동초등학교",
-          "dist_m": 102
+          "dist_m": 111
         },
         "nearest_park": {
-          "name": "갈곶어린이공원",
-          "dist_m": 302
+          "name": "원동제1어린이공원",
+          "dist_m": 167
         },
         "nearest_bus_stop": {
-          "name": "원동초교.제일교회앞",
-          "dist_m": 37
+          "name": "청구아파트후문",
+          "dist_m": 106
         },
         "nearest_library": {
           "name": "오산시 햇살마루도서관",
-          "dist_m": 369
+          "dist_m": 413
         },
         "nearest_hospital": {
-          "name": "장인치과의원",
-          "dist_m": 129
+          "name": "해독한의원",
+          "dist_m": 153
         }
       }
     },
     {
       "name": "태영",
       "address": "동부대로 407-10 (원동)",
-      "haengjeong_dong": "대원2동",
+      "haengjeong_dong": "대원1동",
       "beopjeong_dong": "원동",
       "households": "489",
       "buildings": "5",
@@ -487,27 +494,27 @@
           "dist_m": 391
         },
         "nearest_park": {
-          "name": "원동근린공원",
-          "dist_m": 175
+          "name": "고현어린이공원",
+          "dist_m": 520
         },
         "nearest_bus_stop": {
-          "name": "원리주공아파트앞.한국병원.이마트",
-          "dist_m": 305
+          "name": "태영아파트",
+          "dist_m": 197
         },
         "nearest_library": {
           "name": "오산시 햇살마루도서관",
           "dist_m": 489
         },
         "nearest_hospital": {
-          "name": "힘나는재활의학과의원",
-          "dist_m": 292
+          "name": "경희바른한의원",
+          "dist_m": 302
         }
       }
     },
     {
       "name": "동부삼환",
       "address": "경기대로 99-15 (원동)",
-      "haengjeong_dong": "중앙동",
+      "haengjeong_dong": "대원1동",
       "beopjeong_dong": "원동",
       "households": "1168",
       "buildings": "16",
@@ -522,12 +529,12 @@
           "dist_m": 280
         },
         "nearest_park": {
-          "name": "원동어린이2공원",
+          "name": "원동제2어린이공원",
           "dist_m": 158
         },
         "nearest_bus_stop": {
           "name": "원동.동부삼환아파트",
-          "dist_m": 70
+          "dist_m": 72
         },
         "nearest_library": {
           "name": "오산시 소리울도서관",
@@ -535,7 +542,7 @@
         },
         "nearest_hospital": {
           "name": "김성우의원",
-          "dist_m": 62
+          "dist_m": 63
         }
       }
     },
@@ -557,16 +564,16 @@
           "dist_m": 490
         },
         "nearest_park": {
-          "name": "궐동어린이2공원",
+          "name": "궐동제2어린이공원",
           "dist_m": 304
         },
         "nearest_bus_stop": {
           "name": "대우3차아파트.궐동",
-          "dist_m": 152
+          "dist_m": 167
         },
         "nearest_library": {
-          "name": "오산시 중앙도서관",
-          "dist_m": 1079
+          "name": "오산시 청학도서관",
+          "dist_m": 394
         },
         "nearest_hospital": {
           "name": "우리의원",
@@ -601,11 +608,11 @@
         },
         "nearest_park": {
           "name": "갈곶제1소공원",
-          "dist_m": 57
+          "dist_m": 56
         },
         "nearest_bus_stop": {
           "name": "원영화남아파트",
-          "dist_m": 63
+          "dist_m": 42
         },
         "nearest_library": {
           "name": "오산시 소리울도서관",
@@ -620,7 +627,7 @@
     {
       "name": "우림",
       "address": "경기대로 74 (갈곶동)",
-      "haengjeong_dong": "중앙동",
+      "haengjeong_dong": "대원1동",
       "beopjeong_dong": "갈곶동",
       "households": "901",
       "buildings": "5",
@@ -647,8 +654,8 @@
           "dist_m": 121
         },
         "nearest_bus_stop": {
-          "name": "갈곶동.KCC스위첸아파트",
-          "dist_m": 365
+          "name": "힐스테이트앞.소리울도서관",
+          "dist_m": 135
         },
         "nearest_library": {
           "name": "오산시 소리울도서관",
@@ -656,7 +663,7 @@
         },
         "nearest_hospital": {
           "name": "김성우의원",
-          "dist_m": 361
+          "dist_m": 360
         }
       }
     },
@@ -686,8 +693,8 @@
           "dist_m": 140
         },
         "nearest_park": {
-          "name": "운암제6어린이 공원",
-          "dist_m": 174
+          "name": "운암제6어린이공원",
+          "dist_m": 175
         },
         "nearest_bus_stop": {
           "name": "운암주공5단지",
@@ -699,7 +706,7 @@
         },
         "nearest_hospital": {
           "name": "수한의원",
-          "dist_m": 101
+          "dist_m": 98
         }
       }
     },
@@ -729,12 +736,12 @@
           "dist_m": 142
         },
         "nearest_park": {
-          "name": "운암제6어린이 공원",
+          "name": "운암제6어린이공원",
           "dist_m": 56
         },
         "nearest_bus_stop": {
           "name": "운암중학교앞",
-          "dist_m": 181
+          "dist_m": 187
         },
         "nearest_library": {
           "name": "오산시 햇살마루도서관",
@@ -742,14 +749,14 @@
         },
         "nearest_hospital": {
           "name": "수한의원",
-          "dist_m": 322
+          "dist_m": 318
         }
       }
     },
     {
       "name": "두산동아",
       "address": "경기대로 99-18 (원동)",
-      "haengjeong_dong": "중앙동",
+      "haengjeong_dong": "대원1동",
       "beopjeong_dong": "원동",
       "households": "516",
       "buildings": "8",
@@ -764,20 +771,20 @@
           "dist_m": 169
         },
         "nearest_park": {
-          "name": "원동어린이1공원",
+          "name": "원동제1어린이공원",
           "dist_m": 262
         },
         "nearest_bus_stop": {
           "name": "우방한솔아파트",
-          "dist_m": 56
+          "dist_m": 66
         },
         "nearest_library": {
           "name": "오산시 소리울도서관",
-          "dist_m": 493
+          "dist_m": 494
         },
         "nearest_hospital": {
           "name": "라임치과의원",
-          "dist_m": 73
+          "dist_m": 70
         }
       }
     },
@@ -804,7 +811,7 @@
         },
         "nearest_bus_stop": {
           "name": "우방한솔아파트",
-          "dist_m": 107
+          "dist_m": 97
         },
         "nearest_library": {
           "name": "오산시 소리울도서관",
@@ -812,7 +819,7 @@
         },
         "nearest_hospital": {
           "name": "온누리한의원",
-          "dist_m": 0
+          "dist_m": 89
         }
       }
     },
@@ -842,20 +849,20 @@
           "dist_m": 604
         },
         "nearest_park": {
-          "name": "세교2지구 제4호 수변공원",
+          "name": "벌음개울공원",
           "dist_m": 217
         },
         "nearest_bus_stop": {
-          "name": "한라.이림아파트",
-          "dist_m": 369
+          "name": "신동아아파트2차",
+          "dist_m": 61
         },
         "nearest_library": {
           "name": "오산시 초평도서관",
           "dist_m": 242
         },
         "nearest_hospital": {
-          "name": "세교본정형외과의원",
-          "dist_m": 311
+          "name": "바른수내과의원",
+          "dist_m": 312
         }
       }
     },
@@ -885,20 +892,20 @@
           "dist_m": 116
         },
         "nearest_park": {
-          "name": "운암제2어린이 공원",
+          "name": "운암제2어린이공원",
           "dist_m": 172
         },
         "nearest_bus_stop": {
           "name": "운암주공1단지.운천중학교",
-          "dist_m": 122
+          "dist_m": 117
         },
         "nearest_library": {
           "name": "오산시 중앙도서관",
-          "dist_m": 420
+          "dist_m": 421
         },
         "nearest_hospital": {
           "name": "수제한의원",
-          "dist_m": 60
+          "dist_m": 64
         }
       }
     },
@@ -920,12 +927,12 @@
           "dist_m": 167
         },
         "nearest_park": {
-          "name": "운암제4어린이 공원",
+          "name": "운암제4어린이공원",
           "dist_m": 67
         },
         "nearest_bus_stop": {
           "name": "오산시청.운암주공4단지",
-          "dist_m": 117
+          "dist_m": 110
         },
         "nearest_library": {
           "name": "오산시 중앙도서관",
@@ -933,15 +940,15 @@
         },
         "nearest_hospital": {
           "name": "그린치과의원",
-          "dist_m": 85
+          "dist_m": 84
         }
       }
     },
     {
       "name": "운암주공3단지",
-      "address": "운암로 90 (오산동)",
+      "address": "운암로 90 (부산동)",
       "haengjeong_dong": "중앙동",
-      "beopjeong_dong": "오산동",
+      "beopjeong_dong": "부산동",
       "households": "1651",
       "buildings": "20",
       "approval_date": "2000-05-20",
@@ -955,20 +962,20 @@
           "dist_m": 175
         },
         "nearest_park": {
-          "name": "운암제3어린이 공원",
+          "name": "운암제3어린이공원",
           "dist_m": 89
         },
         "nearest_bus_stop": {
-          "name": "운암주공2.3딘지.운천고",
-          "dist_m": 104
+          "name": "운암주공2.3단지.운천고",
+          "dist_m": 109
         },
         "nearest_library": {
           "name": "오산시 중앙도서관",
           "dist_m": 136
         },
         "nearest_hospital": {
-          "name": "스마일치과의원",
-          "dist_m": 72
+          "name": "오산현대의원",
+          "dist_m": 71
         }
       }
     },
@@ -990,16 +997,16 @@
           "dist_m": 88
         },
         "nearest_park": {
-          "name": "운암제3어린이 공원",
-          "dist_m": 162
+          "name": "운암제3어린이공원",
+          "dist_m": 163
         },
         "nearest_bus_stop": {
           "name": "오산시청.운암주공4단지",
-          "dist_m": 223
+          "dist_m": 228
         },
         "nearest_library": {
           "name": "오산시 중앙도서관",
-          "dist_m": 226
+          "dist_m": 225
         },
         "nearest_hospital": {
           "name": "그린치과의원",
@@ -1033,12 +1040,12 @@
           "dist_m": 447
         },
         "nearest_park": {
-          "name": "세교2지구 제3호 어린이공원",
-          "dist_m": 214
+          "name": "과학놀이어린이공원",
+          "dist_m": 213
         },
         "nearest_bus_stop": {
           "name": "한라아파트",
-          "dist_m": 55
+          "dist_m": 51
         },
         "nearest_library": {
           "name": "오산시 초평도서관",
@@ -1046,7 +1053,7 @@
         },
         "nearest_hospital": {
           "name": "그린힐의원",
-          "dist_m": 110
+          "dist_m": 109
         }
       }
     },
@@ -1112,19 +1119,19 @@
         },
         "nearest_park": {
           "name": "원동소공원",
-          "dist_m": 172
+          "dist_m": 182
         },
         "nearest_bus_stop": {
-          "name": "bus_stop",
-          "dist_m": 138
+          "name": "대원아파트",
+          "dist_m": 143
         },
         "nearest_library": {
-          "name": "오산시 햇살마루도서관",
-          "dist_m": 1522
+          "name": "고현초꿈키움도서관",
+          "dist_m": 1059
         },
         "nearest_hospital": {
-          "name": "튼튼치과의원",
-          "dist_m": 446
+          "name": "원당한의원",
+          "dist_m": 444
         }
       }
     },
@@ -1154,19 +1161,19 @@
           "dist_m": 465
         },
         "nearest_park": {
-          "name": "세교2지구 제3호 어린이공원",
-          "dist_m": 232
+          "name": "과학놀이어린이공원",
+          "dist_m": 231
         },
         "nearest_bus_stop": {
-          "name": "한라.이림아파트",
-          "dist_m": 67
+          "name": "한라아파트.이림아파트",
+          "dist_m": 63
         },
         "nearest_library": {
           "name": "오산시 초평도서관",
           "dist_m": 62
         },
         "nearest_hospital": {
-          "name": "그린힐의원",
+          "name": "오산미소치과의원",
           "dist_m": 53
         }
       }
@@ -1198,19 +1205,19 @@
         },
         "nearest_park": {
           "name": "운암제1근린공원",
-          "dist_m": 149
+          "dist_m": 150
         },
         "nearest_bus_stop": {
-          "name": "운암주공2.3딘지.운천고",
-          "dist_m": 173
+          "name": "운암주공2.3단지.운천고",
+          "dist_m": 170
         },
         "nearest_library": {
           "name": "오산시 중앙도서관",
           "dist_m": 165
         },
         "nearest_hospital": {
-          "name": "연당한의원",
-          "dist_m": 161
+          "name": "송이비인후과의원",
+          "dist_m": 158
         }
       }
     },
@@ -1240,12 +1247,12 @@
           "dist_m": 307
         },
         "nearest_park": {
-          "name": "운암제5어린이 공원",
+          "name": "운암제5어린이공원",
           "dist_m": 128
         },
         "nearest_bus_stop": {
           "name": "오산시청.운암주공4단지",
-          "dist_m": 69
+          "dist_m": 65
         },
         "nearest_library": {
           "name": "오산시 중앙도서관",
@@ -1253,14 +1260,14 @@
         },
         "nearest_hospital": {
           "name": "손앤이한의원",
-          "dist_m": 73
+          "dist_m": 70
         }
       }
     },
     {
       "name": "운암청구",
       "address": "운암로 14 (원동)",
-      "haengjeong_dong": "중앙동",
+      "haengjeong_dong": "대원1동",
       "beopjeong_dong": "원동",
       "households": "374",
       "buildings": "5",
@@ -1288,15 +1295,15 @@
         },
         "nearest_bus_stop": {
           "name": "오산시청옆",
-          "dist_m": 103
+          "dist_m": 99
         },
         "nearest_library": {
           "name": "오산시 중앙도서관",
           "dist_m": 726
         },
         "nearest_hospital": {
-          "name": "공룡치과의원",
-          "dist_m": 127
+          "name": "수려한한방병원",
+          "dist_m": 169
         }
       }
     },
@@ -1326,20 +1333,20 @@
           "dist_m": 841
         },
         "nearest_park": {
-          "name": "양산 제2어린이공원",
-          "dist_m": 264
+          "name": "양산제2소공원",
+          "dist_m": 436
         },
         "nearest_bus_stop": {
           "name": "늘푸른오스카빌",
-          "dist_m": 322
+          "dist_m": 319
         },
         "nearest_library": {
           "name": "오산시 양산도서관",
           "dist_m": 518
         },
         "nearest_hospital": {
-          "name": "나무가있는치과의원",
-          "dist_m": 631
+          "name": "유준상가정의학과의원",
+          "dist_m": 647
         }
       }
     },
@@ -1373,16 +1380,16 @@
           "dist_m": 256
         },
         "nearest_bus_stop": {
-          "name": "제일아파트,대호중학교 정류소",
-          "dist_m": 51
+          "name": "제일아파트.대호중학교",
+          "dist_m": 63
         },
         "nearest_library": {
           "name": "오산시 청학도서관",
-          "dist_m": 1447
+          "dist_m": 1085
         },
         "nearest_hospital": {
-          "name": "우리치과의원",
-          "dist_m": 122
+          "name": "장씨삼대한의원",
+          "dist_m": 140
         }
       }
     },
@@ -1409,15 +1416,15 @@
         },
         "nearest_bus_stop": {
           "name": "은계주공아파트.리버빌아파트",
-          "dist_m": 102
+          "dist_m": 70
         },
         "nearest_library": {
-          "name": "오산시 중앙도서관",
-          "dist_m": 777
+          "name": "오산시 청학도서관",
+          "dist_m": 477
         },
         "nearest_hospital": {
           "name": "우리의원",
-          "dist_m": 297
+          "dist_m": 291
         }
       }
     },
@@ -1447,16 +1454,16 @@
           "dist_m": 255
         },
         "nearest_park": {
-          "name": "문헌근린공원",
-          "dist_m": 169
+          "name": "수청제3어린이공원",
+          "dist_m": 242
         },
         "nearest_bus_stop": {
-          "name": "수청초등학교앞.호반써밋테라스",
-          "dist_m": 345
+          "name": "우미아파트앞",
+          "dist_m": 239
         },
         "nearest_library": {
-          "name": "오산시 꿈두레도서관",
-          "dist_m": 1346
+          "name": "쌍용예가도서관",
+          "dist_m": 977
         },
         "nearest_hospital": {
           "name": "스타트요양병원",
@@ -1490,33 +1497,33 @@
           "dist_m": 272
         },
         "nearest_park": {
-          "name": "원동근린공원",
-          "dist_m": 141
+          "name": "원동제1근린공원",
+          "dist_m": 399
         },
         "nearest_bus_stop": {
-          "name": "원리주공아파트앞.한국병원.이마트",
-          "dist_m": 202
+          "name": "아느칸빌",
+          "dist_m": 44
         },
         "nearest_library": {
           "name": "오산시 햇살마루도서관",
           "dist_m": 332
         },
         "nearest_hospital": {
-          "name": "힘나는재활의학과의원",
-          "dist_m": 135
+          "name": "경희바른한의원",
+          "dist_m": 145
         }
       }
     },
     {
       "name": "우남퍼스트빌",
-      "address": "궐리사로29번길 15 (궐동)",
+      "address": "궐리사로29번길 13 (궐동)",
       "haengjeong_dong": "남촌동",
       "beopjeong_dong": "궐동",
       "households": "1023",
       "buildings": "10",
       "approval_date": "2004-12-13",
-      "lat": 37.161496,
-      "lon": 127.05621,
+      "lat": 37.1630364180302,
+      "lon": 127.054637815246,
       "coord_source": "exact_road_match",
       "transactions_1y": {
         "sale_count": 63,
@@ -1530,30 +1537,30 @@
       "accessibility_straight_line_m": {
         "nearest_school": {
           "name": "대호중학교",
-          "dist_m": 98
+          "dist_m": 219
         },
         "nearest_park": {
           "name": "궐동제3어린이공원",
-          "dist_m": 148
+          "dist_m": 366
         },
         "nearest_bus_stop": {
-          "name": "제일아파트,대호중학교 정류소",
-          "dist_m": 173
+          "name": "우남아파트후문",
+          "dist_m": 58
         },
         "nearest_library": {
           "name": "오산시 청학도서관",
-          "dist_m": 1602
+          "dist_m": 1223
         },
         "nearest_hospital": {
-          "name": "하나치과의원",
-          "dist_m": 122
+          "name": "삼성원스정형외과의원",
+          "dist_m": 235
         }
       }
     },
     {
       "name": "우경싸이트빌",
       "address": "경기대로 227 (원동)",
-      "haengjeong_dong": "중앙동",
+      "haengjeong_dong": "대원1동",
       "beopjeong_dong": "원동",
       "households": "191",
       "buildings": "1",
@@ -1580,8 +1587,8 @@
           "dist_m": 308
         },
         "nearest_bus_stop": {
-          "name": "신양아파트사거리",
-          "dist_m": 168
+          "name": "신양아파트",
+          "dist_m": 128
         },
         "nearest_library": {
           "name": "오산시 햇살마루도서관",
@@ -1589,7 +1596,7 @@
         },
         "nearest_hospital": {
           "name": "중앙한의원",
-          "dist_m": 160
+          "dist_m": 159
         }
       }
     },
@@ -1624,11 +1631,11 @@
         },
         "nearest_bus_stop": {
           "name": "원동푸르지오후문",
-          "dist_m": 112
+          "dist_m": 114
         },
         "nearest_library": {
-          "name": "오산시 소리울도서관",
-          "dist_m": 848
+          "name": "고현초꿈키움도서관",
+          "dist_m": 483
         },
         "nearest_hospital": {
           "name": "서울메디의원",
@@ -1666,16 +1673,16 @@
           "dist_m": 310
         },
         "nearest_bus_stop": {
-          "name": "제일아파트,대호중학교 정류소",
-          "dist_m": 134
+          "name": "센터하임",
+          "dist_m": 109
         },
         "nearest_library": {
           "name": "오산시 청학도서관",
-          "dist_m": 1303
+          "dist_m": 1139
         },
         "nearest_hospital": {
-          "name": "우리치과의원",
-          "dist_m": 196
+          "name": "더세교365한의원",
+          "dist_m": 126
         }
       }
     },
@@ -1702,14 +1709,14 @@
         },
         "nearest_bus_stop": {
           "name": "늘푸른오스카빌후문",
-          "dist_m": 67
+          "dist_m": 68
         },
         "nearest_library": {
           "name": "오산시 초평도서관",
           "dist_m": 498
         },
         "nearest_hospital": {
-          "name": "바른결치과의원",
+          "name": "더편한한의원",
           "dist_m": 326
         }
       }
@@ -1745,15 +1752,15 @@
         },
         "nearest_bus_stop": {
           "name": "롯데마트",
-          "dist_m": 41
+          "dist_m": 44
         },
         "nearest_library": {
           "name": "오산시 중앙도서관",
           "dist_m": 486
         },
         "nearest_hospital": {
-          "name": "서울버팀치과의원",
-          "dist_m": 94
+          "name": "버팀병원",
+          "dist_m": 93
         }
       }
     },
@@ -1788,15 +1795,15 @@
         },
         "nearest_bus_stop": {
           "name": "대림1단지",
-          "dist_m": 103
+          "dist_m": 106
         },
         "nearest_library": {
           "name": "오산시 햇살마루도서관",
           "dist_m": 216
         },
         "nearest_hospital": {
-          "name": "로덴부부치과의원",
-          "dist_m": 219
+          "name": "연세올리브치과의원",
+          "dist_m": 224
         }
       }
     },
@@ -1827,11 +1834,11 @@
         },
         "nearest_park": {
           "name": "원동제1근린공원",
-          "dist_m": 136
+          "dist_m": 137
         },
         "nearest_bus_stop": {
-          "name": "대원1동주민센터.원일초등학교",
-          "dist_m": 153
+          "name": "대원1동주민센터",
+          "dist_m": 148
         },
         "nearest_library": {
           "name": "오산시 햇살마루도서관",
@@ -1839,7 +1846,7 @@
         },
         "nearest_hospital": {
           "name": "연세올리브치과의원",
-          "dist_m": 292
+          "dist_m": 291
         }
       }
     },
@@ -1870,19 +1877,19 @@
         },
         "nearest_park": {
           "name": "갈곶어린이공원",
-          "dist_m": 87
+          "dist_m": 86
         },
         "nearest_bus_stop": {
           "name": "우방한솔아파트",
-          "dist_m": 146
+          "dist_m": 141
         },
         "nearest_library": {
           "name": "오산시 햇살마루도서관",
           "dist_m": 598
         },
         "nearest_hospital": {
-          "name": "온누리한의원",
-          "dist_m": 85
+          "name": "라임치과의원",
+          "dist_m": 130
         }
       }
     },
@@ -1912,19 +1919,19 @@
           "dist_m": 424
         },
         "nearest_park": {
-          "name": "청호제2어린이공원",
+          "name": "청호 제1어린이공원",
           "dist_m": 12
         },
         "nearest_bus_stop": {
           "name": "오산자이후문.엘리시아정문",
-          "dist_m": 101
+          "dist_m": 107
         },
         "nearest_library": {
-          "name": "오산시 소리울도서관",
-          "dist_m": 607
+          "name": "무지개도서관",
+          "dist_m": 154
         },
         "nearest_hospital": {
-          "name": "참조은치과의원",
+          "name": "수호한의원",
           "dist_m": 241
         }
       }
@@ -1932,7 +1939,7 @@
     {
       "name": "고현 I'PARK",
       "address": "남부대로 430-12 (고현동)",
-      "haengjeong_dong": "남촌동",
+      "haengjeong_dong": "대원2동",
       "beopjeong_dong": "고현동",
       "households": "648",
       "buildings": "12",
@@ -1959,16 +1966,16 @@
           "dist_m": 127
         },
         "nearest_bus_stop": {
-          "name": "오산마을.한국마트",
-          "dist_m": 194
+          "name": "현대아이파크",
+          "dist_m": 196
         },
         "nearest_library": {
-          "name": "오산시 소리울도서관",
-          "dist_m": 525
+          "name": "고현초꿈키움도서관",
+          "dist_m": 370
         },
         "nearest_hospital": {
           "name": "오산수치과의원",
-          "dist_m": 222
+          "dist_m": 224
         }
       }
     },
@@ -1999,11 +2006,11 @@
         },
         "nearest_park": {
           "name": "원동제2근린공원",
-          "dist_m": 168
+          "dist_m": 167
         },
         "nearest_bus_stop": {
-          "name": "한전사거리",
-          "dist_m": 310
+          "name": "힐스테이트후문앞.소리울도서관",
+          "dist_m": 116
         },
         "nearest_library": {
           "name": "오산시 소리울도서관",
@@ -2011,7 +2018,7 @@
         },
         "nearest_hospital": {
           "name": "해독한의원",
-          "dist_m": 165
+          "dist_m": 171
         }
       }
     },
@@ -2033,12 +2040,12 @@
           "dist_m": 197
         },
         "nearest_park": {
-          "name": "꽃다리공원",
+          "name": "꽃다리근린공원",
           "dist_m": 168
         },
         "nearest_bus_stop": {
           "name": "죽미마을입구",
-          "dist_m": 92
+          "dist_m": 89
         },
         "nearest_library": {
           "name": "오산시 꿈두레도서관",
@@ -2046,7 +2053,7 @@
         },
         "nearest_hospital": {
           "name": "메트로치과의원",
-          "dist_m": 224
+          "dist_m": 205
         }
       }
     },
@@ -2073,7 +2080,7 @@
         },
         "nearest_bus_stop": {
           "name": "죽미마을10단지",
-          "dist_m": 119
+          "dist_m": 110
         },
         "nearest_library": {
           "name": "오산시 꿈두레도서관",
@@ -2081,7 +2088,7 @@
         },
         "nearest_hospital": {
           "name": "메트로치과의원",
-          "dist_m": 507
+          "dist_m": 505
         }
       }
     },
@@ -2111,20 +2118,20 @@
           "dist_m": 216
         },
         "nearest_park": {
-          "name": "은빛개울공원2",
+          "name": "은빛개울공원 2",
           "dist_m": 140
         },
         "nearest_bus_stop": {
           "name": "세교중심상가앞",
-          "dist_m": 129
+          "dist_m": 116
         },
         "nearest_library": {
           "name": "오산시 꿈두레도서관",
           "dist_m": 593
         },
         "nearest_hospital": {
-          "name": "세교경희진한의원",
-          "dist_m": 101
+          "name": "세교하늘치과의원",
+          "dist_m": 82
         }
       }
     },
@@ -2146,20 +2153,20 @@
           "dist_m": 341
         },
         "nearest_park": {
-          "name": "금바위공원",
+          "name": "금바위근린공원",
           "dist_m": 138
         },
         "nearest_bus_stop": {
           "name": "금암마을7단지",
-          "dist_m": 86
+          "dist_m": 84
         },
         "nearest_library": {
           "name": "오산시 꿈두레도서관",
           "dist_m": 1138
         },
         "nearest_hospital": {
-          "name": "세교중앙내과의원",
-          "dist_m": 440
+          "name": "세교삼성한의원",
+          "dist_m": 517
         }
       }
     },
@@ -2189,12 +2196,12 @@
           "dist_m": 148
         },
         "nearest_park": {
-          "name": "양산동 근린공원",
-          "dist_m": 124
+          "name": "양산제1근린공원",
+          "dist_m": 123
         },
         "nearest_bus_stop": {
           "name": "효성아파트정문",
-          "dist_m": 71
+          "dist_m": 76
         },
         "nearest_library": {
           "name": "오산시 양산도서관",
@@ -2232,20 +2239,20 @@
           "dist_m": 155
         },
         "nearest_park": {
-          "name": "양산 제1어린이공원",
+          "name": "양산제1어린이공원",
           "dist_m": 171
         },
         "nearest_bus_stop": {
           "name": "대림아파트",
-          "dist_m": 122
+          "dist_m": 126
         },
         "nearest_library": {
           "name": "오산시 양산도서관",
           "dist_m": 310
         },
         "nearest_hospital": {
-          "name": "나무가있는치과의원",
-          "dist_m": 339
+          "name": "유준상가정의학과의원",
+          "dist_m": 355
         }
       }
     },
@@ -2276,19 +2283,19 @@
         },
         "nearest_park": {
           "name": "청호제3어린이공원",
-          "dist_m": 174
+          "dist_m": 175
         },
         "nearest_bus_stop": {
-          "name": "엘리시아정문.오산자이후문",
-          "dist_m": 89
+          "name": "오산자이후문.엘리시아정문",
+          "dist_m": 83
         },
         "nearest_library": {
-          "name": "오산시 소리울도서관",
-          "dist_m": 721
+          "name": "무지개도서관",
+          "dist_m": 184
         },
         "nearest_hospital": {
-          "name": "참조은치과의원",
-          "dist_m": 393
+          "name": "수호한의원",
+          "dist_m": 395
         }
       }
     },
@@ -2327,11 +2334,11 @@
         },
         "nearest_library": {
           "name": "오산시 소리울도서관",
-          "dist_m": 685
+          "dist_m": 686
         },
         "nearest_hospital": {
           "name": "감동한의원",
-          "dist_m": 107
+          "dist_m": 108
         }
       }
     },
@@ -2353,20 +2360,20 @@
           "dist_m": 256
         },
         "nearest_park": {
-          "name": "세교제2호소공원",
+          "name": "세교제2소공원",
           "dist_m": 182
         },
         "nearest_bus_stop": {
           "name": "금암마을3.4.5단지",
-          "dist_m": 167
+          "dist_m": 166
         },
         "nearest_library": {
           "name": "오산시 꿈두레도서관",
-          "dist_m": 685
+          "dist_m": 686
         },
         "nearest_hospital": {
-          "name": "세교한의원",
-          "dist_m": 154
+          "name": "탑치과의원",
+          "dist_m": 151
         }
       }
     },
@@ -2393,7 +2400,7 @@
         },
         "nearest_bus_stop": {
           "name": "누읍동휴먼시아",
-          "dist_m": 152
+          "dist_m": 155
         },
         "nearest_library": {
           "name": "오산시 초평도서관",
@@ -2401,7 +2408,7 @@
         },
         "nearest_hospital": {
           "name": "다선한의원",
-          "dist_m": 358
+          "dist_m": 349
         }
       }
     },
@@ -2424,26 +2431,26 @@
         },
         "nearest_park": {
           "name": "소리어린이공원",
-          "dist_m": 124
+          "dist_m": 123
         },
         "nearest_bus_stop": {
-          "name": "죽미마을입구.세교복지타운",
-          "dist_m": 217
+          "name": "금암마을3단지",
+          "dist_m": 96
         },
         "nearest_library": {
           "name": "오산시 꿈두레도서관",
-          "dist_m": 425
+          "dist_m": 426
         },
         "nearest_hospital": {
-          "name": "세교한의원",
-          "dist_m": 242
+          "name": "탑치과의원",
+          "dist_m": 236
         }
       }
     },
     {
       "name": "세마역에듀파크(A-1BL)",
       "address": "수목원로 577-15 (세교동)",
-      "haengjeong_dong": "초평동",
+      "haengjeong_dong": "세마동",
       "beopjeong_dong": "세교동",
       "households": "832",
       "buildings": "13",
@@ -2471,15 +2478,15 @@
         },
         "nearest_bus_stop": {
           "name": "세마중고교",
-          "dist_m": 83
+          "dist_m": 104
         },
         "nearest_library": {
           "name": "오산시 꿈두레도서관",
           "dist_m": 364
         },
         "nearest_hospital": {
-          "name": "비씨티명인의원",
-          "dist_m": 335
+          "name": "평안한사랑병원",
+          "dist_m": 419
         }
       }
     },
@@ -2514,15 +2521,15 @@
         },
         "nearest_bus_stop": {
           "name": "세교데시앙포레",
-          "dist_m": 193
+          "dist_m": 187
         },
         "nearest_library": {
           "name": "오산시 꿈두레도서관",
           "dist_m": 1020
         },
         "nearest_hospital": {
-          "name": "세교중앙내과의원",
-          "dist_m": 433
+          "name": "세교한의원",
+          "dist_m": 440
         }
       }
     },
@@ -2552,12 +2559,12 @@
           "dist_m": 241
         },
         "nearest_park": {
-          "name": "갈곶근린공원",
+          "name": "갈곶제1근린공원",
           "dist_m": 137
         },
         "nearest_bus_stop": {
-          "name": "한일아파트",
-          "dist_m": 411
+          "name": "피오레아파트",
+          "dist_m": 55
         },
         "nearest_library": {
           "name": "오산시 소리울도서관",
@@ -2565,7 +2572,7 @@
         },
         "nearest_hospital": {
           "name": "김성우의원",
-          "dist_m": 521
+          "dist_m": 520
         }
       }
     },
@@ -2596,18 +2603,18 @@
         },
         "nearest_park": {
           "name": "느티근린공원",
-          "dist_m": 206
+          "dist_m": 205
         },
         "nearest_bus_stop": {
-          "name": "금암제2공원.세교12단지",
-          "dist_m": 105
+          "name": "금암제2공원.12단지",
+          "dist_m": 114
         },
         "nearest_library": {
           "name": "오산시 꿈두레도서관",
           "dist_m": 863
         },
         "nearest_hospital": {
-          "name": "세교삼성한의원",
+          "name": "삼성플란트치과의원",
           "dist_m": 172
         }
       }
@@ -2631,18 +2638,18 @@
         },
         "nearest_park": {
           "name": "문헌근린공원",
-          "dist_m": 308
+          "dist_m": 307
         },
         "nearest_bus_stop": {
           "name": "세교13단지",
-          "dist_m": 141
+          "dist_m": 142
         },
         "nearest_library": {
-          "name": "오산시 꿈두레도서관",
-          "dist_m": 1346
+          "name": "쌍용예가도서관",
+          "dist_m": 1188
         },
         "nearest_hospital": {
-          "name": "세교삼성한의원",
+          "name": "삼성플란트치과의원",
           "dist_m": 467
         }
       }
@@ -2674,19 +2681,19 @@
         },
         "nearest_park": {
           "name": "느티근린공원",
-          "dist_m": 117
+          "dist_m": 118
         },
         "nearest_bus_stop": {
           "name": "필봉초교.11.12단지.세교고",
-          "dist_m": 92
+          "dist_m": 102
         },
         "nearest_library": {
           "name": "오산시 꿈두레도서관",
           "dist_m": 720
         },
         "nearest_hospital": {
-          "name": "새이로치과의원",
-          "dist_m": 253
+          "name": "다시봄날의원",
+          "dist_m": 252
         }
       }
     },
@@ -2713,22 +2720,22 @@
         },
         "nearest_bus_stop": {
           "name": "죽미마을8단지",
-          "dist_m": 152
+          "dist_m": 155
         },
         "nearest_library": {
           "name": "오산시 꿈두레도서관",
           "dist_m": 556
         },
         "nearest_hospital": {
-          "name": "메트로치과의원",
-          "dist_m": 216
+          "name": "경희부부한의원",
+          "dist_m": 229
         }
       }
     },
     {
       "name": "오산청호1단지",
       "address": "남부대로 486-23 (청호동)",
-      "haengjeong_dong": "남촌동",
+      "haengjeong_dong": "대원2동",
       "beopjeong_dong": "청호동",
       "households": "1275",
       "buildings": "15",
@@ -2744,18 +2751,18 @@
         },
         "nearest_park": {
           "name": "청호제3어린이공원",
-          "dist_m": 369
+          "dist_m": 368
         },
         "nearest_bus_stop": {
           "name": "오산청호아파트",
-          "dist_m": 157
+          "dist_m": 159
         },
         "nearest_library": {
-          "name": "오산시 소리울도서관",
-          "dist_m": 1129
+          "name": "무지개도서관",
+          "dist_m": 370
         },
         "nearest_hospital": {
-          "name": "참조은치과의원",
+          "name": "수호한의원",
           "dist_m": 759
         }
       }
@@ -2786,27 +2793,27 @@
           "dist_m": 361
         },
         "nearest_park": {
-          "name": "세교2지구 제1호 어린이공원",
+          "name": "은하수어린이공원",
           "dist_m": 225
         },
         "nearest_bus_stop": {
-          "name": "제일아파트,대호중학교 정류소",
-          "dist_m": 347
+          "name": "호반써밋라포레후문",
+          "dist_m": 53
         },
         "nearest_library": {
           "name": "오산시 청학도서관",
-          "dist_m": 1526
+          "dist_m": 1347
         },
         "nearest_hospital": {
-          "name": "숨앤잠이비인후과의원",
-          "dist_m": 226
+          "name": "삼성원스정형외과의원",
+          "dist_m": 100
         }
       }
     },
     {
       "name": "세마역트루엘더퍼스트",
       "address": "수목원로 615 (세교동)",
-      "haengjeong_dong": "신장1동",
+      "haengjeong_dong": "세마동",
       "beopjeong_dong": "세교동",
       "households": "1023",
       "buildings": "14",
@@ -2834,15 +2841,15 @@
         },
         "nearest_bus_stop": {
           "name": "세마중고교",
-          "dist_m": 198
+          "dist_m": 196
         },
         "nearest_library": {
           "name": "오산시 꿈두레도서관",
           "dist_m": 467
         },
         "nearest_hospital": {
-          "name": "비씨티명인의원",
-          "dist_m": 175
+          "name": "평안한사랑병원",
+          "dist_m": 236
         }
       }
     },
@@ -2877,14 +2884,14 @@
         },
         "nearest_bus_stop": {
           "name": "오산대역엘크루.쌍용예가",
-          "dist_m": 108
+          "dist_m": 99
         },
         "nearest_library": {
-          "name": "오산시 중앙도서관",
-          "dist_m": 2018
+          "name": "쌍용예가도서관",
+          "dist_m": 234
         },
         "nearest_hospital": {
-          "name": "연세원내과의원",
+          "name": "삼성연합의원",
           "dist_m": 170
         }
       }
@@ -2912,11 +2919,11 @@
         },
         "nearest_bus_stop": {
           "name": "세미초등학교",
-          "dist_m": 41
+          "dist_m": 44
         },
         "nearest_library": {
-          "name": "오산시 꿈두레도서관",
-          "dist_m": 1988
+          "name": "쌍용예가도서관",
+          "dist_m": 201
         },
         "nearest_hospital": {
           "name": "온사랑한의원",
@@ -2955,11 +2962,11 @@
         },
         "nearest_bus_stop": {
           "name": "세미초등학교",
-          "dist_m": 150
+          "dist_m": 141
         },
         "nearest_library": {
-          "name": "오산시 꿈두레도서관",
-          "dist_m": 1999
+          "name": "쌍용예가도서관",
+          "dist_m": 266
         },
         "nearest_hospital": {
           "name": "온사랑한의원",
@@ -2970,7 +2977,7 @@
     {
       "name": "미소지움",
       "address": "경기대로 114 (원동)",
-      "haengjeong_dong": "중앙동",
+      "haengjeong_dong": "대원1동",
       "beopjeong_dong": "원동",
       "households": "192",
       "buildings": "3",
@@ -2993,20 +3000,20 @@
           "dist_m": 354
         },
         "nearest_park": {
-          "name": "원동어린이1공원",
+          "name": "원동제1어린이공원",
           "dist_m": 117
         },
         "nearest_bus_stop": {
           "name": "한전사거리",
-          "dist_m": 73
+          "dist_m": 81
         },
         "nearest_library": {
           "name": "오산시 소리울도서관",
           "dist_m": 302
         },
         "nearest_hospital": {
-          "name": "해독한의원",
-          "dist_m": 132
+          "name": "오산365서울정형외과의원",
+          "dist_m": 61
         }
       }
     },
@@ -3037,19 +3044,19 @@
         },
         "nearest_park": {
           "name": "필봉근린공원",
-          "dist_m": 162
+          "dist_m": 163
         },
         "nearest_bus_stop": {
           "name": "세미초등학교",
           "dist_m": 107
         },
         "nearest_library": {
-          "name": "오산시 꿈두레도서관",
-          "dist_m": 2123
+          "name": "쌍용예가도서관",
+          "dist_m": 54
         },
         "nearest_hospital": {
           "name": "온사랑한의원",
-          "dist_m": 230
+          "dist_m": 229
         }
       }
     },
@@ -3071,12 +3078,12 @@
           "dist_m": 284
         },
         "nearest_park": {
-          "name": "부산동소공원",
-          "dist_m": 165
+          "name": "부산어린이공원",
+          "dist_m": 316
         },
         "nearest_bus_stop": {
-          "name": "오산시티자이1.2단지",
-          "dist_m": 155
+          "name": "부산동슈퍼",
+          "dist_m": 141
         },
         "nearest_library": {
           "name": "오산시 중앙도서관",
@@ -3106,8 +3113,8 @@
           "dist_m": 207
         },
         "nearest_park": {
-          "name": "부산동소공원",
-          "dist_m": 155
+          "name": "부산제2어린이공원",
+          "dist_m": 285
         },
         "nearest_bus_stop": {
           "name": "오산시티자이1.2단지",
@@ -3153,15 +3160,15 @@
           "dist_m": 232
         },
         "nearest_bus_stop": {
-          "name": "세마역",
-          "dist_m": 280
+          "name": "UN참전기념공원앞",
+          "dist_m": 158
         },
         "nearest_library": {
           "name": "오산시 꿈두레도서관",
           "dist_m": 536
         },
         "nearest_hospital": {
-          "name": "비씨티명인의원",
+          "name": "평안한사랑병원",
           "dist_m": 333
         }
       }
@@ -3196,12 +3203,12 @@
           "dist_m": 127
         },
         "nearest_bus_stop": {
-          "name": "세미초등학교",
-          "dist_m": 339
+          "name": "세교자이후문",
+          "dist_m": 193
         },
         "nearest_library": {
-          "name": "오산시 꿈두레도서관",
-          "dist_m": 1669
+          "name": "쌍용예가도서관",
+          "dist_m": 514
         },
         "nearest_hospital": {
           "name": "스타트요양병원",
@@ -3235,12 +3242,12 @@
           "dist_m": 198
         },
         "nearest_park": {
-          "name": "지곶동 어린이공원",
+          "name": "지곶어린이공원",
           "dist_m": 66
         },
         "nearest_bus_stop": {
-          "name": "지곶동.e편한세상아파트",
-          "dist_m": 181
+          "name": "지곶동.E편한세상아파트",
+          "dist_m": 197
         },
         "nearest_library": {
           "name": "오산시 꿈두레도서관",
@@ -3248,15 +3255,15 @@
         },
         "nearest_hospital": {
           "name": "오늘은안아픈의원",
-          "dist_m": 0
+          "dist_m": 12
         }
       }
     },
     {
       "name": "오산센트럴푸르지오",
-      "address": "현충로 107-30 (오산동)",
+      "address": "현충로 107-30 (부산동)",
       "haengjeong_dong": "중앙동",
-      "beopjeong_dong": "오산동",
+      "beopjeong_dong": "부산동",
       "households": "920",
       "buildings": "10",
       "approval_date": "2018-10-22",
@@ -3275,22 +3282,22 @@
         },
         "nearest_bus_stop": {
           "name": "오산센트럴푸르지오",
-          "dist_m": 154
+          "dist_m": 129
         },
         "nearest_library": {
           "name": "오산시 중앙도서관",
           "dist_m": 826
         },
         "nearest_hospital": {
-          "name": "바른이치과의원",
-          "dist_m": 349
+          "name": "도원한의원",
+          "dist_m": 162
         }
       }
     },
     {
       "name": "오산청호엘에이치2단지",
       "address": "남부대로 486-13 (청호동)",
-      "haengjeong_dong": "남촌동",
+      "haengjeong_dong": "대원2동",
       "beopjeong_dong": "청호동",
       "households": "448",
       "buildings": "2",
@@ -3318,15 +3325,15 @@
         },
         "nearest_bus_stop": {
           "name": "오산청호아파트",
-          "dist_m": 193
+          "dist_m": 192
         },
         "nearest_library": {
-          "name": "오산시 소리울도서관",
-          "dist_m": 1047
+          "name": "무지개도서관",
+          "dist_m": 287
         },
         "nearest_hospital": {
-          "name": "참조은치과의원",
-          "dist_m": 676
+          "name": "수호한의원",
+          "dist_m": 675
         }
       }
     },
@@ -3348,20 +3355,20 @@
           "dist_m": 567
         },
         "nearest_park": {
-          "name": "세교2지구 소공원3",
-          "dist_m": 727
+          "name": "나무놀이어린이공원",
+          "dist_m": 731
         },
         "nearest_bus_stop": {
           "name": "세교2지구12단지정문",
-          "dist_m": 49
+          "dist_m": 39
         },
         "nearest_library": {
-          "name": "오산시 초평도서관",
-          "dist_m": 1269
+          "name": "오산시 청학도서관",
+          "dist_m": 1127
         },
         "nearest_hospital": {
-          "name": "똑소리이비인후과의원",
-          "dist_m": 546
+          "name": "오산다원의료소비자생활협동조합케이메디의원",
+          "dist_m": 447
         }
       }
     },
@@ -3373,9 +3380,9 @@
       "households": "178",
       "buildings": "2",
       "approval_date": "2019-02-01",
-      "lat": 37.155072,
-      "lon": 127.057204,
-      "coord_source": "road_interpolated",
+      "lat": 37.1548897717,
+      "lon": 127.0569352076,
+      "coord_source": "community_building",
       "transactions_1y": {
         "sale_count": 0,
         "sale_avg_manwon": null,
@@ -3388,23 +3395,23 @@
       "accessibility_straight_line_m": {
         "nearest_school": {
           "name": "오산정보고등학교",
-          "dist_m": 278
+          "dist_m": 291
         },
         "nearest_park": {
           "name": "궐동제7어린이공원",
-          "dist_m": 213
+          "dist_m": 195
         },
         "nearest_bus_stop": {
-          "name": "오산성당앞",
-          "dist_m": 269
+          "name": "부자부동산",
+          "dist_m": 158
         },
         "nearest_library": {
           "name": "오산시 청학도서관",
-          "dist_m": 1357
+          "dist_m": 771
         },
         "nearest_hospital": {
-          "name": "오산고려내과의원",
-          "dist_m": 514
+          "name": "우리치과의원",
+          "dist_m": 448
         }
       }
     },
@@ -3415,7 +3422,7 @@
       "beopjeong_dong": "원동",
       "households": "495",
       "buildings": "4",
-      "approval_date": "2019-06-07",
+      "approval_date": "2019-06-05",
       "lat": 37.141809,
       "lon": 127.086493,
       "coord_source": "exact_road_match",
@@ -3435,21 +3442,22 @@
         },
         "nearest_park": {
           "name": "원동소공원",
-          "dist_m": 305
+          "dist_m": 316
         },
         "nearest_bus_stop": {
           "name": "원동수자인아파트",
-          "dist_m": 82
+          "dist_m": 80
         },
         "nearest_library": {
-          "name": "오산시 햇살마루도서관",
-          "dist_m": 1361
+          "name": "고현초꿈키움도서관",
+          "dist_m": 927
         },
         "nearest_hospital": {
-          "name": "튼튼치과의원",
-          "dist_m": 547
+          "name": "원당한의원",
+          "dist_m": 544
         }
-      }
+      },
+      "inspection_date": "2019-06-07"
     },
     {
       "name": "서동탄역더샵파크시티",
@@ -3477,20 +3485,20 @@
           "dist_m": 424
         },
         "nearest_park": {
-          "name": "수변공원 164호",
-          "dist_m": 233
+          "name": "외삼미소공원",
+          "dist_m": 278
         },
         "nearest_bus_stop": {
-          "name": "서동탄역",
-          "dist_m": 1228
+          "name": "포스코더샵정문",
+          "dist_m": 241
         },
         "nearest_library": {
           "name": "오산시 꿈두레도서관",
           "dist_m": 2093
         },
         "nearest_hospital": {
-          "name": "화이트덴트치과의원",
-          "dist_m": 263
+          "name": "온가족소아청소년과의원",
+          "dist_m": 265
         }
       }
     },
@@ -3524,15 +3532,15 @@
           "dist_m": 130
         },
         "nearest_bus_stop": {
-          "name": "오산시티자이2차.다은초교",
-          "dist_m": 48
+          "name": "오산시티자이2차.다온초교",
+          "dist_m": 52
         },
         "nearest_library": {
           "name": "오산시 중앙도서관",
           "dist_m": 1386
         },
         "nearest_hospital": {
-          "name": "아주베스트의원",
+          "name": "오산본플란트치과의원",
           "dist_m": 201
         }
       }
@@ -3567,12 +3575,12 @@
           "dist_m": 159
         },
         "nearest_bus_stop": {
-          "name": "수정주공아파트",
-          "dist_m": 106
+          "name": "수청주공아파트",
+          "dist_m": 105
         },
         "nearest_library": {
-          "name": "오산시 중앙도서관",
-          "dist_m": 1695
+          "name": "쌍용예가도서관",
+          "dist_m": 658
         },
         "nearest_hospital": {
           "name": "세교서울이비인후과의원",
@@ -3598,20 +3606,20 @@
           "dist_m": 198
         },
         "nearest_park": {
-          "name": "세교2지구 제3호 수변공원",
-          "dist_m": 434
+          "name": "세교근린공원2호",
+          "dist_m": 422
         },
         "nearest_bus_stop": {
-          "name": "(임시)탑동아파트",
-          "dist_m": 323
+          "name": "세교한신더휴.LH21단지아파트",
+          "dist_m": 65
         },
         "nearest_library": {
           "name": "오산시 초평도서관",
-          "dist_m": 728
+          "dist_m": 727
         },
         "nearest_hospital": {
-          "name": "다선한의원",
-          "dist_m": 573
+          "name": "삼성프라임치과의원",
+          "dist_m": 72
         }
       }
     },
@@ -3645,16 +3653,16 @@
           "dist_m": 271
         },
         "nearest_bus_stop": {
-          "name": "신양아파트사거리",
-          "dist_m": 174
+          "name": "신양아파트",
+          "dist_m": 152
         },
         "nearest_library": {
           "name": "오산시 햇살마루도서관",
-          "dist_m": 730
+          "dist_m": 731
         },
         "nearest_hospital": {
           "name": "우먼필산부인과의원",
-          "dist_m": 137
+          "dist_m": 136
         }
       }
     },
@@ -3665,7 +3673,7 @@
       "beopjeong_dong": "수청동",
       "households": "208",
       "buildings": "10",
-      "approval_date": "2023-04-06",
+      "approval_date": "2023-04-07",
       "lat": 37.171266,
       "lon": 127.057173,
       "coord_source": "exact_road_match",
@@ -3677,21 +3685,22 @@
         },
         "nearest_park": {
           "name": "바다어린이공원",
-          "dist_m": 102
+          "dist_m": 101
         },
         "nearest_bus_stop": {
-          "name": "수청초등학교앞.호반써밋테라스",
-          "dist_m": 130
+          "name": "수청초등학교앞.호반써밋라테라스",
+          "dist_m": 128
         },
         "nearest_library": {
-          "name": "오산시 꿈두레도서관",
-          "dist_m": 1546
+          "name": "쌍용예가도서관",
+          "dist_m": 904
         },
         "nearest_hospital": {
           "name": "스타트요양병원",
           "dist_m": 323
         }
-      }
+      },
+      "inspection_date": "2023-04-06"
     },
     {
       "name": "호반써밋라포레",
@@ -3719,20 +3728,20 @@
           "dist_m": 133
         },
         "nearest_park": {
-          "name": "세교2지구 제1호 어린이공원",
+          "name": "은하수어린이공원",
           "dist_m": 229
         },
         "nearest_bus_stop": {
-          "name": "세교모아미래도.운암주택단지입구",
-          "dist_m": 535
+          "name": "세담초등학교.호반써밋라센트정문",
+          "dist_m": 85
         },
         "nearest_library": {
           "name": "오산시 청학도서관",
-          "dist_m": 1584
+          "dist_m": 1640
         },
         "nearest_hospital": {
           "name": "숨앤잠이비인후과의원",
-          "dist_m": 138
+          "dist_m": 139
         }
       }
     },
@@ -3744,11 +3753,32 @@
       "households": "863",
       "buildings": "7",
       "approval_date": "2023-08-14",
-      "lat": null,
-      "lon": null,
-      "coord_source": null,
+      "lat": 37.1482145023172,
+      "lon": 127.053546539474,
+      "coord_source": "exact_road_match",
       "transactions_1y": null,
-      "accessibility_straight_line_m": null
+      "accessibility_straight_line_m": {
+        "nearest_school": {
+          "name": "가수중학교",
+          "dist_m": 333
+        },
+        "nearest_park": {
+          "name": "세교2근린공원1호",
+          "dist_m": 286
+        },
+        "nearest_bus_stop": {
+          "name": "가감아산",
+          "dist_m": 113
+        },
+        "nearest_library": {
+          "name": "오산시 초평도서관",
+          "dist_m": 892
+        },
+        "nearest_hospital": {
+          "name": "똑소리이비인후과의원",
+          "dist_m": 439
+        }
+      }
     },
     {
       "name": "더샵오산엘리포레",
@@ -3776,20 +3806,20 @@
           "dist_m": 673
         },
         "nearest_park": {
-          "name": "어린이공원 156호",
+          "name": "서동제1어린이공원",
           "dist_m": 95
         },
         "nearest_bus_stop": {
           "name": "세교한양수자인.엘리포레",
-          "dist_m": 46
+          "dist_m": 69
         },
         "nearest_library": {
-          "name": "오산시 청학도서관",
-          "dist_m": 288
+          "name": "오산시 초평도서관",
+          "dist_m": 1257
         },
         "nearest_hospital": {
-          "name": "바른결치과의원",
-          "dist_m": 1112
+          "name": "더세교365한의원",
+          "dist_m": 977
         }
       }
     },
@@ -3819,20 +3849,20 @@
           "dist_m": 282
         },
         "nearest_park": {
-          "name": "수변공원 154호",
+          "name": "달빛호수공원",
           "dist_m": 186
         },
         "nearest_bus_stop": {
-          "name": "원동초등학교앞",
-          "dist_m": 373
+          "name": "오산롯데캐슬스카이파크아파트.주출입구",
+          "dist_m": 102
         },
         "nearest_library": {
-          "name": "오산시 소리울도서관",
-          "dist_m": 1898
+          "name": "고현초꿈키움도서관",
+          "dist_m": 1129
         },
         "nearest_hospital": {
-          "name": "원플란트치과의원",
-          "dist_m": 0
+          "name": "원당한의원",
+          "dist_m": 95
         }
       }
     },
@@ -3862,27 +3892,27 @@
           "dist_m": 87
         },
         "nearest_park": {
-          "name": "세교2지구 체육공원",
-          "dist_m": 171
+          "name": "죽담체육공원",
+          "dist_m": 172
         },
         "nearest_bus_stop": {
-          "name": "세교모아미래도.운암주택단지입구",
-          "dist_m": 604
+          "name": "세담초등학교.호반써밋라센트정문",
+          "dist_m": 153
         },
         "nearest_library": {
           "name": "오산시 청학도서관",
-          "dist_m": 1492
+          "dist_m": 1813
         },
         "nearest_hospital": {
           "name": "숨앤잠이비인후과의원",
-          "dist_m": 249
+          "dist_m": 242
         }
       }
     },
     {
       "name": "힐스테이트오산더퍼스트",
       "address": "경기대로 24-27 (갈곶동)",
-      "haengjeong_dong": "중앙동",
+      "haengjeong_dong": "대원1동",
       "beopjeong_dong": "갈곶동",
       "households": "927",
       "buildings": "9",
@@ -3905,20 +3935,20 @@
           "dist_m": 438
         },
         "nearest_park": {
-          "name": "어린이공원 155호",
+          "name": "갈곶제2어린이공원",
           "dist_m": 237
         },
         "nearest_bus_stop": {
           "name": "한일아파트",
-          "dist_m": 72
+          "dist_m": 70
         },
         "nearest_library": {
           "name": "오산시 소리울도서관",
-          "dist_m": 740
+          "dist_m": 741
         },
         "nearest_hospital": {
           "name": "오산세종병원",
-          "dist_m": 374
+          "dist_m": 373
         }
       }
     },
@@ -3948,20 +3978,20 @@
           "dist_m": 928
         },
         "nearest_park": {
-          "name": "어린이공원 156호",
+          "name": "서동제1어린이공원",
           "dist_m": 178
         },
         "nearest_bus_stop": {
-          "name": "세교한양수자인.엘리포레",
-          "dist_m": 216
+          "name": "서동입구.오산세교한양수자인",
+          "dist_m": 129
         },
         "nearest_library": {
-          "name": "오산시 청학도서관",
-          "dist_m": 406
+          "name": "오산시 초평도서관",
+          "dist_m": 1500
         },
         "nearest_hospital": {
-          "name": "숨앤잠이비인후과의원",
-          "dist_m": 1066
+          "name": "더세교365한의원",
+          "dist_m": 906
         }
       }
     },
@@ -3991,20 +4021,20 @@
           "dist_m": 280
         },
         "nearest_park": {
-          "name": "어린이공원 160호",
-          "dist_m": 108
+          "name": "고현제2어린이공원",
+          "dist_m": 129
         },
         "nearest_bus_stop": {
-          "name": "오산자이아파트후문",
-          "dist_m": 210
+          "name": "고현아이파크",
+          "dist_m": 131
         },
         "nearest_library": {
-          "name": "오산시 소리울도서관",
-          "dist_m": 633
+          "name": "고현초꿈키움도서관",
+          "dist_m": 249
         },
         "nearest_hospital": {
           "name": "오산수치과의원",
-          "dist_m": 240
+          "dist_m": 244
         }
       }
     },
@@ -4034,20 +4064,20 @@
           "dist_m": 578
         },
         "nearest_park": {
-          "name": "세교2지구 제1호 수변공원",
+          "name": "궐동개울공원",
           "dist_m": 218
         },
         "nearest_bus_stop": {
           "name": "중흥S-클래스에듀파크아파트",
-          "dist_m": 172
+          "dist_m": 143
         },
         "nearest_library": {
           "name": "오산시 청학도서관",
-          "dist_m": 958
+          "dist_m": 1576
         },
         "nearest_hospital": {
-          "name": "숨앤잠이비인후과의원",
-          "dist_m": 508
+          "name": "더세교365한의원",
+          "dist_m": 368
         }
       }
     },
@@ -4055,7 +4085,7 @@
       "name": "오산 세교2 중흥 S클래스 에듀하이",
       "address": "고을로 15",
       "haengjeong_dong": "초평동",
-      "beopjeong_dong": null,
+      "beopjeong_dong": "누읍동",
       "households": "659",
       "buildings": "8",
       "approval_date": "2024-09-12",
@@ -4069,20 +4099,20 @@
           "dist_m": 120
         },
         "nearest_park": {
-          "name": "세교2지구 제1호 역사공원",
-          "dist_m": 175
+          "name": "가수어린이공원",
+          "dist_m": 194
         },
         "nearest_bus_stop": {
-          "name": "가수동주공아파트",
-          "dist_m": 62
+          "name": "가수중학교.가수동주공아파트",
+          "dist_m": 66
         },
         "nearest_library": {
           "name": "오산시 초평도서관",
-          "dist_m": 525
+          "dist_m": 526
         },
         "nearest_hospital": {
           "name": "똑소리이비인후과의원",
-          "dist_m": 216
+          "dist_m": 217
         }
       }
     },
@@ -4090,10 +4120,10 @@
       "name": "오산 세교2 SK뷰 1차",
       "address": "삼국마을로 29",
       "haengjeong_dong": "초평동",
-      "beopjeong_dong": null,
+      "beopjeong_dong": "가수동",
       "households": "264",
       "buildings": "4",
-      "approval_date": "2024-11-25",
+      "approval_date": "2024-11-26",
       "lat": 37.146495,
       "lon": 127.051024,
       "coord_source": "exact_road_match",
@@ -4104,28 +4134,29 @@
           "dist_m": 275
         },
         "nearest_park": {
-          "name": "가수어린이공원",
-          "dist_m": 144
+          "name": "청해백역사공원",
+          "dist_m": 126
         },
         "nearest_bus_stop": {
-          "name": "늘푸른오스카빌정문",
-          "dist_m": 153
+          "name": "오산SKVIEW1차아파트",
+          "dist_m": 69
         },
         "nearest_library": {
           "name": "오산시 초평도서관",
           "dist_m": 599
         },
         "nearest_hospital": {
-          "name": "바른결치과의원",
+          "name": "더편한한의원",
           "dist_m": 391
         }
-      }
+      },
+      "inspection_date": "2024-11-25"
     },
     {
       "name": "오산 세교2 SK뷰 2차",
       "address": "가수1로 20",
       "haengjeong_dong": "초평동",
-      "beopjeong_dong": null,
+      "beopjeong_dong": "가수동",
       "households": "380",
       "buildings": "4",
       "approval_date": "2025-01-24",
@@ -4139,12 +4170,12 @@
           "dist_m": 165
         },
         "nearest_park": {
-          "name": "세교2지구 제1호 역사공원",
-          "dist_m": 283
+          "name": "청해백역사공원",
+          "dist_m": 278
         },
         "nearest_bus_stop": {
-          "name": "가수중학교.오산SK뷰아파트",
-          "dist_m": 79
+          "name": "오산SK뷰2차.오산역금강펜테리움센트럴파크아파트",
+          "dist_m": 78
         },
         "nearest_library": {
           "name": "오산시 초평도서관",
@@ -4152,7 +4183,7 @@
         },
         "nearest_hospital": {
           "name": "똑소리이비인후과의원",
-          "dist_m": 261
+          "dist_m": 260
         }
       }
     },
@@ -4160,7 +4191,7 @@
       "name": "오산 세교2 모아 미래도",
       "address": "죽담로 142",
       "haengjeong_dong": "신장1동",
-      "beopjeong_dong": null,
+      "beopjeong_dong": "궐동",
       "households": "414",
       "buildings": "5",
       "approval_date": "2025-02-14",
@@ -4178,16 +4209,16 @@
           "dist_m": 339
         },
         "nearest_bus_stop": {
-          "name": "세교모아미래도.운암주택단지입구",
-          "dist_m": 130
+          "name": "세교모아미래도.금암주택단지입구",
+          "dist_m": 126
         },
         "nearest_library": {
-          "name": "오산시 꿈두레도서관",
-          "dist_m": 1534
+          "name": "쌍용예가도서관",
+          "dist_m": 1495
         },
         "nearest_hospital": {
           "name": "숨앤잠이비인후과의원",
-          "dist_m": 543
+          "dist_m": 544
         }
       }
     },
@@ -4195,7 +4226,7 @@
       "name": "오산 세교2 한신더휴",
       "address": "초평중앙로 10",
       "haengjeong_dong": "초평동",
-      "beopjeong_dong": null,
+      "beopjeong_dong": "탑동",
       "households": "844",
       "buildings": "10",
       "approval_date": "2025-03-14",
@@ -4209,20 +4240,20 @@
           "dist_m": 312
         },
         "nearest_park": {
-          "name": "세교2지구 제3호 수변공원",
+          "name": "탑동개울공원",
           "dist_m": 304
         },
         "nearest_bus_stop": {
-          "name": "(임시)탑동아파트",
-          "dist_m": 272
+          "name": "LH21단지.세교한신더휴아파트",
+          "dist_m": 59
         },
         "nearest_library": {
           "name": "오산시 초평도서관",
           "dist_m": 791
         },
         "nearest_hospital": {
-          "name": "다선한의원",
-          "dist_m": 622
+          "name": "영광부부한의원",
+          "dist_m": 74
         }
       }
     },
@@ -4230,7 +4261,7 @@
       "name": "오산 세교2 대원 칸타빌",
       "address": "초평중앙로 140",
       "haengjeong_dong": "초평동",
-      "beopjeong_dong": null,
+      "beopjeong_dong": "누읍동",
       "households": "514",
       "buildings": "7",
       "approval_date": "2025-03-27",
@@ -4244,20 +4275,20 @@
           "dist_m": 481
         },
         "nearest_park": {
-          "name": "세교2지구 제3호 어린이공원",
+          "name": "과학놀이어린이공원",
           "dist_m": 99
         },
         "nearest_bus_stop": {
-          "name": "늘푸른아파트.오산초등학교",
+          "name": "늘푸른오스카빌.세교칸타빌더퍼스트아파트",
           "dist_m": 76
         },
         "nearest_library": {
           "name": "오산시 초평도서관",
-          "dist_m": 173
+          "dist_m": 174
         },
         "nearest_hospital": {
-          "name": "세교본정형외과의원",
-          "dist_m": 76
+          "name": "바른수내과의원",
+          "dist_m": 78
         }
       }
     },
@@ -4265,13 +4296,13 @@
       "name": "오산세교 하우스토리더센트럴",
       "address": "대호로71번길 39",
       "haengjeong_dong": "남촌동",
-      "beopjeong_dong": null,
+      "beopjeong_dong": "궐동",
       "households": "192",
       "buildings": "2",
-      "approval_date": "2026-06-11",
-      "lat": 37.159186,
-      "lon": 127.053457,
-      "coord_source": "road_interpolated",
+      "approval_date": "2025-06-11",
+      "lat": 37.159082,
+      "lon": 127.0530829,
+      "coord_source": "garage_point",
       "transactions_1y": {
         "sale_count": 3,
         "sale_avg_manwon": 38500,
@@ -4284,31 +4315,32 @@
       "accessibility_straight_line_m": {
         "nearest_school": {
           "name": "대호초등학교",
-          "dist_m": 388
+          "dist_m": 422
         },
         "nearest_park": {
           "name": "궐동제4어린이공원",
-          "dist_m": 298
+          "dist_m": 330
         },
         "nearest_bus_stop": {
-          "name": "제일아파트,대호중학교 정류소",
-          "dist_m": 181
+          "name": "센터하임",
+          "dist_m": 67
         },
         "nearest_library": {
           "name": "오산시 청학도서관",
-          "dist_m": 1251
+          "dist_m": 1143
         },
         "nearest_hospital": {
-          "name": "우리치과의원",
-          "dist_m": 220
+          "name": "더세교365한의원",
+          "dist_m": 164
         }
-      }
+      },
+      "inspection_date": "2026-06-11"
     },
     {
       "name": "오산세교우미린센트럴시티",
       "address": "초평중앙로 37",
       "haengjeong_dong": "초평동",
-      "beopjeong_dong": null,
+      "beopjeong_dong": "탑동",
       "households": "1532",
       "buildings": "11",
       "approval_date": "2025-11-12",
@@ -4330,20 +4362,20 @@
           "dist_m": 161
         },
         "nearest_park": {
-          "name": "세교2지구 제2호 수변공원",
-          "dist_m": 439
+          "name": "세교근린공원2호",
+          "dist_m": 294
         },
         "nearest_bus_stop": {
-          "name": "(임시)탑동아파트",
-          "dist_m": 384
+          "name": "마루초등학교.세교우미린센트럴시티",
+          "dist_m": 73
         },
         "nearest_library": {
           "name": "오산시 초평도서관",
           "dist_m": 721
         },
         "nearest_hospital": {
-          "name": "다선한의원",
-          "dist_m": 590
+          "name": "삼성프라임치과의원",
+          "dist_m": 162
         }
       }
     },
@@ -4351,7 +4383,7 @@
       "name": "오산 세교 파라곤",
       "address": "죽담로 69",
       "haengjeong_dong": "남촌동",
-      "beopjeong_dong": null,
+      "beopjeong_dong": "궐동",
       "households": "1068",
       "buildings": "13",
       "approval_date": "2026-04-14",
@@ -4373,20 +4405,20 @@
           "dist_m": 348
         },
         "nearest_park": {
-          "name": "세교2지구 제1호 수변공원",
+          "name": "궐동개울공원",
           "dist_m": 170
         },
         "nearest_bus_stop": {
-          "name": "중흥S-클래스에듀파크아파트",
-          "dist_m": 393
+          "name": "오산세교파라곤",
+          "dist_m": 150
         },
         "nearest_library": {
           "name": "오산시 청학도서관",
-          "dist_m": 1161
+          "dist_m": 1642
         },
         "nearest_hospital": {
           "name": "숨앤잠이비인후과의원",
-          "dist_m": 309
+          "dist_m": 303
         }
       }
     },
@@ -4394,7 +4426,7 @@
       "name": "호반써밋라프리미어",
       "address": "초평중앙로 65",
       "haengjeong_dong": "초평동",
-      "beopjeong_dong": null,
+      "beopjeong_dong": "벌음동",
       "households": "1030",
       "buildings": "12",
       "approval_date": "2026-06-05",
@@ -4416,22 +4448,39 @@
           "dist_m": 221
         },
         "nearest_park": {
-          "name": "세교2지구 제2호 수변공원",
-          "dist_m": 227
+          "name": "세교근린공원2호",
+          "dist_m": 191
         },
         "nearest_bus_stop": {
-          "name": "벌음교차로앞",
-          "dist_m": 471
+          "name": "세교호반써밋라프리미어아파트",
+          "dist_m": 123
         },
         "nearest_library": {
           "name": "오산시 초평도서관",
           "dist_m": 498
         },
         "nearest_hospital": {
-          "name": "다선한의원",
-          "dist_m": 453
+          "name": "삼성프라임치과의원",
+          "dist_m": 412
         }
       }
     }
-  ]
+  ],
+  "complex_source": {
+    "id": "3082160",
+    "reference_date": "2026-06-11",
+    "building_register": "2026-11",
+    "verified": "2026-12-31"
+  },
+  "access_basis": {
+    "checked_at": "2026-12-31",
+    "clinic_collected_at": "2026-12-30T13:58:25+09:00",
+    "counts": {
+      "nearest_school": 47,
+      "nearest_park": 110,
+      "nearest_bus_stop": 484,
+      "nearest_library": 10,
+      "nearest_hospital": 264
+    }
+  }
 }

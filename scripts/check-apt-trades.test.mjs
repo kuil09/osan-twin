@@ -96,7 +96,11 @@ test("#15 단지 110곳의 주소·법정동·사용승인 연도를 대조하�
     } else assert.ok(["searchName","ambiguous","differentDistrict","missingDistrict","unresolved"].includes(r.status));
     if (r.query) queries.add(JSON.stringify([r.district, r.year, r.query]));
   }
-  assert.equal(rows.filter(r => r.status === "confirmed").length, 67);
-  assert.equal(rows.filter(r => r.status === "searchName").length, 21);
-  assert.equal(queries.size, 88);
+  assert.equal(rows.filter(r => r.status === "confirmed").length, 75);
+  assert.equal(rows.filter(r => r.status === "searchName").length, 27);
+  assert.equal(queries.size, 102);
+  assert.deepEqual(rows.filter(r=>r.status==="ambiguous").map(r=>r.names),[["동부","삼환"],["원동동아","원동두산"]]);
+  assert.equal(rows.filter(r=>r.status==="unresolved").length,6);
+  assert.equal(rows.find(r=>r.name==="운암주공3단지").query,"주공3");
+  assert.equal(rows.find(r=>r.name==="오산센트럴푸르지오").district,"부산동");
 });

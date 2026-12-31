@@ -94,6 +94,13 @@ export function publicHref(url: string | null | undefined, urlKind?: string | nu
   return href;
 }
 
+// Public catalog pages belong on Sources. The same URL should never be
+// presented as a booking or application link on a resident's detail sheet.
+export function sourceHref(url: string | null | undefined) {
+  if (url && /^https:\/\/www\.data\.go\.kr\/data\/\d{6,9}\/fileData\.do$/.test(url)) return url;
+  return publicHref(url);
+}
+
 export function scheduleCurrent(
   item: { start?: string | null; end?: string | null; deadline?: string | null },
   today = seoulToday(),

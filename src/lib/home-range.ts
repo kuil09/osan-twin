@@ -2,6 +2,9 @@ import { haversineM } from "./format";
 import { courseTitle,isCourse,applicationTiming,waitlistFor,eventSessions,onMilestone,validMilestones,milestoneLabel,type DatedNotice } from "./life-timing";
 import type { LifeRecord } from "./local-data";
 import type { NearbyPlace } from "./nearby";
+import { activity, openState } from "./live/hours";
+
+export type ShopWithHours = LifeRecord & Pick<NearbyPlace, "hours" | "breaks">;
 
 export const HOME_RADIUS_M = 900;
 export const SHOP_RADIUS_M = 2000;
@@ -14,18 +17,20 @@ export function homeDistance(home:Point, item:Located) {
   return haversineM(home.lat, home.lon, item.lat, item.lon);
 }
 
-export function shopListing(shop:LifeRecord, distance:number): NearbyPlace {
+export function shopListing(shop:ShopWithHours, distance:number, at?:Date): NearbyPlace {
+  const state = shop.hours && openState(shop.hours, at, shop.breaks);
   return {
     id:shop.id, kind:"shop", name:shop.title, addr:shop.address, tel:shop.phone || undefined,
     lat:shop.lat, lon:shop.lon, dist_m:Math.round(distance),
-    open:null, closing_soon:false, closes_at:null, hours_text:shop.hours_text,
+    open:state?.open ?? null, closing_soon:state?.closingSoon ?? false, closes_at:state?.closesAt ?? null,
+    hours_text:shop.hours_text, hours:shop.hours, breaks:shop.breaks, activity:state && activity(state,"shop"),
     traits:shop.traits, child_ok:shop.child_ok, source:shop.source, url:shop.url,
     checked_at:shop.checked_at, summary:shop.summary, profile:shop.profile,
   };
 }
 
-// Supplemental entries never become markers, news anchors or live schedule inputs.
-export function shopDirectory(home:Point, primary:NearbyPlace[], extra:readonly LifeRecord[]) {
+// Supplemental entries never become markers, news anchors or live feed inputs.
+export function shopDirectory(home:Point, primary:NearbyPlace[], extra:readonly ShopWithHours[]) {
   const items = new Map<string,NearbyPlace>();
   for (const shop of primary) {
     const distance=homeDistance(home,shop);

@@ -37,14 +37,14 @@ test("2026-12-15 오산시 1만㎡ 이상 공원 31곳을 중복 없이 구분�
 test("고인돌·맑음터 모델은 앱 공원 경계 내부에 있고 원래 행정 좌표를 별도 보존한다", () => {
   const land = read("landuse.geojson");
   const facilities = read("facilities.geojson");
-  for (const [id, shape, oldName, area] of [
-    ["goindol-park", "고인돌공원", "고인돌공원", 94292],
-    ["malgeumteo-park", "오산 맑음터공원", "맑음터 공원", 89215],
+  for (const [id, shape, sourceName, area] of [
+    ["goindol-park", "고인돌공원", "고인돌역사공원", 94292],
+    ["malgeumteo-park", "오산 맑음터공원", "맑음터공원", 89215],
   ]) {
     const park = parks.find(p => p.id === id);
     const polygon = land.find(f => f.properties.name === shape).geometry.coordinates;
     assert.ok(inside(park, polygon), shape);
-    const [lon, lat] = facilities.find(f => f.properties.t === "urban_park" && f.properties.n === oldName).geometry.coordinates;
+    const [lon, lat] = facilities.find(f => f.properties.t === "urban_park" && f.properties.n === sourceName).geometry.coordinates;
     assert.ok(Math.abs(park.sourceLat - lat) < 0.00001 && Math.abs(park.sourceLon - lon) < 0.00001);
     assert.equal(park.areaM2, area);
     assert.ok(park.amenities.includes("화장실"));

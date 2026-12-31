@@ -20,3 +20,12 @@ export function seoulDay(at: Date) {
     dayOfMonth: kst.getUTCDate(), month: kst.getUTCMonth() + 1,
   };
 }
+
+/** Keep source dates independent of retrieval and rendering time. */
+export function checkedDay(stamp?: string | null) {
+  if (!stamp || !/^\d{4}-\d{2}-\d{2}(?:T.+(?:Z|[+-]\d{2}:\d{2}))?$/.test(stamp)) return "";
+  const at = new Date(stamp);
+  // JS normalizes dates like 2027-02-29 instead of rejecting them.
+  if (!Number.isFinite(at.getTime()) || new Date(stamp.slice(0,10)).toISOString().slice(0,10)!==stamp.slice(0,10)) return "";
+  return seoulDay(at).date.replaceAll("-", ".");
+}

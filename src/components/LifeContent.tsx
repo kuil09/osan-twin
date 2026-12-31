@@ -3,7 +3,7 @@ import courses from "@/lib/community-courses.json";
 import { addSchedule } from "@/lib/schedule-file";
 import { isCourse, applicationTiming, currentApplication, eventSessions, milestoneLabel, milestoneTime, isApplication, referenceLabel, type DatedNotice, type ApplicationDates } from "@/lib/life-timing";
 import { safeHttpUrl } from "@/lib/format";
-import { seoulDay } from "@/lib/service-day";
+import { checkedDay, seoulDay } from "@/lib/service-day";
 import { paragraphs } from "@/lib/place-format";
 type Content = ApplicationDates & DatedNotice & {
   id: string;
@@ -75,6 +75,7 @@ function CenterCourses({ table }:{table:Timetable}) {
 
 export function LifeContent({ item:source }: { item: Content }) {
   const now=new Date();
+  const checked=checkedDay(source.checked_at);
   const item=currentApplication(source,now);
   const sessions=eventSessions(item);
   const upcomingSessions=sessions.filter(slot=>slot.start>now.getTime());
@@ -158,8 +159,8 @@ export function LifeContent({ item:source }: { item: Content }) {
       )}
       {!table && url && <a href={url} target="_blank" rel="noreferrer">{label} ↗</a>}
       {extra && extra !== url && <a href={extra} target="_blank" rel="noreferrer">{school || item.category==="가정통신문" ? "학사일정" : item.extra_label || (program ? "지원 기준" : referenceLabel(extra))} ↗</a>}
-      {item.checked_at && <p className="small muted">
-        {school ? item.source?.includes("계획안") ? item.source : "나이스 학사일정" : program ? (item.payments ? "오산시 조례 · 아이사랑" : "오산시청") : item.source?.split(" (file.")[0]} · {item.checked_at.slice(0, 10).replaceAll("-", ".")} 확인
+      {checked && <p className="small muted">
+        {school ? item.source?.includes("계획안") ? item.source : "나이스 학사일정" : program ? (item.payments ? "오산시 조례 · 아이사랑" : "오산시청") : item.source?.split(" (file.")[0]} · {checked} 확인
       </p>}
     </div>
   );

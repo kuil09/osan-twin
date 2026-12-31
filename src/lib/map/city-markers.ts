@@ -1,3 +1,4 @@
+import { checkedDay } from "@/lib/service-day";
 import type { HomeMarker } from "@/components/CityMap";
 import { isDining, isLocalShop } from "../public-exposure";
 import { clayIcon, lifeIcon } from "../clay-icons";
@@ -14,6 +15,7 @@ type LifeItem = DatedNotice & {
   lat: number | null;
   lon: number | null;
   source: string;
+  checked_at?:string;
   url: string | null;
   start: string | null;
   end: string | null;
@@ -21,7 +23,7 @@ type LifeItem = DatedNotice & {
 };
 
 function when(item: LifeItem) {
-  if (item.period_parts?.length) return eventDates(item);
+  if (item.kind==="event" || item.period_parts?.length) return eventDates(item);
   return [item.start, item.end && item.end !== item.start ? item.end : "", item.deadline ? `마감 ${item.deadline}` : ""]
     .filter(Boolean)
     .join(" · ");
@@ -29,12 +31,24 @@ function when(item: LifeItem) {
 
 export type CityLife = Record<"places" | "events" | "changes" | "programs" | "roads" | "waste" | "businesses", LifeItem[]>;
 
+function sourceLine(item:LifeItem) {
+  const day=checkedDay(item.checked_at);
+  return [item.source,day && day+" 확인"].filter(Boolean).join(" · ");
+}
+
+// These operators host public notices for municipal sites outside go.kr.
+// Allow their exact hosts only, without trusting unrelated subdomains.
+const operators = new Set([
+  "english.osanmv.com", "www.osanidream.or.kr", "www.osansports.or.kr",
+  "onycc.or.kr", "www.odycenter.or.kr", "www.osgwc.or.kr", "www.osanwelfare.co.kr",
+]);
+
 export function officialMapUrl(raw?: string | null) {
   if (!raw || !URL.canParse(raw)) return;
   const url = new URL(raw);
   if (url.protocol !== "https:" || url.username || url.password || url.port) return;
   const domains = ["go.kr", "goehs.kr", "osuc.or.kr"];
-  if (domains.some(host => url.hostname === host || url.hostname.endsWith("." + host))) return url.href;
+  if (operators.has(url.hostname) || domains.some(host => url.hostname === host || url.hostname.endsWith("." + host))) return url.href;
 }
 
 export function cityMarkers(payload: CityLife) {
@@ -46,7 +60,7 @@ export function cityMarkers(payload: CityLife) {
     markers.push({
       id:item.id, kind:"shop", lat:item.lat, lon:item.lon, label:item.title,
       image:clayIcon(lifeIcon(item)), href:officialMapUrl(item.url),
-      lines:[item.address,item.summary,item.source].filter(Boolean),
+      lines:[item.address,item.summary,sourceLine(item)].filter(Boolean),
     });
   }
   for (const section of ["events","changes","programs","roads","waste","businesses"] as const) {
@@ -55,7 +69,7 @@ export function cityMarkers(payload: CityLife) {
       markers.push({
         id:item.id, kind:"event", lat:item.lat, lon:item.lon, label:item.title,
         image:clayIcon(lifeIcon(item)), href:officialMapUrl(item.url),
-        lines:[when(item),item.place,item.summary,item.source].filter(Boolean),
+        lines:[when(item),item.place,item.summary,sourceLine(item)].filter(Boolean),
       });
     }
   }

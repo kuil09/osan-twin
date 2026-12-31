@@ -1,6 +1,6 @@
-// List-only supplement. Never add these rows to map marker or schedule inputs.
+// List-only supplement. Never add these rows to map marker or restaurant feeds.
 import rows from "./nearby-shops.json";
-import type { LifeRecord } from "./local-data";
+import type { ShopWithHours } from "./home-range";
 
 export type ShopRow = {
   id: string;
@@ -28,9 +28,38 @@ const sources = {
   optical: ["으뜸50안경 매장 안내", "https://www.top50glasses.com/map", "2026-12-31"],
 } as const;
 
+// Match both the storefront and street when the public shop directory is regenerated.
+type StoreGuide = {
+  name: string; road: string; floor?: string; phone: string;
+  source: string; url: string; checked: string; note: string; featureUrl?: string;
+} & Pick<ShopWithHours, "hours" | "breaks">;
+
+const guides: Record<string, StoreGuide> = {
+  "shop-MA010120220801258985": {
+    name: "경스바이크", road: "경기도 오산시 경기대로 320", floor: "1층", phone: "070-4120-7493",
+    source: "경스바이크 매장 안내", url: "https://duck3312.cafe24.com/", checked: "2026-12-31",
+    note: "자이언트 온라인 주문 시 이 매장에서 자전거를 받을 수 있어요. 매주 월요일은 쉬어요.",
+    featureUrl: "https://www.giant-bicycles.com/kr/clickcollect",
+    hours: { 1: null, 2: "1000-2000", 3: "1000-2000", 4: "1000-2000", 5: "1000-2000", 6: "1000-2000", 7: "1000-1900" },
+    breaks: { 2: "1200-1300", 3: "1200-1300", 4: "1200-1300", 5: "1200-1300", 6: "1200-1300", 7: "1200-1300" },
+  },
+  "shop-MA010120220802469570": {
+    name: "드림디포오산점", road: "경기도 오산시 성호대로 129", floor: "대신증권빌딩 지하 1층", phone: "031-378-6155",
+    source: "드림디포 오산점 안내", url: "https://www.dreamdepot.co.kr/m/chain_info.php?ps_page=10", checked: "2026-12-31",
+    note: "이 지점에서는 문화누리카드로 결제할 수 없어요.",
+  },
+  "shop-MA010120220800456161": {
+    name: "에덴바이크", road: "경기도 오산시 청학로 56", phone: "031-377-8761",
+    source: "지엘앤코 대리점 안내", url: "https://www.glnco.co.kr/store/store_view.html?base_num=MzkwMw%3D%3D", checked: "2026-12-31",
+    note: "지엘앤코 자전거 대리점이에요. 방문 전에 영업시간과 재고를 전화로 확인하세요.",
+  },
+};
+
 export const shopRows: readonly ShopRow[] = rows;
-export const nearbyShops: LifeRecord[] = shopRows.map(row => {
-  const [source, url, asOf] = sources[row.evidence as keyof typeof sources];
+export const nearbyShops: ShopWithHours[] = shopRows.map(row => {
+  const candidate = guides[row.id];
+  const guide = candidate?.name === row.name && candidate.road === row.road ? candidate : undefined;
+  const [source, url, asOf] = guide ? [guide.source, guide.url, guide.checked] : sources[row.evidence as keyof typeof sources];
   const prices = (row.offers ?? []).map(offer => {
     const split = offer.lastIndexOf(" ");
     return { service: offer.slice(0, split), price: offer.slice(split + 1) };
@@ -38,7 +67,9 @@ export const nearbyShops: LifeRecord[] = shopRows.map(row => {
   const designation = prices.length ? "착한가격업소" :
     row.evidence === "bags" ? "종량제봉투 판매소" : undefined;
   const description: string[] = [];
-  if (row.evidence === "bags") {
+  if (guide) {
+    description.push(guide.note);
+  } else if (row.evidence === "bags") {
     description.push("오산도시공사 판매소 목록에 올라 있어요. 필요한 봉투 종류와 용량별 재고는 매장에 따라 달라요.");
   } else if (prices.length) {
     description.push("오산시가 공개한 품목별 가격이에요. 방문 전에 현재 요금을 확인하세요.");
@@ -51,17 +82,28 @@ export const nearbyShops: LifeRecord[] = shopRows.map(row => {
   }
   if (!description.length) description.push(row.dong + "에서 " + row.industry + " 업종으로 등록된 곳이에요.");
   if (!prices.length) {
-    const label = row.evidence === "bags" || row.evidence === "optical" ? " 확인" : " 기준";
+    const label = guide || row.evidence === "bags" || row.evidence === "optical" ? " 확인" : " 기준";
     description.push(source + " · " + asOf + label);
   }
   return {
     id: row.id, kind: "place", title: row.name, place: row.name,
-    category: row.category, address: row.address ?? row.road, dong: row.dong,
-    phone: row.phone ?? "", lat: row.lat, lon: row.lon,
-    source, url, extra_url: url === market ? null : market, checked_at: "2026-12-31",
+    category: row.category, address: guide?.floor ? row.road + ", " + guide.floor : row.address ?? row.road, dong: row.dong,
+    phone: guide?.phone ?? row.phone ?? "", lat: row.lat, lon: row.lon,
+    source, url, extra_url: guide?.featureUrl ?? (url === market ? null : market), checked_at: guide?.checked ?? "2026-12-31",
+    ...(guide?.hours && { hours: guide.hours, breaks: guide.breaks }),
     summary: description.join("\n"), profile: { category: row.category, designation, asOf, prices, description },
     traits: designation ? [row.category, designation] : [row.category],
     hours_text: null, child_ok: null, start: null, end: null, deadline: null,
     affected: "", comment_how: null, positions: [],
   };
+});
+
+// Include a guide only while the ID, name and public road address still match.
+export const shopReferences = nearbyShops.flatMap(shop => {
+  const guide = guides[shop.id];
+  if (!guide || shop.url !== guide.url) return [];
+  return [
+    { title: guide.name + " · " + guide.source, url: guide.url, checked_at: guide.checked },
+    ...(guide.featureUrl ? [{ title: guide.name + " 자이언트 온라인 주문 매장 수령", url: guide.featureUrl, checked_at: guide.checked }] : []),
+  ];
 });

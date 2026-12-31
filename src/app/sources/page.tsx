@@ -1,3 +1,6 @@
+import Link from "next/link";
+import { shopReferences } from "@/lib/nearby-shops";
+import { checkedDay } from "@/lib/service-day";
 import { formatDateTime } from "@/lib/format";
 import { DataLicenses } from "@/components/DataLicenses";
 import { PrivacyChoices } from "@/components/PrivacyChoices";
@@ -15,7 +18,7 @@ import rail from "@/lib/map/osan-rail.json";
 import civic from "@/lib/civic.json";
 import { sites } from "@/lib/map/sites";
 import { readDataJson } from "@/lib/data";
-import { publicHref } from "@/lib/incoming";
+import { sourceHref } from "@/lib/incoming";
 import { loadNeighborhood, type LifeRecord } from "@/lib/local-data";
 
 type Reference = { title: string; url?: string | null; source?: string; checked_at?: string };
@@ -83,7 +86,7 @@ export default async function SourcesPage() {
       {title:"식품의약품안전처 식품안전나라",url:"https://www.foodsafetykorea.go.kr/main.do"},
       {title:"한국교통안전공단 검사 알림",url:"https://main.kotsa.or.kr/portal/contents.do?menuCode=04050200"},
     ]],
-    ["오산시 생활정보", catalog.items.filter(i=>i.id!=='15139670').map(i=>({title:i.name,url:i.url,checked_at:catalog.asOf}))],
+    ["오산시 생활정보", catalog.items.filter(i=>!['15139670','15128240','3082153','15033607'].includes(i.id)).map(i=>({title:i.name,url:i.url,checked_at:catalog.asOf}))],
     ["시청 공지와 공개 활동", [{title:"오산시청 공지사항",url:"https://www.osan.go.kr/portal/bbs/list.do?ptIdx=111&mId=0301010000"}, ...civic.map(i=>({title:i.role+" · "+i.title,url:i.url}))]],
     ["지도에서 찾을 수 있는 장소", sites.flatMap(site => [
       { title: site.name + (site.referenceDate ? " · "+site.referenceDate+" 기준" : ""), url: site.url, checked_at: site.checkedAt ?? "2026-12-31" },
@@ -124,6 +127,8 @@ export default async function SourcesPage() {
       {title:"소상공인시장진흥공단 상가정보 · 2026년 9월 말",url:"https://www.data.go.kr/data/15083033/fileData.do"},
       {title:"오산시 공중위생업소 현황 · 2026년 12월 3일",url:"https://www.data.go.kr/data/15033607/fileData.do"},
       {title:"오산시 지정 착한가격업소 · 2026년 10월 13일",url:"https://www.data.go.kr/data/3082153/fileData.do"},
+      {title:"오산시 실내놀이터 현황 · 쿠우쿠우 오산점 등", url:"https://www.data.go.kr/data/15128240/fileData.do", checked_at:"2026-12-31"},
+      ...shopReferences,
       {title:"으뜸50안경 지점 전화와 주소",url:"https://www.top50glasses.com/map",checked_at:"2026-12-31"},
     ]],
     ["민원·위원회와 기업 지원", [
@@ -137,7 +142,8 @@ export default async function SourcesPage() {
     ]],
     ["행사·공지와 모집", references(local.events)],
     ["지원 사업과 생활 안내", references([...local.programs, ...local.waste])],
-    ["동네 시설과 가게", references([...local.places, ...local.businesses])],
+    ["동네 시설과 가게", references([...local.places, ...local.businesses])
+      .filter(ref => !schedules.some(schedule => schedule.url === ref.url))],
     ["도로 공사와 개발 계획", references([...local.roads, ...local.changes])],
   ];
   const manifest = await readDataJson<{ generated_at_kst: string; city: string; files: Array<{ file: string; size_mb: number }> }>("manifest.json");
@@ -151,6 +157,7 @@ export default async function SourcesPage() {
 
       <nav className="source-navlinks" aria-label="출처와 설정">
         <a href="#topics">주제별 자료</a>
+        <a href="#apartments">단지·시설 거리</a>
         <a href="#privacy">집 위치·통계 설정</a>
         <a href="#map-data">지도와 라이선스</a>
         <a href="/osan-portal-inventory.csv" download>시청 연관 메뉴 502건 ↓</a>
@@ -162,8 +169,9 @@ export default async function SourcesPage() {
             <summary>{title} · {entries.length}건</summary>
             <ul>
               {entries.map((entry, index) => {
-                const href = publicHref(entry.url);
-                const note = [entry.source, entry.checked_at && `${entry.checked_at.slice(0, 10)} 확인`].filter(Boolean).join(" · ");
+                const href = sourceHref(entry.url);
+                const day = checkedDay(entry.checked_at);
+                const note = [entry.source, day && day + " 확인"].filter(Boolean).join(" · ");
                 return (
                   <li key={index}>
                     {href ? <a href={href} target="_blank" rel="noreferrer">{entry.title}</a> : entry.title}
@@ -177,6 +185,30 @@ export default async function SourcesPage() {
       </section>
       <PrivacyChoices />
       <DataLicenses />
+      <section className="card source-groups" id="apartments" style={{scrollMarginTop:84}}>
+        <h2>아파트 단지와 주변 거리</h2>
+        <p><Link href="/apt" prefetch={false}>8개 동 단지 목록</Link>에서 단지를 선택하면 주변 다섯 시설까지의 직선거리를 볼 수 있어요.</p>
+        <ul>
+          <li><a href="https://www.data.go.kr/data/3082160/fileData.do">오산시 공동주택 현황</a> 2026년 6월 11일 기준 110곳입니다.
+            주거동 주소·법정동·사용승인일은 <a href="https://www.data.go.kr/data/15044720/fileData.do">국토교통부 건축물대장 11월 표제부</a>를 우선합니다.
+            행정동은 지도 경계에서 단지 대표점이 속한 동입니다.</li>
+          <li>가수주공·청구·우남퍼스트빌·오산세교2 7단지는 <a href="https://www.data.go.kr/data/15083033/fileData.do">소상공인시장진흥공단 상가정보</a> 9월 30일 자료의 같은 주소를 대조했습니다.
+            오산청학행복주택은 <a href="https://info.childcare.go.kr/info/pnis/search/preview/SummaryInfoSlPu.jsp?STCODE_POP=41370000358&amp;flag=YJ">시립청학행복어린이집이 있는 관리동</a>,
+            하우스토리더센트럴은 <a href="https://life.ttpk.co.kr/ev/HM110296">지하주차장 충전소 위치</a>를 대표점으로 썼습니다. 정문과 다를 수 있습니다.</li>
+          <li><a href="https://www.data.go.kr/data/15021148/standard.do">초·중·고 위치</a> 10월 1일 47곳,
+            <a href="https://www.data.go.kr/data/15012890/standard.do"> 도시공원</a> 12월 15일 오산시 자료 110곳,
+            <a href="https://www.data.go.kr/data/15067528/fileData.do"> 국토교통부 정류장</a> 11월 9일 공개본 484곳을 비교합니다.</li>
+          <li><a href="https://www.data.go.kr/data/15013109/standard.do">시립도서관</a> 6월 4일 자료 7곳과
+            <a href="https://www.osanlibrary.go.kr/intro/menu/10065/program/30041/smallLibraryMap.do"> 공립 작은도서관</a> 3곳을 포함합니다.
+            <a href="https://www.osanlibrary.go.kr/cheonghak/index.do">청학도서관</a>은 청학로 80 남촌동 복합청사 위치로 바로잡았습니다.</li>
+          <li>병·의원은 <a href="https://www.data.go.kr/data/15000736/openapi.do">국립중앙의료원 병·의원 자료</a> 12월 30일 수집분 264곳을 비교합니다.
+            지도 기초자료는 <a href="https://www.data.go.kr/data/15051059/fileData.do">건강보험심사평가원 9월 30일 명부</a> 267곳입니다. 진료 여부는 운영시간을 따릅니다.</li>
+          <li>실거래 조회명은 <a href="https://rt.molit.go.kr/pt/xls/xls.do">국토교통부 실거래가 공개시스템</a>의 법정동·도로명·건축 연도와 대조했습니다.
+            동일한 주소에 여러 단지명이 쓰이면 구분해 안내합니다.</li>
+        </ul>
+        <p className="small muted">2026년 12월 31일 대조 · 거리는 단지와 시설 대표점 기준으로 계산합니다.</p>
+      </section>
+
       <section className="card" style={{ marginTop: 14 }}>
         <h2>자료와 표시 방법</h2>
         <ul>

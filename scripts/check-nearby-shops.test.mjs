@@ -10,12 +10,15 @@ import { civicPlaces } from "../src/lib/map/civic-places.ts";
 registerHooks({
   resolve(id, context, next) {
     if (id.endsWith(".json")) return { ...next(id, context), importAttributes: { type: "json" } };
-    if (id.startsWith("./") && context.parentURL?.endsWith("/home-candidate.ts")) return next(id + ".ts", context);
+    if (context.parentURL?.startsWith(new URL("../src/", import.meta.url).href)) {
+      if (id.startsWith("@/")) return next(new URL("../src/" + id.slice(2) + ".ts", import.meta.url).href, context);
+      if (id.startsWith(".")) return next(id + ".ts", context);
+    }
     return next(id, context);
   },
 });
 const { homeDistrict } = await import("../src/lib/home-candidate.ts");
-const { nearbyShops, shopRows } = await import("../src/lib/nearby-shops.ts");
+const { nearbyShops, shopRows, shopReferences } = await import("../src/lib/nearby-shops.ts");
 const read = file => JSON.parse(readFileSync(new URL("../" + file, import.meta.url), "utf8"));
 const offices = civicPlaces.filter(([kind]) => kind === "community_center");
 const normalize = name => name.toUpperCase().replace(/[^A-Z0-9가-힣]/g, "");
@@ -72,9 +75,10 @@ test("음식점·공공시설과 추정 영업정보를 제외하고 점포별 �
     assert.equal(s.kind, "place");
     assert.equal(s.hours_text, null);
     assert.equal(s.child_ok, null);
-    assert.match(s.phone, /^(?:031-[1-9]\d{2,3}-\d{4})?$/);
+    if (s.title === "경스바이크") assert.equal(s.phone, "070-4120-7493");
+    else assert.match(s.phone, /^(?:031-[1-9]\d{2,3}-\d{4})?$/);
     assert.ok(s.source && s.profile.description.length && s.summary && s.profile.asOf <= s.checked_at);
-    assert.match(s.url, /^https:\/\/www\.(data\.go\.kr|osuc\.or\.kr|top50glasses\.com)\//);
+    if (!["경스바이크","드림디포오산점","에덴바이크"].includes(s.title)) assert.match(s.url, /^https:\/\/www\.(data\.go\.kr|osuc\.or\.kr|top50glasses\.com)\//);
     if (s.profile.designation !== "착한가격업소") assert.equal(s.profile.prices.length, 0);
   }
 });
@@ -101,4 +105,72 @@ test("종량제봉투 판매소는 오산도시공사 목록의 지점명과 도
     assert.ok(bags.rows.some(r => r.name === s.name && r.road === s.road && r.lat === s.lat && r.lon === s.lon));
     assert.match(nearbyShops.find(t => t.id === s.id).summary, /재고/);
   }
+});
+
+const { shopListing, shopDirectory } = await import("../src/lib/home-range.ts");
+const { openState } = await import("../src/lib/live/hours.ts");
+test("경스바이크는 목록에서만 요일별 영업과 점심시간을 구분한다", () => {
+  const [s] = nearbyShops.filter(s => s.hours);
+  assert.deepEqual(nearbyShops.filter(s => s.hours).map(s => s.title), ["경스바이크"]);
+  assert.equal(s.url, "https://duck3312.cafe24.com/");
+  assert.equal(s.extra_url, "https://www.giant-bicycles.com/kr/clickcollect");
+  assert.equal(s.checked_at, "2026-12-31");
+  assert.match(s.address, /경기대로 320, 1층/);
+  const listed = shopDirectory(s, [], nearbyShops).find(item => item.id === s.id);
+  const at = day => new Date("2027-01-" + day + ":00+09:00");
+  for (const [day, phase] of [["01T14:00","unknown"], ["03T11:59","open"], ["03T12:00","pause"],
+    ["03T13:00","open"], ["03T19:00","ended"], ["04T11:00","off"], ["05T19:59","open"], ["05T20:00","ended"]]) {
+    const state = openState(listed.hours, at(day), listed.breaks);
+    assert.equal(state.phase, phase, day);
+    assert.equal(shopListing(s, 0, at(day)).open, state.open);
+  }
+});
+
+test("전화와 거래 안내는 확인된 지점에만 연결하고 영업시간은 비워 둔다", () => {
+  for (const [name, road, tel, host, note] of [
+    ["드림디포오산점", /성호대로 129, 대신증권빌딩 지하 1층/, "031-378-6155", "www.dreamdepot.co.kr", /문화누리카드로 결제할 수 없/],
+    ["에덴바이크", /청학로 56$/, "031-377-8761", "www.glnco.co.kr", /지엘앤코 자전거 대리점/],
+  ]) {
+    const s = nearbyShops.find(s => s.title === name);
+    assert.match(s.address, road);
+    assert.equal(s.phone, tel);
+    assert.equal(new URL(s.url).hostname, host);
+    assert.match(s.summary, note);
+    assert.equal(s.checked_at, "2026-12-31");
+    assert.equal(shopListing(s, 0).open, null);
+  }
+});
+
+test("쿠우쿠우의 매장·놀이시설 근거를 구분하고 공휴일과 음식 마감은 추정하지 않는다", () => {
+  const s = read("data/places.json").items.find(s => s.id === "pl-025");
+  const hours = read("src/lib/live/restaurant-hours.json").find(row => row.id === s.id);
+  assert.ok(isDining(s) && isDining({traits:[s.category]}));
+  assert.equal(s.phone, "031-376-6274");
+  assert.match(s.address, /성호대로 122, 메디칼프라자 5층/);
+  assert.match(s.specialty, /퇴장/);
+  assert.ok(s.kid_friendly && s.kid_friendly_url.includes("15128240"));
+  assert.equal(s.url, hours.url);
+  assert.equal(s.checked_at, hours.checked_at);
+  assert.equal(openState(hours.hours, new Date("2027-01-01T14:00:00+09:00")).open, null);
+  assert.equal(openState(hours.hours, new Date("2027-01-02T21:00:00+09:00")).closesAt, "21:50");
+  assert.doesNotMatch(s.hours, /20:30/);
+});
+
+test("매장 안내와 주문 수령 안내를 출처 탭에 한 번씩 제공한다",()=>{
+  assert.equal(new Set(shopReferences.map(item=>item.url)).size,4);
+  for(const name of ["경스바이크","드림디포오산점","에덴바이크"]) {
+    const shop=nearbyShops.find(item=>item.title===name);
+    assert.equal(shopReferences.filter(ref=>ref.url===shop.url&&ref.checked_at===shop.checked_at).length,1);
+  }
+  assert.ok(shopReferences.some(ref=>ref.url==="https://www.giant-bicycles.com/kr/clickcollect"));
+});
+
+test("공공데이터 카탈로그는 출처 화면에서만 안내하고 원파일과 API 요청은 배제한다",async()=>{
+  const { publicHref,sourceHref }=await import("../src/lib/incoming.ts");
+  const official=read("data/places.json").items.find(item=>item.id==="pl-025").kid_friendly_url;
+  assert.equal(sourceHref(official),official);
+  assert.equal(publicHref(official),null);
+  assert.equal(sourceHref(official+"?download=1"),null);
+  assert.equal(sourceHref(official.replace("www.data.go.kr","example.com")),null);
+  assert.equal(sourceHref("https://open.neis.go.kr/hub/SchoolSchedule"),null);
 });
