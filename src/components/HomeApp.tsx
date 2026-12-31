@@ -762,7 +762,7 @@ export function HomeApp({
     return joinBits([caption, "집에서 직선 "+distanceText(distance)]);
   };
   const feed = sheet === "news" || sheet === "apply" || sheet === "changes" ? feeds[sheet] : null;
-  const preview = site ?? (sheet === "cameras" ? camera :
+  const preview = site ?? (sheet === "cameras" ? camera ?? home :
     sheet === "place" && place?.lat != null && place.lon != null && !(place.kind === "shop" && isDining(place)) ? {lat:place.lat,lon:place.lon} :
     sheet === "civic" ? civic ?? undefined : sheet === "venue" ? venueNews ?? undefined : undefined);
   const previousLabel = previous && ({

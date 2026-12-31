@@ -27,6 +27,7 @@ export function facilityCount(name:string,today:string) {
 }
 
 function Link({ url, children }: { url: string; children: ReactNode }) {
+  if (url.startsWith("tel:")) return <a href={url}>{children}</a>;
   return <a href={url} target="_blank" rel="noopener noreferrer">{children}<span aria-hidden="true"> ↗</span></a>;
 }
 
@@ -129,6 +130,14 @@ function Services({ item, today }: { item: Facility; today: string }) {
       <Link url={item.homepage}>공식 홈페이지</Link>
       {links.map(action => <Link key={action.url} url={action.url}>{action.label}</Link>)}
     </div>
+    {item.padStation && <details className="sports-schedule">
+      <summary>공공생리대 위치·문의</summary>
+      <p>{item.padStation.placement}에 보관함이 있어요.</p>
+      <Contact label="공공생리대 문의" phone={item.padStation.phone} />
+      <div className="facility-links">
+        <Link url="https://www.gg.go.kr/contents/contents.do?ciIdx=1358&menuId=3162">경기도 공공생리대 지도</Link>
+      </div>
+    </details>}
     {(item.noticeUrl || recent.length > 0) && <div className="facility-boards">
       {recent.length > 0 && <b>최근 공지</b>}
       {item.noticeUrl && <Link url={item.noticeUrl}>{boardTitle(item.noticeUrl)}</Link>}

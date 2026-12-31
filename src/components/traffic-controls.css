@@ -76,3 +76,16 @@
 .mobility-guide small {display:block; margin:0 0 14px;}
 .camera-choice:focus {outline:none}
 .camera-choice:focus-visible {outline:2px solid #286957; outline-offset:2px; border-radius:12px;}
+
+/* One fitted control surface, also measured by CityMap's label exclusions. */
+.map-wrap .map-feed.with-roads {
+  display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:3px 10px;
+  width:max-content; max-width:min(238px,calc(100% - 122px)); padding:6px 8px;
+  font-size:.75rem; line-height:1.25; color:#473222; border-radius:13px;
+  background:rgba(255,250,241,.96); pointer-events:none;
+}
+.map-feed.with-roads :is(.road-legend,.road-coverage) {flex:0 0 100%; justify-content:center; text-align:center;}
+.map-feed.with-roads .road-legend i {width:12px;}
+.map-feed.with-roads .road-coverage {font-size:.6875rem; white-space:normal; word-break:keep-all;}
+.road-status b {flex:none;}
+.road-status b small {font-weight:500; margin-right:4px; color:var(--muted);}

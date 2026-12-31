@@ -9,6 +9,8 @@ import { seoulDay } from "@/lib/service-day";
 import { facilityCount } from "./FacilityDetails";
 import { sites } from "@/lib/map/sites";
 import { useTraffic, type RoadFeed } from "./Traffic";
+import { RoadMapLegend } from "./TrafficControls";
+import { isTrafficFresh } from "@/lib/map/traffic-lines";
 import { pollJson } from "@/lib/live/client-cache";
 import { siteActivity } from "@/lib/map/site-status";
 import { createDistrictFloor } from "@/lib/map/district-floor";
@@ -2440,6 +2442,7 @@ export function CityMap({
     if (livePayloadRef.current) apiRef.current?.setLive(livePayloadRef.current);
   }, [villageOnly]);
 
+  const showRoadLegend = variant === "city" && layers.roads && isTrafficFresh(roadsFeed);
   return (
     <div className={`map-wrap weather-${weather} ${variant !== "city" ? "home-scene" : ""} ${villageOpen ? "village-open" : ""} ${toolsOpen ? "tools-open" : ""} ${detail ? "detail-open" : ""}`}>
       <div ref={containerRef} className="map-canvas" />
@@ -2551,9 +2554,10 @@ export function CityMap({
           </option>
         ))}
       </select>
-      {feedTime ? (
-        <p className="map-feed">
-          <span>{feedStale ? `${formatClock(feedTime)} 기준` : formatClock(feedTime)}</span>
+      {feedTime || showRoadLegend ? (
+        <p className={showRoadLegend ? "map-feed with-roads" : "map-feed"}>
+          {feedTime && <span>버스 {formatClock(feedTime)}{feedStale ? " 기준" : ""}</span>}
+          {showRoadLegend && <RoadMapLegend feed={roadsFeed} />}
         </p>
       ) : null}
       <button className="chip-btn map-reset" type="button" onClick={() => apiRef.current?.reset()}>전체 보기</button>

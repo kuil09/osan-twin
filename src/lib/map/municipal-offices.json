@@ -114,17 +114,23 @@
       },
       {
         "label": "문화강좌 문의 031-8036-6218",
-        "url": "https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode=LFT0030018&edcTy=LFT"
+        "url": "tel:031-8036-6218"
       },
       {
         "label": "2027년 1기 문화강좌 공고",
         "url": "https://www.osan.go.kr/csc/bbs/view.do?bIdx=278828&ptIdx=111&mId=0101020100"
+      },
+      {
+        "label": "2027년 1기 댄스 강좌 안내",
+        "url": "https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode=LFT0030015&edcTy=LFT"
       }
     ],
     "sources": [
       "https://www.osanedu.go.kr/sto/sto0101/viewLocation.do",
       "https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1033630199",
-      "https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1033028555"
+      "https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1033028555",
+      "https://www.gg.go.kr/contents/contents.do?ciIdx=1358&menuId=3162",
+      "https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode=LFT0030015&edcTy=LFT"
     ],
     "notices": [
       {
@@ -133,7 +139,11 @@
         "url": "https://www.osan.go.kr/csc/bbs/view.do?bIdx=279301&ptIdx=111&mId=0101020100"
       }
     ],
-    "checkedAt": "2026-12-31"
+    "checkedAt": "2026-12-31",
+    "padStation": {
+      "placement": "1~4층",
+      "phone": "031-8036-6208"
+    }
   },
   {
     "name": "대원1동 행정복지센터",
@@ -158,15 +168,25 @@
       },
       {
         "label": "문화강좌 문의 031-8036-6248",
-        "url": "https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode=LFT0029937&edcTy=LFT"
+        "url": "tel:031-8036-6248"
+      },
+      {
+        "label": "2027년 1기 통기타 중급 강좌 안내",
+        "url": "https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode=LFT0029920&edcTy=LFT"
       }
     ],
     "sources": [
       "https://www.osanedu.go.kr/sto/sto0101/viewLocation.do",
       "https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1033630199",
-      "https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1033028555"
+      "https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1033028555",
+      "https://www.gg.go.kr/contents/contents.do?ciIdx=1358&menuId=3162",
+      "https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode=LFT0029920&edcTy=LFT"
     ],
-    "checkedAt": "2026-12-31"
+    "checkedAt": "2026-12-31",
+    "padStation": {
+      "placement": "1층",
+      "phone": "031-8036-6236"
+    }
   },
   {
     "name": "대원2동 행정복지센터",
@@ -193,9 +213,14 @@
     "sources": [
       "https://www.osanedu.go.kr/sto/sto0101/viewLocation.do",
       "https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1033630199",
-      "https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1033028555"
+      "https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1033028555",
+      "https://www.gg.go.kr/contents/contents.do?ciIdx=1358&menuId=3162"
     ],
-    "checkedAt": "2026-12-31"
+    "checkedAt": "2026-12-31",
+    "padStation": {
+      "placement": "1~3층 여자화장실",
+      "phone": "031-8036-6865"
+    }
   },
   {
     "name": "남촌동 행정복지센터",
@@ -220,15 +245,25 @@
       },
       {
         "label": "문화강좌 문의 031-8036-6278",
+        "url": "tel:031-8036-6278"
+      },
+      {
+        "label": "2027년 1기 기타 강좌 안내",
         "url": "https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode=LFT0029996&edcTy=LFT"
       }
     ],
     "sources": [
       "https://www.osanedu.go.kr/sto/sto0101/viewLocation.do",
       "https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1033630199",
-      "https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1033028555"
+      "https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1033028555",
+      "https://www.gg.go.kr/contents/contents.do?ciIdx=1358&menuId=3162",
+      "https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode=LFT0029996&edcTy=LFT"
     ],
-    "checkedAt": "2026-12-31"
+    "checkedAt": "2026-12-31",
+    "padStation": {
+      "placement": "1층 여자화장실",
+      "phone": "031-8036-6273"
+    }
   },
   {
     "name": "신장1동 행정복지센터",
@@ -253,15 +288,25 @@
       },
       {
         "label": "문화강좌 문의 031-8036-6308",
+        "url": "tel:031-8036-6308"
+      },
+      {
+        "label": "2027년 1기 통기타 강좌 안내",
         "url": "https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode=LFT0029961&edcTy=LFT"
       }
     ],
     "sources": [
       "https://www.osanedu.go.kr/sto/sto0101/viewLocation.do",
       "https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1033630199",
-      "https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1033028555"
+      "https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1033028555",
+      "https://www.gg.go.kr/contents/contents.do?ciIdx=1358&menuId=3162",
+      "https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode=LFT0029961&edcTy=LFT"
     ],
-    "checkedAt": "2026-12-31"
+    "checkedAt": "2026-12-31",
+    "padStation": {
+      "placement": "1~3층",
+      "phone": "031-8036-6303"
+    }
   },
   {
     "name": "신장2동 행정복지센터",
@@ -288,9 +333,14 @@
     "sources": [
       "https://www.osanedu.go.kr/sto/sto0101/viewLocation.do",
       "https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1033630199",
-      "https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1033028555"
+      "https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1033028555",
+      "https://www.gg.go.kr/contents/contents.do?ciIdx=1358&menuId=3162"
     ],
-    "checkedAt": "2026-12-31"
+    "checkedAt": "2026-12-31",
+    "padStation": {
+      "placement": "3층 여자화장실",
+      "phone": "031-8036-6918"
+    }
   },
   {
     "name": "세마동 행정복지센터",
@@ -315,15 +365,25 @@
       },
       {
         "label": "문화강좌 문의 031-8036-6338",
+        "url": "tel:031-8036-6338"
+      },
+      {
+        "label": "2027년 1기 통기타 강좌 안내",
         "url": "https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode=LFT0029987&edcTy=LFT"
       }
     ],
     "sources": [
       "https://www.osanedu.go.kr/sto/sto0101/viewLocation.do",
       "https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1033630199",
-      "https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1033028555"
+      "https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1033028555",
+      "https://www.gg.go.kr/contents/contents.do?ciIdx=1358&menuId=3162",
+      "https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode=LFT0029987&edcTy=LFT"
     ],
-    "checkedAt": "2026-12-31"
+    "checkedAt": "2026-12-31",
+    "padStation": {
+      "placement": "1층",
+      "phone": "031-8036-6661"
+    }
   },
   {
     "name": "초평동 행정복지센터",
@@ -348,14 +408,24 @@
       },
       {
         "label": "문화강좌 문의 031-8036-6368",
+        "url": "tel:031-8036-6368"
+      },
+      {
+        "label": "2027년 1기 라인댄스 강좌 안내",
         "url": "https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode=LFT0029905&edcTy=LFT"
       }
     ],
     "sources": [
       "https://www.osanedu.go.kr/sto/sto0101/viewLocation.do",
       "https://www.law.go.kr/LSW/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1033630199",
-      "https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1033028555"
+      "https://www.law.go.kr/lsLinkCommonInfo.do?chrClsCd=010202&lsJoLnkSeq=1033028555",
+      "https://www.gg.go.kr/contents/contents.do?ciIdx=1358&menuId=3162",
+      "https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode=LFT0029905&edcTy=LFT"
     ],
-    "checkedAt": "2026-12-31"
+    "checkedAt": "2026-12-31",
+    "padStation": {
+      "placement": "1·2층 여자화장실",
+      "phone": "031-8036-6363"
+    }
   }
 ]
