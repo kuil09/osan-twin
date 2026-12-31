@@ -82,9 +82,12 @@ export function compactHeadline(post:Pick<MapPost,"title"|"name">) {
 // Screen coordinates in CSS px, measured on a settled view. Try the nearest
 // gap first. A row can start immediately after the bottom of a real label
 // instead of jumping between a few predetermined offsets.
-export function postSlot(x:number,y:number,w:number,h:number,blocked:Box[]) {
+export function postSlot(x:number,y:number,w:number,h:number,blocked:Box[],video?:{sign?:Box}) {
   if (w<183 || x<w*.16 || x>w*.84 || y<h*.18 || y>h*.82) return;
-  for (const [naturalWidth,height] of [[218,76],[182,76],[218,44]]) {
+  const sizes=[[218,76],[182,76],[218,44]];
+  if(video)sizes.push([158,44]);
+  for (const [naturalWidth,height] of sizes) {
+    const aboveTip=naturalWidth===158 ? 12 : 13;
     const width=Math.min(naturalWidth,w-28);
     const clearance=height===44 ? 29 : 33;
     const lefts=new Set([0,-48,48,-86,86].map(offset=>
@@ -92,7 +95,7 @@ export function postSlot(x:number,y:number,w:number,h:number,blocked:Box[]) {
     for (const below of [false,true]) {
       const tops=new Set([below ? Math.ceil(y+clearance) : Math.floor(y-clearance-height)]);
       for (const box of blocked) {
-        const top=below ? Math.ceil(box.bottom+13) : Math.floor(box.top-height-14);
+        const top=below ? Math.ceil(box.bottom+aboveTip) : Math.floor(box.top-height-14);
         const gap=below ? top-y : y-top-height;
         if (gap>=clearance && gap<=126) tops.add(top);
       }
@@ -102,10 +105,31 @@ export function postSlot(x:number,y:number,w:number,h:number,blocked:Box[]) {
           const tail=Math.round(x-left);
           if (tail<19 || tail>width-19) continue;
           const occupied=blocked.some(b=>left-6<b.right && left+width+6>b.left &&
-            top-(below?13:6)<b.bottom && top+height+(below?7:14)>b.top);
+            top-(below?aboveTip:6)<b.bottom && top+height+(below?7:14)>b.top);
           if (!occupied) return {left,top,width,tail,below,compact:height<76};
         }
       }
+    }
+  }
+
+  // A short label needs the actual venue sign for context. Reserve the
+  // horizontal connector too, so neither part can cover another target.
+  const sign=video?.sign;
+  if(!sign || sign.right<=sign.left || sign.bottom<=sign.top)return;
+  const width=78,height=44,gap=12,pad=5;
+  const center=(sign.top+sign.bottom)/2;
+  for(const side of ["left","right"] as const) {
+    const left=side==="left" ? Math.floor(sign.left-gap-width) : Math.ceil(sign.right+gap);
+    if(left<12 || left+width>w-12)continue;
+    for(const offset of [0,-10,10,-20,20]) {
+      const top=Math.round(center-height/2+offset);
+      if(top<16 || top+height>h-16)continue;
+      const tail=Math.max(13,Math.min(height-13,Math.round(center-top)));
+      if(top+tail<sign.top+4 || top+tail>sign.bottom-4)continue;
+      const start=side==="left" ? left-pad : sign.right;
+      const end=side==="left" ? sign.left : left+width+pad;
+      if(blocked.some(b=>start<b.right && end>b.left && top-pad<b.bottom && top+height+pad>b.top))continue;
+      return {left,top,width,tail,below:false,compact:true,side};
     }
   }
 }

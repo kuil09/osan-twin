@@ -1160,9 +1160,13 @@ export function CityMap({
         if(b.width && b.height)blocked.push(relative(b));
       });
       for(const box of controls ?? [])blocked.push(relative(box));
-      const slot=postSlot((screen.x+1)*w/2,(1-screen.y)*h/2,w,h,blocked);
+      const signIndex=post.video ? nodes.findIndex(node=>
+        (node.dataset.name ?? node.getAttribute("aria-label")?.split(" · ")[0])===post.name) : -1;
+      const slot=postSlot((screen.x+1)*w/2,(1-screen.y)*h/2,w,h,blocked,
+        post.video ? {sign:blocked[signIndex]} : undefined);
       if(!slot)return;
-      if(!postButton || lastPost!==post || postButton.classList.contains("compact")!==slot.compact){
+      if(!postButton || lastPost!==post || postButton.classList.contains("compact")!==slot.compact ||
+        postButton.classList.contains("beside")!==!!slot.side){
         lastPost=post;
         const button=document.createElement("button");
         button.type="button";
@@ -1171,8 +1175,9 @@ export function CityMap({
         const meta=document.createElement("small");
         meta.textContent=post.video ? "YouTube · "+post.name+" ›" : post.date.slice(5).replace("-",".")+" · "+post.name+" ›";
         const title=document.createElement("strong");
-        title.textContent=post.video ? post.video.caption ?? "이곳의 영상 소식" : slot.compact ? compactHeadline(post) : post.title;
-        button.append(meta,title);
+        title.textContent=post.video ? post.video.caption ?? post.title : slot.compact ? compactHeadline(post) : post.title;
+        if(slot.side)button.textContent="YouTube ›";
+        else button.append(meta,title);
         button.onclick=event=>{
           event.stopPropagation();
           // A short touch can redraw the labels before the canvas dispatches
@@ -1185,7 +1190,8 @@ export function CityMap({
         postButton=button;
       }
       const resized=postButton.style.width!==slot.width+"px";
-      postButton.className="map-post"+(post.video?" video-post":"")+(slot.below?" below":"")+(slot.compact?" compact":"");
+      postButton.className="map-post"+(post.video?" video-post":"")+(slot.below?" below":"")+(slot.compact?" compact":"")+
+        (slot.side?" beside beside-"+slot.side:"");
       Object.assign(postButton.style,{left:slot.left+"px",top:slot.top+"px",width:slot.width+"px"});
       postButton.style.setProperty("--tip",slot.tail+"px");
       textLabels.append(postButton);

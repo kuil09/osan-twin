@@ -99,3 +99,82 @@ test("청소년문화의집은 좁은 틈에서 장소 중복을 줄이고 44픽
   assert.equal(compactHeadline({name,title:"오산시, 2027년 "+name+" 청소년방과후아카데미(중등) 신입생 모집 안내"}),"청소년방과후아카데미(중등) 신입생 모집");
   assert.equal(compactHeadline({name,title:"임시 휴관 "+name+" 안내"}),"임시 휴관 "+name+" 안내");
 });
+
+// 390 × 844 viewport minus the 55px header. Bounds are measured in map
+// coordinates, in [left,right,top,bottom] order, including home and dock.
+const crowded=[
+  {name:"오산시청",x:297.56558411575395,y:373.84225725274877,boxes:[
+    [257.453125,341.515625,270.828125,301.828125],
+    [130.8125,202.8125,431.21875,450.578125],
+    [43.9765625,162.5234375,269.140625,306.140625],
+    [153.515625,225.515625,483.328125,502.6875],
+    [16,88,492.125,511.484375],
+    [16,88,555.0625,574.421875],
+    [160,230,302.524,400.524],
+    [12,218.09375,12,61.90625],
+    [12,378,66,231.078125],
+    [181.90625,378,641.734375,687.734375],
+    [12,378,702.140625,778.734375],
+  ]},
+  {name:"오산시립미술관",x:297.9136594576681,y:368.8724249461822,boxes:[
+    [193.3046875,305.9140625,502.28125,533.28125],
+    [258.9375,381.0625,407.265625,438.265625],
+    [254.1796875,385.8203125,287.546875,318.546875],
+    [26.1171875,103.8828125,296.296875,333.296875],
+    [160,230,302.524,400.524],
+    [12,218.09375,12,61.90625],
+    [12,378,66,231.078125],
+    [181.90625,378,641.734375,687.734375],
+    [12,378,702.140625,778.734375],
+  ]},
+  {name:"오산오색시장",x:289.42597909646435,y:377.38864377093375,boxes:[
+    [243.71875,338.09375,273.734375,314.859375],
+    [60.90625,132.90625,593.59375,612.953125],
+    [302,374,364.140625,383.5],
+    [73.90625,145.90625,275.546875,294.90625],
+    [198.8671875,276.6328125,437.90625,474.90625],
+    [247.4921875,341.6015625,495.1875,536.3125],
+    [160,230,302.524,400.524],
+    [12,218.09375,12,61.90625],
+    [12,378,66,231.078125],
+    [181.90625,378,641.734375,687.734375],
+    [12,378,702.140625,778.734375],
+  ]},
+];
+
+for(const {name,x,y,boxes} of crowded) {
+  test(name+" 혼잡한 390px 지도에서 영상만 좁혀 표시하고 기존 표지와 버튼을 가리지 않는다",()=>{
+    const blocked=boxes.map(([left,right,top,bottom])=>({left,right,top,bottom}));
+    const market=name==="오산오색시장";
+    const sign=market ? blocked[0] : undefined;
+    assert.equal(postSlot(x,y,390,789,blocked),undefined);
+    const slot=postSlot(x,y,390,789,blocked,{sign});
+    assert.ok(slot?.compact);
+    assert.equal(slot.width,market ? 78 : 158);
+    assert.ok(slot.left>=12 && slot.left+slot.width<=378);
+    for(const b of blocked) {
+      assert.ok(slot.left>=b.right || slot.left+slot.width<=b.left ||
+        slot.top>=b.bottom || slot.top+44<=b.top);
+    }
+    if(market) {
+      assert.equal(postSlot(x,y,390,789,blocked,{}),undefined);
+      assert.equal(slot.side,"left");
+      assert.ok(slot.left+slot.width+10<=sign.left);
+      assert.ok(slot.top+slot.tail>=sign.top && slot.top+slot.tail<=sign.bottom);
+      const obstacle={left:236,right:241,top:273,bottom:315};
+      assert.equal(postSlot(x,y,390,789,[...blocked,obstacle],{sign}),undefined);
+    } else {
+      assert.equal(slot.side,undefined);
+      assert.ok(Math.abs(slot.left+slot.tail-x)<1);
+      assert.equal(slot.below,true);
+    }
+  });
+}
+
+test("가까운 영상이 있어도 소식과 정정 안내를 우선한다",()=>{
+  const video={...next,video:{category:"guide"}};
+  const alert={...first,title:"행사 취소",lon:52};
+  assert.equal(pick([video,alert]),alert);
+  assert.equal(pick([alert,video]),alert);
+  assert.equal(pick([video,{...alert,through:"2026-12-31"}]),video);
+});
