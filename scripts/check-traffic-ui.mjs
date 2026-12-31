@@ -23,6 +23,8 @@ try {
     // Public highway junction, deliberately aligned with a listed CCTV.
     await page.addInitScript(()=>localStorage.setItem("osan-home",JSON.stringify({lat:37.14331667,lon:127.07816389,name:"오산IC",address:"경기대로",dong:"대원1동"})));
     let traffic=0,streams=0,stale=false;
+    await page.route("**/api/**",r=>new URL(r.request().url()).pathname.startsWith("/api/data/")
+      ? r.continue() : r.fulfill({status:503,json:{}}));
     await page.route("**/api/its**",r=>r.fulfill({json:{events:null}}));
     await page.route("**/api/traffic**",r=>{
       traffic++;
@@ -62,7 +64,7 @@ try {
     }
     assert.equal(streams,2);
     await capture("camera");
-    assert.equal(await page.locator(".traffic-external").getAttribute("href"),"https://gits.gg.go.kr/web/map/webMap.do?opt=3");
+    assert.equal(await page.locator(".traffic-external").getAttribute("href"),"https://gits.gg.go.kr/web/trafficInfo/webMapInfo.do?opt=3");
     assert.equal(traffic,1);
 
     await goto("/map");

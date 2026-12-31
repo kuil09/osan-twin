@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { formatClock, formatDateTime } from "@/lib/format";
 import { isTrafficFresh, trafficLevels, trafficSource, trafficStyle } from "@/lib/map/traffic-lines";
 import type { RoadFeed } from "./Traffic";
@@ -10,7 +10,9 @@ import { MobilityGuide } from "./MobilityGuide";
 import "./traffic-controls.css";
 
 type ControlProps = { feed: RoadFeed | null; onOpen: (panel: "traffic" | "cameras") => void };
-const official = trafficCameras.url;
+// GITS's public CCTV menu includes its own search, logo and player. The bare
+// map subpage does not initialise the CCTV list in a third-party frame.
+const official = "https://gits.gg.go.kr/web/trafficInfo/webMapInfo.do?opt=3";
 
 function Legend() {
   return <span className="road-legend">{[trafficLevels.fast,trafficLevels.medium,trafficLevels.slow].map(level =>
@@ -57,6 +59,54 @@ function CameraPlayer({selected,name}:{selected:string;name:string}) {
   return <video controls autoPlay muted playsInline src={src} aria-label={name} onError={() => setFailed(true)} />;
 }
 
+function CopyKeyword({keyword}:{keyword:string}) {
+  const [message,setMessage] = useState("");
+  return <button type="button" onClick={async () => {
+    try { await navigator.clipboard.writeText(keyword); setMessage("복사 완료"); }
+    catch { setMessage("이름을 길게 눌러 복사"); }
+  }}>{message || "검색어 복사"}</button>;
+}
+
+function OfficialViewer({keyword,onClose}:{keyword:string;onClose:()=>void}) {
+  const modal = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(()=>{
+    const dialog = modal.current!;
+    dialog.showModal();
+    const escape = (event:KeyboardEvent)=>{
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      event.stopPropagation();
+      onClose();
+    };
+    const hide = ()=>{ if (document.hidden) onClose(); };
+    window.addEventListener("keydown",escape,true);
+    window.addEventListener("popstate",onClose);
+    window.addEventListener("pagehide",onClose);
+    document.addEventListener("visibilitychange",hide);
+    return ()=>{
+      window.removeEventListener("keydown",escape,true);
+      window.removeEventListener("popstate",onClose);
+      window.removeEventListener("pagehide",onClose);
+      document.removeEventListener("visibilitychange",hide);
+      dialog.close();
+    };
+  },[onClose]);
+  return <dialog className="camera-dialog" ref={modal} aria-label="경기도교통정보센터 CCTV"
+    onCancel={e=>{e.preventDefault();onClose();}}>
+    <header>
+      <div><strong>경기도교통정보센터</strong>
+        <a href={official} target="_blank" rel="noopener noreferrer">새 창 ↗</a>
+        <button type="button" onClick={onClose}>닫기</button>
+      </div>
+      <div><span>‘<b>{keyword}</b>’ 검색 후 지점 선택</span><CopyKeyword keyword={keyword}/></div>
+    </header>
+    <div className="camera-viewport">
+      <iframe title="경기도교통정보센터 공식 CCTV 검색 및 재생" src={official}
+        referrerPolicy="no-referrer" sandbox="allow-forms allow-scripts allow-same-origin" allow="fullscreen" />
+    </div>
+  </dialog>;
+}
+
 function Cameras({camera, onCamera}:CameraProps) {
   const [list, setList] = useState<Camera[]>([]);
   const [requested, select] = useState("");
@@ -65,7 +115,29 @@ function Cameras({camera, onCamera}:CameraProps) {
   const selected = camera ? "" : requested;
   const active = list.find(item => item.id === selected);
 
-  const [copied, setCopied] = useState("");
+  const keyword = camera?.name ?? "오산";
+  const [viewer,setViewer] = useState<string>();
+  const openButton = useRef<HTMLButtonElement>(null);
+  const viewing = useRef(false);
+  const closeViewer = useCallback(()=>{
+    if (!viewing.current) return;
+    viewing.current=false;
+    setViewer(undefined);
+    if (history.state?.osanCameraViewer) history.back();
+    openButton.current?.focus({preventScroll:true});
+  },[]);
+  function openViewer() {
+    if (viewing.current) return;
+    viewing.current=true;
+    select("");
+    // Preserve the sheet's level. A back gesture closes only the viewer.
+    const {osanStack,level}=history.state ?? {};
+    if (!history.state?.osanCameraViewer) history.pushState({osanStack,level,osanCameraViewer:true},"");
+    setViewer(keyword);
+  }
+  useLayoutEffect(()=>{
+    if (viewer && viewer!==keyword) closeViewer();
+  },[viewer,keyword,closeViewer]);
   const choice = useRef<HTMLDivElement>(null);
   function revealSelection() {
     const result = choice.current;
@@ -77,7 +149,6 @@ function Cameras({camera, onCamera}:CameraProps) {
     result.focus({preventScroll:true});
   }
   useEffect(() => {
-    setCopied("");
     if (!camera) return;
     select("");
     const frame = requestAnimationFrame(revealSelection);
@@ -95,15 +166,14 @@ function Cameras({camera, onCamera}:CameraProps) {
     {list.map(camera => <button type="button" className="today-row" key={camera.id}
       aria-pressed={selected === camera.id} onClick={() => { onCamera?.(undefined); select(camera.id); }}>{camera.name}</button>)}
     {active && <CameraPlayer key={active.id} selected={active.id} name={active.name} />}
-    {camera && <div className="camera-choice" ref={choice} tabIndex={-1} role="group" aria-label={camera.name + " CCTV 보기"}>
-      <span><b>{camera.name}</b><small>{camera.dong}</small></span>
-      <button type="button" onClick={async () => {
-        try { await navigator.clipboard.writeText(camera.name); setCopied("복사 완료"); }
-        catch { setCopied("이름을 길게 눌러 복사"); }
-      }}>{copied || "지점명 복사"}</button>
-    </div>}
-    <a className="traffic-external" href={official} target="_blank" rel="noopener noreferrer">경기도 CCTV 지도 열기</a>
-    <p>경기도 지도에서 <b>‘{camera?.name ?? "오산"}’</b> 검색 후 {camera ?
+    <div className="camera-choice" ref={choice} tabIndex={-1} role="group" aria-label={keyword + " CCTV 보기"}>
+      <span><b>{keyword}</b><small>{camera?.dong ?? "전체 지점 검색"}</small></span>
+      <CopyKeyword key={keyword} keyword={keyword}/>
+    </div>
+    <button type="button" ref={openButton} className="camera-open" aria-haspopup="dialog" onClick={openViewer}>이 화면에서 CCTV 보기</button>
+    <a className="traffic-external" href={official} target="_blank" rel="noopener noreferrer">경기도 CCTV 새 창에서 열기 ↗</a>
+    {viewer && <OfficialViewer keyword={viewer} onClose={closeViewer}/>}
+    <p>경기도 지도에서 <b>‘{keyword}’</b> 검색 후 {camera ?
       <>이름이 정확히 <b>‘{camera.name}’</b>인 지점을 선택하세요.</> : "CCTV 지점을 선택하세요."}
       {camera?.name === "오산IC" && " 북오산IC는 다른 지점입니다."}</p>
     <div className="camera-list" aria-label="오산시 교통 CCTV 지점">
