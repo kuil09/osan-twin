@@ -1,117 +1,99 @@
-import { communityEnabled } from "@/lib/community-mode";
 import { NextResponse } from "next/server";
+import { communityEnabled } from "@/lib/community-mode";
 import { requireIdentity, withVisitorCookie } from "@/lib/visitor";
-import { sql } from "@/lib/db";
+import { sql, sqlTransaction } from "@/lib/db";
+import {
+  communityInput, error, exactFields, invalid, isId, json, limited,
+  lockSubmission, publicShop, reportKinds, shopIds, unavailable,
+} from "@/lib/community-policy";
 
 export const dynamic = "force-dynamic";
 
-const KINDS = new Set(["closed", "construction", "open", "other"]);
-const TTL_MS = 6 * 60 * 60 * 1000;
-
-type ReportRow = {
-  id: string;
-  kind: string;
-  target_type: string;
-  target_id: string | null;
-  lat: number | null;
-  lon: number | null;
-  note: string | null;
-  created_at: string;
-  expires_at: string;
-  yes_count: number;
-  no_count: number;
+type Report = {
+  id: string; kind: string; target_id: string; created_at: string;
+  expires_at: string; yes_count: number; no_count: number;
 };
+// Never reflect legacy free text or coordinates that were supplied by the visitor.
+function publicReport(row:Report) {
+  const shop = publicShop(row.target_id);
+  if (!shop || !reportKinds.includes(row.kind)) return null;
+  return {...row, target_type:"place", lat:shop.lat, lon:shop.lon, note:null};
+}
+const columns = "id, kind, target_id, created_at, expires_at, yes_count, no_count";
+const active = "hidden=false and expires_at > clock_timestamp() and target_type='place'";
 
-export async function GET(request: Request) {
-  if (!communityEnabled) return NextResponse.json({ reports: [] });
-  const identity = requireIdentity(request);
-  const rows = await sql<ReportRow>(
-    `select id, kind, target_type, target_id, lat, lon, note, created_at, expires_at, yes_count, no_count
-     from reports
-     where hidden = false and expires_at > now()
-     order by created_at desc
-     limit 80`,
+export async function GET(request:Request) {
+  if (!communityEnabled) return json({ reports: [] });
+  const id = request ? new URL(request.url).searchParams.get("placeId") : null;
+  if (id!==null && !publicShop(id)) return invalid();
+  const rows = await sql<Report>(
+    `select ${columns} from reports where ${active} and target_id=any($1::text[]) and kind=any($2::text[])
+     order by created_at desc limit 80`, [id?[id]:shopIds,reportKinds],
   );
-  return withVisitorCookie(
-    NextResponse.json({ reports: rows }, { headers: { "Cache-Control": "private, no-store" } }),
-    identity,
-  );
+  return json({reports:rows.map(publicReport).filter(Boolean)});
+}
+
+async function respond(id:string, visitor:string, choice:"yes"|"no"|"flag") {
+  return sqlTransaction(async query => {
+    // Lock before checking counts. A third flag must hide the row even when
+    // several votes and flags arrive together.
+    const [report] = await query<Report>(
+      `select ${columns} from reports where id=$1 and ${active} for update`, [id],
+    );
+    if (!report || !publicReport(report)) return error(404,"이 제보는 더 이상 확인할 수 없습니다.");
+    if (choice==="flag") {
+      const flags = await query(
+        "insert into report_flags(report_id,reporter) values ($1,$2) on conflict do nothing returning report_id",
+        [id,visitor],
+      );
+      if (!flags.length) return error(409,"이미 신고한 제보입니다.");
+      await query("update reports set hidden=true where id=$1 and (select count(*) from report_flags where report_id=$1)>=3",[id]);
+      return json({ok:true});
+    }
+    const votes = await query(
+      "insert into report_votes(report_id,voter,vote) values ($1,$2,$3) on conflict do nothing returning report_id",
+      [id,visitor,choice],
+    );
+    if (!votes.length) return error(409,"이미 의견을 남긴 제보입니다.");
+    const counter = choice==="yes" ? "yes_count" : "no_count";
+    const [updated] = await query<Report>(
+      `update reports set ${counter}=${counter}+1 where id=$1 returning ${columns}`, [id],
+    );
+    return json({report:publicReport(updated)});
+  });
 }
 
 export async function POST(request: Request) {
-  if (!communityEnabled) return NextResponse.json({ error: "현재 등록할 수 없습니다." }, { status: 503 });
+  if (!communityEnabled) return unavailable();
+  const input = await communityInput(request);
+  if (input instanceof NextResponse) return input;
   const identity = requireIdentity(request);
-  const body = await request.json() as {
-    kind?: string;
-    target_type?: string;
-    target_id?: string;
-    lat?: number;
-    lon?: number;
-    note?: string;
-    vote?: "yes" | "no";
-    report_id?: string;
-    flag?: boolean;
-  };
-
-  if (body.flag && body.report_id) {
-    await sql(
-      `insert into report_flags (report_id, reporter) values ($1, $2) on conflict do nothing`,
-      [body.report_id, identity.sub],
-    );
-    const flags = await sql<{ n: string }>(`select count(*)::text as n from report_flags where report_id = $1`, [body.report_id]);
-    if (Number(flags[0]?.n ?? 0) >= 3) {
-      await sql(`update reports set hidden = true where id = $1`, [body.report_id]);
-    }
-    return withVisitorCookie(NextResponse.json({ ok: true }), identity);
+  const {report_id:id, vote, flag, kind} = input;
+  if (isId(id)) {
+    if (exactFields(input,"report_id","flag") && flag===true)
+      return withVisitorCookie(await respond(id,identity.sub,"flag"),identity);
+    if (exactFields(input,"report_id","vote") && (vote==="yes" || vote==="no"))
+      return withVisitorCookie(await respond(id,identity.sub,vote),identity);
+    return invalid();
   }
-
-  if (body.vote && body.report_id) {
-    const existing = await sql<{ vote: string }>(
-      `select vote from report_votes where report_id = $1 and voter = $2`,
-      [body.report_id, identity.sub],
+  const shop = publicShop(input.target_id);
+  if (!exactFields(input,"kind","target_id") || !shop || typeof kind!=="string" || !reportKinds.includes(kind)) return invalid();
+  const response = await sqlTransaction(async query => {
+    await lockSubmission(query,"report",shop.id,identity.sub);
+    const [state] = await query<{duplicate:boolean; limited:boolean}>(
+      `select exists(select from reports where target_id=$1 and kind=$2 and expires_at>now()) as duplicate,
+        (select count(*) from reports where target_id=$1 and created_at > now()-interval '1 hour') >= 5
+        or (select count(*) from reports where reporter=$3 and created_at > now()-interval '1 hour') >= 5 as limited`,
+      [shop.id,kind,identity.sub],
     );
-    if (!existing.length) {
-      await sql(`insert into report_votes (report_id, voter, vote) values ($1, $2, $3)`, [body.report_id, identity.sub, body.vote]);
-      await sql(
-        body.vote === "yes"
-          ? `update reports set yes_count = yes_count + 1 where id = $1`
-          : `update reports set no_count = no_count + 1 where id = $1`,
-        [body.report_id],
-      );
-    }
-    const row = await sql<ReportRow>(
-      `select id, kind, target_type, target_id, lat, lon, note, created_at, expires_at, yes_count, no_count from reports where id = $1`,
-      [body.report_id],
+    if (state.duplicate) return error(409,"이미 접수한 제보입니다.");
+    if (state.limited) return limited();
+    const [row] = await query<{id:string;expires_at:string}>(
+      `insert into reports (id, kind, target_type, target_id, lat, lon, reporter, expires_at)
+       values ($1,$2,'place',$3,$4,$5,$6,now() + interval '6 hours') returning id,expires_at`,
+      [crypto.randomUUID(),kind,shop.id,shop.lat,shop.lon,identity.sub],
     );
-    return withVisitorCookie(NextResponse.json({ report: row[0] ?? null }), identity);
-  }
-
-  const kind = body.kind ?? "";
-  if (!KINDS.has(kind)) return withVisitorCookie(NextResponse.json({ error: "종류가 없습니다." }, { status: 400 }), identity);
-  const recent = await sql<{ n: string }>(
-    `select count(*)::text as n from reports where reporter = $1 and created_at > now() - interval '1 hour'`,
-    [identity.sub],
-  );
-  if (Number(recent[0]?.n ?? 0) >= 5) {
-    return withVisitorCookie(NextResponse.json({ error: "잠시 후 다시 올려 주세요." }, { status: 429 }), identity);
-  }
-
-  const id = crypto.randomUUID();
-  const expires = new Date(Date.now() + TTL_MS).toISOString();
-  await sql(
-    `insert into reports (id, kind, target_type, target_id, lat, lon, note, reporter, expires_at)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-    [
-      id,
-      kind,
-      body.target_type ?? "place",
-      body.target_id ?? null,
-      Number.isFinite(body.lat) ? body.lat : null,
-      Number.isFinite(body.lon) ? body.lon : null,
-      (body.note ?? "").slice(0, 80) || null,
-      identity.sub,
-      expires,
-    ],
-  );
-  return withVisitorCookie(NextResponse.json({ id, expires_at: expires }), identity);
+    return json(row);
+  });
+  return withVisitorCookie(response,identity);
 }

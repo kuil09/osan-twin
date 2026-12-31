@@ -5,24 +5,53 @@ import pg from "pg";
 const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
 const cache = globalThis as unknown as { dbPool?: pg.Pool; dbLocal?: Promise<PGlite> };
 
-export async function sql<T = Record<string, unknown>>(text: string, params: unknown[] = []): Promise<T[]> {
-  if (databaseUrl !== "") {
-    if (!cache.dbPool) {
-      cache.dbPool = new pg.Pool({
-        connectionString: databaseUrl, max: 3, idleTimeoutMillis: 5_000,
-        connectionTimeoutMillis: 5_000, query_timeout: 6_000, allowExitOnIdle: true,
-      });
-      // Neon may close idle sockets when the compute suspends. The pool
-      // discards that client and opens a new one on the next query.
-      cache.dbPool.on("error", () => console.warn("Idle database connection closed"));
-    }
-    return (await cache.dbPool.query(text, params)).rows as T[];
+function pool() {
+  if (!cache.dbPool) {
+    cache.dbPool = new pg.Pool({
+      connectionString: databaseUrl, max: 3, idleTimeoutMillis: 5_000,
+      connectionTimeoutMillis: 5_000, query_timeout: 6_000, allowExitOnIdle: true,
+    });
+    // Neon may close idle sockets when the compute suspends. The pool
+    // discards that client and opens a new one on the next query.
+    cache.dbPool.on("error", () => console.warn("Idle database connection closed"));
   }
+  return cache.dbPool;
+}
+
+function local() {
   cache.dbLocal ??= startLocal().catch((error: unknown) => {
     cache.dbLocal = undefined;
     throw error;
   });
-  return (await (await cache.dbLocal).query<T>(text, params)).rows;
+  return cache.dbLocal;
+}
+
+export async function sql<T = Record<string, unknown>>(text: string, params: unknown[] = []): Promise<T[]> {
+  if (databaseUrl) return (await pool().query(text, params)).rows as T[];
+  return (await (await local()).query<T>(text, params)).rows;
+}
+
+// Hold one database connection for the entire operation. Never use pool.query
+// inside the callback: statement-level pooling would lose transaction locks.
+export async function sqlTransaction<R>(work: (query: typeof sql) => Promise<R>): Promise<R> {
+  if (!databaseUrl) {
+    return (await local()).transaction(tx =>
+      work(async <T>(text: string, params: unknown[] = []) => (await tx.query<T>(text, params)).rows));
+  }
+  const client = await pool().connect();
+  let discard = false;
+  try {
+    await client.query("BEGIN ISOLATION LEVEL READ COMMITTED");
+    const result = await work(async <T>(text: string, params: unknown[] = []) =>
+      (await client.query(text, params)).rows as T[]);
+    await client.query("COMMIT");
+    return result;
+  } catch (error) {
+    try { await client.query("ROLLBACK"); } catch { discard = true; }
+    throw error;
+  } finally {
+    client.release(discard);
+  }
 }
 
 async function startLocal(): Promise<PGlite> {

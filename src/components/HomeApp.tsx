@@ -125,25 +125,6 @@ type NearbyPayload = {
   checked_at: string;
 };
 
-type Report = {
-  id: string;
-  kind: string;
-  target_id: string | null;
-  note: string | null;
-  created_at: string;
-  yes_count: number;
-  no_count: number;
-};
-
-type OwnerPost = {
-  id: string;
-  place_id: string;
-  place_name?: string | null;
-  body: string;
-  status: string;
-  created_at: string;
-};
-
 const sections = [
   { id: "today", label: "지금 주변", icon: "today" },
   { id: "news", label: "행사·공지", icon: "news" },
@@ -161,13 +142,6 @@ function readHome(): HomePlace | null {
   } catch {
     return null;
   }
-}
-
-function kindLabel(kind: string) {
-  if (kind === "closed") return "오늘 문 닫음";
-  if (kind === "construction") return "공사 중";
-  if (kind === "open") return "영업 중";
-  return "제보";
 }
 
 function markerImage(place: NearbyPlace) {
@@ -262,6 +236,9 @@ function mapPlaces(payload: NearbyPayload | null) {
   return picked;
 }
 
+const BusinessSupport = dynamic(()=>import("./BusinessSupport").then(m=>m.BusinessSupport));
+const ShopFeedback = dynamic(()=>import("@/features/community/ShopFeedback").then(m=>m.ShopFeedback),{ssr:false});
+const LocalReview = dynamic(()=>import("@/features/community/ShopFeedback").then(m=>m.LocalReview),{ssr:false});
 const CivicPlacePanel = dynamic(() => import("./CivicPlacePanel").then(m => m.CivicPlacePanel), {loading:()=> <p>시설 안내를 열고 있어요.</p>});
 const Camping = dynamic(() => import("./Camping").then(m => m.Camping), {ssr:false,loading:()=> <p>캠핑장 이용 안내를 열고 있어요.</p>});
 const StationTimes = dynamic(() => import("./StationTimes").then(m=>m.StationTimes),{ssr:false,loading:()=> <p>시간표를 불러오고 있습니다.</p>});
@@ -358,8 +335,6 @@ export function HomeApp({
   const [vehicle, setVehicle] = useState<MapVehicle>();
   const [camera, setCamera] = useState<typeof trafficCameras.items[number]>();
   const roadFeed = useTraffic(ready);
-  const [reports, setReports] = useState<Report[]>([]);
-  const [posts, setPosts] = useState<OwnerPost[]>([]);
   type Sheet = Section | "site" | "weather" | "civic" | "vehicle" | "traffic" | "cameras" | "health" | "place" | "bus" | "life" | "venue" | "venueItem";
   const [civic, setCivic] = useState<HomeMarker | null>(null);
   const [venueNews, setVenueNews] = useState<VenueNews | null>(null);
@@ -383,8 +358,6 @@ export function HomeApp({
     document.addEventListener("visibilitychange", visible);
     return () => {clearTimeout(timer);document.removeEventListener("visibilitychange", visible)};
   }, [nearby,life,clockTick]);
-  const [pendingPosts, setPendingPosts] = useState<OwnerPost[]>([]);
-  const [postText, setPostText] = useState("");
   const selection = {selectedSite, life, place, civic, venueNews, camera,vehicle,healthKind,healthDate,weatherDate,placeDate};
   const {sheet, setSheet:openPanel, previous, back, depth, ownsEntry} = usePanelStack<Sheet, typeof selection>(selection, value => {
     setSite(value.selectedSite);
@@ -465,49 +438,14 @@ export function HomeApp({
     }, 0, (retry,asOf)=>setFailure({lat:home.lat,lon:home.lon,retry,asOf}));
   }, [home, editing]);
 
-  const refreshReports = async () => {
-    const response = await fetch("/api/reports");
-    if (response.ok) setReports((await response.json() as { reports: Report[] }).reports);
-  };
-
   useEffect(() => {
     if (!home) return;
-    let stop = false;
-    const controller = new AbortController();
-    const read = async (url: string) => {
-      const response = await fetch(url, { signal:controller.signal });
-      if (!response.ok) return null;
-      const payload = await response.json();
-      return stop ? null : payload;
-    };
-    const stopWeather = pollJson<{weather: WeatherView; openmeteo?:{air_current?: Dust}}>("/api/live", 900_000, payload => {
-      if (!payload || stop) return;
+    return pollJson<{weather: WeatherView; openmeteo?:{air_current?: Dust}}>("/api/live", 900_000, payload => {
+      if (!payload) return;
       setWeather(payload.weather);
       setAir(payload.openmeteo?.air_current);
     });
-    if (communityEnabled) void read("/api/reports").then(payload => { if (payload) setReports(payload.reports); }).catch(() => {});
-    if (localReview) void read("/api/posts?review=1").then(payload => { if (payload) setPendingPosts(payload.posts); }).catch(() => {});
-    return () => {
-      stop = true;
-      stopWeather();
-      controller.abort();
-    };
-  }, [home, communityEnabled, localReview]);
-
-  useEffect(() => {
-    if (place?.kind !== "shop" || !communityEnabled) {
-      setPosts([]);
-      return;
-    }
-    let stop = false;
-    void fetch(`/api/posts?placeId=${encodeURIComponent(place.id)}`).then(async (response) => {
-      if (!response.ok || stop) return;
-      setPosts((await response.json() as { posts: OwnerPost[] }).posts);
-    });
-    return () => {
-      stop = true;
-    };
-  }, [place, communityEnabled]);
+  }, [home]);
 
   const saveHome = () => {
     if (!candidate.inside) return;
@@ -525,24 +463,6 @@ export function HomeApp({
     setNearHome(true);
     setNearby(null);
     setRecenter(n => n + 1);
-  };
-
-  const sendReport = async (kind: string, targetId?: string) => {
-    const response = await fetch("/api/reports", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind, target_type: targetId ? "place" : "point", target_id: targetId, lat: home?.lat, lon: home?.lon }),
-    });
-    if (response.ok) await refreshReports();
-  };
-
-  const vote = async (reportId: string, choice: "yes" | "no") => {
-    const response = await fetch("/api/reports", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ report_id: reportId, vote: choice }),
-    });
-    if (response.ok) await refreshReports();
   };
 
   const openDaily = (section:"health"|"weather",date="") => {
@@ -868,10 +788,7 @@ export function HomeApp({
           {sheet === "place" && place ? (
             <>
               <PlaceDetails place={place} icon={markerImage(place)} initialDate={placeDate}/>
-              {communityEnabled && place.kind==="shop" && <div className="report-row">
-                <button type="button" onClick={() => void sendReport("closed", place.id)}>오늘 문 닫음</button>
-                <button type="button" onClick={() => void sendReport("construction", place.id)}>공사 중</button>
-              </div>}
+              {communityEnabled && place.kind==="shop" && <ShopFeedback key={place.id} id={place.id} name={place.name} />}
               {siblings.length > 0 && <h3>{place.name}에서 가까운 {place.kind === "pharmacy" ? "약국" : place.kind === "clinic" ? "병의원" : place.kind === "library" ? "도서관" : isDining(place) ? "음식점" : "가게"}</h3>}
               {siblings.map(({item,distance}) => (
                 <button key={item.id} className="health-row" type="button" onClick={() => openPlace(item,placeDate)}>
@@ -879,39 +796,6 @@ export function HomeApp({
                   <span>{distanceText(distance)}</span>
                 </button>
               ))}
-              {reports.filter((report) => report.target_id === place.id).map((report) => (
-                <div className="report-card" key={report.id}>
-                  <strong><SheetIcon name="report" />{kindLabel(report.kind)}</strong>
-                  <span className="small muted">{formatClock(report.created_at)} · 맞아요 {report.yes_count} · 아니에요 {report.no_count}</span>
-                  <div className="report-row">
-                    <button type="button" onClick={() => void vote(report.id, "yes")}>맞아요</button>
-                    <button type="button" onClick={() => void vote(report.id, "no")}>아니에요</button>
-                    <button type="button" onClick={() => void fetch("/api/reports", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ report_id: report.id, flag: true }) }).then(() => refreshReports())}>신고</button>
-                  </div>
-                </div>
-              ))}
-              {place.kind==="shop" && posts.filter(post=>post.place_id===place.id).map((post) => (
-                <p key={post.id} className="small">{post.body} · {formatClock(post.created_at)}</p>
-              ))}
-              {communityEnabled && place.kind==="shop" && <div className="owner-post">
-                <input value={postText} onChange={(event) => setPostText(event.target.value)} placeholder="가게 소식" />
-                <button
-                  type="button"
-                  onClick={() => {
-                    void fetch("/api/posts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ place_id: place.id, place_name: place.name, body: postText }) }).then(async (response) => {
-                      if (!response.ok) return;
-                      setPostText("");
-                      const list = await fetch(`/api/posts?placeId=${encodeURIComponent(place.id)}`);
-                      if (list.ok) setPosts((await list.json() as { posts: OwnerPost[] }).posts);
-                      if (!localReview) return;
-                      const review = await fetch("/api/posts?review=1");
-                      if (review.ok) setPendingPosts((await review.json() as { posts: OwnerPost[] }).posts);
-                    });
-                  }}
-                >
-                  등록
-                </button>
-              </div>}
             </>
           ) : null}
           {sheet === "venue" && venueNews ? (
@@ -973,6 +857,7 @@ export function HomeApp({
                   </button>
                 ))}
               </>}
+              {sheet === "apply" && <BusinessSupport />}
               {sheet === "news" && (nearby?.events ?? []).slice(0, 4).map(event => {
                 const url = safeHttpUrl(event.url);
                 const content = <>
@@ -1011,25 +896,7 @@ export function HomeApp({
               <button className="today-row" type="button" onClick={() => openDaily("health")}>집 근처 병의원·약국 운영시간</button>
               <WasteGuide address={home.address}/>
               <ShopList items={shops} selected={shopCategory} onSelect={setShopCategory} onOpen={openPlace} onLoad={loadShops} loading={loadingShops} loaded={!!directory} />
-              {pendingPosts.length ? <p className="small muted">검토할 사장님 소식</p> : null}
-              {pendingPosts.map((post) => (
-                <div key={post.id} className="report-card">
-                  <strong>{post.place_name || "가게 소식"}</strong>
-                  <span className="small"> · {post.body}</span>
-                  <div className="report-row">
-                    <button type="button" onClick={() => void fetch("/api/posts", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: post.id, status: "published" }) }).then(async (response) => {
-                      if (!response.ok) return;
-                      const review = await fetch("/api/posts?review=1");
-                      if (review.ok) setPendingPosts((await review.json() as { posts: OwnerPost[] }).posts);
-                    })}>공개</button>
-                    <button type="button" onClick={() => void fetch("/api/posts", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: post.id, status: "rejected" }) }).then(async (response) => {
-                      if (!response.ok) return;
-                      const review = await fetch("/api/posts?review=1");
-                      if (review.ok) setPendingPosts((await review.json() as { posts: OwnerPost[] }).posts);
-                    })}>숨김</button>
-                  </div>
-                </div>
-              ))}
+              {localReview && <LocalReview />}
             </>
           ) : null}
         </section>

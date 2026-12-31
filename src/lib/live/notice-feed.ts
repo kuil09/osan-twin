@@ -4,6 +4,7 @@ import verified from "./verified-notices.json";
 export type Notice = {
   id:string; title:string; source:string; category:string; url:string;
   published_at:string; checked_at:string; summary:string; place?:string;
+  dong?:string; audience?:string; benefit?:string; contact?:string;
   start?:string; end?:string; apply_from?:string; apply_at?:string; deadline?:string|null; deadline_at?:string;
   lat?:number; lon?:number;
 };
