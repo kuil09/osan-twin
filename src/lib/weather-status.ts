@@ -17,7 +17,7 @@ export function isCurrentWeather(weather:WeatherView, now=Date.now()) {
 }
 
 export function todayWeatherLabel(weather:WeatherView, now=Date.now()) {
-  return isCurrentWeather(weather, now) ? "오산 날씨 · " + weather.label : "오산 날씨 · 최신 정보 확인하기";
+  return isCurrentWeather(weather, now) ? ["오산 날씨", weather.temp_c!=null && Math.round(weather.temp_c)+"°", weather.label].filter(Boolean).join(" · ") : "오산 날씨 · 최신 정보 확인하기";
 }
 
 export function weatherKind(weather:WeatherView, now=Date.now()) {

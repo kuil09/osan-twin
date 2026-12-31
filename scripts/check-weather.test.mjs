@@ -44,7 +44,8 @@ test("하늘 상태 결측은 기온을 남기되 맑음 코드 0과 구분한�
   const {weather}=await live(null);
   assert.equal(weather.sky_code,null);
   assert.equal(weather.temp_c,4);
-  assert.match(render(weather),/하늘 상태 미확인/);
+  assert.match(render(weather),/4°/);
+  assert.doesNotMatch(render(weather),/미확인|날씨 코드/);
   assert.doesNotMatch(render(weather),/맑음/);
   assert.equal((await live(0)).weather.label,"맑음");
 });
@@ -99,4 +100,17 @@ test("초미세가 낮아도 미세먼지 농도가 높으면 우선 노출하�
   const html=render((await live(0)).weather,air);
   assert.match(html,/미세먼지 추정 농도가 높아요/);
   assert.match(html,/오산시 측정소/);
+});
+
+test("내일 준비는 내일 기온을 먼저 보여 주고 오늘 정보를 분리한다",async t=>{
+  fixed(t);
+  const {weather}=await live(1);
+  weather.days=[{name:"오늘",tmn:-4,tmx:6,pop:5},{name:"내일",tmn:-11,tmx:-2,pop:70}];
+  const renderTomorrow=()=>renderToStaticMarkup(createElement(WeatherPanel,{weather,tomorrow:true}));
+  const html=renderTomorrow();
+  assert.match(html,/내일 오산 날씨[\s\S]*1월 1일 예보[\s\S]*최저 -11° · 최고 -2° · 강수 70%[\s\S]*지금 오산은/);
+  assert.equal(html.split("-11°").length,2);
+  weather.days.length=0;
+  assert.match(renderTomorrow(),/내일 예보는 기상청/);
+  assert.doesNotMatch(renderTomorrow(),/최고|맑음.*최저 -11/);
 });

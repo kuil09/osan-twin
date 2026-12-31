@@ -4,11 +4,12 @@ import { useEffect, useState } from "react";
 import type { WeatherView } from "@/lib/live/openmeteo";
 import { DAY_MS, seoulDay } from "@/lib/service-day";
 import { airSummary, isCurrentWeather, type Dust } from "@/lib/weather-status";
+import { healthSummary } from "@/lib/home-health";
 import { tomorrowNotice } from "@/lib/home-range";
 import "./daily-brief.css";
 
 type Event = Parameters<typeof tomorrowNotice>[1][number];
-type Pharmacy = { kind: string; name: string; closes_at: string | null; open: boolean | null };
+type Pharmacy = Parameters<typeof healthSummary>[0][number];
 type Props<E, P> = {
   weather: WeatherView;
   air?: Dust;
@@ -16,7 +17,7 @@ type Props<E, P> = {
   stopDirection?: string;
   stopDistance?: number;
   routeNumbers?: string[];
-  arrival?: { route_name: string | null; predict_min: string | null; next_stop?: string | null };
+  arrival?: { vehicle_type?:string; route_name: string | null; predict_min: string | null; next_stop?: string | null };
   arrivalAt: string | null;
   arrivalStatus: string;
   home: Parameters<typeof tomorrowNotice>[0];
@@ -24,6 +25,7 @@ type Props<E, P> = {
   places: P[];
   loaded: boolean;
   failure?: {pending?: boolean; retry: () => void; previous:boolean};
+  onDay: (sheet:"weather"|"health",date:string)=>void;
   onEvent: (item: E) => void;
   onSheet: (sheet: "bus" | "today" | "traffic" | "news" | "health" | "weather") => void;
 };
@@ -92,16 +94,16 @@ export function DailyBrief<E extends Event, P extends Pharmacy>(props: Props<E, 
     ? `${route.replace(/번$/, "") + "번 · "}${Number(minutes) <= 1 ? "곧 도착" : minutes + "분 후"}`
     : sample.length > 15 || /[가-힣]{4}/.test(sample) ? `경유 ${routes.length}개 노선` : sample || "버스 시간표";
   const nextStop = showArrival ? arrival?.next_stop : props.stopDirection;
-  const direction = nextStop ? "다음 · " + nextStop : "노선별 방향 확인";
-  const count = (kind: string) => places.filter(place => place.kind === kind && place.open).length;
-  const clinics = count("clinic"), pharmacies = count("pharmacy");
+  const direction = showArrival && ["예약버스","전세버스"].includes(arrival?.vehicle_type ?? "") ? arrival?.vehicle_type : nextStop ? "다음 · " + nextStop : "노선별 방향 확인";
+  const health = healthSummary(places,new Date(night ? now+DAY_MS : now),night);
+  const dateForPanel = night ? tomorrow.date : day.date;
 
   return (
     <section className="daily-brief" aria-label="우리집 생활 안내" data-night={night}>
       <div className="brief-top">
         <button type="button" aria-pressed={!night} onClick={() => setChoice({ night: false, period })}>아침 출발</button>
         <button type="button" aria-pressed={night} onClick={() => setChoice({ night: true, period })}>내일 준비</button>
-        <button type="button" className="brief-sky" title={weatherText} aria-label={weatherText} onClick={() => onSheet("weather")}>
+        <button type="button" className="brief-sky" title={weatherText} aria-label={weatherText} onClick={() => props.onDay("weather",dateForPanel)}>
           <strong>{weatherSummary}</strong><small>{source} · 상세 ›</small>
         </button>
       </div>
@@ -137,9 +139,9 @@ export function DailyBrief<E extends Event, P extends Pharmacy>(props: Props<E, 
       <div className="brief-links">
         {night && stop && <button type="button" onClick={() => onSheet("bus")}>버스 시간표</button>}
         {(!night || event) && <a href={stationLink}>오산역 시간표</a>}
-        <button type="button" className="brief-health" onClick={() => onSheet("health")}>
-          <strong>병의원·약국 목록 보기 ›</strong>
-          <small>{props.failure ? props.loaded ? "이전 목록 · 시간 확인" : "연결 후 확인할 수 있어요" : clinics || pharmacies ? [clinics > 0 && `진료 중 ${clinics}곳`, pharmacies > 0 && `영업 중 ${pharmacies}곳`].filter(Boolean).join(" · ") : "집 근처 위치와 운영시간"}</small>
+        <button type="button" className="brief-health" onClick={() => props.onDay("health",dateForPanel)}>
+          <strong>{night ? "내일 병의원·약국" : "병의원·약국 목록"} 보기 ›</strong>
+          <small>{props.failure ? props.loaded ? "이전 목록 · 시간 확인" : "연결 후 확인할 수 있어요" : health}</small>
         </button>
       </div>
     </section>

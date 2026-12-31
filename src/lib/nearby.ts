@@ -202,12 +202,8 @@ export async function nearbyAround(lat: number, lon: number, radiusM = HOME_RADI
       summary: event.summary ?? "",
     }));
 
-  const listed = places.slice(0, 36);
-  for (const kind of ["pharmacy", "clinic", "library", "shop"] as const) {
-    const closest = places.find((place) => place.kind === kind);
-    if (closest && !listed.some((place) => place.id === closest.id)) listed.push(closest);
-  }
-
+  // Label and highlight budgets belong to the map, not the health directory.
+  // Keep every local schedule when a separate public map feed is unavailable.
   const openPlaces = places.filter(place => place.open);
   const highlights = openPlaces.slice(0, 12);
   for (const kind of ["pharmacy", "shop"] as const) {
@@ -218,7 +214,7 @@ export async function nearbyAround(lat: number, lon: number, radiusM = HOME_RADI
   const lifePlacesOut = lifePlaces.sort((a,b) => (a.dist_m ?? Infinity) - (b.dist_m ?? Infinity));
 
   return {
-    places: listed,
+    places,
     life_places: lifePlacesOut,
     open_places: highlights,
     stop: stops[0] ?? null,

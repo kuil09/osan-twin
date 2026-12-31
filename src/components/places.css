@@ -72,3 +72,20 @@
   .home-page .register-sheet {max-height:50%}
   .home-page .detail-sheet.dock-sheet {max-height:calc(100% - 109px)}
 }
+
+.home-page .health-dates {display:flex;gap:6px;margin:12px 0 6px}
+.home-page .health-dates button {
+  flex:1;min-width:0;min-height:44px;border:none;border-radius:12px;
+  background:#f4e8db;color:#4d3527;font-weight:700;font-size:.88rem;padding:6px;
+}
+.home-page .health-dates button[aria-pressed=true] {background:#245d51;color:white}
+.home-page .health-kind {display:flex;gap:6px}
+.home-page .health-kind button {
+  flex:1;min-width:0;min-height:50px;padding:5px;background:transparent;color:#604634;
+  border:none;border-bottom:2px solid #ebd9c6;font-size:.9rem;
+}
+.home-page .health-kind button[aria-pressed=true] {color:#155345;border-color:#245d51}
+.home-page .health-kind button:disabled {color:#75675e;cursor:default}
+.home-page .health-kind small {display:block;font-size:.8rem;margin-top:2px}
+.home-page .health-list .health-row strong {flex:0 1 auto;min-width:5.6rem;text-align:right;text-wrap:balance}
+.home-page .health-list .small {line-height:1.55;margin:8px 0}

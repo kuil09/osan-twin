@@ -106,7 +106,7 @@ function fromOpenMeteo(
     wind_ms: null,
     wind_kmh: current.wind_speed_10m != null && Number.isFinite(Number(current.wind_speed_10m)) ? Number(current.wind_speed_10m) : null,
     rain_text: current.precipitation != null && Number.isFinite(Number(current.precipitation)) ? `${Number(current.precipitation)} mm` : "—",
-    label: code == null ? "하늘 상태 미확인" : weatherLabel(code),
+    label: code == null ? "" : weatherLabel(code),
     sky_code: code,
     hourly: hourly.slice(0, 6).map((hour) => ({
       time: String(hour.time_kst ?? "").slice(11, 16),

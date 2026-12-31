@@ -304,7 +304,7 @@ export function CityMap({
   roadFeed,
   onCenterChange,
   onHomeFocus, recenter, preview,
-  onMarker,
+  onMarker, onMedical,
 }: {
   variant?: "city" | "home" | "register";
   focus?: { lat: number; lon: number } | null;
@@ -319,11 +319,14 @@ export function CityMap({
   preview?: {lat:number; lon:number};
   onCenterChange?: (point: { lat: number; lon: number }) => void;
   onMarker?: (marker: HomeMarker) => void;
+  onMedical?: (batch: import("@/lib/home-health").MedicalBatch|null) => void;
 } = {}) {
   const cityFeed = useTraffic(roadFeed === undefined);
   const roadsFeed = roadFeed === undefined ? cityFeed : roadFeed;
   const roadFeedRef = useRef<RoadFeed | null>(roadsFeed);
   const trafficMeshRef = useRef<ReturnType<typeof buildRoads>["traffic"] | null>(null);
+  const medicalRef = useRef(onMedical);
+  medicalRef.current = onMedical;
   const homeFocusRef = useRef(onHomeFocus);
   homeFocusRef.current = onHomeFocus;
   useEffect(() => {
@@ -2358,7 +2361,7 @@ export function CityMap({
   };
 
   useEffect(() => {
-    type Places = Partial<Record<PlaceLayer | "others", OpenPlace[]>>;
+    type Places = Partial<Record<PlaceLayer | "others", OpenPlace[]>> & {generated_at?:string};
     const stopPlaces = pollJson<Places>("/api/places", 60_000, places => {
       const current = places ? [
         ...placeLayers.flatMap(kind => places[kind] ?? []),
@@ -2369,6 +2372,7 @@ export function CityMap({
       const list = current ?? (livePayloadRef.current?.places ?? []).map((p): OpenPlace => ({
         ...p, open:null, closing_soon:false, closes_at:null, activity:{tone:"unknown",text:""},
       }));
+      medicalRef.current?.(current ? {items:current,generated_at:places?.generated_at} : null);
       publishLive({ places:list });
       setDetail(previous => {
         if (!previous?.placeId) return previous;

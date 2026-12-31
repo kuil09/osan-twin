@@ -10,7 +10,7 @@ const stamp = (value?:string|null) => {
   return Number.isFinite(ms) ? formatDateTime(new Date(ms).toISOString()) : "";
 };
 
-export function WeatherPanel({weather,air}:{weather:WeatherView;air?:Dust}) {
+export function WeatherPanel({weather,air,tomorrow=false}:{weather:WeatherView;air?:Dust;tomorrow?:boolean}) {
   const now = Date.now();
   const current = isCurrentWeather(weather,now);
   const source = weather.source === "kma" ? "기상청" : "Open-Meteo 추정";
@@ -18,17 +18,28 @@ export function WeatherPanel({weather,air}:{weather:WeatherView;air?:Dust}) {
   const readings = airReadings(air,now);
   const hot = current && [weather.temp_c,weather.apparent_c,weather.days.find(d=>d.name==="오늘")?.tmx]
     .some(value=>value!=null && value>=33);
-  const days = current ? weather.days.filter(d=>d.tmn!=null || d.tmx!=null || d.pop!=null) : [];
-  const hourly = current ? weather.hourly : [];
+  const daily = current ? weather.days.filter(d=>d.tmn!=null || d.tmx!=null || d.pop!=null) : [];
+  const outlook = tomorrow && daily.find(day=>day.name==="내일");
+  const days = daily.filter(day=>day!==outlook);
+  const tomorrowKst = new Date(now + (24+9)*3_600_000);
+  const hourly = current ? weather.hourly.filter(h=>h.label || h.temp_c!=null || h.pop!=null) : [];
   return <section className="weather-panel">
-    <h2>오산 날씨</h2>
+    <h2>{tomorrow ? "내일 오산 날씨" : "오산 날씨"}</h2>
+    {tomorrow && <>
+      <p className="small muted">{tomorrowKst.getUTCMonth()+1}월 {tomorrowKst.getUTCDate()}일 예보</p>
+      {outlook ? <strong className="weather-primary">
+        {[outlook.tmn!=null && "최저 "+deg(outlook.tmn),outlook.tmx!=null && "최고 "+deg(outlook.tmx),
+          outlook.pop!=null && "강수 "+outlook.pop+"%"].filter(Boolean).join(" · ")}
+      </strong> : <p>내일 예보는 기상청 날씨누리에서 오산시를 선택해 확인하세요.</p>}
+    </>}
     <p className="small muted">오산시 대표 지점 · 동별 날씨와 다를 수 있어요.</p>
     {current ? <>
       <p className="small muted">{source} · {stamp(weather.observed_at)} 기준</p>
-      <strong className="weather-primary">{deg(weather.temp_c)} {weather.label}</strong>
+      {tomorrow && <h3>지금 오산은</h3>}
+      {(weather.temp_c!=null || weather.label) && <strong className={tomorrow ? undefined : "weather-primary"}>{deg(weather.temp_c)} {weather.label}</strong>}
       <p>{[weather.apparent_c != null && "체감 "+deg(weather.apparent_c),weather.humidity!=null && "습도 "+weather.humidity+"%",
         weather.wind_ms!=null ? "바람 "+weather.wind_ms+"m/s" : weather.wind_kmh!=null && "바람 "+(weather.wind_kmh/3.6).toFixed(1)+"m/s"].filter(Boolean).join(" · ")}</p>
-    </> : <p>현재 오산 날씨를 확인할 수 없어요. 기상청 날씨누리에서 오산시를 검색하세요.</p>}
+    </> : !tomorrow && <p>현재 오산 날씨를 확인할 수 없어요. 기상청 날씨누리에서 오산시를 검색하세요.</p>}
     {kind==="snow" && <p>눈이 내릴 때는 빙판길에 주의하세요. 출발 전 기상청에서 경기 남부 대설특보를 확인하세요.</p>}
     {kind==="rain" && <p>오산천 주변을 지날 예정이라면 한강홍수통제소에서 안성천의 탑동대교를 검색하세요. 수위만으로 통행 가능 여부를 판단할 수 없어요.</p>}
     {hot && <p>더위를 피할 곳이 필요하면 국민안전24에서 경기도와 오산시를 고르고 ‘현 지도에서 검색’을 누르세요. 방문 전 개방시간을 확인하세요.</p>}
@@ -64,6 +75,6 @@ export function WeatherPanel({weather,air}:{weather:WeatherView;air?:Dust}) {
         <b>{h.time}</b><span>{h.label} {deg(h.temp_c)}</span><span>{h.pop!=null && "강수 "+h.pop+"%"}</span>
       </div>)}
     </section>}
-    {current && !days.length && !hourly.length && <p>예보를 받지 못했어요. 기상청 날씨누리에서 오산시를 검색하세요.</p>}
+    {!tomorrow && current && !days.length && !hourly.length && <p>예보를 받지 못했어요. 기상청 날씨누리에서 오산시를 검색하세요.</p>}
   </section>;
 }

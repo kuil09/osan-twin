@@ -25,10 +25,10 @@ export function useLocalClock() {
 }
 
 type Place = { kind:string; tel?:string; name?:string; hours?:HoursMap; breaks?:HoursMap; hours_text?:string|null; activity?:Activity };
-export function OpeningHours({site,place}: {site?:Site;place?:Place}) {
+export function OpeningHours({site,place,initialDate}: {site?:Site;place?:Place;initialDate?:string}) {
   const now = useLocalClock();
   const today = seoulDay(now);
-  const [chosen, choose] = useState({ date:"", offset:0 });
+  const [chosen, choose] = useState(()=>({ date:today.date, offset:initialDate===seoulDay(new Date(now.getTime()+DAY_MS)).date ? 1 : 0 }));
   const offset = chosen.date === today.date ? chosen.offset : 0;
   const kind = site?.model === "small_library" ? "library" : site?.model ?? place?.kind ?? "";
   const clinic = kind === "clinic" || kind === "vet";

@@ -11,7 +11,7 @@ import { FacilityDetails, hasFacilityDetails, facilityCount } from "./FacilityDe
 import { PlaceDetails, ShopList, VisitLink, MarketDays } from "./PlaceDetails";
 import { WasteGuide } from "./WasteGuide";
 import { paragraphs, distanceText, roadAddress } from "@/lib/place-format";
-import { seoulDay } from "@/lib/service-day";
+import { DAY_MS, seoulDay } from "@/lib/service-day";
 import { isUsageEvent } from "@/lib/usage";
 import { recordUsage } from "./PrivacyChoices";
 import { usePanelStack } from "./usePanelStack";
@@ -29,6 +29,8 @@ import { useArrivals } from "@/lib/live/use-arrivals";
 import { WaterLevelPanel } from "./WaterLevelPanel";
 import { WeatherPanel } from "./WeatherPanel";
 import { todayWeatherLabel, weatherKind, type Dust } from "@/lib/weather-status";
+import { HealthList, type HealthKind } from "./HealthList";
+import { homeHealth, type MedicalBatch } from "@/lib/home-health";
 import { DailyBrief } from "./DailyBrief";
 import { pollNearby } from "@/lib/live/poll-nearby";
 import { Traffic, TrafficBar, useTraffic, IncidentRows } from "./Traffic";
@@ -330,6 +332,12 @@ export function HomeApp({
     unavailable.retry();
   }
   const [shopCategory,setShopCategory] = useState("");
+  const [medical, setMedical] = useState<MedicalBatch|null>(null);
+  const [healthKind,setHealthKind] = useState<HealthKind>("clinic");
+  const [healthDate,setHealthDate] = useState("");
+  const [weatherDate,setWeatherDate] = useState("");
+  const [placeDate,setPlaceDate] = useState("");
+  const health = useMemo(()=>home && nearby ? homeHealth(home,medical,nearby.places) : [],[home,medical,nearby]);
   const [directory,setDirectory] = useState<LifeRecord[]>();
   const [loadingShops,setLoadingShops] = useState<"ready"|"loading"|"error">("ready");
   const loadShops = () => {
@@ -377,7 +385,7 @@ export function HomeApp({
   }, [nearby,life,clockTick]);
   const [pendingPosts, setPendingPosts] = useState<OwnerPost[]>([]);
   const [postText, setPostText] = useState("");
-  const selection = {selectedSite, life, place, civic, venueNews, camera,vehicle};
+  const selection = {selectedSite, life, place, civic, venueNews, camera,vehicle,healthKind,healthDate,weatherDate,placeDate};
   const {sheet, setSheet:openPanel, previous, back, depth, ownsEntry} = usePanelStack<Sheet, typeof selection>(selection, value => {
     setSite(value.selectedSite);
     setLife(value.life);
@@ -386,6 +394,10 @@ export function HomeApp({
     setVenueNews(value.venueNews);
     setCamera(value.camera);
     setVehicle(value.vehicle);
+    setHealthDate(value.healthDate);
+    setHealthKind(value.healthKind);
+    setWeatherDate(value.weatherDate);
+    setPlaceDate(value.placeDate);
   });
   const setSheet = useCallback((next:Sheet|null,hash?:string,adopt?:boolean) => {
     if (isUsageEvent(next)) recordUsage(next);
@@ -533,7 +545,13 @@ export function HomeApp({
     if (response.ok) await refreshReports();
   };
 
-  const openPlace = (item: NearbyPlace) => {
+  const openDaily = (section:"health"|"weather",date="") => {
+    if (section==="health") { setHealthKind("clinic"); setHealthDate(date); }
+    else setWeatherDate(date);
+    setSheet(section);
+  };
+  const openPlace = (item: NearbyPlace, date="") => {
+    setPlaceDate(date);
     setPlace(item);
     setSheet("place");
   };
@@ -753,7 +771,7 @@ export function HomeApp({
     cameras:"CCTV", civic:"시설 안내", life:"이전 소식", venueItem:"소식",
   })[previous];
   const siblings = !place || place.lat == null || place.lon == null ? [] :
-    (place.kind === "shop" ? shops : nearby?.places)?.flatMap(item =>
+    (place.kind === "shop" ? shops : place.kind==="library" ? nearby?.places : health)?.flatMap(item =>
       item.kind !== place.kind || item.id === place.id || item.lat == null || item.lon == null ||
       (place.kind === "shop" && isDining(place) !== isDining(item)) ? [] :
         [{item, distance:haversineM(place.lat!,place.lon!,item.lat,item.lon)}])
@@ -781,11 +799,12 @@ export function HomeApp({
         weather={weather} air={air} loaded={Boolean(nearby)} stop={busStop?.name} stopDirection={busStop?.direction}
         routeNumbers={busStop?.routes.map(route => route.route_no)} stopDistance={busStop?.dist_m}
         arrival={arrivals[0]} arrivalAt={arrivalAt} arrivalStatus={arrivalStatus}
-        home={home} places={nearby?.places ?? []} events={lifeItems} onSheet={setSheet}
+        home={home} places={health} events={lifeItems} onSheet={setSheet} onDay={openDaily}
         failure={unavailable && {pending:unavailable.pending, retry:retryNearby, previous:!!snapshot}}
         onEvent={item => { setLife(item); setSheet("life"); }}
       /></div>
       <CityMap
+        onMedical={setMedical}
         variant="home"
         recenter={recenter}
         onHomeFocus={setNearHome}
@@ -826,21 +845,11 @@ export function HomeApp({
           )}
           {sheet === "civic" && civic && <CivicPlacePanel marker={civic} home={home} />}
           {(sheet === "traffic" || sheet === "cameras") && <Traffic feed={roadFeed} cameras={sheet === "cameras"} onOpen={setSheet} camera={camera} onCamera={setCamera} />}
-          {sheet === "weather" && <WeatherPanel weather={weather} air={air} />}
+          {sheet === "weather" && <WeatherPanel weather={weather} air={air} tomorrow={weatherDate===seoulDay(new Date(Date.now()+DAY_MS)).date} />}
           {sheet === "health" && <>
             <h2>집 근처 병의원·약국</h2>
             {!nearby && !unavailable && <p role="status">집 근처 병의원과 약국을 찾고 있어요.</p>}
-            {nearby && (["clinic", "pharmacy"] as const).map(kind => {
-              const items = (nearby?.places ?? []).filter(item => item.kind === kind);
-              return <section key={kind}>
-                <h3>{kind === "clinic" ? "병의원" : "약국"}</h3>
-                {items.length === 0 && <p>집 근처에 등록된 곳이 없어요.</p>}
-                {items.map(item => <button key={item.id} type="button" className="health-row" onClick={() => openPlace(item)}>
-                  <span><b>{item.name}</b>{item.dist_m != null && <small>집에서 {item.dist_m}m</small>}</span>
-                  <strong data-open={item.open}>{item.activity?.text}</strong>
-                </button>)}
-              </section>;
-            })}
+            {nearby && <HealthList kind={healthKind} onKind={setHealthKind} places={health} selected={healthDate} onDate={setHealthDate} onOpen={openPlace} previous={!!unavailable} />}
           </>}
           {sheet === "vehicle" && vehicle && <section className="vehicle-info">
             <h2><SheetIcon name={vehicle.is_village ? "village_bus" : "bus"} />
@@ -858,15 +867,15 @@ export function HomeApp({
           {sheet === "bus" && <BusPanel data={bus} stop={busStop} stops={nearby?.stops} onSelect={s => setStopId(s.station_id)} />}
           {sheet === "place" && place ? (
             <>
-              <PlaceDetails place={place} icon={markerImage(place)}/>
+              <PlaceDetails place={place} icon={markerImage(place)} initialDate={placeDate}/>
               {communityEnabled && place.kind==="shop" && <div className="report-row">
                 <button type="button" onClick={() => void sendReport("closed", place.id)}>오늘 문 닫음</button>
                 <button type="button" onClick={() => void sendReport("construction", place.id)}>공사 중</button>
               </div>}
               {siblings.length > 0 && <h3>{place.name}에서 가까운 {place.kind === "pharmacy" ? "약국" : place.kind === "clinic" ? "병의원" : place.kind === "library" ? "도서관" : isDining(place) ? "음식점" : "가게"}</h3>}
               {siblings.map(({item,distance}) => (
-                <button key={item.id} className="health-row" type="button" onClick={() => openPlace(item)}>
-                  <span><b>{item.name}</b>{item.activity?.text && <small>{item.activity.text}</small>}</span>
+                <button key={item.id} className="health-row" type="button" onClick={() => openPlace(item,placeDate)}>
+                  <span><b>{item.name}</b>{(!placeDate || placeDate===today) && item.activity?.text && <small>{item.activity.text}</small>}</span>
                   <span>{distanceText(distance)}</span>
                 </button>
               ))}
@@ -995,11 +1004,11 @@ export function HomeApp({
               </details>
               <a href="#site-osan-idream" className="today-row">아이드림센터 자유놀이 예약·요금</a>
               <a href="#site-malgeumteo-camping" className="today-row">맑음터공원 캠핑장 예약·요금</a>
-              <button type="button" className="today-row" onClick={() => setSheet("weather")}>{todayWeatherLabel(weather)}</button>
+              <button type="button" className="today-row" onClick={() => openDaily("weather")}>{todayWeatherLabel(weather)}</button>
               <WaterLevelPanel />
               {busStop && <button className="today-row" type="button" onClick={() => setSheet("bus")}>버스 · {busStop.name} {busStop.direction && busStop.direction + " 방향"} · {distanceText(busStop.dist_m)}</button>}
               <IncidentRows lat={home.lat} lon={home.lon} />
-              <button className="today-row" type="button" onClick={() => setSheet("health")}>집 근처 병의원·약국 운영시간</button>
+              <button className="today-row" type="button" onClick={() => openDaily("health")}>집 근처 병의원·약국 운영시간</button>
               <WasteGuide address={home.address}/>
               <ShopList items={shops} selected={shopCategory} onSelect={setShopCategory} onOpen={openPlace} onLoad={loadShops} loading={loadingShops} loaded={!!directory} />
               {pendingPosts.length ? <p className="small muted">검토할 사장님 소식</p> : null}

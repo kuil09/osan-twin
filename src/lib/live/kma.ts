@@ -85,7 +85,7 @@ function skyLabel(sky: number | null) {
   if (sky === 1) return "맑음";
   if (sky === 3) return "구름많음";
   if (sky === 4) return "흐림";
-  return "하늘 상태 미확인";
+  return "";
 }
 
 export function kmaSkyCode(pty: number, sky: number | null) {

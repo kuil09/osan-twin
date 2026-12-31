@@ -50,7 +50,7 @@ export function MarketDays() {
   </section>;
 }
 
-export function PlaceDetails({place,icon}:{place:NearbyPlace;icon:string}) {
+export function PlaceDetails({place,icon,initialDate}:{place:NearbyPlace;icon:string;initialDate?:string}) {
   const {profile} = place;
   const city = hasFacilityDetails(place.name);
   const bits = [profile?.category, profile?.designation, place.child_ok && "아이 동반 가능"].filter(Boolean);
@@ -64,7 +64,7 @@ export function PlaceDetails({place,icon}:{place:NearbyPlace;icon:string}) {
       </div>
     </div>
     {bits.length>0 && <p className="place-bits">{bits.join(" · ")}</p>}
-    <OpeningHours key={place.id} place={place} />
+    <OpeningHours key={place.id+(initialDate ?? "")} place={place} initialDate={initialDate} />
     {!!profile?.prices.length && <PriceTable offers={profile.prices} asOf={profile.asOf} unit={profile.priceUnit}/>}
     {description.map((line,i)=><p key={i}>{line}</p>)}
     {place.addr && <address>{roadAddress(place.addr)}</address>}
