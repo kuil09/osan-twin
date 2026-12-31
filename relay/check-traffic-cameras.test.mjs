@@ -12,9 +12,9 @@ function setup(t,send,initial){
     const u=new URL(url);
     assert.equal(u.origin,"https://openapi.its.go.kr:9443");
     assert.equal(u.pathname,"/cctvInfo");
-    assert.equal(u.searchParams.get("cctvType"),"4");
+    assert.match(u.searchParams.get("cctvType"),/^[45]$/);
     assert.equal(u.searchParams.get("apiKey"),key);
-    return send(u.searchParams.get("type"));
+    return send(u.searchParams.get("type"),u.searchParams.get("cctvType"));
   });
   const storage={get:async()=>structuredClone(st),put:async(_,v)=>{st=structuredClone(v)}};
   const dir=new TrafficCameraCache({storage},{ITS_API_KEY:key});
@@ -96,4 +96,37 @@ test("영상 전용 승인키가 있으면 속도 조회용 키와 분리한다"
   const res=await dir.fetch(new Request("https://camera.invalid/"));
   assert.equal(io.mock.callCount(),2);
   assert.equal((await res.json()).items.length,2);
+});
+
+test("ITS 4009 연계 장애만 다음 갱신에서 HTTPS MP4로 전환하고 4005는 보존한다",async t=>{
+  const calls=[];
+  let current=0;
+  const ctx=setup(t,async(type,rendition)=>{
+    assert.equal(++current,1);
+    calls.push({type,rendition});
+    await Promise.resolve();
+    current--;
+    if(rendition==="4")return Response.json({header:{resultCode:4009}},{status:401});
+    return Response.json({header:{resultCode:4005}},{status:401});
+  });
+  await ctx.read();
+  ctx.change(14*60000);
+  await ctx.read();
+  assert.deepEqual(calls.map(a=>a.rendition),["4","4"]);
+  ctx.change(60000);
+  const next=await ctx.read();
+  assert.equal(next.refresh.calls,4);
+  assert.deepEqual(calls.map(a=>a.rendition),["4","4","5","5"]);
+  ctx.change(16*60000);
+  assert.equal((await ctx.read()).refresh.calls,4);
+});
+test("ITS가 발급한 확장자 없는 KTICT 경로만 명시한 HTTPS 형식으로 유지한다",async t=>{
+  const path="https://cctvsec.ktict.co.kr/123456/"+"A+bc".repeat(24)+"==";
+  const data={cctvname:"[경부선] 오산",coordx:127.08417,coordy:37.14222,cctvurl:path,cctvtype:4,cctvformat:"HLS"};
+  const ctx=setup(t,type=>Response.json({response:{data:type==="its"?[]:[data,
+    {...data,cctvtype:5}, {...data,cctvurl:path+"?token=secret"},
+    {...data,cctvurl:path.replace("ktict.co.kr","ktict.co.kr.evil.invalid")},
+    {...data,cctvurl:path.replace("123456","admin")}, {...data,cctvurl:path.replace("A+bc",key)}]}}));
+  const result=await ctx.read();
+  assert.deepEqual(result.items,[{...camera,cctvName:data.cctvname,cctvUrl:path,cctvType:"4"}]);
 });

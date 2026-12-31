@@ -5,14 +5,15 @@ import { xmlToJson } from "./xml.ts";
 // https://www.its.go.kr/opendata/opendataList?service=cctv
 // Type 4 asks for the provider's own HTTPS HLS rendition. Do not
 // reconstruct secure URLs from HTTP entries (type 1).
-const HLS_HTTPS="4";
+const HLS_HTTPS="4", CLIP_HTTPS="5";
+type Rendition=typeof HLS_HTTPS | typeof CLIP_HTTPS;
 const HOUR=3600_000;
 const REGION={minX:"126.9951", maxX:"127.1037", minY:"37.1253", maxY:"37.2005"};
 const classes=["ex","its"] as const;
 const MAX_CALLS=900;
 type RoadClass=typeof classes[number];
-type Camera={cctvName:string; coordX:number; coordY:number; cctvUrl:string};
-type Group={status:string; rows:Camera[]; reported:number; rejected:Record<string,number>};
+type Camera={cctvName:string; coordX:number; coordY:number; cctvUrl:string; cctvType?:Rendition};
+type Group={status:string; rendition?:Rendition; rows:Camera[]; reported:number; rejected:Record<string,number>};
 type Directory={month:string;calls:number;attemptedAt:number;next:number;dedicated?:boolean;rendition?:string;groups?:Group[]};
 type Credential={ITS_API_KEY?:string; ITS_CCTV_API_KEY?:string};
 type Row=Record<string,unknown>;
@@ -26,7 +27,7 @@ function parse(response:unknown,key:string):Group {
   const data=(root.response || root.cctvresponse || root) as Row;
   const header=(data.header ?? root.header ?? {}) as Row;
   const code=header.resultCode ?? data.resultCode ?? data.code;
-  if (code!=null && !/^(?:0+|200|SUCCESS)$/.test(String(code))) return rejected("denied");
+  if (code!=null && !/^(?:0+|200|SUCCESS)$/.test(String(code))) return rejected(String(code)==="4009" ? "provider-4009" : "denied");
   const body=(data.body ?? data) as Row;
   let items=body.items ?? body.data;
   if(items && !Array.isArray(items))items=(items as Row).item ?? items;
@@ -51,6 +52,18 @@ function parse(response:unknown,key:string):Group {
     if(!domains.some(d=>media.hostname===d || media.hostname.endsWith("."+d))) {exclude("provider");continue;}
     if(media.protocol!=="https:") {exclude("insecure");continue;}
     if(media.search || media.hash || media.password || media.username){exclude("private");continue;}
+    // The 2026-08 ITS specification gives KTICT playback URLs a 24h
+    // lifetime. Their opaque path is not a file extension. Forward the
+    // approved HTTPS rendition unchanged, never an arbitrary redirect.
+    if(/^https:\/\/cctvsec\.ktict\.co\.kr(?::8082)?\/\d{1,12}\/[A-Za-z0-9+/_-]{40,490}={0,2}$/.test(raw) &&
+        media.href===raw && raw.length<=512 && !forbidden.test(raw)){
+      const format=String(item.cctvFormat??item.cctvformat??"").trim().toUpperCase();
+      const cctvType=String(item.cctvType??item.cctvtype??(format==="HLS"?"4":format==="MP4"?"5":""));
+      if((cctvType!=="4" && cctvType!=="5") || (format==="HLS" && cctvType!=="4") ||
+          (format==="MP4" && cctvType!=="5")) {exclude("format");continue;}
+      result.rows.push({cctvName,coordX,coordY,cctvUrl:raw,cctvType});
+      continue;
+    }
     const plain=media.port==="" || (media.hostname==="cctvsec.ktict.co.kr" && media.port==="8082");
     if(!plain || !/^https:\/\/[a-z0-9.-]+(?::8082)?\/[\w./-]+\.(?:m3u8|mp4)$/i.test(raw) || media.href!==raw || raw.length>512 || forbidden.test(raw)) {exclude("format");continue;}
     result.rows.push({cctvName,coordX,coordY,cctvUrl:raw});
@@ -75,11 +88,11 @@ function denied(status:number,raw:string):Group{
   return rejected(label);
 }
 
-async function read(type:RoadClass,key:string):Promise<Group>{
-  const query=new URLSearchParams({apiKey:key,type,cctvType:HLS_HTTPS,...REGION,getType:"json"});
+async function read(type:RoadClass,key:string,rendition:Rendition):Promise<Group>{
+  const query=new URLSearchParams({apiKey:key,type,cctvType:rendition,...REGION,getType:"json"});
   try{
     const res=await fetch("https://openapi.its.go.kr:9443/cctvInfo?"+query,{
-      redirect:"manual",headers:{Accept:"application/json"},signal:AbortSignal.timeout(11_000),
+      redirect:"manual",headers:{"User-Agent":"osan-digital-twin/2.0",Accept:"application/json"},signal:AbortSignal.timeout(6_000),
     });
     const auth=res.status===401 || res.status===403;
     if((!auth && res.status!==200) || Number(res.headers.get("content-length"))>1_000_000){
@@ -93,6 +106,17 @@ async function read(type:RoadClass,key:string):Promise<Group>{
   } catch(e){
     return rejected(e instanceof Error && ["AbortError","TimeoutError"].includes(e.name)?"timeout":"unavailable");
   }
+}
+
+// ITS distinguishes a failed relay (4009) from credential errors (4005)
+// even when both use HTTP 401. Never retry an authorization or quota error
+// with another media type. For an outage try the HTTPS clip on the next
+// scheduled refresh, without spending a third request in this window.
+function outage(status:string) {
+  return status==="http-401-4009" || status==="provider-4009";
+}
+function transient(status:string){
+  return outage(status) || status==="timeout" || status==="unavailable" || /^http-5/.test(status);
 }
 
 export class TrafficCameraCache {
@@ -113,7 +137,11 @@ export class TrafficCameraCache {
     // A newly provisioned, separate service key must not be held back by
     // the previous service's two-hour denial. Never reset the call budget.
     const sameSource=(st.dedicated ?? false)===dedicated && st.rendition===HLS_HTTPS;
+    if(st.groups?.length && st.groups.every(g=>transient(g.status))) {
+      st.next=Math.min(st.next,st.attemptedAt+15*60_000);
+    }
     if((sameSource && st.next>now) || st.calls+classes.length>allowance) return st;
+    const previous=sameSource ? st.groups : undefined;
     st.rendition=HLS_HTTPS;
     st.dedicated=dedicated;
     st.calls+=classes.length;
@@ -121,8 +149,15 @@ export class TrafficCameraCache {
     st.groups=undefined;
     st.next=now+2*HOUR;
     await this.state.storage.put("osan",st);
-    st.groups=await Promise.all(classes.map(type=>read(type,key)));
-    if(st.groups.every(g=>g.status==="timeout" || g.status==="unavailable" || /^http-5/.test(g.status))) st.next=now+15*60_000;
+    // The service disallows overlapping requests on one key.
+    st.groups=[];
+    for (const [index,type] of classes.entries()) {
+      const old=previous?.[index];
+      const rendition=old && outage(old.status) && old.rendition!==CLIP_HTTPS ? CLIP_HTTPS : HLS_HTTPS;
+      const group=await read(type,key,rendition);
+      st.groups.push({...group,rendition});
+    }
+    if(st.groups.every(g=>transient(g.status))) st.next=now+15*60_000;
     await this.state.storage.put("osan",st);
     return st;
   }
@@ -136,7 +171,7 @@ export class TrafficCameraCache {
     const groups=valid ? st.groups??[] : [];
     return Response.json({
       items:groups.flatMap(g=>g.rows),checkedAt:st.attemptedAt?new Date(st.attemptedAt).toISOString():null,
-      reports:groups.map(({status,reported,rejected},i)=>({type:classes[i],status,reported,rejected})),
+      reports:groups.map(({status,reported,rejected,rendition},i)=>({type:classes[i],status,reported,rejected,rendition})),
       refresh:{month:st.month,calls:st.calls,monthlyCap:MAX_CALLS},
     });
   }
