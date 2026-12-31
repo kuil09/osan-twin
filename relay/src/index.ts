@@ -79,6 +79,8 @@ function variants(env: Env): string[] {
   if (env.KMA_AUTHKEY) credentials.push(env.KMA_AUTHKEY, env.KMA_AUTHKEY.replace(/\s/g, ""));
   const its = (env as unknown as { ITS_API_KEY?: string }).ITS_API_KEY;
   if (its) credentials.push(its, its.trim());
+  const cctv = (env as Env & { ITS_CCTV_API_KEY?: string }).ITS_CCTV_API_KEY;
+  if (cctv) credentials.push(cctv, cctv.trim());
   credentials.push(...hrfcoSecrets(env));
   const smsKey = (env as Env & SafetyEnv).SAFEKOREA_API_KEY;
   if (smsKey) credentials.push(smsKey);

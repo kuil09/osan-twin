@@ -1,3 +1,5 @@
+import { xmlToJson } from "./xml.ts";
+
 // ITS CCTV public directory, scoped to Osan. Never proxy viewer-provided URLs,
 // expose the upstream credential, follow redirects or store a camera recording.
 const HOUR=3600_000;
@@ -7,8 +9,8 @@ const MAX_CALLS=900;
 type RoadClass=typeof classes[number];
 type Camera={cctvName:string; coordX:number; coordY:number; cctvUrl:string};
 type Group={status:string; rows:Camera[]; reported:number; rejected:Record<string,number>};
-type Directory={month:string;calls:number;attemptedAt:number;next:number;groups?:Group[]};
-type Credential={ITS_API_KEY?:string};
+type Directory={month:string;calls:number;attemptedAt:number;next:number;dedicated?:boolean;groups?:Group[]};
+type Credential={ITS_API_KEY?:string; ITS_CCTV_API_KEY?:string};
 type Row=Record<string,unknown>;
 const forbidden=/(?:0(?:1[016789]|2|[3-6]\d)[- .]?\d{3,4}[- .]?\d{4}|[0-9]{6}-?[1-8]\d{6}|@|token|signature|apikey|password|secret)/i;
 const domains=["its.go.kr","ex.co.kr","roadplus.co.kr","gits.gg.go.kr","ktict.co.kr"];
@@ -17,13 +19,13 @@ function rejected(status:string):Group {return {status,rows:[],reported:0,reject
 function parse(response:unknown,key:string):Group {
   if(!response || typeof response!=="object")return rejected("invalid");
   const root=response as Row;
-  const data=(root.response || root) as Row;
+  const data=(root.response || root.cctvresponse || root) as Row;
   const header=(data.header ?? root.header ?? {}) as Row;
   const code=header.resultCode ?? data.resultCode ?? data.code;
   if (code!=null && !/^(?:0+|200)$/.test(String(code))) return rejected("denied");
   const body=(data.body ?? data) as Row;
   let items=body.items ?? body.data;
-  if(items && !Array.isArray(items))items=(items as Row).item;
+  if(items && !Array.isArray(items))items=(items as Row).item ?? items;
   if(items && !Array.isArray(items))items=[items];
   if(!Array.isArray(items)){
     if(Number(body.totalCount ?? body.datacount)===0)return rejected("ok");
@@ -45,10 +47,28 @@ function parse(response:unknown,key:string):Group {
     if(!domains.some(d=>media.hostname===d || media.hostname.endsWith("."+d))) {exclude("provider");continue;}
     if(media.protocol!=="https:") {exclude("insecure");continue;}
     if(media.search || media.hash || media.password || media.username){exclude("private");continue;}
-    if(!/^https:\/\/[a-z0-9.-]+\/[\w./-]+\.(?:m3u8|mp4)$/i.test(raw) || media.href!==raw || raw.length>512 || forbidden.test(raw)) {exclude("format");continue;}
+    const plain=media.port==="" || (media.hostname==="cctvsec.ktict.co.kr" && media.port==="8082");
+    if(!plain || !/^https:\/\/[a-z0-9.-]+(?::8082)?\/[\w./-]+\.(?:m3u8|mp4)$/i.test(raw) || media.href!==raw || raw.length>512 || forbidden.test(raw)) {exclude("format");continue;}
     result.rows.push({cctvName,coordX,coordY,cctvUrl:raw});
   }
   return result;
+}
+
+// Different versions of the public endpoint return XML data rows or JSON
+// envelopes. Only a short numeric status can leave an error response.
+function decode(text:string):unknown {
+  const raw=text.replace(/^\uFEFF/,"").trimStart();
+  return raw.startsWith("<") ? xmlToJson(raw) : JSON.parse(raw);
+}
+function denied(status:number,raw:string):Group{
+  let label="http-"+status;
+  try{
+    const root=decode(raw) as Row;
+    const data=(root.response ?? root) as Row;
+    const code=(data.header as Row)?.resultCode;
+    if(/^[1-9]\d{3}$/.test(String(code))) label+="-"+code;
+  }catch{ /* Never forward an HTML error page or its URL. */ }
+  return rejected(label);
 }
 
 async function read(type:RoadClass,key:string):Promise<Group>{
@@ -57,13 +77,15 @@ async function read(type:RoadClass,key:string):Promise<Group>{
     const res=await fetch("https://openapi.its.go.kr:9443/cctvInfo?"+query,{
       redirect:"manual",headers:{Accept:"application/json"},signal:AbortSignal.timeout(11_000),
     });
-    if(res.status!==200 || Number(res.headers.get("content-length"))>1_000_000){
+    const auth=res.status===401 || res.status===403;
+    if((!auth && res.status!==200) || Number(res.headers.get("content-length"))>1_000_000){
       await res.body?.cancel();
       return rejected("http-"+res.status);
     }
     const raw=await res.text();
     if(raw.length>1_000_000)return rejected("invalid");
-    return parse(JSON.parse(raw.replace(/^\uFEFF/,"")),key);
+    if(auth)return denied(res.status,raw);
+    try {return parse(decode(raw),key);} catch {return rejected("invalid");}
   } catch(e){
     return rejected(e instanceof Error && ["AbortError","TimeoutError"].includes(e.name)?"timeout":"unavailable");
   }
@@ -83,7 +105,11 @@ export class TrafficCameraCache {
     // days). Count failures and bound retry bursts within the same pool.
     const days=new Date(Date.UTC(kst.getUTCFullYear(),kst.getUTCMonth()+1,0)).getUTCDate();
     const allowance=Math.min(MAX_CALLS,Math.floor(MAX_CALLS*kst.getUTCDate()/days));
-    if(st.next>now || st.calls+classes.length>allowance) return st;
+    const dedicated=Boolean(this.env.ITS_CCTV_API_KEY?.trim());
+    // A newly provisioned, separate service key must not be held back by
+    // the previous service's two-hour denial. Never reset the call budget.
+    if(((st.dedicated ?? false)===dedicated && st.next>now) || st.calls+classes.length>allowance) return st;
+    st.dedicated=dedicated;
     st.calls+=classes.length;
     st.attemptedAt=now;
     st.groups=undefined;
@@ -96,7 +122,7 @@ export class TrafficCameraCache {
   }
   async fetch(request:Request){
     if(request.method!=="GET" || new URL(request.url).search)return Response.json({items:[]},{status:400});
-    const key=this.env.ITS_API_KEY?.trim();
+    const key=this.env.ITS_CCTV_API_KEY?.trim() || this.env.ITS_API_KEY?.trim();
     if(!key)return Response.json({items:[]},{status:503});
     const work=this.pending ??= this.refresh(key).finally(()=>{this.pending=undefined});
     const st=await work;

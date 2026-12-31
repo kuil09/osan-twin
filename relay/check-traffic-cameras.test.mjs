@@ -68,3 +68,31 @@ test("통신 실패도 두 호출로 계산하고 월 상한을 넘지 않는다
   ctx.change(31*24*3600000);
   assert.equal((await ctx.read()).refresh.calls,2);
 });
+
+test("단일 XML CCTV와 여러 XML data 행을 좌표 및 제공 도메인으로 재검증한다",async t=>{
+  const row=`<data><cctvname>${camera.cctvName}</cctvname><coordx>${camera.coordX}</coordx><coordy>${camera.coordY}</coordy><cctvurl><![CDATA[${camera.cctvUrl}]]></cctvurl></data>`;
+  const ctx=setup(t,type=>new Response(`<?xml version="1.0"?><response>${row}${type==="ex"?row.replace("cctv.its.go.kr","cctv.its.go.kr.bad.invalid"):""}</response>`));
+  const {items,reports}=await ctx.read();
+  assert.deepEqual(items,[camera,camera]);
+  assert.equal(reports[0].reported,2);
+  assert.equal(reports[0].rejected.provider,1);
+});
+test("인증 거절 오류는 제공기관 숫자 코드만 남기며 다른 포트로 재요청하지 않는다",async t=>{
+  const ctx=setup(t,type=>Response.json({header:{resultCode:type==="ex"?4005:key,resultMsg:key}},{status:401}));
+  const result=await ctx.read();
+  assert.deepEqual(result.reports.map(r=>r.status),["http-401-4005","http-401"]);
+  assert.ok(!JSON.stringify([result,ctx.state()]).includes(key));
+  await ctx.read();
+  assert.equal(ctx.io.mock.callCount(),2);
+});
+test("영상 전용 승인키가 있으면 속도 조회용 키와 분리한다",async t=>{
+  const io=t.mock.method(globalThis,"fetch",url=>{
+    assert.equal(new URL(url).searchParams.get("apiKey"),"cctv-only");
+    return Response.json({body:{items:[camera]}});
+  });
+  const store=new Map();
+  const dir=new TrafficCameraCache({storage:{get:async k=>store.get(k),put:async(k,v)=>store.set(k,v)}},{ITS_API_KEY:key,ITS_CCTV_API_KEY:"  cctv-only "});
+  const res=await dir.fetch(new Request("https://camera.invalid/"));
+  assert.equal(io.mock.callCount(),2);
+  assert.equal((await res.json()).items.length,2);
+});

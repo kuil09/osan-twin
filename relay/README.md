@@ -14,15 +14,19 @@ Public read-only proxy for the 오산 트윈 app: https://osan-twin-data.under-0
 | `/kma/ncst` | optional `nx`, `ny`: Osan KMA grid; default 62, 118 | 10 minutes |
 | `/kma/ultrafcst` | optional `nx`, `ny`: Osan KMA grid; default 62, 118 | 10 minutes |
 | `/kma/vilage` | optional `nx`, `ny`: Osan KMA grid; default 62, 118 | 30 minutes |
+| `/its/traffic` and `/its/events` | none, fixed Osan road bounds | 5 min on demand, expire observations after 10 min |
+| `/its/cameras` | none, fixed Osan bounds, two road classes | 2 h directory, no media proxy |
 | `/hrfco/waterlevel` | none; fixed to HRFCO gauge 1101645 (오산시(탑동대교)) | 10 minutes; gauge metadata 24 hours |
 | `/health` | none | none |
 
 KMA weather uses the Worker secret `KMA_AUTHKEY`. The default grid is Osan city hall. Allowed (nx, ny) cells: (60,118), (60,119), (61,117), (61,118), (61,119), (62,117), (62,118). If either coordinate is supplied, both are required.
 
+ITS road and incident APIs use `ITS_API_KEY`. Request [CCTV 화상자료](https://www.its.go.kr/opendata/opendataList?service=cctv) for the same key or configure the separate Worker secret `ITS_CCTV_API_KEY`. A successful traffic request alone does not establish CCTV access. A camera directory lookup costs two calls even if denied. The global monthly ceiling is 900 per service. Authorization errors expose only HTTP status and a numeric service code if one was supplied.
+
 HRFCO water levels use the Worker secret `HRFCO_API_KEY`. Automatic traces are disabled because they record outbound URL paths and the HRFCO key is part of the path.
 
 NMC and TAGO route lists default to page 1 with 500 rows. NMC XML is converted to JSON while preserving text values such as opening times.
-Only successful upstream responses are cached. Per-IP rate limit: 600 data requests per minute.
+The water-level cache keeps an observation for less than one hour and limits attempts to once per 10 minutes. If a refresh is slow, read `diagnostic.reason` and `retryAfterSeconds` without repeating the upstream request. Per-IP rate limit: 600 data requests per minute.
 
 ## Deploy
 
