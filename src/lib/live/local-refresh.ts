@@ -1,7 +1,8 @@
 import { unstable_cache } from "next/cache";
 import { sql } from "@/lib/db";
 import { readDataJson } from "@/lib/data";
-import { readIncoming, seoulToday } from "@/lib/incoming";
+import { municipalCalendar } from "@/lib/municipal-calendar";
+import { readIncoming, scheduleCurrent, seoulToday, shiftSeoulDate } from "@/lib/incoming";
 import { civicPlaces } from "@/lib/map/civic-places";
 import { boardsFor, currentNotices, listNotices, manualNotices, noticeKey, readFields, type Notice, type Venue } from "./notice-feed";
 
@@ -9,6 +10,7 @@ const TTL = 6 * 60 * 60 * 1000;
 type Health = { status:string; titles:number; last_success_at?:string; last_failure_at?:string };
 type Refresh = {
   refreshed_at:string; seen:Record<string,string>; sources:Record<string,Health>; items:Notice[]; turn?:number;
+  expired?:Record<string,string>;
 };
 const memory = globalThis as unknown as {
   osanNoticeState?:Refresh; osanNoticeJob?:Promise<void>; osanNextNoticeCheck?:number;
@@ -17,9 +19,7 @@ const memory = globalThis as unknown as {
 // The first response reads only the in-process snapshot. Neither a slow board
 // nor the optional database is on the critical path for a home request.
 export function refreshedNotices() { return memory.osanNoticeState?.items ?? []; }
-export function refreshedCheckedAt(id:string,fallback:string) {
-  return memory.osanNoticeState?.seen[id] ?? fallback;
-}
+// A listing sighting never replaces a verified record’s content review date.
 export function refreshHealth() {
   const state=memory.osanNoticeState;
   return { refreshed_at:state?.refreshed_at ?? null, sources:state?.sources ?? {} };
@@ -47,10 +47,21 @@ export async function collectNotices(previous:Refresh|undefined,now:Date,read=re
   const checked=now.toISOString();
   const today=seoulToday(now);
   const turn=previous?.turn == null ? Math.floor(now.getTime()/TTL) : previous.turn+1;
-  const file=await readIncoming<{items:{id:string;url?:string}[]}>("local_events.json");
-  const pinned=new Map([...(file?.items??[]),...manualNotices].map(x=>[noticeKey(x.url),x.id]));
+  const file=await readIncoming<{items:{id:string;url?:string;notice_url?:string}[]}>("local_events.json");
+  const pinned=new Map<string,string>();
+  for(const x of [...(file?.items??[]),...manualNotices,...municipalCalendar(today)]) {
+    for(const url of [x.url,"notice_url" in x ? x.notice_url : null]) {
+      const key=noticeKey(url);
+      if(key)pinned.set(key,x.id);
+    }
+  }
   const prior=new Map(previous?.items?.map(n=>[noticeKey(n.url),n]));
-  const state:Refresh={turn,refreshed_at:checked,sources:{...previous?.sources},seen:{...previous?.seen},items:[]};
+  for(const key of pinned.keys())prior.delete(key);
+  // Keep just the publication date of expired posts until they age out of the
+  // listing window. Otherwise a title-only pass could reopen a closed call.
+  const cutoff=shiftSeoulDate(today,-14);
+  const expired=Object.fromEntries(Object.entries(previous?.expired??{}).filter(([,day])=>day>=cutoff));
+  const state:Refresh={turn,refreshed_at:checked,sources:{...previous?.sources},seen:{...previous?.seen},items:[],expired};
   const boards=boardsFor(turn);
   // Three independent lists plus at most one permalink. Never retry, follow
   // redirects or download attachments. Existing 4-request budget per cycle.
@@ -71,28 +82,38 @@ export async function collectNotices(previous:Refresh|undefined,now:Date,read=re
     }
   }));
   const pending:Notice[]=[];
+  const listed=new Set<string>();
   for(const post of batches.flat()) {
     const key=noticeKey(post.url);
+    if(listed.has(key))continue;
+    listed.add(key);
     const existing=pinned.get(key);
     if(existing){state.seen[existing]=checked;continue;}
+    if(expired[post.id]===post.published_at)continue;
     const old=prior.get(key);
     const same=old?.title===post.title && old?.published_at===post.published_at;
-    const row=same?{...old,checked_at:checked}:post;
+    const row=same?{...old}:post;
     state.items.push(row);
     if(!row.start && !row.deadline && !row.apply_from && /osanlibrary\.go\.kr|\.goehs\.kr/.test(new URL(row.url).hostname))pending.push(row);
   }
-  const target=pending.find(p=>!prior.has(noticeKey(p.url))) ?? (pending.length ? pending[turn % pending.length] : undefined);
+  // Count turns of this board, not global turns (schools recur every fourth turn).
+  const visit=Math.floor(turn/(boards[0].kind==="library"?2:4));
+  const target=pending.find(p=>!prior.has(noticeKey(p.url))) ?? (pending.length ? pending[visit % pending.length] : undefined);
   if(target){
     try {
       const [html,events]=await Promise.all([get(target.url),readDataJson<{verified_services:{libraries:Venue[]}}>("events.json")]);
       const venues=[...events.verified_services.libraries,...civicPlaces.map(([,name,,lon,lat])=>({name,lon,lat}))];
-      Object.assign(target,readFields(target,html,venues));
+      Object.assign(target,readFields(target,html,venues),{checked_at:checked});
       state.sources.detail={...state.sources.detail,status:"ok",titles:1,last_success_at:checked};
     } catch {
       state.sources.detail={...state.sources.detail,status:"failed",titles:0,last_failure_at:checked};
     }
   }
-  state.items=currentNotices([...state.items,...prior.values()],today).slice(0,64);
+  const merged=[...state.items,...[...prior.values()].filter(n=>!listed.has(noticeKey(n.url)))];
+  for(const row of merged) {
+    if(row.published_at>=cutoff && !scheduleCurrent(row,today))expired[row.id]=row.published_at;
+  }
+  state.items=currentNotices(merged,today).slice(0,64);
   return state;
 }
 

@@ -86,8 +86,11 @@ test("기관 공지 순환·공개 API·RSS와 본인 처리 구분", () => {
   }
   for (let i=134; i<=141; i++) {
     assert.ok(row(i)["앱 이용 경로"].includes(row(i)["메뉴명"]));
-    assert.match(row(i)["갱신 또는 점검 계획"], /10곳 중 1곳/);
+    assert.match(row(i)["갱신 또는 점검 계획"], /10곳 중 2곳.*30시간/);
   }
+  for (const i of [160,181]) assert.match(row(i)["갱신 또는 점검 계획"],/10곳 중 2곳.*30시간/);
+  assert.match(row(144)["갱신 또는 점검 계획"],/12시간/);
+  for (const i of [225,249]) assert.match(row(i)["갱신 또는 점검 계획"],/24시간/);
   const schools = rows.slice(214,260);
   assert.ok(schools.every(r => r["앱 이용 경로"].includes(r["메뉴명"])));
   assert.deepEqual(schools.filter(r => r["앱 자료 수집"]).map(r => r["메뉴명"]),["운암초등학교","운암중학교"]);

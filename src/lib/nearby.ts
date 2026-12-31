@@ -8,7 +8,7 @@ import { haversineM } from "@/lib/format";
 import { regionalNews, loadNeighborhood, type LifeRecord } from "@/lib/local-data";
 import { libraryHours, medicalHours, openState, activity, type Activity, type HoursMap } from "@/lib/live/hours";
 import branches from "./map/municipal-libraries.json";
-import { refreshedNotices, refreshedCheckedAt } from "@/lib/live/local-refresh";
+import { refreshedNotices } from "@/lib/live/local-refresh";
 import { stationTimetable, platformDirection } from "@/lib/live/bus-schedule";
 import { loadRelayStops } from "@/lib/osan-stops";
 
@@ -64,13 +64,6 @@ export type NearbyStop = {
   dist_m: number;
   routes: Array<{ id: string; route_no: string; is_village: boolean }>;
 };
-
-function withRefresh(items: LifeRecord[]) {
-  return items.map(item => ({
-    ...item,
-    checked_at: refreshedCheckedAt(item.id, item.checked_at),
-  }));
-}
 
 export async function nearbyAround(lat: number, lon: number, radiusM = HOME_RADIUS_M, dong = "", shopRadiusM = radiusM) {
   const [pharmacies, clinics, events, relayStops, neighborhood] = await Promise.all([
@@ -191,7 +184,7 @@ export async function nearbyAround(lat: number, lon: number, radiusM = HOME_RADI
     const closest = openPlaces.find(place => place.kind === kind);
     if (closest && !highlights.includes(closest)) highlights.push(closest);
   }
-  const localEvents = withRefresh(neighborhood.events);
+  const localEvents = neighborhood.events;
   const lifePlacesOut = lifePlaces.sort((a,b) => (a.dist_m ?? Infinity) - (b.dist_m ?? Infinity));
 
   return {

@@ -24,7 +24,10 @@ const services: Board[] = [
   })),
 ];
 export function boardsFor(turn:number) {
-  return [library, schools[turn % schools.length], services[turn % services.length]];
+  // Continue after the previous one-board cycle (83272 ended at 중앙동).
+  const first=(turn*2+7)%services.length;
+  const primary=[library,schools[1],library,schools[0]][turn%4];
+  return [primary,services[first],services[(first+1)%services.length]];
 }
 
 function text(s:string) {
@@ -85,8 +88,15 @@ function detail(board:Board,row:string,tag:string) {
 }
 
 const privateOrExpired = /개인정보|명단|선정결과|합격|배정결과|채용|공시송달|입찰|징계|수납|징수|스쿨뱅킹|\*\*|@|\d{2,4}[- .]\d{3,4}[- .]\d{4}|\d{7,}|https?:|\.\.$|…$/;
+function withheld(title:string) {
+  const normalized=title.normalize("NFKC").replace(/[\u200B-\u200F\uFEFF]/g,"");
+  const compact=normalized.replace(/\s/g,"");
+  return privateOrExpired.test(normalized) || /개인정보|명단|선정(?:결과|자)|당첨(?:결과|자)|합격|배정결과|추첨결과|채용|입찰|모집완료|접수종료|&#|[가-힣][*○◯●][가-힣*○◯●]/.test(compact)
+    || /01[016789]\D?\d{3,4}\D?\d{4}/.test(compact);
+}
 export function listNotices(board:Board,html:string,checked:string,today:string) {
   const items:Notice[]=[];
+  const identifiers=new Set<string>();
   let rows=0;
   for(const [row] of html.matchAll(/<tr\b[^>]*>[\s\S]*?<\/tr>/gi)) {
     const dates=[...row.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(m=>dateOf(text(m[1]).replace(/^등록일\s*/,""))).filter(Boolean);
@@ -98,8 +108,10 @@ export function listNotices(board:Board,html:string,checked:string,today:string)
       rows++;
       const [idx,url]=info;
       const title=text(inner.replace(/<span class="sr-only">[^<]*<\/span>/g,""));
-      if(published>today || published<shiftSeoulDate(today,-14) || title.length<6 || title.length>128 || privateOrExpired.test(title)) break;
+      if(published>today || published<shiftSeoulDate(today,-14) || title.length<6 || title.length>128 || withheld(title)) break;
       if(!/교육|강좌|체험|행사|공연|강연|돌봄|학기|운영|교실|방학|등교|졸업|입학|모집|휴관|지원|부모|안전|독서|축제|특강/.test(title)) break;
+      if(identifiers.has(idx))break;
+      identifiers.add(idx);
       items.push({
         id:"notice-"+board.key+"-"+idx,title,url,source:board.name,
         category:board.kind==="school"?"가정통신문":board.kind==="arts"?"문화재단 공연":"기관 공지",
@@ -116,16 +128,31 @@ export function listNotices(board:Board,html:string,checked:string,today:string)
 export function readFields(post:Notice,html:string,venues:Venue[]):Notice {
   const body=html.match(/<section class="conArea">([\s\S]*?)<\/section>/i)?.[1]
     ?? html.match(/<div class="bbsV_cont">([\s\S]*?)<div class="bbsV_(?:atchmnfl|prne)/i)?.[1];
-  if(body==null || !text(html).includes(post.title)) throw Error("No matching detail");
+  if(body==null || !text(html.slice(0,html.indexOf(body))).includes(post.title)) throw Error("No matching detail");
   const lines=body.split(/<br\s*\/?>|<\/(?:p|li|div|tr)>/i).map(s=>text(s).replace(/^[-•○▶\s]*(?:\d+[.)]\s*)?/,""));
   const out={...post};
-  for(const [label,apply] of [[/^(?:신청|모집|접수)\s*(?:일시|기간)\s*[:：]\s*/,true],[/^(?:운영|행사|공연|교육|강의|강연)\s*(?:일시|기간)\s*[:：]\s*/,false]] as const) {
+  for(const [label,apply] of [[/^(?:신청|모집|접수)\s*(?:일시|기간|마감(?:일시|일)?)\s*[:：]\s*/,true],[/^(?:운영|행사|공연|교육|강의|강연)\s*(?:일시|기간)\s*[:：]\s*/,false]] as const) {
     const matches=lines.filter(l=>label.test(l));
     if(matches.length!==1)continue;
-    const s=matches[0].replace(label,"").replace(/\s*\([월화수목금토일]\)/g,"");
+    const raw=matches[0].replace(label,"");
+    const days=[...raw.matchAll(/(20\d\d[-./년]\s*\d{1,2}[-./월]\s*\d{1,2}[일.]?)\s*\(([월화수목금토일])\)/g)];
+    if(days.some(([,date,dow])=>{
+      const day=dateOf(date);
+      return !day || "일월화수목금토"[new Date(day+"T00:00:00Z").getUTCDay()]!==dow;
+    }))continue;
+    const s=raw.replace(/(20\d\d[-./년]\s*\d{1,2}[-./월]\s*\d{1,2}[일.]?)\s*\([월화수목금토일]\)/g,"$1");
     const re=/^(20\d\d[-./년]\s*\d{1,2}[-./월]\s*\d{1,2}[일.]?)(?:\s+([01]?\d|2[0-3]):([0-5]\d))?$/;
+    if(apply && matches[0].split(/[:：]/,1)[0].includes("마감")) {
+      const match=s.match(re);
+      const day=match && dateOf(match[1]);
+      if(day) {
+        out.deadline=day;
+        if(match?.[2])out.deadline_at=day+"T"+match[2].padStart(2,"0")+":"+match[3]+":00+09:00";
+      }
+      continue;
+    }
     const parts=s.split(/\s*[~∼～]\s*/);
-    const firstCome=apply && /부터\s*(?:[~∼～]\s*)?선착순/.test(s);
+    const firstCome=apply && /부터\s*(?:[~∼～]\s*)?선착순(?:\s*마감)?$/.test(s);
     if(firstCome) {
       const match=s.split("부터")[0].match(re);
       const day=match && dateOf(match[1]);
@@ -141,6 +168,8 @@ export function readFields(post:Notice,html:string,venues:Venue[]):Notice {
     const start=from && dateOf(from[1]);
     const end=to && dateOf(to[1]);
     if(!start || parts.length>2 || (parts.length===2 && (!end || end<start)))continue;
+    if(end===start && from?.[2] && to?.[2] &&
+       Number(from[2]+from[3])>Number(to[2]+to[3]))continue;
     if(apply) {
       if(!end) continue;
       out.apply_from=start;out.deadline=end;
@@ -168,6 +197,7 @@ export function currentNotices(items:Notice[],today:string) {
   return items.filter(row=>{
     const key=noticeKey(row.url);
     if(!key || keys.has(key))return false;
+    if(row.id.startsWith("notice-") && withheld(row.title))return false;
     keys.add(key);
     return row.published_at<=today && scheduleCurrent(row,today) &&
       (row.end || row.deadline || row.published_at>=shiftSeoulDate(today,-14));
