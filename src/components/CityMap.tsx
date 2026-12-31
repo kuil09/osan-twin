@@ -22,6 +22,7 @@ import type { Activity, HoursMap } from "@/lib/live/hours";
 import type { NearbyPlace } from "@/lib/nearby";
 import { type ClayIcon } from "@/lib/clay-icons";
 import * as THREE from "three";
+import { groundBuses, roadSurface } from "@/lib/map/bus-ground";
 import { busGeometry, pinGeometry, facilityGeometry } from "@/lib/map/miniatures";
 import { clay } from "claymation/kit";
 import { drapeFacilities, miniatureScene } from "@/lib/map/landmarks";
@@ -491,6 +492,7 @@ export function CityMap({
     let accidentRecords: MarkerRecord[] = [];
     let storeRecords: MarkerRecord[] = [];
     let busRecords: MarkerRecord[] = [];
+    let surface: ReturnType<typeof roadSurface> | undefined;
     const placeRecords: Record<PlaceLayer, MarkerRecord[]> = {
       pharmacies: [],
       clinics: [],
@@ -635,12 +637,13 @@ export function CityMap({
         })),
         terrainGrid,
         projector,
-        22,
+        0,
       );
       const city = busRecords.filter((record) => record.props.village !== 1);
       const village = busRecords.filter((record) => record.props.village === 1);
       busRecords = [...city, ...village];
       const scale = lifeScale();
+      groundBuses(busRecords,scale.bus,mobile,layersRef.current.roads ? surface : undefined);
       // Keep instance buffers while buses interpolate. Picking depends on
       // stable city/village and open/closing child order.
       const updatePair = (kind: LayerKey, batches: MarkerRecord[][], size: number,
@@ -1338,11 +1341,12 @@ export function CityMap({
     };
 
     const syncLifeScale = () => {
-      if (!mobile || !groups.buses) return;
+      if (!groups.buses) return;
       const scale = lifeScale();
-      const key = `${scale.bus.toFixed(3)}:${scale.place.toFixed(3)}:${container.clientHeight}`;
+      const key = `${scale.bus.toFixed(3)}:${layersRef.current.roads}`;
       if (key === lastLifeScale) return;
       lastLifeScale = key;
+      groundBuses(busRecords,scale.bus,mobile,layersRef.current.roads ? surface : undefined);
       const buses = groups.buses;
       const city = busRecords.filter((record) => record.props.village !== 1);
       const village = busRecords.filter((record) => record.props.village === 1);
@@ -2187,6 +2191,7 @@ export function CityMap({
         if (disposed || !roadMeshes) return;
         const roadMesh = new THREE.Mesh(roadMeshes.roads, clayMat(0xffffff, { detail: 0.3, scale: 0.07, mobile, shine: 0.22 }));
         const railMesh = new THREE.Mesh(roadMeshes.rails, clayMat(0xffffff, { detail: 0.3, scale: 0.07, mobile, shine: 0.2 }));
+        surface = roadSurface(roadMeshes.roads);
         trafficMeshRef.current = roadMeshes.traffic;
         roadMesh.add(roadMeshes.traffic.mesh);
         roadMeshes.traffic.update(roadFeedRef.current);
