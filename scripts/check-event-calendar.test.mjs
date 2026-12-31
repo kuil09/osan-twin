@@ -11,7 +11,7 @@ registerHooks({
     return json ? { ...next(id, context), importAttributes: { type: "json" } } : next(id, context);
   },
 });
-const { agendaFor, monthStart, monthDays, offsetDate, formatRange } = await import("../src/lib/event-calendar.ts");
+const { agendaFor, includesPeriodDay, monthStart, monthDays, offsetDate, formatRange } = await import("../src/lib/event-calendar.ts");
 const { loadNeighborhood } = await import("../src/lib/local-data.ts");
 const { events } = await loadNeighborhood("2026-12-31");
 const now = new Date("2026-12-31T12:00:00+09:00");
@@ -252,6 +252,8 @@ test("공유 링크에 등록된 달력 탭, 공개 일정, 유효한 일자만 
     [{view:"month",date:"2027-01-05"},"family-idream-453","#calendar/day/2027-01-05/family-idream-453"],
     [{view:"periods",date:"2027-01-01"},undefined,"#calendar/periods/2027-01"],
     [{view:"periods",date:"2027-01-01",group:"class"},"ev-001","#calendar/periods/2027-01/class/ev-001"],
+    [{view:"periods",date:"2027-01-04",periodDay:true},undefined,"#calendar/periods/2027-01-04"],
+    [{view:"periods",date:"2027-01-04",periodDay:true,group:"class"},"art-5926","#calendar/periods/2027-01-04/class/art-5926"],
     [{view:"notices"},"parking-cheonghak-564396","#calendar/notices/parking-cheonghak-564396"],
   ]) {
     assert.equal(calendarPath(state,today,entry),hash);
@@ -259,7 +261,7 @@ test("공유 링크에 등록된 달력 탭, 공개 일정, 유효한 일자만 
   }
   assert.equal(calendarPath({view:"periods",date:today,group:"all"},today),"#calendar/periods");
   assert.equal(calendarPath({view:"month",date:today},today,"개인 이름"),"#calendar");
-  for(const fragment of ["#calendar/day/2027-02-29","#calendar/day/2027-01-05/../x",
+  for(const fragment of ["#calendar/periods/2027-02-29","#calendar/day/2027-02-29","#calendar/day/2027-01-05/../x",
     "#calendar/periods/2027-13","#calendar/notices/http://example.org","#calendar/periods/2027-04/clinic",
     "#calendar/periods/2027-04/class/name?lat=37","#calendar/periods/0","#calendar/","", "#calendar/house","#calendarfoo"]) {
     assert.equal(calendarView(fragment),undefined);
@@ -319,4 +321,26 @@ test("주민자치센터 강좌는 동별 한 건, 운영 기간과 실제 수�
     assert.deepEqual(agenda.notices,[]);
   }
   assert.equal(agendaFor(centers,january,new Date("2027-04-24T00:00:00+09:00")).periods.length,0);
+});
+
+test("#118 선택일과 겹치는 실제 기간만 남기고 강좌 종료일과 중간 공백을 채우지 않는다",async()=>{
+  const {exhibitionToday}=await import("../src/lib/life-timing.ts");
+  const matches=day=>agendaFor(events,day,now).periods.filter(e=>includesPeriodDay(e,day)).map(e=>e.id);
+  const jan4=matches("2027-01-04");
+  assert.ok(!jan4.includes("ev-005") && !jan4.includes("ev-007"));
+  assert.ok(jan4.includes("ev-001") && jan4.includes("art-5926"));
+  const feb=matches("2027-02-27");
+  assert.ok(feb.includes("art-5926") && !feb.includes("welfare-osan-6435"));
+  assert.ok(matches("2027-03-02").includes("ev-002"));
+  assert.ok(!matches("2027-03-03").includes("ev-002"));
+  assert.ok(matches("2027-04-23").includes("ev-001"));
+  assert.ok(!matches("2027-04-24").includes("ev-001"));
+  assert.ok(!includesPeriodDay({start:"2027-01-01",end:"2027-01-18",
+    period_parts:[{start:"2027-01-01",end:"2027-01-03"},{start:"2027-01-10",end:"2027-01-18"}]},"2027-01-04"));
+  const gallery=event("art-5926");
+  const viewed=new Date("2027-01-02T13:00:00+09:00");
+  assert.equal(exhibitionToday(gallery,viewed),"오늘 18:00까지 관람");
+  assert.equal(exhibitionToday(gallery,viewed,"2027-01-04"),"1월 4일 휴관");
+  assert.equal(exhibitionToday(gallery,viewed,"2027-01-05"),"1월 5일 10:00–18:00 관람");
+  assert.equal(exhibitionToday(gallery,viewed,"2027-03-01"),"");
 });

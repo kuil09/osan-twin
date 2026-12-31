@@ -45,6 +45,7 @@ export type PilotArea = {
 };
 
 export type SourceItem = {
+  reference_date?: string;
   id: string;
   name: string;
   url: string;

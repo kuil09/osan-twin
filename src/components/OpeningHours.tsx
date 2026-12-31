@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { DAY_MS, seoulDay } from "@/lib/service-day";
+import { DAY_MS, checkedDay, seoulDay } from "@/lib/service-day";
 import { activity, hourText, hoursBasis, openState, type HoursMap, type Activity } from "@/lib/live/hours";
 import type { Site } from "@/lib/map/sites";
 import { siteActivity, siteSchedule, nextClosure } from "@/lib/map/site-status";
@@ -50,7 +50,8 @@ export function OpeningHours({site,place,initialDate}: {site?:Site;place?:Place;
   const live = site ? siteActivity(site,now)
     : library ? activity(openState({[today.day]:days[0].hours},now,{[today.day]:libraryBreak(library)}),kind) : place?.hours
     ? activity(openState(place.hours,now,place.breaks),kind) : place?.activity;
-  const basis = place?.hours ? hoursBasis(place.checked_at) : "";
+  const siteChecked = checkedDay(site?.checkedAt);
+  const basis = siteChecked ? verb + "시간 확인일 " + siteChecked : place?.hours ? hoursBasis(place.checked_at) : "";
   const next = site && kind!=="vet" && nextClosure(site,now);
   const nextDay = next ? seoulDay(new Date(next.date+"T12:00:00+09:00")) : null;
   if (!days.some(d => d.hours || d.off) && !live?.text) {

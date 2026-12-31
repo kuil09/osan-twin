@@ -41,22 +41,80 @@ export function TrafficBar({feed,onOpen}: ControlProps) {
 type LocalCamera = (typeof trafficCameras.items)[number];
 type CameraProps = {camera?: LocalCamera; onCamera?: (camera?: LocalCamera) => void};
 function CameraPlayer({selected,name}:{selected:string;name:string}) {
-  const [src, setSrc] = useState("");
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
+  const video = useRef<HTMLVideoElement>(null);
+  const stop = useRef<()=>void>(()=>{});
+  const [attempt, retry] = useState(0);
+  const [state, setState] = useState<"loading"|"ready"|"failed"|"stopped">("loading");
+
+  useLayoutEffect(() => {
+    const player = video.current!;
     const controller = new AbortController();
-    const load = async () => {
-      const v = await fetch("/api/cameras?id=" + encodeURIComponent(selected), {signal: controller.signal})
-        .then(r => r.ok ? r.json() : null).catch(() => null);
-      if (controller.signal.aborted) return;
-      if (v?.url) setSrc(v.url); else setFailed(true);
+    const {signal} = controller;
+    let timer = 0;
+    const release = (reason?: "failed"|"stopped") => {
+      if (signal.aborted) return;
+      controller.abort();
+      window.clearTimeout(timer);
+      if (player.hasAttribute("src")) {
+        player.pause();
+        player.removeAttribute("src");
+        player.load();
+      }
+      if (reason) setState(reason);
     };
-    void load();
-    return () => controller.abort();
-  }, [selected]);
-  if (failed) return <p role="status">영상을 열지 못했어요. 경기도 지도에서 주변 지점을 찾아보세요.</p>;
-  if (!src) return <p role="status">영상을 불러오고 있어요.</p>;
-  return <video controls autoPlay muted playsInline src={src} aria-label={name} onError={() => setFailed(true)} />;
+    const fail = () => release("failed");
+    const cancel = () => release("stopped");
+    stop.current = cancel;
+    const waiting = () => {
+      if (!timer) timer = window.setTimeout(fail, 15_000);
+    };
+    const ready = () => {
+      window.clearTimeout(timer);
+      timer = 0;
+      setState("ready");
+    };
+    if (document.hidden) { cancel(); return; }
+    document.addEventListener("visibilitychange", () => { if (document.hidden) cancel(); }, {signal});
+    window.addEventListener("pagehide", cancel, {signal});
+    player.addEventListener("error", fail, {signal});
+    player.addEventListener("ended", cancel, {signal});
+    player.addEventListener("waiting", waiting, {signal});
+    player.addEventListener("canplay", ready, {signal});
+    player.addEventListener("playing", ready, {signal});
+
+    setState("loading");
+    waiting();
+    // Defer until after Strict Mode's setup/cleanup replay. A hidden tab
+    // never restarts playback without another explicit user action.
+    void Promise.resolve().then(async () => {
+      if (signal.aborted) return;
+      const response = await fetch("/api/cameras?id=" + encodeURIComponent(selected), {signal});
+      const data = response.ok ? await response.json() : null;
+      if (signal.aborted) return;
+      if (!data?.url) return fail();
+      if (document.hidden) return cancel();
+      player.src = data.url;
+    }).catch(fail);
+    return () => release();
+  }, [selected,attempt]);
+
+  const stopped = state==="failed" || state==="stopped";
+  return <div onKeyDown={event=>{
+    if (event.key!=="Escape" || stopped || document.fullscreenElement) return;
+    event.preventDefault();
+    event.stopPropagation();
+    stop.current();
+    event.currentTarget.querySelector("button")?.focus({preventScroll:true});
+  }}>
+    {state!=="ready" && <p role="status">{state==="failed"
+      ? "영상을 열지 못했어요. 경기도 지도에서 주변 지점을 찾아보세요."
+      : stopped ? "영상 재생을 중지했어요." : "영상을 불러오고 있어요."}</p>}
+    <video key={attempt} ref={video} hidden={stopped} controls autoPlay muted playsInline aria-label={name}/>
+    <button type="button" className="chip-btn" onClick={()=>{
+      if (stopped) retry(n=>n+1);
+      else stop.current();
+    }}>{stopped ? "영상 다시 시도" : "영상 중지"}</button>
+  </div>;
 }
 
 function CopyKeyword({keyword}:{keyword:string}) {
@@ -188,12 +246,16 @@ function Cameras({camera, onCamera}:CameraProps) {
   }, []);
   return <>
     <h2>오산 교통 CCTV</h2>
+    {list.length>0 && <h3>바로 볼 수 있는 영상</h3>}
     {list.map(camera => <button type="button" className="today-row" key={camera.id}
-      aria-pressed={selected === camera.id} onClick={() => { onCamera?.(undefined); select(camera.id); setPlaying(true); }}>{camera.name}</button>)}
+      aria-pressed={selected === camera.id} onClick={() => { onCamera?.(undefined); select(camera.id); setPlaying(true); }}>
+      <strong>{camera.name}</strong><small>{camera.provider} · 이 화면에서 재생</small>
+    </button>)}
     {active && playing && <figure className="camera-player">
       <figcaption>{active.name} · 영상 제공 {active.provider}</figcaption>
       <CameraPlayer key={active.id} selected={active.id} name={active.name} />
     </figure>}
+    {list.length>0 && <h3>경기도 지도에서 찾기</h3>}
     <div className="camera-choice" ref={choice} tabIndex={-1} role="group" aria-label={keyword + " CCTV 보기"}>
       <span><b>{keyword}</b><small>{detail}</small></span>
       <CopyKeyword key={key} keyword={keyword}/>

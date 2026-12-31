@@ -51,6 +51,8 @@ export type LifeRecord = DatedNotice & {
   url: string | null;
   extra_url: string | null;
   checked_at: string;
+  reference_date?: string;
+  source_id?: string;
   start: string | null;
   end: string | null;
   apply_at?: string | null;
@@ -286,7 +288,7 @@ export async function loadNeighborhood(today = seoulToday(), notices: Notice[] =
         source: item.source ?? "",
         url: school && item.category!=="가정통신문" ? publicHref(item.notice_url) ?? publicHref(school.url) : publicHref(item.url, item.url_kind),
         extra_url: publicHref(school?.schedule ?? (school?.label === "학사일정" ? school.menu : null)),
-        checked_at: item.checked_at ?? eventsFile?.generated_at ?? "",
+        checked_at: item.checked_at ?? "",
         start: item.start ?? null,
         end: item.end ?? null,
         apply_from: item.apply_from,
@@ -369,8 +371,9 @@ export async function loadNeighborhood(today = seoulToday(), notices: Notice[] =
   const businesses = (lifeFile?.recent_business_changes ?? [])
     .filter((item) => recentBusiness({ date: text(item.date) || null, deadline: text(item.deadline) || null }, today))
     .filter((item) => !applicationTiming({ deadline:text(item.deadline), deadline_at:text(item.deadline_at) }, reference).expired)
-    .map((item) =>
-      blankRecord({
+    .map((item) => {
+      const permit = item.url === "https://file.localdata.go.kr/file/general_restaurants/info";
+      return blankRecord({
         id: text(item.id),
         kind: "business",
         category: text(item.category),
@@ -385,13 +388,15 @@ export async function loadNeighborhood(today = seoulToday(), notices: Notice[] =
         lat: coord(item.lat),
         lon: coord(item.lon),
         dong: text(item.dong),
-        source: text(item.source),
+        source: permit ? "행정안전부 일반음식점 인허가정보" : text(item.source),
+        source_id: permit ? "src-014" : undefined,
         url: publicHref(text(item.url) || null, text(item.url_kind) || null),
         checked_at: text(item.checked_at),
+        reference_date: text(item.reference_date) || undefined,
         start: text(item.date) || null,
         deadline: text(item.deadline) || null,
-      }),
-    );
+      });
+    });
 
   const places = (placesFile?.items ?? []).map((item) =>
     blankRecord({
@@ -409,7 +414,7 @@ export async function loadNeighborhood(today = seoulToday(), notices: Notice[] =
       dong: item.dong ?? "",
       source: item.source ?? "",
       url: publicHref(item.url, item.url_kind),
-      checked_at: item.checked_at ?? placesFile?.generated_at ?? "",
+      checked_at: item.checked_at ?? "",
       hours_text: item.hours ?? null,
       traits: [item.category, ...(item.official_designations ?? [])].filter((value): value is string => Boolean(value)),
       child_ok: item.kid_friendly ?? null,
@@ -441,7 +446,7 @@ export async function loadNeighborhood(today = seoulToday(), notices: Notice[] =
       dong: item.dong ?? "",
       source: item.source ?? "",
       url: publicHref(item.url, item.url_kind),
-      checked_at: item.checked_at ?? changesFile?.generated_at ?? "",
+      checked_at: item.checked_at ?? "",
       deadline: item.public_comment_deadline ?? null,
       affected: (item.affected_groups ?? []).join(", "),
       comment_how: item.how_to_comment ?? null,

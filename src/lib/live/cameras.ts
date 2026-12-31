@@ -58,6 +58,28 @@ function entries(payload: unknown, key: string): Entry[] {
   return result;
 }
 
+// There is no direction selector for identical labels. Collapse repeated
+// rows, but withhold every ambiguous mapping instead of picking the last
+// road class that returned a URL. Distinct directions can share a pole.
+function uniqueCameras(groups: Entry[][]) {
+  const unique = new Map<string, Entry>();
+  const names = new Set<string>();
+  const urls = new Set<string>();
+  const conflicts = new Set<string>();
+  const label = (entry: Entry) => entry.camera.name.replace(/\s+/g, "").toLowerCase();
+  for (const entry of groups.flat()) {
+    const identity = JSON.stringify([entry.camera.id, entry.url]);
+    if (unique.has(identity)) continue;
+    unique.set(identity, entry);
+    const name = label(entry);
+    if (names.has(name)) conflicts.add(name);
+    if (urls.has(entry.url)) conflicts.add(entry.url);
+    names.add(name);
+    urls.add(entry.url);
+  }
+  return [...unique.values()].filter(entry => !conflicts.has(label(entry)) && !conflicts.has(entry.url));
+}
+
 // https://www.data.go.kr/data/15040466/openapi.do
 // Use the gateway directly so no framework fetch cache or diagnostics record its query.
 function requestIts(type: "ex" | "its", key: string): Promise<unknown> {
@@ -98,7 +120,7 @@ export function cameraService(read = requestIts, credential = itsKey) {
       const groups = await Promise.all((["ex", "its"] as const).map(async type => {
         try { return entries(await read(type, key), key); } catch { return []; }
       }));
-      return [...new Map(groups.flat().map(entry => [entry.camera.id, entry])).values()];
+      return uniqueCameras(groups);
     });
   }
   return async (id: string | null) => {

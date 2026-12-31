@@ -81,3 +81,38 @@ test("서명, 키, 개인정보, HTTP, 위장 도메인, 임의 링크를 전부
       ] } }, () => "synthetic-fixture");
   assert.deepEqual(await service(null), empty);
 });
+
+test("#117 같은 지점의 상충하는 두 주소와 같은 영상의 다른 지점은 응답 순서와 무관하게 제외한다",async()=>{
+  const other = {...row,cctvUrl:"https://its.go.kr/example/other.mp4"};
+  const near = {...row,coordX:127.07750011};
+  const third = {...other,cctvName:"시험IC",coordX:127.0765};
+  const clean = {...other,cctvName:"북시험IC",cctvUrl:"https://its.go.kr/example/north.mp4"};
+  const variants = [
+    [row,other],
+    [row,{...near,cctvUrl:other.cctvUrl}],
+    [row,{...near,cctvName:"[국도1] 시험교차로"}],
+    [third,{...other,cctvName:"시험ic"}],
+    [other,third],
+  ];
+  for (const [i,[a,b]] of variants.entries()) {
+    for (const reverse of [false,true]) {
+      let calls=0;
+      const service = cameraService(async type=>{
+        calls++;
+        return { body:{items:[clean, (type==="its")===reverse ? a : b,clean]} };
+      },()=> "conflicts-"+i+"-"+reverse);
+      const {items}=await service(null);
+      assert.deepEqual(items.map(item=>item.name),[clean.cctvName]);
+      assert.equal((await service(items[0].id)).url,clean.cctvUrl);
+      assert.equal(calls,2);
+    }
+  }
+});
+
+test("#117 같은 좌표에서 촬영 방향과 영상이 다른 지점은 둘 다 선택할 수 있다",async()=>{
+  const next = {...row,cctvName:"[국도1]시험교차로 남향",cctvUrl:"https://its.go.kr/example/south.mp4"};
+  const service=cameraService(async()=>({body:{items:[row,next]}}),()=>"directions-fixture");
+  const {items}=await service(null);
+  assert.deepEqual(items.map(i=>i.name),[row.cctvName,next.cctvName]);
+  assert.deepEqual(await Promise.all(items.map(async i=>(await service(i.id)).url)),[row.cctvUrl,next.cctvUrl]);
+});

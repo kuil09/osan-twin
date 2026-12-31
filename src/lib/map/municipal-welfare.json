@@ -309,7 +309,7 @@
     "lon": 127.0773151,
     "coordSource": "https://www.data.go.kr/data/15012892/standard.do",
     "parent": "오산고용복지플러스센터",
-    "referenceDate": "2020-03-10"
+    "coordDate": "2020-03-10"
   },
   {
     "name": "오산여성새로일하기센터",
@@ -340,7 +340,7 @@
     "lon": 127.0773151,
     "coordSource": "https://www.data.go.kr/data/15012892/standard.do",
     "parent": "오산고용복지플러스센터",
-    "referenceDate": "2020-03-10"
+    "coordDate": "2020-03-10"
   },
   {
     "name": "오산세교종합사회복지관",

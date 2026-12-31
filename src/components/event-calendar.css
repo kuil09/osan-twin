@@ -190,3 +190,15 @@
 .cal-filter-note {color:var(--muted);font-size:.88rem;line-height:1.5;word-break:keep-all}
 .cal-term {scroll-margin-top:64px; outline-offset:1px}
 .cal-term:focus-visible {outline:2px solid var(--cal-active);outline-offset:2px}
+
+.period-scope {display:flex; gap:4px; padding:4px; border-radius:13px; background:#f6eadc;}
+.period-scope button {
+  flex:1; min-height:44px; color:#614b3a; background:none; border:0; border-radius:10px;
+  font-weight:680; font-size:.9rem; letter-spacing:-.025em;
+}
+.period-scope button[aria-pressed=true] {background:#215e60; color:white;}
+.period-scope small {font-variant-numeric:tabular-nums}
+.cal-content .cal-special {font-size:.86rem; color:#155e57; font-weight:700;}
+.cal-content .cal-special[data-closed=true] {color:#963b22;}
+.period-guide {font-size:.82rem; color:var(--muted); margin:8px 2px 0; word-break:keep-all}
+.period-guide + .cal-categories {margin:0}

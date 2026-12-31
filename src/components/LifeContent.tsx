@@ -16,6 +16,7 @@ type Content = ApplicationDates & DatedNotice & {
   extra_label?: string;
   extra_url?: string | null;
   checked_at?: string;
+  reference_date?: string;
   source?: string;
   place?: string;
   audience?: string;
@@ -81,12 +82,13 @@ function CenterCourses({ table }:{table:Timetable}) {
   </section>;
 }
 
-export function LifeContent({ item:source }: { item: Content }) {
+export function LifeContent({ item:source, visit }: { item: Content; visit?:string }) {
   const now=new Date();
   const checked=checkedDay(source.checked_at);
+  const basis=checkedDay(source.reference_date);
   const published=source.kind==="event" && (source.start || source.end || source.deadline || source.highlights?.length)
     ? checkedDay(source.published_at) : "";
-  const gallery=source.id==="art-5926" && exhibitionToday(source,now);
+  const gallery=source.id==="art-5926" && exhibitionToday(source,now,visit);
   const item=currentApplication(source,now);
   const sessions=eventSessions(item);
   const upcomingSessions=sessions.filter(slot=>slot.start>now.getTime());
@@ -172,8 +174,8 @@ export function LifeContent({ item:source }: { item: Content }) {
       {!table && url && <a href={url} target="_blank" rel="noreferrer">{label} ↗</a>}
       {extra && extra !== url && <a href={extra} target="_blank" rel="noreferrer">{school || item.category==="가정통신문" ? "학사일정" : item.extra_label || (program ? "지원 기준" : referenceLabel(extra))} ↗</a>}
       {published && <p className="small muted published-day">{published} 게시</p>}
-      {checked && <p className="small muted">
-        {school ? item.source?.includes("계획안") ? item.source : "나이스 학사일정" : program ? (item.payments ? "오산시 조례 · 아이사랑" : "오산시청") : item.source?.split(" (file.")[0]} · {checked} 확인
+      {(checked || basis) && <p className="small muted">
+        {school ? item.source?.includes("계획안") ? item.source : "나이스 학사일정" : program ? (item.payments ? "오산시 조례 · 아이사랑" : "오산시청") : item.source?.split(" (file.")[0]}{basis && " · "+basis+" 자료 기준"}{checked && " · "+checked+" 확인"}
       </p>}
     </div>
   );

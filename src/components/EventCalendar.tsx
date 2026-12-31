@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import Image from "next/image";
-import { agendaFor, periodOrder, periodGroup, type PeriodGroup, formatRange, monthDays, monthStart, offsetDate, week,
+import { agendaFor, includesPeriodDay, applicationCaption, periodOrder, periodGroup, type PeriodGroup, formatRange, monthDays, monthStart, offsetDate, week,
   type AgendaEntry, type CalendarState } from "@/lib/event-calendar";
 import { clayIcon, lifeIcon } from "@/lib/clay-icons";
 import { exhibitionToday, courseTitle, isCourse } from "@/lib/life-timing";
@@ -16,7 +16,7 @@ type Props = {
   items:LifeItem[];
   select:(state:CalendarState)=>void;
   linkedEntry?:string;
-  showPeriods:()=>void;
+  showPeriods:(date:string)=>void;
   open:(item:LifeItem,day?:string)=>void;
   location:(item:LifeItem)=>string;
   regional?:NearbyPayload["events"];
@@ -37,8 +37,11 @@ export default function EventCalendar({state,items,select,linkedEntry,showPeriod
   const initial=agendaFor(items,wanted,now);
   const latest=monthStart(initial.last)>monthStart(today,1)?monthStart(initial.last):monthStart(today,1);
   const date=monthStart(wanted)>latest ? today : wanted;
-  const {byDay,days,first,after,notices,inquiries,periods}=date===wanted ? initial : agendaFor(items,date,now);
+  const {byDay,days,first,after,notices,inquiries,applications,periods:monthly}=date===wanted ? initial : agendaFor(items,date,now);
   const month=monthDays(first);
+  const oneDay=view==="periods" && state.periodDay && state.date===date;
+  const overlapping=monthly.filter(item=>includesPeriodDay(item,date));
+  const periods=oneDay ? overlapping : monthly;
   const groups=[["all","전체"],["school","학교"],["class","강좌·행사"],["service","시설·교통"]] as const;
   const requested=state.group??"all";
   const group=requested==="all" || periods.some(item=>periodGroup(item)===requested) ? requested : "all";
@@ -47,7 +50,9 @@ export default function EventCalendar({state,items,select,linkedEntry,showPeriod
   const thisMonth=first===monthStart(today);
   // A period covering the selected month needn't be in progress today.
   const continuing=(item:LifeItem)=>thisMonth ? item.start!<=today : item.start!<first;
-  const sections=[
+  const sections=oneDay ? [
+    {caption:caption(date)+" · 장기 일정",list:visible.slice().sort((a,b)=>periodOrder(a).localeCompare(periodOrder(b)))},
+  ] : [
     {caption:thisMonth?"이미 시작한 일정":"지난달부터 이어지는 일정",
       list:visible.filter(continuing).sort((a,b)=>periodOrder(a).localeCompare(periodOrder(b)))},
     {caption:thisMonth?"시작 예정":"이달에 시작",list:visible.filter(item=>!continuing(item))},
@@ -61,11 +66,14 @@ export default function EventCalendar({state,items,select,linkedEntry,showPeriod
   const linked=linkedEntry ? (view==="month"
     ? (!state.date || state.date===date ? selected.find(e=>e.item.id===linkedEntry)?.item : undefined)
     : view==="periods"
-      ? (!state.date || monthStart(state.date)===first ? visible.find(row=>row.id===linkedEntry) : undefined)
-      : [...notices,...inquiries].find(row=>row.id===linkedEntry)) : undefined;
+      ? (!state.date || (state.periodDay ? state.date===date : monthStart(state.date)===first) ? visible.find(row=>row.id===linkedEntry) : undefined)
+      : [...applications,...notices,...inquiries].find(row=>row.id===linkedEntry)) : undefined;
   useEffect(()=>{
     if (!linkedEntry) {
-      if (wanted!==date && view!=="notices") {
+      if (view==="periods" && state.periodDay && state.date!==date) {
+        setFeedback({view,date,text:"선택한 날이 지났거나 일정이 없어 이달 전체를 보여드려요."});
+        select({...state,date,periodDay:false});
+      } else if (wanted!==date && view!=="notices") {
         setFeedback({view,date,text:"아직 그달의 일정이 없어 이번 달을 보여드려요."});
         select({...state,date});
       }
@@ -73,7 +81,7 @@ export default function EventCalendar({state,items,select,linkedEntry,showPeriod
     }
     if (!linked) {
       setFeedback({view,date,text:"이 일정은 끝났거나 변경됐어요. 현재 목록을 확인하세요."});
-      select({...state,date});
+      select({...state,date,periodDay:oneDay});
       return;
     }
     const frame=requestAnimationFrame(()=>{
@@ -84,16 +92,16 @@ export default function EventCalendar({state,items,select,linkedEntry,showPeriod
       open(linked,view==="month" ? date : undefined);
     });
     return ()=>cancelAnimationFrame(frame);
-  },[linkedEntry,linked,open,view,date,wanted,select,state]);
+  },[linkedEntry,linked,open,view,date,wanted,select,state,oneDay]);
   const feedbackLine=feedback?.view===view && feedback.date===date &&
     <p role="status" className="cal-hint">{feedback.text}</p>;
-  const upcomingCenters=view==="periods" && (group==="all" || group==="class") ?
+  const upcomingCenters=view==="periods" && !oneDay && (group==="all" || group==="class") ?
     items.filter(item=>item.community_term && item.start?.slice(0,7)===after.slice(0,7)) : [];
   const change=(target:string, focus=false, reveal=false, filter?:PeriodGroup)=>{
     const day=target<today ? today : target;
     if (monthStart(day)>latest) return;
     setFeedback(undefined);
-    select({...state,date:day,...(filter && {group:filter})});
+    select({...state,date:day,periodDay:view==="month" && (reveal || focus) ? true : undefined,...(filter && {group:filter})});
     const node=panel.current?.closest<HTMLElement>(".detail-sheet");
     if (node) node.scrollTop=0;
     if (filter==="class") requestAnimationFrame(()=>{
@@ -136,7 +144,7 @@ export default function EventCalendar({state,items,select,linkedEntry,showPeriod
     const lines=dates.split("\n");
     return <span className="period-dates">{parts.map((part,index)=>({
       part, line:lines[index], ended:part.end<today,
-    })).sort((a,b)=>Number(a.ended)-Number(b.ended)).map(({part,line,ended})=>
+    })).filter(({part})=>!oneDay || (part.start<=date && part.end>=date)).sort((a,b)=>Number(a.ended)-Number(b.ended)).map(({part,line,ended})=>
       <span className="cal-line" key={part.start+part.label}
         data-tone={ended ? "ended" : part.restricted ? "restricted" : undefined}>{line}</span>
     )}</span>;
@@ -145,7 +153,8 @@ export default function EventCalendar({state,items,select,linkedEntry,showPeriod
     // The full street address remains available in the selected notice.
     const where=location(item).replace(/ \(경기도? 오산시 [^)]*\)/g,"");
     const period=view==="periods";
-    const gallery=period && thisMonth && exhibitionToday(item,now);
+    const gallery=period && (oneDay || thisMonth) && exhibitionToday(item,now,oneDay ? date : undefined);
+    const special=oneDay && item.highlights?.filter(p=>p.day===date).map(p=>p.label).join(" · ");
     const [venue,...distance]=where.split(" · ");
     const redundant=venue && (item.title.includes(venue) ||
       venue.split(/,\s*/).every(place=>{
@@ -159,7 +168,9 @@ export default function EventCalendar({state,items,select,linkedEntry,showPeriod
       <span className="cal-content">
         {period ? periodSummary(item) : !!labels.length && <span className="cal-line" data-action={action}>{labels.join(" · ")}</span>}
         <strong>{item.event_booking && item.place ? item.place : period || view==="notices" ? courseTitle(item) : item.title}</strong>
-        {(subtitle || gallery) && <small>{[subtitle,gallery].filter(Boolean).join(" · ")}</small>}
+        {special && <span className="cal-special">{special}</span>}
+        {gallery && <span className="cal-special" data-closed={/휴관|종료/.test(gallery)}>{gallery}</span>}
+        {subtitle && <small>{subtitle}</small>}
       </span>
       <span className="cal-arrow" aria-hidden="true">›</span>
     </button>;
@@ -196,6 +207,10 @@ export default function EventCalendar({state,items,select,linkedEntry,showPeriod
   const entryRow=(e:AgendaEntry<LifeItem>)=>row(e.item,e.labels,e.action,e.day);
   if (view==="notices") return <div className="cal-body cal-notices" ref={panel}>
     {feedbackLine}
+    {!!applications.length && <section aria-label="현재 접수 기간인 모집">
+      <h3>모집 공고 · 마감일순</h3>
+      {applications.map(item=>row(item,[applicationCaption(item,now)],true))}
+    </section>}
     {!!inquiries.length && <section aria-label="강좌 잔여 자리 문의">
       <h3>개강 전 남은 자리 문의</h3>
       {inquiries.map(item=>row(item,["수업 기간 · "+formatRange(item,today.slice(0,4),today)]))}
@@ -215,7 +230,16 @@ export default function EventCalendar({state,items,select,linkedEntry,showPeriod
     </div>
     {feedbackLine}
     {view==="periods" ? <section aria-label={monthText+" 장기 행사와 운영 기간"}>
-      <p className="cal-hint">사흘 이상 이어지는 일정 · 수업일과 휴관일은 상세에서 확인하세요.</p>
+      {state.periodDay!=null && state.date===date && <div className="period-scope" role="group" aria-label="장기 행사 기간">
+        <button type="button" aria-pressed={!!oneDay} onClick={()=>select({...state,periodDay:true})}>
+          {month[0].month}월 {Number(date.slice(-2))}일 포함 <small>{overlapping.length}</small>
+        </button>
+        <button type="button" aria-pressed={!oneDay} onClick={()=>select({...state,periodDay:false})}>
+          {month[0].month}월 전체 <small>{monthly.length}</small>
+        </button>
+      </div>}
+      {oneDay ? <p className="period-guide">수업 요일과 휴관일은 일정마다 달라요.</p>
+        : <p className="cal-hint">사흘 이상 이어지는 일정 · 수업일과 휴관일은 상세에서 확인하세요.</p>}
       {!!upcomingCenters.length && <button className="cal-jump" type="button" onClick={()=>change(after,false,false,"class")}>
         {Number(after.slice(5,7))}월 개강 · {upcomingCenters.length}개 동 문화강좌 보기 <span aria-hidden="true">›</span>
       </button>}
@@ -227,13 +251,13 @@ export default function EventCalendar({state,items,select,linkedEntry,showPeriod
         })}
       </div>}
       {unavailableGroup && periods.length>0 && <p className="cal-filter-note" role="status">
-        {month[0].month}월에는 {unavailableGroup} 일정이 없어 전체를 보여드려요.
+        {oneDay ? caption(date)+"에는" : month[0].month+"월에는"} {unavailableGroup} 일정이 없어 전체를 보여드려요.
       </p>}
-      {sections.map(({caption,list})=>list.length ? <section className="cal-periods" key={caption}>
-        <h4>{caption}<small>{list.length}건</small></h4>
+      {sections.map(({caption,list})=>list.length ? <section className="cal-periods" key={caption} aria-label={oneDay ? caption : undefined}>
+        {!oneDay && <h4>{caption}<small>{list.length}건</small></h4>}
         {periodRows(list)}
       </section> : null)}
-      {!visible.length && <p className="cal-empty" role="status">이달에 걸친 장기 행사가 없어요.</p>}
+      {!visible.length && <p className="cal-empty" role="status">{oneDay ? "이날을 포함한 장기 일정이 없어요." : "이달에 걸친 장기 행사가 없어요."}</p>}
     </section> : <>
       <div className="cal-grid" role="group" aria-label={monthText+" 일정 달력"}>
         {week.map((label,i)=><span className="cal-week" key={label} aria-hidden="true" data-week={i}>{label}</span>)}
@@ -262,12 +286,10 @@ export default function EventCalendar({state,items,select,linkedEntry,showPeriod
           <small>{seoulDay(new Date(date)).holiday}</small>
           {selected.length>0 && <b aria-label={selected.length+"건"}>{selected.length}</b>}
         </h3>
-        {selected.length ? selected.map(entryRow) : <>
-          <p className="cal-empty">이날은 달력에 등록된 일정이 없어요.</p>
-          {!!periods.length && <button type="button" className="cal-explore" onClick={showPeriods}>
-            {month[0].month}월 장기 행사 {periods.length}건 보기 <span aria-hidden="true">›</span>
-          </button>}
-        </>}
+        {selected.length ? selected.map(entryRow) : <p className="cal-empty">이날의 개별 일정은 없어요.</p>}
+        {!!overlapping.length && <button type="button" className="cal-explore" onClick={()=>showPeriods(date)}>
+          {month[0].month}월 {Number(date.slice(-2))}일 포함 · 장기 행사 {overlapping.length}건 <span aria-hidden="true">›</span>
+        </button>}
       </section>
       {nextDay && <section className="cal-next" aria-label="다음 일정">
         <button type="button" onClick={()=>change(nextDay,true,true)}>다음 일정 · {caption(nextDay)} <span aria-hidden="true">›</span></button>

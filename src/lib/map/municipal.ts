@@ -12,7 +12,7 @@ export type Facility = {
   padStation?:{ placement:string; phone:string };
   hours?:string; actions?:{label:string;url:string}[]; notices?:FacilityNotice[];
   parent?:string; address?:string; placement?:string; lat?:number; lon?:number; coordSource?:string;
-  sources?:string[]; checkedAt:string; referenceDate?:string;
+  sources?:string[]; checkedAt:string; referenceDate?:string; coordDate?:string;
 };
 
 export const facilities: Facility[] = [...offices, ...libraries, ...culture, ...welfare];

@@ -91,6 +91,13 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
     const pop = (event: PopStateEvent) => {
       if ((location.hash.startsWith("#site-") || calendarView(location.hash) || cameraRoute(location.hash)) && event.state?.osanStack !== session.current) return;
       const index = event.state?.osanStack === session.current ? event.state.level : 0;
+      // Forward can revisit a viewer history entry after its iframe has
+      // been destroyed. Return to the still-open camera sheet. Never create
+      // another viewer or retain an extra step that swallows Back.
+      if (event.state?.osanCameraViewer && event.state.osanStack===session.current) {
+        history.back();
+        return;
+      }
       if (at.current !== index) visit(index);
     };
     const key = (event: KeyboardEvent) => {

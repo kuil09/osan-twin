@@ -165,12 +165,15 @@ export function periodLines(item:DatedNotice, today:string, format:(date:string)
 
 // Indoor gallery and outdoor installation have different access rules.
 // Return an observation only during the confirmed exhibition period.
-export function exhibitionToday(entry:{id:string;start?:string|null;end?:string|null},now:Date) {
+export function exhibitionToday(entry:{id:string;start?:string|null;end?:string|null},now:Date, visit?:string) {
   if (entry.id!=="art-5926" && entry.id!=="art-5443") return "";
-  const d=seoulDay(now);
+  const target=visit && visit!==seoulDay(now).date ? visit : "";
+  const d=seoulDay(target ? new Date(target) : now);
   if (!entry.start || !entry.end || d.date<entry.start || d.date>entry.end) return "";
   if (entry.id==="art-5443") return "야외 상시 관람 · 조명 22:00까지";
-  if (d.weekday===1 || ["설날","추석","신정"].includes(d.holiday)) return "오늘 휴관";
+  const label=target ? d.month+"월 "+d.dayOfMonth+"일" : "오늘";
+  if (d.weekday===1 || ["설날","추석","신정"].includes(d.holiday)) return label+" 휴관";
+  if (target) return label+" 10:00–18:00 관람";
   return d.minute>=18*60 ? "오늘 관람 종료" : d.minute<10*60 ? "오늘 10:00 개관" : "오늘 18:00까지 관람";
 }
 

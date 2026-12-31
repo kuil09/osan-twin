@@ -158,9 +158,9 @@
     },
     {
       "id": "src-012",
-      "name": "행정안전부 지방행정 인허가(개·폐업) 및 모범음식점 데이터",
+      "name": "행정안전부 모범음식점정보",
       "url": "https://www.data.go.kr/data/15076765/fileData.do",
-      "category": "개폐업·모범음식점",
+      "category": "모범음식점",
       "auto_refreshable": false,
       "needs_api_key": true,
       "method": "기존 LOCALDATA 종료로 공공데이터포털 API 키 또는 대용량 파일 정기 다운로드 필요",
@@ -187,7 +187,8 @@
     {
       "id": "src-014",
       "name": "행정안전부 식품_일반음식점 인허가정보 (오산시 지역 파일)",
-      "url": "https://file.localdata.go.kr/file/general_restaurants/info",
+      "url": "https://www.data.go.kr/data/15045016/fileData.do",
+      "reference_date": "2026-12-29",
       "category": "사업장 개업·폐업",
       "auto_refreshable": true,
       "needs_api_key": false,

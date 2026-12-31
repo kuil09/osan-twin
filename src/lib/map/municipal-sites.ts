@@ -28,6 +28,6 @@ export const municipalSites: Site[] = doors.map(([source,id,model,category,paren
   return {
     id, name:parent??f.name, model, category, address:parent ? f.address.replace(/\s+\d+층$/,"") : f.address,
     lat:f.lat, lon:f.lon, url:f.homepage, coordSource:f.coordSource ?? f.sources?.[0] ?? f.homepage,
-    referenceDate:f.referenceDate, checkedAt:f.checkedAt, phone:parent?undefined:f.phone, note:"",
+    referenceDate:f.referenceDate, coordDate:f.coordDate, checkedAt:f.checkedAt, phone:parent?undefined:f.phone, note:"",
   };
 });

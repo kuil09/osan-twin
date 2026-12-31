@@ -9,7 +9,7 @@ export type CalendarItem = ApplicationDates & DatedNotice & {
 
 export type CalendarView = "month" | "periods" | "notices";
 export type PeriodGroup = "all" | "school" | "class" | "service";
-export type CalendarState = { view: CalendarView; date?:string; group?:PeriodGroup };
+export type CalendarState = { view: CalendarView; date?:string; group?:PeriodGroup; periodDay?:boolean };
 
 export function periodGroup(item:CalendarItem):PeriodGroup {
   if(/학교|가정통신문|학사일정/.test(item.category??""))return "school";
@@ -23,6 +23,16 @@ function dateOnly(raw?:string|null) {
   if (!raw || !/^\d{4}-\d\d-\d\d$/.test(raw)) return "";
   const ms=Date.parse(raw);
   return Number.isFinite(ms) && new Date(ms).toISOString().slice(0,10)===raw ? raw : "";
+}
+
+// Membership in the published span is not a promise that the venue is
+// open. Never fill gaps between named periods or infer a final class date.
+export function includesPeriodDay(item:CalendarItem, day:string) {
+  if (!dateOnly(day) || !dateOnly(item.start) || item.start! > day) return false;
+  if (lastCourseMonth(item)) return day === item.start;
+  if (!dateOnly(item.end) || item.end! < day) return false;
+  return !item.period_parts?.length || item.period_parts.some(p =>
+    !!dateOnly(p.start) && !!dateOnly(p.end) && p.start<=day && day<=p.end);
 }
 
 export function offsetDate(day:string,delta:number) {
@@ -59,12 +69,28 @@ export function formatRange(item:CalendarItem, currentYear:string, today=seoulDa
 // providing a made-up day to the detail panel or calendar export.
 export const periodOrder=(item:CalendarItem)=>item.end || (lastCourseMonth(item)+"~");
 
+// Only the application window is known. Keep its original record for the
+// detail link, without treating the intervening days as event dates.
+export function applicationCaption(item:CalendarItem,now:Date):string {
+  if (item.kind!=="event" || item.start || item.end || item.highlights?.length || item.milestones?.length) return "";
+  const from=dateOnly(item.apply_from), due=dateOnly(item.deadline);
+  if (!from || !due || from>due) return "";
+  const today=seoulDay(now).date;
+  const {upcoming,expired,opening,time}=applicationTiming(item,now);
+  if (upcoming || expired || (item.published_at && item.published_at>today) ||
+      (item.apply_at && !opening) || (item.deadline_at && !time) || !isApplication(item,now)) return "";
+  const close=time ? " "+time : "";
+  if (due===today) return "접수 기간 · 오늘"+close+" 마감";
+  const short=(day:string)=>day.split("-").slice(from.slice(0,4)===due.slice(0,4)?1:0).map(Number).join(".");
+  return "접수 기간 · "+short(from)+(opening ? " "+opening : "")+" – "+short(due)+close;
+}
+
 // Event days are explicit, independent of application and posting dates.
 // Never fill a whole term with assumed sessions, even on weekdays.
 export function agendaFor<T extends CalendarItem>(items:T[], date:string, now:Date) {
   const today=seoulDay(now).date;
   const first=monthStart(date), after=monthStart(first,1);
-  const periods:T[]=[], inquiries:T[]=[], notices:T[]=[];
+  const periods:T[]=[], applications:T[]=[], inquiries:T[]=[], notices:T[]=[];
   const byDay=new Map<string,AgendaEntry<T>[]>();
   const seen=new Set<string>();
   let last=today;
@@ -113,6 +139,7 @@ export function agendaFor<T extends CalendarItem>(items:T[], date:string, now:Da
     }
     if ((end && end<today) || (!end && start && start<today && !due && through<today.slice(0,7))) continue;
     if (!start && !end && !from && !due && !points.length && !actions.length) { notices.push(item); continue; }
+    if (applicationCaption(item,now)) applications.push(item);
     if (!timed.expired) {
       if (from) add(from,action+" 시작"+(timed.opening?" "+timed.opening:""),1);
       if (due) add(due,action+" 마감"+(timed.time?" "+timed.time:""),0);
@@ -156,6 +183,8 @@ export function agendaFor<T extends CalendarItem>(items:T[], date:string, now:Da
   const days=[...byDay.keys()].sort();
   periods.sort((a,b)=>Number(a.start!>today)-Number(b.start!>today) ||
     (a.start!>today?a.start!:periodOrder(a)).localeCompare(b.start!>today?b.start!:periodOrder(b)));
+  applications.sort((a,b)=>a.deadline!.localeCompare(b.deadline!) ||
+    (applicationTiming(a,now).at ?? Number.MAX_SAFE_INTEGER)-(applicationTiming(b,now).at ?? Number.MAX_SAFE_INTEGER));
   inquiries.sort((a,b)=>a.start!.localeCompare(b.start!));
-  return {byDay, days, periods, inquiries, notices, last, first, after, today};
+  return {byDay, days, periods, applications, inquiries, notices, last, first, after, today};
 }

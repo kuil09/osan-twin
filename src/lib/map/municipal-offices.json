@@ -52,12 +52,16 @@
   {
     "name": "오산시보건소",
     "homepage": "https://www.osan.go.kr/depart/contents.do?mId=0502070000",
-    "phone": "031-8036-6025",
-    "phoneLabel": "보건소 안내",
+    "phone": "031-8036-6064",
+    "phoneLabel": "보건소 진료 문의",
     "noticeUrl": "https://www.osan.go.kr/branch/bbs/list.do?mId=0109020000&ptIdx=111",
     "manager": "오산시",
     "hours": "평일 09:00~18:00에 운영합니다. 진료 접수는 09:00~11:30, 13:00~17:30이며 혼잡하면 일찍 마감할 수 있습니다. 주말·공휴일은 방문 전에 문의하세요.",
     "actions": [
+      {
+        "label": "건강증진센터 031-8036-6025",
+        "url": "tel:031-8036-6025"
+      },
       {
         "label": "건강진단결과서(보건증) 발급",
         "url": "https://e-health.go.kr/gh/caSrvcGud/selectScrtfIssGud.do?menuId=200022&prfDocClCd=01"
@@ -87,7 +91,8 @@
     "sources": [
       "https://www.data.go.kr/data/15131101/fileData.do",
       "https://www.law.go.kr/LSW/ordinInfoP.do?ordinSeq=2168779",
-      "https://apis.data.go.kr/B552657/HsptlAsembySearchService/getHsptlMdcncListInfoInqire"
+      "https://www.data.go.kr/data/15000736/openapi.do",
+      "https://www.data.go.kr/data/15021137/standard.do"
     ],
     "checkedAt": "2026-12-31"
   },

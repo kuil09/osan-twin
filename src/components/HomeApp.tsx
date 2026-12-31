@@ -249,7 +249,7 @@ function SitePanel({ site, onClose, onBack, previous, articles, openArticle, ret
       {site.id === "osan-station" && <StationTimes key={location.hash} />}
       {site.model === "camping" && <Camping />}
       {!market && <div className="visit-actions">
-        {site.phone && !municipal && <a href={"tel:" + site.phone}>전화 {site.phone}</a>}
+        {site.phone && !municipal && <a href={"tel:" + site.phone}>{site.phoneLabel || "전화"} {site.phone}</a>}
         <VisitLink name={site.name} lat={site.lat} lon={site.lon}/>
       </div>}
       {retrySchedule && <div className="nearby-outage" role="status">
@@ -579,11 +579,11 @@ export function HomeApp({
     setCalendar(state);
     replaceCalendar(state);
   };
-  const changeView=(view:CalendarView,restoreFocus=false)=>{
+  const changeView=(view:CalendarView,day?:string)=>{
     const panel=document.querySelector<HTMLElement>(".calendar-sheet");
     if(panel)panel.scrollTop=0;
-    selectCalendar({...calendar,view,...(restoreFocus ? {group:'all' as const} : {})});
-    if (restoreFocus) requestAnimationFrame(()=>{
+    selectCalendar({...calendar,view,...(day ? {group:"all" as const,date:day,periodDay:true} : {})});
+    if (day) requestAnimationFrame(()=>{
       panel?.querySelector<HTMLButtonElement>('.calendar-switch button[aria-pressed="true"]')?.focus({preventScroll:true});
     });
   };
@@ -606,7 +606,8 @@ export function HomeApp({
         life.event_booking && life.event_label ? lifeWhen(life,now).replace(life.event_label+" ","") : lifeWhen(life,now),
         life.community_term ? "" : life.kind === "business" ? life.dong : life.place && life.title.includes(life.place) ? "" : life.place || life.dong,
       ])}</p>
-      <LifeContent item={life} />
+      <LifeContent item={life} visit={previous==="news" && calendar.view==="periods" &&
+        calendar.periodDay && calendar.date && calendar.date>=seoulDay(now).date ? calendar.date : undefined}/>
       {previous==="news" && sheet==="life" && <PublicEventLink key={life.id} id={life.id} />}
       {life.address ? <p className="small muted">{life.address}</p> : null}
       {life.affected && <p className="small"><strong>영향을 받는 주민</strong><br />{life.affected}</p>}
@@ -625,7 +626,7 @@ export function HomeApp({
 
   const retrySchedule=()=>{setPublicSchedule(undefined);setPublicRetry(n=>n+1)};
   const schedule=sheet==="news" && (scheduleItems || (!linkedEntry && calendar.view==="notices")
-    ? <EventCalendar state={calendar} showPeriods={()=>changeView("periods",true)}
+    ? <EventCalendar state={calendar} showPeriods={day=>changeView("periods",day)}
         items={home && !editing ? orderForHome(home,scheduleItems ?? []) : scheduleItems ?? []}
         regional={scheduleData?.events}
         select={selectCalendar} linkedEntry={linkedEntry}

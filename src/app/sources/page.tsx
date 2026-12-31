@@ -21,13 +21,13 @@ import { readDataJson } from "@/lib/data";
 import { sourceHref } from "@/lib/incoming";
 import { loadNeighborhood, type LifeRecord } from "@/lib/local-data";
 
-type Reference = { title: string; url?: string | null; source?: string; checked_at?: string };
+type Reference = { title: string; url?: string | null; source?: string; checked_at?: string; reference_date?: string };
 
-function positionSource(name: string, source: string): Reference {
+function positionSource(name: string, source: string, coordDate?: string): Reference {
   const url = source.match(/https:\/\/\S+/)?.[0];
   const note = source.startsWith("data/facilities.") ? "같은 도로명주소에 있는 건물의 대표 위치"
     : source.startsWith("소상공인") ? "소상공인시장진흥공단 상가정보 · 2026-09-30 기준" : "";
-  return { title: [name + " 위치", note].filter(Boolean).join(" · "), url, checked_at: "2026-12-31" };
+  return { title: [name + " 위치", note].filter(Boolean).join(" · "), url, reference_date: coordDate };
 }
 
 function references(records: LifeRecord[]): Reference[] {
@@ -43,6 +43,12 @@ function references(records: LifeRecord[]): Reference[] {
 
 export default async function SourcesPage() {
   const local = await loadNeighborhood();
+  // Individual permit rows have no public detail page. Keep the shared
+  // catalog in the source directory, never as a shop or application URL.
+  const businesses = local.businesses.map(item => {
+    const catalog = item.source_id && local.sources.find(source => source.id === item.source_id);
+    return catalog && !item.url ? { ...item, url: catalog.url } : item;
+  });
   const groups: Array<[string, Reference[]]> = [
     ["오산역 시간표와 공휴일", [
       ...[metro,rail].map(t => ({title:t.source + " · " + t.asOf + " 기준", url:t.url})),
@@ -94,10 +100,10 @@ export default async function SourcesPage() {
     ["오산시 생활정보", catalog.items.filter(i=>!['15139670','15128240','3082153','15033607'].includes(i.id)).map(i=>({title:i.name,url:i.url,checked_at:catalog.asOf}))],
     ["시청 공지와 공개 활동", [{title:"오산시청 공지사항",url:"https://www.osan.go.kr/portal/bbs/list.do?ptIdx=111&mId=0301010000"}, ...civic.map(i=>({title:i.role+" · "+i.title,url:i.url}))]],
     ["지도에서 찾을 수 있는 장소", sites.flatMap(site => [
-      { title: site.name + (site.referenceDate ? " · "+site.referenceDate+" 기준" : ""), url: site.url, checked_at: site.checkedAt ?? "2026-12-31" },
+      { title: site.name + (site.model==="station" ? " · 유실물 문의" : "") + (site.referenceDate ? " · "+site.referenceDate+" 기준" : ""), url: site.url, checked_at: site.checkedAt },
       ...(site.hoursSource ? [{title:site.name + " 운영시간", url:site.hoursSource, checked_at:site.checkedAt}] : []),
       ...(site.coordSource && site.coordSource !== site.url ? [
-        positionSource(site.name, site.coordSource),
+        positionSource(site.name, site.coordSource, site.coordDate),
       ] : []),
     ])],
     ["매장 영업과 등록 업종", [
@@ -111,7 +117,9 @@ export default async function SourcesPage() {
     }))],
     ["지도 속 주요 시설과 문화유산", [
       {title:"오산종합운동장 시설 규격",url:"https://www.osuc.or.kr/cms/content/view/229"},
-      {title:"오산종합운동장 위치",url:"https://www.kkgin.com/find/gym/오산시종합운동장_ecfe1b04b0/"},
+      {title:"물향기수목원 주소와 방문자센터",url:"https://forest.gg.go.kr/forest/10287",checked_at:"2026-12-31"},
+      {title:"오산시보건소 건강증진센터 연락처",url:"https://www.data.go.kr/data/15021137/standard.do",reference_date:"2026-11-03",checked_at:"2026-12-31"},
+      {title:"오산 궐리사 도로명과 지번 · 국가유산청 2017년 안내서 36쪽",url:"https://www.heritage.go.kr/hgsw/leaflet/2017hgsw.pdf#page=36",checked_at:"2026-12-31"},
       {title:"오산오색시장",url:"https://www.osan.go.kr/depart/contents.do?mId=0201020100"},
       {title:"독산성과 세마대지",url:"https://oscc.or.kr/heritage/1087"},
       {title:"오산 궐리사",url:"https://dh.aks.ac.kr/Edu/wiki/index.php/오산_궐리사"},
@@ -147,7 +155,7 @@ export default async function SourcesPage() {
     ]],
     ["행사·공지와 모집", references(local.events)],
     ["지원 사업과 생활 안내", references([...local.programs, ...local.waste])],
-    ["동네 시설과 가게", references([...local.places, ...local.businesses])
+    ["동네 시설과 가게", references([...local.places, ...businesses])
       .filter(ref => !schedules.some(schedule => schedule.url === ref.url))],
     ["도로 공사와 개발 계획", references([...local.roads, ...local.changes])],
   ];
@@ -176,7 +184,8 @@ export default async function SourcesPage() {
               {entries.map((entry, index) => {
                 const href = sourceHref(entry.url);
                 const day = checkedDay(entry.checked_at);
-                const note = [entry.source, day && day + " 확인"].filter(Boolean).join(" · ");
+                const basis = checkedDay(entry.reference_date);
+                const note = [entry.source, basis && basis + " 자료 기준", day && day + " 확인"].filter(Boolean).join(" · ");
                 return (
                   <li key={index}>
                     {href ? <a href={href} target="_blank" rel="noreferrer">{entry.title}</a> : entry.title}

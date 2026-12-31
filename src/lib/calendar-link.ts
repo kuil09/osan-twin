@@ -22,8 +22,8 @@ export function calendarPath(state:CalendarState,today:string,entry?:string) {
   if (state.view==="month") return day===today && !id ? base : base+"/day/"+day+id;
   const month=day.slice(0,7);
   const group=state.group && groups.includes(state.group) ? state.group : "all";
-  if (!id && month===today.slice(0,7) && group==="all") return base;
-  return base+"/"+month+(group==="all" && !id ? "" : "/"+group)+id;
+  if (!state.periodDay && !id && month===today.slice(0,7) && group==="all") return base;
+  return base+"/"+(state.periodDay ? day : month)+(group==="all" && !id ? "" : "/"+group)+id;
 }
 
 type PublicCalendar = CalendarState & {entry?:string};
@@ -41,9 +41,10 @@ export function calendarRoute(hash:string):PublicCalendar|undefined {
     return {view:"month",date:stamp,...(filter && {entry:filter})};
   }
   const group=groups.find(name=>name===filter);
-  if (route==="periods" && dateOnly(stamp+"-01") &&
+  const periodDay=dateOnly(stamp);
+  if (route==="periods" && (periodDay || dateOnly(stamp+"-01")) &&
       (pieces.length===3 || (group && (pieces.length===4 || (pieces.length===5 && publicId.test(entry)))))) {
-    return {view:"periods",date:stamp+"-01",...(group && {group}),...(entry && {entry})};
+    return {view:"periods",...(periodDay ? {date:stamp,periodDay:true} : {date:stamp+"-01"}),...(group && {group}),...(entry && {entry})};
   }
 }
 

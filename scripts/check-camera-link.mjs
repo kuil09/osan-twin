@@ -44,21 +44,37 @@ try{
       assert.equal(await pointsList.locator('button[aria-pressed="true"] b').innerText(),item.name);
       assert.ok(await sheet.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
     };
+    const expectMarker=async item=>{
+      const label=item.name+" CCTV";
+      const button=page.getByRole("button",{name:label,exact:true});
+      await button.waitFor({timeout:8500});
+      await page.waitForFunction(text=> {
+        const b=Array.from(document.querySelectorAll(".map-labels button,.home-clay-marker")).find(el=>(el.getAttribute("aria-label")||el.textContent)===text);
+        if(!b)return false;
+        const r=b.getBoundingClientRect();
+        return r.width>0 && b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+      },label,{timeout:4200});
+    };
     try{
       await page.goto(base+"/#cctv/osan-ic",{waitUntil:"domcontentloaded"});
       const first=points.find(p=>p.slug==="osan-ic"),north=points.find(p=>p.slug==="north-osan-ic");
       await expectPoint(first);
       await page.locator("canvas.map-canvas").waitFor();
       await page.locator(".map-status").waitFor({state:"hidden"});
+      await expectMarker(first);
       await snap("first");
       const level=await page.evaluate(()=>history.length);
       for(const item of points){
         await pointsList.getByText(item.name,{exact:true}).click();
         await expectPoint(item);
+        await expectMarker(item);
+        if(item.slug==="seo-osan-jc")await snap("west");
       }
       assert.equal(await page.evaluate(()=>history.length),level);
       await page.reload({waitUntil:"domcontentloaded"});
       await expectPoint(north);
+      await expectMarker(north);
+      await snap("north");
       assert.match(await selection.innerText(),/오산IC와 구분/);
       if(!saved)assert.equal(nearby.length,0);
       assert.equal(frames.length,0);

@@ -94,6 +94,7 @@ try {
     await page.goBack();
     await closed();
     await page.goForward();
+    await page.waitForFunction(()=>!history.state?.osanCameraViewer);
     assert.equal(await page.locator(".camera-dialog").count(),0);
     await show("오산IC",/대원1동.*경기도교통정보센터.*북오산IC와 구분/);
     await page.evaluate(()=>{
@@ -112,8 +113,41 @@ try {
     await closed();
     await page.goBack();
     await sheet.waitFor({state:"hidden"});
+
+    // A forward traversal to a closed viewer must not leave a phantom
+    // viewer entry that prevents the next point from updating its URL.
+    const south = base+"/#cctv/osan-ic";
+    const north = base+"/#cctv/north-osan-ic";
+    const expectPoint = async (name,url)=>{
+      await sheet.locator(".camera-choice").getByText(name,{exact:true}).waitFor();
+      assert.equal(await sheet.locator('.camera-list button[aria-pressed="true"] b').innerText(),name);
+      assert.equal(page.url(),url);
+      assert.equal(await page.locator(".camera-dialog").count(),0);
+    };
+    await page.goto(south,{waitUntil:"domcontentloaded"});
+    await expectPoint("오산IC",south);
+    await show("오산IC",/대원1동.*북오산IC와 구분/);
+    const afterOpen=requests.length;
+    await page.goBack();
+    await closed();
+    await page.goForward();
+    await page.waitForFunction(()=>!history.state?.osanCameraViewer);
+    await expectPoint("오산IC",south);
+    await click(page.locator(".camera-list").getByText("북오산IC",{exact:true}));
+    await expectPoint("북오산IC",north);
+    await page.goBack();
+    await sheet.waitFor({state:"hidden"});
+    assert.equal(page.url(),base+"/");
+    await page.goForward();
+    await expectPoint("북오산IC",north);
+    await page.reload({waitUntil:"domcontentloaded"});
+    await expectPoint("북오산IC",north);
+    await page.goBack();
+    await sheet.waitFor({state:"hidden"});
+    assert.equal(page.url(),base+"/");
+    assert.equal(requests.length,afterOpen,"history and point selection must not reopen the player");
     assert.deepEqual(errors,[]);
-    console.log(width,"공식 화면 6회 명시적 열기·닫기, Escape, 뒤로/앞으로, 숨김·복귀 통과");
+    console.log(width,"공식 화면 7회 명시적 열기·닫기, Escape, 뒤로/앞으로, 숨김·복귀, 북오산IC 주소·새로고침 통과");
     await page.close();
   }
 } finally {await browser.close();}

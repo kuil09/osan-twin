@@ -1,6 +1,9 @@
 // node --experimental-strip-types --test scripts/check-motorways.test.mjs
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { sampleTerrain } from "../src/lib/map/project.ts";
+import cameras from "../src/lib/map/traffic-cameras.json" with {type:"json"};
 import { registerHooks } from "node:module";
 import { test } from "node:test";
 
@@ -24,6 +27,43 @@ const nw = project.xz(bounds.west, bounds.north), se = project.xz(bounds.east, b
 const names = ["경부고속도로", "수도권제2순환고속도로"];
 const endpoints = f => [f.geometry.coordinates[0], f.geometry.coordinates.at(-1)];
 const main = road => network.features.filter(f => f.properties.n === road && !f.properties.link);
+
+test("서오산JC를 포함한 모든 CCTV와 8동 경계가 지형 안에 있고 기존 높이와 원점은 유지된다", () => {
+  const check = ([x,y]) => assert.ok(Number.isFinite(sampleTerrain(terrain,x,y)), "지형 밖 좌표 "+x+","+y);
+  for (const {lon,lat} of cameras.items) check([lon,lat]);
+  const visit = c => typeof c[0] === "number" ? check(c) : c.forEach(visit);
+  for (const f of read("dong_stats.json").features) visit(f.geometry.coordinates);
+  const west = read("facilities.geojson").features.filter(f=>f.geometry.coordinates[0]<127.004722);
+  assert.ok(west.length >= 5);
+  for (const f of west) check(f.geometry.coordinates);
+  assert.ok(Math.abs(project.lon0-127.064861)<1e-9);
+  const old = values_dm.filter((_,i)=>i%cols>=cols-217);
+  assert.equal(createHash("sha256").update(JSON.stringify(old)).digest("hex"),
+    "18c458772290710a46662e8941341a995ad0af72a8f1412fed2265055315ec6a");
+});
+
+test("서오산 분기점 양방향 본선과 연결로가 기존 서쪽 지도 경계에서 끊기지 않는다", () => {
+  const west = network.features.filter(f=>f.properties.west);
+  assert.equal(new Set(west.filter(f=>f.properties.c!=="motorway").map(f=>f.properties.osm)).size,19);
+  const degree = new Map();
+  for (const f of network.features) for (const p of endpoints(f)) {
+    degree.set(String(p), (degree.get(String(p)) ?? 0)+1);
+  }
+  for (const f of west) {
+    for (const p of endpoints(f)) {
+      assert.notEqual(p[0],127.004722);
+      if (f.properties.link && p[0]!==bounds.west) assert.ok(degree.get(String(p))>1, String(p));
+    }
+  }
+  for (const p of [[127.00547,37.18115],[127.00565,37.17486],[127.00552,37.1841],[127.00661,37.1727]]) {
+    assert.ok(degree.get(String(p))>1 && west.some(f=>endpoints(f).some(q=>String(q)===String(p))));
+  }
+  const hw = [...main("오산화성고속도로"),...main("평택화성고속도로")];
+  checkRuns(hw.map(endpoints),1,bounds.south,37.1926915);
+  for (const f of hw) for(const p of endpoints(f)) if(p[1]!==bounds.south) {
+    assert.ok(degree.get(String(p))>1, String(p));
+  }
+});
 
 // Check connected components, not just min/max extent. A missing link, loop,
 // branch or accidental connection between carriageways must fail the audit.

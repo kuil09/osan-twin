@@ -1,7 +1,7 @@
 export type TerrainGrid = {
   rows: number;
   cols: number;
-  bounds: { west: number; south: number; east: number; north: number };
+  bounds: { west: number; south: number; east: number; north: number; originLon?: number };
   values_dm: number[];
   elevation_stats_m: { min: number; max: number };
 };
@@ -10,7 +10,7 @@ export type LonLat = [number, number];
 export type XZ = { x: number; z: number };
 
 export function makeProjector(bounds: TerrainGrid["bounds"]) {
-  const lon0 = (bounds.west + bounds.east) / 2;
+  const lon0 = bounds.originLon ?? (bounds.west + bounds.east) / 2;
   const lat0 = (bounds.south + bounds.north) / 2;
   const mPerDegLon = 111320 * Math.cos((lat0 * Math.PI) / 180);
   const mPerDegLat = 110540;

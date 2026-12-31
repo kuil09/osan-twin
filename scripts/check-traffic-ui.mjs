@@ -33,7 +33,7 @@ try {
     await page.route("**/api/cameras**",async r=>{
       if(!r.request().url().includes("?")) return r.fulfill({json:{available:true,items:[{id:"sample",name:"테스트 A",provider:"국가교통정보센터",lat:37.156,lon:127.087}]}});
       streams++;
-      if(streams===2) await new Promise(resolve=>setTimeout(resolve,700));
+      if(streams===2 || streams===4) await new Promise(resolve=>setTimeout(resolve,700));
       return r.fulfill({json:{url:null}});
     });
     const official="https://gits.gg.go.kr/web/trafficInfo/webMapInfo.do?opt=3";
@@ -61,6 +61,21 @@ try {
       assert.match(await page.locator(".camera-player figcaption").innerText(),/테스트 A.*국가교통정보센터/);
       assert.equal(await current.locator("b").innerText(),"테스트 A");
       if (!repeat) {
+        const retry=page.getByRole("button",{name:"영상 다시 시도",exact:true});
+        const waitRequest=page.waitForRequest(req=>req.url().includes("/api/cameras?id="));
+        await click(retry);
+        await waitRequest;
+        await page.locator(".traffic-view [role=status]").filter({hasText:"불러오고"}).waitFor();
+        await page.evaluate(()=>{
+          Object.defineProperty(document,"hidden",{value:true,configurable:true});
+          document.dispatchEvent(new Event("visibilitychange"));
+          delete document.hidden;
+          document.dispatchEvent(new Event("visibilitychange"));
+        });
+        await page.locator(".traffic-view [role=status]").filter({hasText:"중지"}).waitFor();
+        assert.equal(streams,2);
+        await click(retry);
+        await page.locator(".traffic-view [role=status]").filter({hasText:"열지 못했어요"}).waitFor();
         await click(page.locator(".camera-open"));
         const dialog=page.locator(".camera-dialog");
         await dialog.waitFor();
@@ -72,7 +87,7 @@ try {
         await page.waitForFunction(()=>!history.state?.osanCameraViewer);
         assert.equal(await current.locator("b").innerText(),"테스트 A");
         assert.equal(await page.locator(".camera-player").count(),0);
-        assert.equal(streams,1);
+        assert.equal(streams,3);
       }
       await click(marker);
       await current.waitFor();
@@ -82,7 +97,7 @@ try {
       assert.equal(await a.getAttribute("aria-pressed"),"false");
       assert.equal(await page.locator(".traffic-view :is([role=status],video)").count(),0);
     }
-    assert.equal(streams,2);
+    assert.equal(streams,4);
     await capture("camera");
     assert.equal(await page.locator(".traffic-external").getAttribute("href"),"https://gits.gg.go.kr/web/trafficInfo/webMapInfo.do?opt=3");
     assert.equal(traffic,1);

@@ -1,6 +1,7 @@
 [
   {
     "id": "emart-osan",
+    "checkedAt": "2026-12-31",
     "name": "이마트 오산점",
     "address": "경기도 오산시 경기대로 181 (원동)",
     "lat": 37.140662,
@@ -29,6 +30,7 @@
   },
   {
     "id": "lottemart-osan",
+    "checkedAt": "2026-12-31",
     "name": "롯데마트 오산점",
     "address": "경기도 오산시 경기대로 271 (오산동)",
     "lat": 37.14944755,
@@ -75,6 +77,7 @@
   },
   {
     "id": "world-food-mart-osan",
+    "checkedAt": "2026-12-31",
     "name": "월드식자재마트 오산점",
     "address": "경기도 오산시 가장로 603 (가장동)",
     "lat": 37.15729,
@@ -90,6 +93,8 @@
   },
   {
     "id": "lucky-food-mart-jigot",
+    "checkedAt": "2026-12-31",
+    "referenceDate": "2026-12-08",
     "name": "럭키식자재마트",
     "address": "경기도 오산시 세마문학로 46 (지곶동)",
     "lat": 37.16925,
@@ -104,6 +109,7 @@
   },
   {
     "id": "dongtan-food-mart-oesammi",
+    "checkedAt": "2026-12-31",
     "name": "동탄식자재마트",
     "address": "경기도 오산시 외삼미로 162-54 (외삼미동)",
     "lat": 37.19641,
