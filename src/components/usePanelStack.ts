@@ -67,7 +67,11 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
     const index = replace ? at.current : at.current + 1;
     const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
     entries.current.splice(index,Infinity,{ panel,trigger:replace ? curr.trigger : trigger });
-    const state = {osanStack:session.current,level:index};
+    // A direct #calendar or #site link can open during hydration, before
+    // the framework starts wrapping pushState. Keep its existing route
+    // metadata so Back restores the panel without a document reload.
+    const state = {...history.state,osanStack:session.current,level:index};
+    delete state.osanCameraViewer;
     const url = location.pathname + location.search + hash;
     if (replace || adopt) history.replaceState(state, "", url);
     else history.pushState(state, "", url);
@@ -79,7 +83,7 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
 
   useEffect(() => {
     const pop = (event: PopStateEvent) => {
-      if (location.hash.startsWith("#site-") && event.state?.osanStack !== session.current) return;
+      if ((location.hash.startsWith("#site-") || location.hash==="#calendar") && event.state?.osanStack !== session.current) return;
       const index = event.state?.osanStack === session.current ? event.state.level : 0;
       if (at.current !== index) visit(index);
     };

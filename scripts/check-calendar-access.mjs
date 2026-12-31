@@ -1,0 +1,95 @@
+// node scripts/check-calendar-access.mjs http://localhost:3397
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+
+const base=new URL(process.argv[2]??"http://localhost:3000").origin;
+const out=process.env.SHOT_DIR;
+if(out)await mkdir(out,{recursive:true});
+const browser=await chromium.launch({channel:"chrome",args:["--enable-unsafe-swiftshader"]});
+try {
+  for (const width of [320,390,1280]) {
+    const page=await browser.newPage({viewport:{width,height:width<350?568:width<800?844:850},
+      hasTouch:width<800,isMobile:width<800,timezoneId:"Asia/Seoul",reducedMotion:"reduce",serviceWorkers:"block"});
+    const calls=[], errors=[];
+    const shots=async name=>{if(out)await page.screenshot({path:out+"/"+width+"-"+name+".png",animations:"disabled"})};
+    page.on("pageerror",e=>errors.push(e.message));
+    page.setDefaultTimeout(11000);
+    await page.clock.install({time:new Date("2026-12-31T10:04:00+09:00")});
+    const retry=width===320;
+    await page.route("**/*",async r=>{
+      const url=new URL(r.request().url());
+      if(url.origin!==base)return r.abort();
+      if(!url.pathname.startsWith("/api/") || url.pathname.startsWith("/api/data/"))return r.continue();
+      calls.push(url.pathname);
+      if(url.pathname==="/api/calendar") {
+        assert.equal(url.search,"");
+        if(retry&&calls.filter(p=>p==="/api/calendar").length===1)return r.fulfill({status:503,json:{}});
+        return r.continue();
+      }
+      if(url.pathname==="/api/nearby")return r.continue();
+      if(url.pathname==="/api/osan-notices")return r.fulfill({json:{source:"오산시청",items:[
+        {title:"공용 버스 중복",department:"교통",date:"2026-12-31",url:"https://www.osan.go.kr/portal/bbs/view.do?bIdx=279370"},
+        {title:"시청 고유 공지",department:"시청",date:"2026-12-30",url:"https://www.osan.go.kr/portal/bbs/view.do?bIdx=210001"},
+      ]}});
+      return r.fulfill({status:503,json:{}});
+    });
+    const panel=page.locator(".detail-sheet");
+    const press=name=>page.getByRole("button",{name,exact:true}).first().click();
+    try {
+      await page.goto(base+"/#calendar",{waitUntil:"domcontentloaded"});
+      if(retry)await press("다시 시도");
+      await panel.locator(".cal-selected").waitFor();
+      await shots("direct");
+      assert.equal(calls.includes("/api/nearby"),false);
+      assert.equal(await page.evaluate(()=>localStorage.getItem("osan-home")),null);
+      assert.doesNotMatch(await panel.innerText(),/집에서 직선/);
+      await press("다음 달");
+      await press("장기 행사");
+      await panel.locator('[data-entry="ev-001"]').click();
+      await panel.locator(".life-content").waitFor();
+      await page.goBack();
+      await panel.locator('[data-entry="ev-001"]').waitFor();
+      assert.equal(page.url(),base+"/#calendar");
+      await press("공지·소식");
+      const facility=panel.locator(".facility-bulletins");
+      await facility.locator("summary").click();
+      assert.ok(await facility.locator("a").count()>0);
+      assert.equal(await facility.locator('a[href*="postIdx=568181"], a[href*="postIdx=566667"]').count(),0);
+      assert.equal(await facility.locator("a").evaluateAll(links=>new Set(links.map(l=>l.href)).size),await facility.locator("a").count());
+      await shots("bulletins");
+      await facility.locator("summary").click();
+      await panel.locator("summary").filter({hasText:"오산시청 공식 공지"}).click();
+      await panel.getByText(/시청 고유 공지/).waitFor();
+      assert.doesNotMatch(await panel.innerText(),/공용 버스 중복/);
+      await press("일정 달력");
+      await press("공지·소식");
+      await panel.locator("summary").filter({hasText:"오산시청 공식 공지"}).waitFor();
+      assert.equal(calls.filter(p=>p==="/api/osan-notices").length,1);
+      assert.equal(calls.filter(p=>p==="/api/calendar").length,retry?2:1);
+      assert.equal(calls.includes("/api/nearby"),false);
+      const preview=page.waitForResponse(r=>r.url()===base+"/api/nearby");
+      await panel.locator(".sheet-close").click();
+      const open=page.locator(".register-actions .calendar-open");
+      await open.waitFor();
+      assert.ok((await preview).ok());
+      await page.waitForTimeout(350);
+      await shots("start");
+      const box=await open.boundingBox();
+      assert.ok(box && box.y>=0 && box.y+box.height<=page.viewportSize().height,"Calendar off-screen");
+      assert.ok(await page.locator(".register-sheet").evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+      await open.click();
+      await panel.locator(".cal-selected").waitFor();
+      assert.equal(calls.filter(p=>p==="/api/calendar").length,retry?2:1);
+      await page.goBack();
+      await open.waitFor();
+      assert.equal(await page.evaluate(()=>localStorage.getItem("osan-home")),null);
+      assert.deepEqual(errors,[]);
+      console.log(width,"집 미등록 · 좌표 없는 달력 링크 · 일정/소식/시설 · API 재사용 및 복귀 OK");
+    } catch(err) {
+      await shots("failed");
+      console.error(calls,errors,(await page.locator("body").innerText()).slice(-520));
+      throw err;
+    } finally { await page.close(); }
+  }
+} finally { await browser.close(); }

@@ -3,9 +3,9 @@ import { isLocalShop } from "@/lib/public-exposure";
 import schedules from "@/lib/live/restaurant-hours.json";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { readDataJson } from "@/lib/data";
+import { readDataJson, type EventsFile } from "@/lib/data";
 import { haversineM } from "@/lib/format";
-import { articleTime, loadNeighborhood, type LifeRecord } from "@/lib/local-data";
+import { regionalNews, loadNeighborhood, type LifeRecord } from "@/lib/local-data";
 import { libraryHours, medicalHours, openState, activity, type Activity, type HoursMap } from "@/lib/live/hours";
 import branches from "./map/municipal-libraries.json";
 import { refreshedNotices, refreshedCheckedAt } from "@/lib/live/local-refresh";
@@ -76,11 +76,7 @@ export async function nearbyAround(lat: number, lon: number, radiusM = HOME_RADI
   const [pharmacies, clinics, events, relayStops, neighborhood] = await Promise.all([
     readFile(path.join(process.cwd(), "data", "pharmacies.json"), "utf8").then(text => JSON.parse(text) as PlaceFile),
     readFile(path.join(process.cwd(), "data", "clinics.json"), "utf8").then(text => JSON.parse(text) as PlaceFile),
-    readDataJson<{
-      generated_at_kst: string;
-      events: Array<{ title: string; category: string; published_at_kst: string | null; dongs: string[]; sources: Array<{ publisher: string; url: string; title: string }>; summary?: string }>;
-      verified_services?: { libraries?: Array<{ name: string; address?: string; lat?: number | null; lon?: number | null; hours?: { weekday?: string; saturday?: string; closed?: string } | null; hours_source?: string | null }> };
-    }>("events.json"),
+    readDataJson<EventsFile>("events.json"),
     loadRelayStops(),
     loadNeighborhood(undefined, refreshedNotices()),
   ]);
@@ -185,22 +181,7 @@ export async function nearbyAround(lat: number, lon: number, radiusM = HOME_RADI
     .sort((a, b) => a.dist - b.dist || Number(b.is_village) - Number(a.is_village))
     .slice(0, 3);
 
-  const localDong = dong.trim();
-  const cityEvents = events.events
-    .filter((event) => {
-      if (!localDong) return true;
-      return event.dongs.some((name) => name.includes(localDong) || name.includes("오산시 전체") || name.includes("전체"));
-    })
-    .slice(0, 8)
-    .map((event) => ({
-      title: event.title,
-      category: event.category,
-      published_at: articleTime(event.published_at_kst, events.generated_at_kst),
-      dongs: event.dongs,
-      source: event.sources[0]?.publisher ?? "",
-      url: event.sources[0]?.url ?? "",
-      summary: event.summary ?? "",
-    }));
+  const cityEvents = regionalNews(events, dong, neighborhood.today);
 
   // Label and highlight budgets belong to the map, not the health directory.
   // Keep every local schedule when a separate public map feed is unavailable.

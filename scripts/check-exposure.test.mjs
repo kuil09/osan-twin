@@ -168,3 +168,17 @@ test("내일 준비는 가까운 접수·시 전체 마감과 행사일을 구�
   assert.ok(atLibrary);
   assert.equal(tomorrowNotice({...atLibrary,dong:"대원1동"},events,date).item.id,atLibrary.id);
 });
+
+test("지역 소식은 공용 달력과 동별 목록에서 같은 게시 기간을 쓰고 수집 시각을 기사 작성일로 만들지 않는다",async ()=>{
+  const {regionalNews}=await import("../src/lib/local-data.ts");
+  const row=(title,published_at_kst,dong="오산시 전체")=>({title,published_at_kst,dongs:[dong],sources:[]});
+  const file={generated_at_kst:"2026-12-31T04:30:00+09:00",freshness_window_days:30,events:[
+    row("미래","2027-01-01"),row("월말","2026-12-31","대원1동"),row("30일","2026-12-02"),
+    row("31일","2026-12-01"),row("수집일","2026-12-31T04:30:00+09:00"),
+  ]};
+  const all=regionalNews(file,"","2026-12-31");
+  assert.deepEqual(all.map(a=>a.title),["월말","30일","수집일"]);
+  assert.equal(all.at(-1).published_at,null);
+  assert.deepEqual(regionalNews(file,"중앙동","2026-12-31").map(a=>a.title),["30일","수집일"]);
+  assert.deepEqual(regionalNews(file,"","2027-01-31"),[]);
+});

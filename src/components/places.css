@@ -89,3 +89,20 @@
 .home-page .health-kind small {display:block;font-size:.8rem;margin-top:2px}
 .home-page .health-list .health-row strong {flex:0 1 auto;min-width:5.6rem;text-align:right;text-wrap:balance}
 .home-page .health-list .small {line-height:1.55;margin:8px 0}
+
+.register-actions {display:flex;gap:8px;align-items:stretch}
+.register-actions > button {flex:1;min-height:46px}
+.register-actions .calendar-open {
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  border-radius:16px;border:1px solid #dcbf9f;background:#fff6e9;
+  color:var(--ink);font-weight:700;cursor:pointer;white-space:nowrap;
+}
+.register-actions .sheet-icon {width:26px;height:26px;margin:0}
+.register-actions .home-save {background:#a3432d;cursor:pointer}
+@media(max-height:630px) {
+  .register-actions {position:sticky;bottom:0;background:#fffaf3;box-shadow:0 -6px 10px #fffaf3}
+}
+
+.home-page .article-title {display:flex;align-items:flex-start;line-height:1.4}
+.home-page .article-title .sheet-icon {flex:0 0 30px;width:30px;height:30px}
+.home-page .article-title span {min-width:0;word-break:keep-all;overflow-wrap:anywhere}

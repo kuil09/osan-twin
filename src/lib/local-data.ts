@@ -1,3 +1,4 @@
+import type { EventsFile } from "@/lib/data";
 import { municipalCalendar } from "@/lib/municipal-calendar";
 import { applicationTiming } from "@/lib/life-timing";
 import { currentNotices, manualNotices, noticeKey, type Notice } from "@/lib/live/notice-feed";
@@ -10,6 +11,7 @@ import {
   recentBusiness,
   scheduleCurrent,
   seoulToday,
+  shiftSeoulDate,
   type PilotArea,
   type SourceItem,
 } from "@/lib/incoming";
@@ -460,4 +462,24 @@ export function lifeSearchText(item: LifeRecord) {
   ].join(" ");
 }
 
-export { articleTime };
+// Post dates describe news, not attendance. Never turn a batch timestamp
+// into an event or keep an old snapshot on the public bulletin board forever.
+export function regionalNews(file: EventsFile, dong: string, today: string) {
+  const local = dong.trim();
+  const start = shiftSeoulDate(today, 1 - Math.min(30, Math.max(1, file.freshness_window_days || 30)));
+  return file.events.flatMap(event => {
+    if (local && !event.dongs.some(name => name.includes(local) || name.includes("전체"))) return [];
+    const posted = articleTime(event.published_at_kst, file.generated_at_kst);
+    const date = (posted || file.generated_at_kst).slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < start || date > today) return [];
+    return [{
+      title: event.title,
+      category: event.category,
+      published_at: posted,
+      dongs: event.dongs,
+      source: event.sources[0]?.publisher ?? "",
+      url: event.sources[0]?.url ?? "",
+      summary: event.summary ?? "",
+    }];
+  }).slice(0, 8);
+}

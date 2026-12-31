@@ -1,13 +1,13 @@
 "use client";
 
-import { useRef, type KeyboardEvent, type ReactNode } from "react";
+import { useRef, type KeyboardEvent } from "react";
 import Image from "next/image";
 import { agendaFor, formatRange, monthDays, monthStart, offsetDate, week,
   type AgendaEntry, type CalendarState } from "@/lib/event-calendar";
 import { clayIcon, lifeIcon } from "@/lib/clay-icons";
-import { eventDates } from "@/lib/life-timing";
 import { seoulDay } from "@/lib/service-day";
-import type { LifeItem } from "./HomeApp";
+import type { LifeItem, NearbyPayload } from "./HomeApp";
+import { BulletinBoard } from "./BulletinBoard";
 import "./event-calendar.css";
 
 type Props = {
@@ -16,7 +16,7 @@ type Props = {
   select:(date:string)=>void;
   open:(item:LifeItem)=>void;
   location:(item:LifeItem)=>string;
-  children:ReactNode;
+  regional?:NearbyPayload["events"];
 };
 
 function caption(day:string) {
@@ -24,7 +24,7 @@ function caption(day:string) {
   return d.month+"월 "+d.dayOfMonth+"일 ("+d.name+")";
 }
 
-export default function EventCalendar({state,items,select,open,location,children}:Props) {
+export default function EventCalendar({state,items,select,open,location,regional}:Props) {
   const panel=useRef<HTMLDivElement>(null);
   const now=new Date();
   const today=seoulDay(now).date;
@@ -85,9 +85,9 @@ export default function EventCalendar({state,items,select,open,location,children
   if (view==="notices") return <div className="cal-body cal-notices" ref={panel}>
     {!!notices.length && <>
       <h3>동네 공지</h3>
-      {notices.map(item=>row(item,[item.published_at ? item.published_at.slice(0,10).replaceAll("-",".")+" 게시" : eventDates(item)].filter(Boolean)))}
+      {notices.map(item=>row(item,[item.published_at ? item.published_at.slice(0,10).replaceAll("-",".")+" 게시" : ""].filter(Boolean)))}
     </>}
-    {children}
+    <BulletinBoard today={today} items={items} regional={regional}/>
   </div>;
   return <div className="cal-body" ref={panel}>
     <div className="cal-month">
