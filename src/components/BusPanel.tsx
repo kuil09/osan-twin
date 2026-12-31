@@ -15,6 +15,7 @@ export type BusStop = {
   lat: number;
   lon: number;
   direction?: string;
+  directionExamples?: { route_no: string; next_stop: string }[];
   routes: Array<{ id: string; route_no: string; is_village?: boolean }>;
 };
 
@@ -67,7 +68,9 @@ export function BusPanel({ data, stop, stops = [], onSelect }: Props) {
   const stationName = (s: BusStop) => (
     <span>
       <b>{s.name}</b>
-      <small>{s.direction && s.direction + " 방향 · "}직선 {s.dist_m}m</small>
+      <small>{s.direction ? s.direction + " 방향" : "노선별 방향 확인"} · 직선 {s.dist_m}m</small>
+      {s.directionExamples?.map(({route_no, next_stop}) =>
+        <small key={route_no}>{route_no}번 → {next_stop}</small>)}
     </span>
   );
 
@@ -106,6 +109,7 @@ export function BusPanel({ data, stop, stops = [], onSelect }: Props) {
               <div className="bus-line" key={i}>
                 <strong>{a.route_name}</strong>
                 <span>{a.destination && a.destination + " 방면"}
+                  {a.next_stop && <small>다음 정류장 · {a.next_stop}</small>}
                   {Number(a.remain_stops) > 0 && <small>{a.remain_stops}정류장 전</small>}
                 </span>
                 <b>{Number(a.predict_min) <= 1 ? "곧 도착" : a.predict_min + "분 후"}</b>

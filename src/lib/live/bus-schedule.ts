@@ -35,6 +35,21 @@ export type StationRoute = Line & {
   interval_max: number | null;
 };
 
+// A platform may feed several branches. Only advertise a common next
+// stop if every route at this platform confirms it. Keep route names on
+// individual examples so riders can distinguish opposite platforms.
+export function platformDirection(routes: StationRoute[]) {
+  const first = routes[0]?.next_stop;
+  if (first && routes.every(route => route.next_stop === first)) return { direction: first };
+  const examples: { route_no: string; next_stop: string }[] = [];
+  for (const { route_no, next_stop } of routes) {
+    if (!next_stop || examples.some(row => row.next_stop === next_stop)) continue;
+    examples.push({ route_no, next_stop });
+    if (examples.length === 2) break;
+  }
+  return { directionExamples: examples };
+}
+
 async function shape(id: string) {
   if (!/^GGB\d{6,12}$/.test(id)) return null;
   return cached(`schedule:${id}`, Infinity, async () => {

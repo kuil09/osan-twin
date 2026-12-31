@@ -36,7 +36,7 @@ import type { WeatherView } from "@/lib/live/openmeteo";
 import { sites, type Site } from "@/lib/map/sites";
 import { pollJson } from "@/lib/live/client-cache";
 import { OpeningHours } from "./OpeningHours";
-import type { HomeMarker } from "@/components/CityMap";
+import type { HomeMarker, MapVehicle } from "@/components/CityMap";
 
 const cameraMarkers: HomeMarker[] = trafficCameras.items.map(item => ({
   id:"camera:" + item.id, label:item.name + " CCTV", lat:item.lat, lon:item.lon, image:"", kind:"life"
@@ -340,11 +340,12 @@ export function HomeApp({
   const busStop = nearby?.stops?.find(s => s.station_id === stopId) ?? nearby?.stop;
   const bus = useArrivals(busStop?.station_id);
   const { arrivals, arrivalAt, arrivalStatus } = bus;
+  const [vehicle, setVehicle] = useState<MapVehicle>();
   const [camera, setCamera] = useState<typeof trafficCameras.items[number]>();
   const roadFeed = useTraffic(ready);
   const [reports, setReports] = useState<Report[]>([]);
   const [posts, setPosts] = useState<OwnerPost[]>([]);
-  type Sheet = Section | "site" | "weather" | "civic" | "traffic" | "cameras" | "health" | "place" | "bus" | "life" | "venue" | "venueItem";
+  type Sheet = Section | "site" | "weather" | "civic" | "vehicle" | "traffic" | "cameras" | "health" | "place" | "bus" | "life" | "venue" | "venueItem";
   const [civic, setCivic] = useState<HomeMarker | null>(null);
   const [venueNews, setVenueNews] = useState<VenueNews | null>(null);
   const [place, setPlace] = useState<NearbyPlace | null>(null);
@@ -369,7 +370,7 @@ export function HomeApp({
   }, [nearby,life,clockTick]);
   const [pendingPosts, setPendingPosts] = useState<OwnerPost[]>([]);
   const [postText, setPostText] = useState("");
-  const selection = {selectedSite, life, place, civic, venueNews, camera};
+  const selection = {selectedSite, life, place, civic, venueNews, camera,vehicle};
   const {sheet, setSheet:openPanel, previous, back, depth, ownsEntry} = usePanelStack<Sheet, typeof selection>(selection, value => {
     setSite(value.selectedSite);
     setLife(value.life);
@@ -377,6 +378,7 @@ export function HomeApp({
     setCivic(value.civic);
     setVenueNews(value.venueNews);
     setCamera(value.camera);
+    setVehicle(value.vehicle);
   });
   const setSheet = useCallback((next:Sheet|null,hash?:string,adopt?:boolean) => {
     if (isUsageEvent(next)) recordUsage(next);
@@ -673,6 +675,11 @@ export function HomeApp({
     });
   }
   const onMarker = (marker: HomeMarker) => {
+    if (marker.kind==="bus" && marker.vehicle) {
+      setVehicle(marker.vehicle);
+      setSheet("vehicle");
+      return;
+    }
     if (marker.id.startsWith("camera:")) {
       setCamera(trafficCameras.items.find(item => "camera:" + item.id === marker.id));
       setSheet("cameras");
@@ -728,7 +735,7 @@ export function HomeApp({
     sheet === "civic" ? civic ?? undefined : sheet === "venue" ? venueNews ?? undefined : undefined);
   const previousLabel = previous && ({
     today:"지금 주변", site:"시설 안내", weather:"날씨", apply:"모집·지원", news:"행사·공지", changes:"동네 변화",
-    health:"병의원·약국", bus:"버스", traffic:"도로 상황", venue:"소식 목록", place:"이전 장소",
+    vehicle:"버스 위치", health:"병의원·약국", bus:"버스", traffic:"도로 상황", venue:"소식 목록", place:"이전 장소",
     cameras:"CCTV", civic:"시설 안내", life:"이전 소식", venueItem:"소식",
   })[previous];
   const siblings = !place || place.lat == null || place.lon == null ? [] :
@@ -821,6 +828,19 @@ export function HomeApp({
               </section>;
             })}
           </>}
+          {sheet === "vehicle" && vehicle && <section className="vehicle-info">
+            <h2><SheetIcon name={vehicle.is_village ? "village_bus" : "bus"} />
+              {vehicle.route_no.replace(/번$/,"")}번 {vehicle.is_village ? "마을버스" : "버스"}</h2>
+            <p className="small muted">{formatDateTime(vehicle.collected_at)} 위치 기준</p>
+            {vehicle.station_name && <p>{vehicle.station_name} 부근</p>}
+            {vehicle.next_stop && vehicle.next_stop!==vehicle.station_name && (
+              <p>경로상 다음 정류장 · <strong>{vehicle.next_stop}</strong></p>
+            )}
+            {busStop && <button type="button" className="today-row" onClick={()=>setSheet("bus")}>
+              <strong>집 앞 버스 보기 ›</strong>
+              <span className="small">{busStop.name} 정류장 · 도착 정보와 운행표</span>
+            </button>}
+          </section>}
           {sheet === "bus" && <BusPanel data={bus} stop={busStop} stops={nearby?.stops} onSelect={s => setStopId(s.station_id)} />}
           {sheet === "place" && place ? (
             <>

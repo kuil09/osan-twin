@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { FeatureCollection } from "geojson";
+import { markerCaption, markerDetail, officialMapUrl } from "@/lib/map/city-markers";
+import { municipalEntries } from "@/lib/map/municipal";
 import { civicPlaces } from "@/lib/map/civic-places";
 import { seoulDay } from "@/lib/service-day";
 import { facilityCount } from "./FacilityDetails";
@@ -66,16 +68,17 @@ function waterDetail(gauge: GaugePayload): Detail {
 
 type Detail = {
   title: string; lines: string[]; tag?: string; href?: string;
-  placeId?: string; activityText?: string; tel?: string;
+  layer?: LayerKey; placeId?: string; activityText?: string; tel?: string;
 };
 
-type LiveBus = {
+export type MapVehicle = {
   id: string;
   route_id: string;
   route_no: string;
   is_village: boolean;
   lat: number;
   lon: number;
+  station_name?:string;
   next_stop: string;
   collected_at: string;
 };
@@ -100,6 +103,8 @@ type OpenPlace = {
 function livePlaceDetail(place: OpenPlace): Detail {
   return {
     placeId:place.id,
+    layer: place.kind === "library" ? "libraries" : place.kind === "pharmacy" ? "pharmacies" : "clinics",
+    href: place.kind === "library" ? officialMapUrl(municipalEntries(place.name).main?.homepage) : undefined,
     title:place.name,
     lines:[...new Set([place.category,place.addr].filter(Boolean))],
     tel:place.tel,
@@ -151,6 +156,7 @@ export type HomeMarker = {
   newsCount?: number;
   activity?: Activity;
   place?: NearbyPlace;
+  vehicle?: MapVehicle;
   venue?: boolean;
   open?: boolean;
   closingSoon?: boolean;
@@ -377,14 +383,14 @@ export function CityMap({
   selectedRouteRef.current = selectedRoute;
   const layersRef = useRef(layers);
   layersRef.current = layers;
-  const livePayloadRef = useRef<{ buses: LiveBus[]; places: OpenPlace[]; snapshot: boolean } | null>(null);
+  const livePayloadRef = useRef<{ buses: MapVehicle[]; places: OpenPlace[]; snapshot: boolean } | null>(null);
   const gaugePayloadRef = useRef<GaugePayload | null>(null);
   const apiRef = useRef<{
     setLayers: (next: Record<LayerKey, boolean>) => void;
     loadStores: () => void;
     reset: () => void;
     preview: (point?: {lat: number; lon: number}) => void;
-    setLive: (payload: { buses: LiveBus[]; places: OpenPlace[]; snapshot: boolean }) => void;
+    setLive: (payload: { buses: MapVehicle[]; places: OpenPlace[]; snapshot: boolean }) => void;
     setGauge: (payload: GaugePayload | null) => void;
     focusRoute: (routeId: string) => void;
     zoomBy: (factor: number) => void;
@@ -476,7 +482,7 @@ export function CityMap({
       clinics: [],
       libraries: [],
     };
-    let pendingLive: { buses: LiveBus[]; places: OpenPlace[]; snapshot: boolean } | null = null;
+    let pendingLive: { buses: MapVehicle[]; places: OpenPlace[]; snapshot: boolean } | null = null;
     let routeLine: THREE.Object3D | null = null;
     let terrainGrid: TerrainGrid | null = null;
     let projector: ReturnType<typeof createProjector> | null = null;
@@ -570,7 +576,7 @@ export function CityMap({
       const now = performance.now();
       const buses = pendingLive.buses.flatMap((bus) => {
         if (villageOnlyRef.current && !bus.is_village) return [];
-        if (selectedRouteRef.current && bus.route_id !== selectedRouteRef.current) return [];
+        if (variantRef.current === "city" && selectedRouteRef.current && bus.route_id !== selectedRouteRef.current) return [];
         if (sampleTerrain(terrainGrid!, bus.lon, bus.lat) == null) return [];
         const previous = busMotion.get(bus.id);
         if (!previous || previous.toLat !== bus.lat || previous.toLon !== bus.lon) {
@@ -1005,6 +1011,7 @@ export function CityMap({
             labels.concat(liveLabels.filter(item => !homeIds.has(item.id) && (item.activity?.text ||
               item.id === activeRef.current || orbit.radius < 1050)));
           for (const marker of candidates) {
+            if (variantRef.current === "city" && marker.kind === "shop" && !layersRef.current.stores) continue;
             if (!layersRef.current.libraries && (marker.kind === "library" || siteByName.get(marker.label)?.model === "small_library")) continue;
             if (!inNeighborhood() && (marker.kind === "clinic" || marker.kind === "pharmacy")) continue;
             if (previousView && marker.kind === "home") continue;
@@ -1039,9 +1046,10 @@ export function CityMap({
             const active = activeRef.current === marker.id;
             if (rank(marker) >= 0) addImportantSites();
             const medical = marker.kind === "pharmacy" || marker.kind === "clinic" || marker.kind === "library";
-            if (displayedNames.has(marker.label) && !isHome && !active) continue;
+            const label = markerCaption(marker);
+            if (displayedNames.has(label) && !isHome && !active) continue;
             if (!active && medical && liveCount >= labelLimit) continue;
-            const inset = marker.newsCount ? 79 : marker.activity?.text ? 73 : marker.label ? 52 : 22;
+            const inset = marker.newsCount ? 79 : marker.activity?.text ? 73 : marker.kind === "stop" ? 65 : marker.label ? 52 : 22;
             const clampX = (x: number) => THREE.MathUtils.clamp(x, inset, Math.max(inset, width - inset));
             const placement = isHome ? offsets[0] : offsets.find(([dx, dy]) => {
               const x = clampX(rawX + dx);
@@ -1061,7 +1069,7 @@ export function CityMap({
               button = document.createElement("button");
               button.type = "button";
               button.className = `home-clay-marker ${marker.kind}${marker.open ? " open" : ""}${marker.closingSoon ? " closing-soon" : ""}`;
-              button.setAttribute("aria-label", marker.label || "우리 집");
+              button.setAttribute("aria-label", label || "우리 집");
               button.style.zIndex = marker.open || marker.kind === "stop" || marker.kind === "bus" ? "3" : "2";
               if (isHome) {
                 const icon = new Image(46, 46);
@@ -1076,7 +1084,8 @@ export function CityMap({
               }
               if (marker.label || marker.kind === "home") {
                 const caption = document.createElement("span");
-                caption.textContent = marker.label || "우리집";
+                caption.textContent = label || "우리집";
+                if (marker.kind === "stop") caption.style.maxWidth = "126px";
                 button.append(caption);
               }
               if (marker.activity?.text) addTimeLabel(button,marker.label,marker.activity.text,marker.activity.tone);
@@ -1093,9 +1102,8 @@ export function CityMap({
                 if (onMarkerRef.current) onMarkerRef.current(marker);
                 else {
                   setDetail({
-                    title: marker.lines?.[0] || marker.label || "생활 정보",
-                    lines: (marker.lines ?? []).slice(marker.lines?.[0] ? 1 : 0),
-                    href: marker.href,
+                    ...markerDetail(marker),
+                    layer: marker.kind === "shop" && variantRef.current === "city" ? "stores" : undefined,
                   });
                 }
               });
@@ -1104,7 +1112,7 @@ export function CityMap({
             button.classList.toggle("selected-place",active);
             button.style.left = `${drawX}px`;
             button.style.top = `${drawY}px`;
-            if (marker.label && marker.kind !== "home") displayedNames.add(marker.label);
+            if (marker.label && marker.kind !== "home") displayedNames.add(label);
             if (isHome) homeVisible = true;
             else nodes.push(button);
           }
@@ -1350,6 +1358,16 @@ export function CityMap({
     };
 
     const showLiveDetail = ({ props }: MarkerRecord) => {
+      if (props.kind==="bus" && variantRef.current!=="city") {
+        // A home bus belongs to the selected platform's feed. The route
+        // selector and the separate city map inspector are hidden here.
+        const vehicle = pendingLive?.buses.find(b=>b.id===props.id);
+        if (vehicle) onMarkerRef.current?.({
+          id:"vehicle:"+vehicle.id,kind:"bus",vehicle,
+          label:vehicle.route_no,lat:vehicle.lat,lon:vehicle.lon,image:"",
+        });
+        return;
+      }
       const nearby = markersRef.current.find(marker=>marker.id===props.id || marker.id===`civic:${props.kind}:${props.name}`);
       if (nearby && onMarkerRef.current) { onMarkerRef.current(nearby); return; }
       if (onMarkerRef.current && placeLayers.includes(props.kind as PlaceLayer)) {
@@ -1367,6 +1385,8 @@ export function CityMap({
           title: String(props.name),
           lines: [String(props.addr), String(props.note || "")].filter(Boolean),
           tag: props.kind === "school" ? "학교" : "주민센터",
+          layer:"civic",
+          href:officialMapUrl(municipalEntries(String(props.name)).main?.homepage),
         });
       } else if (props.kind === "bus") {
         if (props.route_id) setSelectedRoute(String(props.route_id));
@@ -1432,8 +1452,18 @@ export function CityMap({
           if (record) { showLiveDetail(record); return; }
         }
         if (object === groups.stores && storeRecords[instanceId]) {
-          const props = storeRecords[instanceId].props;
+          const {props,x,z} = storeRecords[instanceId];
+          const sameShop = markersRef.current.find(marker => {
+            if (!projector || marker.kind !== "shop" || marker.label !== props.n) return false;
+            const point = projector.xz(marker.lon,marker.lat);
+            return point.x === x && point.z === z;
+          });
+          if (sameShop) {
+            setDetail({...markerDetail(sameShop), layer:"stores"});
+            return;
+          }
           setDetail({
+            layer:"stores",
             title: String(props.n ?? "상호 없음"),
             lines: [`업종: ${props.c ?? "정보 없음"}`, `행정동: ${props.d ?? "정보 없음"}`],
           });
@@ -2178,6 +2208,7 @@ export function CityMap({
 
   useEffect(() => {
     apiRef.current?.setLayers(layers);
+    setDetail(previous => previous?.layer && !layers[previous.layer] ? null : previous);
   }, [layers]);
 
   useEffect(() => {
@@ -2206,7 +2237,7 @@ export function CityMap({
   }, [preview?.lat, preview?.lon, status, activeId]);
 
   // Each endpoint updates only its part of the scene, even if another is offline.
-  const publishLive = (update: { places: OpenPlace[] } | { buses: LiveBus[]; snapshot: boolean }) => {
+  const publishLive = (update: { places: OpenPlace[] } | { buses: MapVehicle[]; snapshot: boolean }) => {
     const previous = livePayloadRef.current ?? { buses: [], places: [], snapshot: true };
     const payload = { ...previous, ...update };
     livePayloadRef.current = payload;
@@ -2253,19 +2284,18 @@ export function CityMap({
     const empty = { buses: [], snapshot: true };
     if (busMode === "off") return publishLive(empty);
     const params = new URLSearchParams();
-    if (selectedRoute) params.set("routeId", selectedRoute);
-    else if (villageOnly) params.set("village", "1");
-    else if (busMode === "nearby") {
+    if (busMode === "nearby") {
       publishLive(empty);
       if (!nearbyKey) return;
       params.set("routes", nearbyKey);
-    }
+    } else if (selectedRoute) params.set("routeId", selectedRoute);
+    else if (villageOnly) params.set("village", "1");
     type BusFeed = {
       collected_at: string;
       mode: string;
       stale?: boolean;
       hide_positions?: boolean;
-      buses: LiveBus[];
+      buses: MapVehicle[];
       routes: RouteInfo[];
     };
     return pollJson<BusFeed>(`/api/buses?${params}`, selectedTago ? 30_000 : 60_000, busFeed => {
@@ -2283,7 +2313,7 @@ export function CityMap({
         });
       }
       publishLive({
-        buses: busFeed.hide_positions ? [] : busFeed.buses,
+        buses: busFeed.hide_positions || (busMode === "nearby" && (busFeed.mode === "snapshot" || busFeed.stale)) ? [] : busFeed.buses,
         snapshot: busFeed.mode === "snapshot" || Boolean(busFeed.stale),
       });
     });
@@ -2428,6 +2458,8 @@ export function CityMap({
           ))}
           {detail.title === "오산천 수위" && <WaterLinks/>}
           {detail.tel && <p><a href={"tel:" + detail.tel}>전화 {detail.tel}</a></p>}
+          {detail.href && officialMapUrl(detail.href) &&
+            <p><a href={detail.href} target="_blank" rel="noopener noreferrer">공식 원문 보기 ↗</a></p>}
           {detail.href?.startsWith("/dong/") ? <p><a href={detail.href}>동네 자세히 보기</a></p> : null}
         </aside>
       ) : null}

@@ -2,10 +2,11 @@ import { cached, peekCache } from "@/lib/live/cache";
 import { busProxyBase } from "@/lib/live/proxy";
 import { fetchGatewayText } from "@/lib/live/sanitize";
 import { gatewayCode } from "@/lib/live/service-key";
-import { stationTimetable } from "@/lib/live/bus-schedule";
+import { stationTimetable, type StationRoute } from "@/lib/live/bus-schedule";
 
 export type ArrivalItem = {
   route_name: string | null;
+  next_stop: string | null;
   predict_min: string | null;
   remain_stops: string | null;
   station_name: string | null;
@@ -94,12 +95,16 @@ async function loadArrivals(url: string) {
 
 // Recompute on every read, including local cache hits. If the first bus has
 // already passed, pair the following prediction with its own stop count.
-function predictions(items: Record<string, unknown>[], elapsedMs: number): ArrivalItem[] {
+function predictions(items: Record<string, unknown>[], elapsedMs: number, stationId: string, routes: StationRoute[]): ArrivalItem[] {
   const minutes = Math.max(0, Math.floor(elapsedMs / 60_000));
   const arrivals: ArrivalItem[] = [];
   for (const item of items) {
     const route = textOrNull(item?.routeName);
-    if (!route) continue;
+    if (!route || (item.stationId != null && String(item.stationId) !== stationId)) continue;
+    // Route names can be shared or abbreviated. Join only a known GBIS
+    // route on this directed platform, never the prevailing direction.
+    const id = textOrNull(item.routeId)?.replace(/^GGB/, "");
+    const line = id && routes.find(r => r.id === "GGB" + id && r.route_no === route);
     for (const index of [1, 2]) {
       const prediction = textOrNull(item[`predictTime${index}`]);
       if (!prediction || !/^\d+$/.test(prediction)) continue;
@@ -107,6 +112,7 @@ function predictions(items: Record<string, unknown>[], elapsedMs: number): Arriv
       if (eta < 0) continue;
       arrivals.push({
         route_name: route,
+        next_stop: line ? line.next_stop : null,
         predict_min: String(eta),
         remain_stops: textOrNull(item[`locationNo${index}`]),
         station_name: textOrNull(item[`stationNm${index}`] ?? item.stationName),
@@ -118,7 +124,7 @@ function predictions(items: Record<string, unknown>[], elapsedMs: number): Arriv
   return arrivals.sort((a, b) => Number(a.predict_min) - Number(b.predict_min)).slice(0, 8);
 }
 
-async function liveArrivals(stationId: string, host: string) {
+async function liveArrivals(stationId: string, host: string, routes: StationRoute[]) {
   const url = arrivalUrl(stationId, host);
   if (!url) return emptyArrivals(stationId);
   // The relay's age and adaptive interval determine freshness. Use cached
@@ -143,7 +149,7 @@ async function liveArrivals(stationId: string, host: string) {
   return {
     station_id: stationId,
     status: result.status,
-    arrivals: predictions(result.items, now - result.fetchedAt),
+    arrivals: predictions(result.items, now - result.fetchedAt, stationId, routes),
     checked_at: new Date(result.fetchedAt).toISOString(),
     live: true,
     refresh_at,
@@ -155,6 +161,6 @@ export async function getStationArrivals(stationId: string, host: string) {
   if (!/^\d{6,12}$/.test(stationId)) return emptyArrivals(stationId);
   const timetable = await stationTimetable(stationId);
   if (!timetable) return emptyArrivals(stationId);
-  const live = await liveArrivals(stationId, host).catch(() => emptyArrivals(stationId));
+  const live = await liveArrivals(stationId, host, timetable.routes).catch(() => emptyArrivals(stationId));
   return { ...live, ...timetable };
 }

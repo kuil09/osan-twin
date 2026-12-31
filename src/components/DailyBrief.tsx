@@ -14,7 +14,7 @@ type Props<E, P> = {
   stopDirection?: string;
   stopDistance?: number;
   routeNumbers?: string[];
-  arrival?: { route_name: string | null; predict_min: string | null };
+  arrival?: { route_name: string | null; predict_min: string | null; next_stop?: string | null };
   arrivalAt: string | null;
   arrivalStatus: string;
   events: E[];
@@ -87,10 +87,12 @@ export function DailyBrief<E extends Event, P extends Pharmacy>(props: Props<E, 
   const predicted = arrivalStatus === "ok" && age >= -30000 && age < 120000 && route && minutes && /^\d+$/.test(minutes);
   const routes = [...new Set(props.routeNumbers?.map(n => String(n).trim()).filter(Boolean))];
   const sample = routes.slice(0, 2).join(" · ") + (routes.length > 2 ? ` 외 ${routes.length - 2}개` : "");
-  const bus = predicted && route.length <= 7
+  const showArrival = predicted && route.length <= 7;
+  const bus = showArrival
     ? `${route.replace(/번$/, "") + "번 · "}${Number(minutes) <= 1 ? "곧 도착" : minutes + "분 후"}`
     : sample.length > 15 || /[가-힣]{4}/.test(sample) ? `경유 ${routes.length}개 노선` : sample || "버스 시간표";
-  const direction = props.stopDirection ? props.stopDirection + " 방향" : "정류장 시간표";
+  const nextStop = showArrival ? arrival?.next_stop : props.stopDirection;
+  const direction = nextStop ? "다음 · " + nextStop : "노선별 방향 확인";
   const count = (kind: string) => places.filter(place => place.kind === kind && place.open).length;
   const clinics = count("clinic"), pharmacies = count("pharmacy");
 

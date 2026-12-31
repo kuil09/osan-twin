@@ -156,3 +156,44 @@ test("시각과 경과 시간이 빠진 응답은 새 예측으로 간주하지 
   assert.equal(data.routes.length,3);
   assert.deepEqual(data.arrivals,[]);
 });
+
+test("#59 같은 승강장에 도착하는 8302·8번은 경기도 노선 ID에 따라 다른 다음 정류장을 표시한다", async t => {
+  process.env.DATA_PROXY_BASE = "https://platform.invalid";
+  process.env.OSAN_LIVE_BUSES = "1";
+  delete process.env.OSAN_DISABLE_LIVE_BUSES;
+  const rows = [
+    {stationId:223000013,routeName:"8302",routeId:234001745,predictTime1:"3"},
+    {routeName:8,routeId:"223000099",predictTime1:4},
+    {routeName:"C2",predictTime1:6},
+    {routeName:"8302",routeId:"223000099",predictTime1:7},
+    {stationId:223000268,routeName:"7",routeId:"223000008",predictTime1:1},
+  ];
+  let calls = 0;
+  t.mock.method(globalThis,"fetch",async()=>{
+    calls++;
+    return Response.json({response:{msgHeader:{resultCode:0},msgBody:{busArrivalList:rows}}},
+      {headers:{"X-Age":"0"}});
+  });
+  const data = await getStationArrivals("223000013","localhost");
+  assert.deepEqual(data.arrivals.map(a=>[a.route_name,a.next_stop]),[
+    ["8302","오산시청옆"],["8","희망아파트앞"],["C2",null],["8302",null],
+  ]);
+  assert.equal(calls,1);
+});
+
+test("#59 공통 다음 정류장 표시는 모든 노선이 같은 경우만 허용한다",async()=>{
+  const {platformDirection} = await import("../src/lib/live/bus-schedule.ts");
+  const lookup = async id => platformDirection((await stationTimetable(id,weekday)).routes);
+  assert.deepEqual(await lookup("223000014"), {direction:"농협"});
+  assert.equal((await lookup("223000013")).direction,undefined);
+  assert.deepEqual((await lookup("223000267")).directionExamples[0],{route_no:"53",next_stop:"원동푸르지오후문"});
+  assert.deepEqual((await lookup("223000268")).directionExamples[0],{route_no:"53",next_stop:"오산마을.한국마트"});
+  assert.equal((await lookup("223000111")).direction,undefined);
+  for (const stop of (await loadRelayStops()).stops) {
+    const {routes}=await stationTimetable(stop.station_id,weekday);
+    const {direction,directionExamples}=platformDirection(routes);
+    if (direction) assert.ok(routes.every(row=>row.next_stop===direction));
+    for (const item of directionExamples??[]) assert.ok(routes.some(row=>
+      row.route_no===item.route_no && row.next_stop===item.next_stop));
+  }
+});

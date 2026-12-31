@@ -126,3 +126,18 @@ test("TAGO 점검 중에도 경유 마을버스를 조회하며 서로 다른 �
   assert.equal(hits.length,4);
   assert.equal(hits[3],"241285010");
 });
+
+test("#59 아침 출발에서 예측 노선이 바뀌면 방향도 함께 바뀌고 오래된 예측의 방향은 숨긴다",async t=>{
+  const {DailyBrief}=await import("../src/components/DailyBrief.tsx");
+  const now=Date.parse("2026-12-31T08:00:00+09:00");
+  t.mock.method(Date,"now",()=>now);
+  const view=(route_name,next_stop,ms=0)=>renderToStaticMarkup(createElement(DailyBrief,{
+    stop:"은계주공아파트.리버빌아파트",routeNumbers:["H19","8","201","8302"],
+    events:[],places:[],weather:{source:"snapshot"},arrivalAt:at(ms),
+    arrivalStatus:"ok",arrival:{route_name,predict_min:"3",next_stop},
+  }));
+  assert.match(view("8302","오산시청옆"),/다음 · 오산시청옆.*8302번 · 3분 후/);
+  assert.match(view("8","희망아파트앞"),/다음 · 희망아파트앞.*8번 · 3분 후/);
+  assert.match(view("8302",null),/노선별 방향 확인/);
+  assert.doesNotMatch(view("8302","오산시청옆",120000),/오산시청옆|3분 후/);
+});

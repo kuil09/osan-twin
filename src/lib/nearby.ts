@@ -8,7 +8,7 @@ import { articleTime, loadNeighborhood, type LifeRecord } from "@/lib/local-data
 import { libraryHours, medicalHours, openState, activity, type Activity, type HoursMap } from "@/lib/live/hours";
 import branches from "./map/municipal-libraries.json";
 import { refreshedNotices, refreshedCheckedAt } from "@/lib/live/local-refresh";
-import { stationTimetable } from "@/lib/live/bus-schedule";
+import { stationTimetable, platformDirection } from "@/lib/live/bus-schedule";
 import { loadRelayStops } from "@/lib/osan-stops";
 
 type PlaceItem = {
@@ -55,6 +55,7 @@ export type NearbyPlace = {
 
 export type NearbyStop = {
   direction?: string;
+  directionExamples?: { route_no: string; next_stop: string }[];
   station_id: string;
   name: string;
   lat: number;
@@ -203,12 +204,7 @@ export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong
   const stops: NearbyStop[] = await Promise.all(selected.map(async ({ stop, dist }) => {
     // Local shapes only. Do not spend a real-time arrival call on each choice.
     const timetable = await stationTimetable(stop.station_id);
-    const next = new Map<string, number>();
-    for (const { next_stop } of timetable?.routes ?? []) {
-      if (next_stop) next.set(next_stop, (next.get(next_stop) ?? 0) + 1);
-    }
-    const direction = [...next].sort((a, b) => b[1] - a[1])[0]?.[0];
-    return { ...stop, dist_m: Math.round(dist), direction };
+    return { ...stop, dist_m: Math.round(dist), ...platformDirection(timetable?.routes ?? []) };
   }));
   // 같은 정류장에서는 마을버스부터 보여 주고 위치 조회는 기존 3개 노선으로 제한한다.
   const nearbyRoutes = [...routeHits.values()]
