@@ -56,13 +56,34 @@ try {
   await panel.locator(".life-content").waitFor();
   assert.match(await panel.innerText(),/2028년 7월 31일/);
   assert.equal(await panel.getByRole("link",{name:/토지이음 고시/}).count(),1);
+  await panel.locator(".sheet-back").click();
+  assert.equal(calls,1);
+  let at=Date.parse("2027-01-04T17:00:00.100+09:00");
+  for (const [title,lastDay] of [["대원2동 신청사","2027-01-31"],["동부대로 대원지하차도","2027-03-31"]]) {
+    const row=panel.locator(".today-row").filter({hasText:title});
+    const edge=Date.parse(lastDay+"T23:59:59.000+09:00");
+    const refresh=page.waitForResponse(r=>r.url()===base+"/api/nearby" && r.ok());
+    await page.clock.fastForward(edge-at);
+    await (await refresh).finished();
+    await row.click();
+    await panel.locator(".life-content").waitFor();
+    await page.clock.fastForward(1100);
+    at=edge+1100;
+    await panel.getByText("지난 사업 안내").waitFor();
+    assert.doesNotMatch(await panel.innerText(),/영향을 받는 주민|부지 보상|지하차도 공사|개통됐/);
+    assert.equal(await panel.locator(".life-content").count(),0);
+    assert.equal(await panel.locator("a[href^='https://www.osancouncil.go.kr/']").count(),1);
+    await panel.locator(".sheet-back").click();
+    await panel.locator(".today-row").first().waitFor();
+    assert.equal(await row.count(),0);
+  }
   await panel.locator(".sheet-close").click();
   await panel.waitFor({state:"hidden"});
   await press("행사·공지");
   await page.clock.resume();
   await panel.locator(".cal-selected").waitFor();
   assert.doesNotMatch(await panel.innerText(),/승강기 로프|소방시설 점검/);
-  assert.equal(calls,1);
+  assert.equal(calls,3); // one scheduled refresh per jump of more than a minute
   assert.deepEqual(errors,[]);
-  console.log("아파트 업체 선정·시 고시, 17시 경계와 배지용 목록 종료, 예매와 구분 OK");
+  console.log("아파트 업체 선정·시 고시, 입찰 17시·공사 안내 자정 만료와 원문 유지, 예매와 구분 OK");
 } finally { await browser.close(); }

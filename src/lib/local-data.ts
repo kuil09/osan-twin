@@ -338,24 +338,27 @@ export async function loadNeighborhood(today = seoulToday(), notices: Notice[] =
     }),
   );
 
-  const roads = (lifeFile?.constructions_and_closures ?? []).map((item) =>
-    blankRecord({
-      id: text(item.id),
-      kind: "road",
-      title: text(item.title),
-      summary: [
-        text(item.status), text(item.impact),
-        text(item.period),
-      ].filter(Boolean).join("\n"),
-      lat: coord(item.lat),
-      lon: coord(item.lon),
-      dong: text(item.dong),
-      source: text(item.source),
-      url: publicHref(text(item.url) || null, text(item.url_kind) || null),
-      extra_url: publicHref(text(item.extra_url) || null, null),
-      checked_at: text(item.checked_at),
-    }),
-  );
+  const roads = (lifeFile?.constructions_and_closures ?? [])
+    .filter(item => !item.visible_until || today <= text(item.visible_until))
+    .map((item) =>
+      blankRecord({
+        id: text(item.id),
+        kind: "road",
+        visible_until: text(item.visible_until) || undefined,
+        title: text(item.title),
+        summary: [
+          text(item.status), text(item.impact),
+          text(item.period),
+        ].filter(Boolean).join("\n"),
+        lat: coord(item.lat),
+        lon: coord(item.lon),
+        dong: text(item.dong),
+        source: text(item.source),
+        url: publicHref(text(item.url) || null, text(item.url_kind) || null),
+        extra_url: publicHref(text(item.extra_url) || null, null),
+        checked_at: text(item.checked_at),
+      }),
+    );
 
   const businesses = (lifeFile?.recent_business_changes ?? [])
     .filter((item) => recentBusiness({ date: text(item.date) || null, deadline: text(item.deadline) || null }, today))

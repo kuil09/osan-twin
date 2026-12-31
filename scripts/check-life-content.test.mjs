@@ -55,7 +55,7 @@ test("지원 대상과 내용은 한 번만 노출하고 검증된 연락처와 
   assert.match(detail(local.changes[0]), /경기도 고시.*175066105|175066105.*경기도 고시/s);
   assert.match(local.changes[0].positions[0].url,/0812010000/);
   assert.match(detail(local.changes[0]),/보상 시기/);
-  assert.match(detail(local.roads.find(r=>r.id==="life-road-004")), /2027년 12월 완공 목표/);
+  assert.match(detail(local.roads.find(r=>r.id==="life-road-004")), /2027년 6월 완공 목표/);
   assert.doesNotMatch(detail(local.roads[0]),/관련 기사/);
   assert.doesNotMatch(detail({ ...local.programs[0], url: "javascript:void(0)" }), /javascript:/);
 });
@@ -258,4 +258,30 @@ test("수영 대기 신청은 1월 6일 하루만 받고 20시가 되면 신청�
   assert.doesNotMatch(detail(course),/대기 시작 저장|대기 마감 저장|대기 신청 안내/);
   assert.equal(waitlistFor({...course,waitlist:{...course.waitlist,closes:course.waitlist.opens}}),undefined);
   assert.equal(waitlistFor({...course,waitlist:{...course.waitlist,day:course.start}}),undefined);
+});
+
+test("도로와 동네 사업의 표시 마지막 날은 한국 자정까지 유지하고 접수 기한으로 쓰지 않는다", async () => {
+  const { changeIsCurrent } = await import("../src/lib/life-timing.ts");
+  const all = data => [...data.roads, ...data.changes];
+  const ids = ["chg-daewon2-land", "chg-sinjang2-hall", "chg-naesammi-drains",
+    "chg-namchon-drains", "chg-segyo-fire-road", "chg-busan-reservoir"];
+  const items = [...local.roads, ...local.changes.filter(row => ids.includes(row.id))];
+  assert.equal(items.length, 5 + ids.length);
+  const days = new Map();
+  async function has(day, id) {
+    if (!days.has(day)) days.set(day, new Set(all(await loadNeighborhood(day)).map(item => item.id)));
+    return days.get(day).has(id);
+  }
+  for (const row of items) {
+    assert.ok(row.visible_until, row.id);
+    assert.ok(!row.deadline && !row.bid_closes_at, row.id);
+    const last = new Date(row.visible_until + "T23:59:59.999+09:00");
+    const next = new Date(last.getTime() + 1);
+    const tomorrow = new Date(Date.parse(row.visible_until) + 86400000).toISOString().slice(0,10);
+    assert.ok(await has(row.visible_until,row.id), row.id);
+    assert.equal(await has(tomorrow,row.id),false,row.id);
+    assert.equal(changeIsCurrent(row,last),true,row.id);
+    assert.equal(changeIsCurrent(row,next),false,row.id);
+    assert.match(detail(row), /www\.osancouncil\.go\.kr\/council\/viewer/);
+  }
 });

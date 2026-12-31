@@ -305,12 +305,13 @@
       "source": "오산시의회 제308회 본회의",
       "url": "https://www.osancouncil.go.kr/council/viewer/minutes/4111.do",
       "checked_at": "2026-12-31",
-      "extra_url": "https://www.osancouncil.go.kr/council/viewer/minutes/3420.do"
+      "extra_url": "https://www.osancouncil.go.kr/council/viewer/minutes/3420.do",
+      "visible_until": "2027-04-30"
     },
     {
       "id": "life-road-003",
       "title": "동부대로 대원지하차도 공사",
-      "status": "오산시는 2026년 11월 시의회에서 대원지하차도 개설을 내년도 도로 사업에 포함했어요.",
+      "status": "오산시는 2026년 11월 시의회에서 대원지하차도 개설을 2027년 도로 사업에 포함했어요.",
       "impact": "동부대로를 지나는 차량을 위한 지하차도예요. 현장 차로 변경이나 통제 여부는 도로 표지판을 확인하세요.",
       "period": null,
       "lat": null,
@@ -318,21 +319,23 @@
       "dong": "대원2동",
       "source": "오산시의회 제308회 본회의",
       "url": "https://www.osancouncil.go.kr/council/viewer/minutes/4111.do",
-      "checked_at": "2026-12-31"
+      "checked_at": "2026-12-31",
+      "visible_until": "2027-03-31"
     },
     {
       "id": "life-road-004",
       "title": "양산동과 국도 1호선 연결도로",
       "status": "양산동 공동주택 입주에 맞춰 국도 1호선으로 이어지는 길을 만들고 있어요.",
       "impact": "완공되면 양산동에서 국도 1호선으로 진입하는 길이 추가돼요.",
-      "period": "2027년 12월 완공 목표",
+      "period": "2027년 6월 완공 목표",
       "lat": null,
       "lon": null,
       "dong": "양산동",
-      "source": "오산시의회 제304회 시정업무보고",
-      "url": "https://www.osancouncil.go.kr/council/viewer/minutes/3420.do",
+      "source": "오산시의회 제307회 행정사무감사 · 도로사업 553쪽",
+      "url": "https://www.osancouncil.go.kr/council/viewer/minutes/4108.do",
       "checked_at": "2026-12-31",
-      "extra_url": "https://www.osancouncil.go.kr/council/viewer/minutes/4111.do"
+      "extra_url": "https://www.osancouncil.go.kr/council/viewer/minutes/4111.do",
+      "visible_until": "2027-06-30"
     },
     {
       "id": "life-road-005",
@@ -345,20 +348,22 @@
       "dong": "지곶동·금암동",
       "source": "오산시의회 제308회 본회의",
       "url": "https://www.osancouncil.go.kr/council/viewer/minutes/4111.do",
-      "checked_at": "2026-12-31"
+      "checked_at": "2026-12-31",
+      "visible_until": "2027-03-31"
     },
     {
       "id": "life-road-006",
       "title": "서랑동과 지곶동 사이 도로 확장",
-      "status": "오산시가 2026년 7월 두 동을 잇는 도로의 확장 계획을 보고했어요.",
-      "impact": "서랑동에서 지곶동으로 오가는 기존 도로를 넓히는 사업이에요.",
+      "status": "오산시는 서랑동과 지곶동을 잇는 길을 넓히고 포장을 정비할 계획이에요.",
+      "impact": "도로 폭이 넓어지면 두 동을 오가는 차량이 서로 비켜 지나가기 편해져요.",
       "period": "2028년 12월 완공 목표",
       "lat": null,
       "lon": null,
       "dong": "서랑동·지곶동",
-      "source": "오산시의회 제304회 시정업무보고",
-      "url": "https://www.osancouncil.go.kr/council/viewer/minutes/3420.do",
-      "checked_at": "2026-12-31"
+      "source": "오산시의회 제307회 행정사무감사 · 도로사업 555쪽",
+      "url": "https://www.osancouncil.go.kr/council/viewer/minutes/4108.do",
+      "checked_at": "2026-12-31",
+      "visible_until": "2027-03-31"
     }
   ],
   "recent_business_changes": [

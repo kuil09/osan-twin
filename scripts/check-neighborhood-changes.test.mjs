@@ -65,3 +65,31 @@ test("지도 좌표는 위경도 쌍과 주소 근거를 함께 보존한다", (
     }
   }
 });
+
+test("준공 목표와 보상 협의·굴착·실제 민원 이전 및 단수는 구분한다", () => {
+  const plans = [
+    ["daewon2-land", "원동 624-5", /토지보상 협의를 2027년 1월/, "2027-01-31"],
+    ["sinjang2-hall", "수청동 621-1", /2027년 2월/, "2027-02-28"],
+    ["naesammi-drains", "내삼미동 124-3", /2027년 3월 초.*2028년 8월/, "2027-02-28"],
+    ["namchon-drains", "남촌마을", /2028년 3월/, "2027-03-31"],
+    ["segyo-fire-road", "세교동 마을회관", /2027년 준공/, "2027-03-31"],
+    ["busan-reservoir", "부산동 산5", /2027년 착공.*2029년 준공/, "2027-03-31"],
+  ];
+  for (const [id, location, timing, until] of plans) {
+    const row = changes.items.find(r => r.id === "chg-" + id);
+    assert.ok(row.address.includes(location));
+    assert.match(row.status, timing);
+    assert.equal(row.visible_until, until);
+    assert.equal(row.checked_at, "2026-12-31");
+    assert.equal(row.public_comment_deadline, null);
+    assert.equal(row.lat, null);
+    assert.equal(row.lon, null);
+    assert.match(row.url, /minutes\/\d+\.do$/);
+    assert.doesNotMatch(row.status, /통제|단수|이전 확정/);
+  }
+  const yangsan = roads.find(r => r.id === "life-road-004");
+  assert.match(yangsan.url, /4108\.do$/);
+  assert.equal(yangsan.period, "2027년 6월 완공 목표");
+  assert.equal(yangsan.visible_until, "2027-06-30");
+  assert.ok(roads.every(r => r.visible_until && r.visible_until >= r.checked_at));
+});

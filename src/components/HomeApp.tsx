@@ -488,10 +488,11 @@ export function HomeApp({
 
   const now=new Date();
   const changes=(nearby?.changes ?? []).filter(item=>changeIsCurrent(item,now));
+  const roads=(nearby?.life?.roads ?? []).filter(item=>changeIsCurrent(item,now));
   const lifeItems = [
     ...(nearby?.local_events ?? []),
     ...(nearby?.life?.programs ?? []),
-    ...(nearby?.life?.roads ?? []),
+    ...roads,
     ...(nearby?.life?.businesses ?? []),
     ...(nearby?.life?.waste ?? []),
     ...changes,
@@ -513,13 +514,18 @@ export function HomeApp({
           setCalendar(previous=>({...previous,view}));
         }}>{label}</button>)}
     </div>;
+  const expiredChange=life && (life.kind==="change" || life.kind==="road") && !changeIsCurrent(life,now);
   const article=(sheet === "life" || sheet === "venueItem") && life ? (
+    expiredChange ? <>
+      <h2 className="article-title"><SheetIcon name={lifeIcon(life)} /><span>{life.bid_closes_at ? life.title : "지난 사업 안내"}</span></h2>
+      {life.bid_closes_at && <p className="small muted">{lifeWhen(life,now)}</p>}
+      <p role="status">{life.bid_closes_at ? "공고가 마감됐어요. 이후 일정은 관리사무소 안내를 확인하세요." : "계획이 달라졌을 수 있어요. 현재 일정과 통행 안내는 담당 부서에서 확인해 주세요."}</p>
+      {life.url && safeHttpUrl(life.url) && <a href={life.url} rel="noreferrer" target="_blank">{referenceLabel(life.url)} ↗</a>}
+    </> :
     <>
       <h2 className="article-title"><SheetIcon name={lifeIcon(life)} /><span>{life.title}</span></h2>
       <p className="small muted date-lines">{joinBits([lifeWhen(life), life.kind === "business" ? life.dong : life.place || life.dong])}</p>
-      {life.kind==="change" && !changeIsCurrent(life,now)
-        ? <p role="status">공고가 마감됐어요. 이후 일정은 {life.bid_closes_at ? "관리사무소" : "담당 부서"} 안내를 확인하세요.</p>
-        : <LifeContent item={life} />}
+      <LifeContent item={life} />
       {life.address ? <p className="small muted">{life.address}</p> : null}
       {life.affected && <p className="small"><strong>영향을 받는 주민</strong><br />{life.affected}</p>}
       {life.comment_how ? <p className="small">{life.comment_how}</p> : null}
@@ -766,7 +772,7 @@ export function HomeApp({
     changes: {
       title: "동네 변화", icon: "development",
       description: "공사와 개발 계획, 아파트 관리 공고, 가게 인허가·폐업 소식을 모았어요.",
-      items: orderForHome(home,[...changes, ...(nearby?.life?.roads ?? []), ...(nearby?.life?.businesses ?? [])]),
+      items: orderForHome(home,[...changes, ...roads, ...(nearby?.life?.businesses ?? [])]),
     },
   } as const;
   const feed = sheet === "apply" || sheet === "changes" ? feeds[sheet] : null;
