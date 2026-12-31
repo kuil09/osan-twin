@@ -5,6 +5,7 @@ import Image from "next/image";
 import { agendaFor, periodGroup, type PeriodGroup, formatRange, monthDays, monthStart, offsetDate, week,
   type AgendaEntry, type CalendarState } from "@/lib/event-calendar";
 import { clayIcon, lifeIcon } from "@/lib/clay-icons";
+import { courseTitle, isCourse } from "@/lib/life-timing";
 import { seoulDay } from "@/lib/service-day";
 import type { LifeItem, NearbyPayload } from "./HomeApp";
 import { BulletinBoard } from "./BulletinBoard";
@@ -32,7 +33,7 @@ export default function EventCalendar({state,items,select,selectGroup,showPeriod
   const today=seoulDay(now).date;
   const date=state.date && state.date>today ? state.date : today;
   const view=state.view;
-  const {byDay,days,first,after,notices,periods,last}=agendaFor(items,date,now);
+  const {byDay,days,first,after,notices,inquiries,periods,last}=agendaFor(items,date,now);
   const month=monthDays(first);
   const groups=[["all","전체"],["school","학교"],["class","강좌·행사"],["service","시설·교통"]] as const;
   const group=state.group??"all";
@@ -86,7 +87,7 @@ export default function EventCalendar({state,items,select,selectGroup,showPeriod
     const parts=item.period_parts;
     if (!parts?.length) {
       const restricted=/휴관|운영 중단|이용 중단|대관 중단|대여 중단|출입 제한/.test(item.title);
-      return <span className="cal-line" data-tone={restricted ? "restricted" : undefined}>{dates}</span>;
+      return <span className="cal-line" data-tone={restricted ? "restricted" : undefined}>{isCourse(item) && "수업 기간 · "}{dates}</span>;
     }
     const lines=dates.split("\n");
     return <span className="period-dates">{parts.map((part,index)=>({
@@ -101,13 +102,15 @@ export default function EventCalendar({state,items,select,selectGroup,showPeriod
     const where=location(item).replace(/ \(경기도? 오산시 [^)]*\)/g,"");
     const period=view==="periods";
     const [venue,...distance]=where.split(" · ");
-    const subtitle=period && item.title.includes(venue) ? distance.join(" · ") : where;
+    const redundant=venue && (item.title.includes(venue) ||
+      venue.split(/,\s*/).every(place=>item.title.includes(place.replace(/도서관$/, ""))));
+    const subtitle=(period || view==="notices") && redundant ? distance.join(" · ") : where;
     return <button className="today-row cal-row" key={item.id} data-entry={item.id} type="button"
       onClick={event=>{event.currentTarget.focus({preventScroll:true});open(item)}}>
       <Image unoptimized alt="" width={32} height={32} src={clayIcon(lifeIcon(item))} />
       <span className="cal-content">
         {period ? periodSummary(item) : !!labels.length && <span className="cal-line" data-action={action}>{labels.join(" · ")}</span>}
-        <strong>{item.title}</strong>
+        <strong>{period || view==="notices" ? courseTitle(item) : item.title}</strong>
         {subtitle && <small>{subtitle}</small>}
       </span>
       <span className="cal-arrow" aria-hidden="true">›</span>
@@ -115,6 +118,10 @@ export default function EventCalendar({state,items,select,selectGroup,showPeriod
   }
   const entryRow=(e:AgendaEntry<LifeItem>)=>row(e.item,e.labels,e.action);
   if (view==="notices") return <div className="cal-body cal-notices" ref={panel}>
+    {!!inquiries.length && <section aria-label="강좌 잔여 자리 문의">
+      <h3>개강 전 남은 자리 문의</h3>
+      {inquiries.map(item=>row(item,["수업 기간 · "+formatRange(item,today.slice(0,4),today)]))}
+    </section>}
     {!!notices.length && <>
       <h3>동네 공지</h3>
       {notices.map(item=>row(item,[item.published_at ? item.published_at.slice(0,10).replaceAll("-",".")+" 게시" : ""].filter(Boolean)))}

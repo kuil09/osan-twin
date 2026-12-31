@@ -11,6 +11,7 @@ registerHooks({
     if (id.startsWith("@/")) id = new URL("../src/" + id.slice(2) + (id.endsWith(".json") ? "" : ".ts"), import.meta.url).href;
     if (id.endsWith(".json")) return { ...next(id, context), importAttributes: { type:"json" } };
     if (["./life-timing","./service-day"].includes(id)) return next(id + ".ts",context);
+    if (context.parentURL?.endsWith("/home-candidate.ts") && id.startsWith("./")) return next(id + ".ts",context);
     if (id === "./place-format") return next(id + ".ts",context);
     return next(id,context);
   },
@@ -82,7 +83,7 @@ test("원동초 공사와 오색 대관 중단의 대상·기간을 구분하고
 test("초등 수영 특강은 본접수와 대기 신청이 각각 만료돼도 수업 기간을 남긴다", () => {
   const item = january.periods.find(r=>r.place==="오산스포츠센터");
   assert.deepEqual([item.start,item.end],["2027-01-11","2027-02-05"]);
-  assert.match(item.summary,/대기 신청은 6일/);
+  assert.match(item.enrollment,/대기 신청은 6일/);
   const actions = agenda=>agenda.days.flatMap(day=>agenda.byDay.get(day)).filter(e=>e.item.id===item.id);
   assert.deepEqual(actions(january).map(e=>[e.day,...e.labels]),[
     ["2027-01-04","신청 시작 06:00"],["2027-01-05","신청 마감 20:00"],["2027-01-06","대기 신청 06:00–20:00"],
@@ -173,4 +174,30 @@ test("시설 열한 건 모두 원문 기관 좌표와 연결하고 동명이거
   }
   assert.equal(all.find(a=>a.place==="죽미체육공원").lat,37.1791853);
   assert.equal(all.find(a=>a.id==="welfare-segyo-3225").phone,"031-290-8510");
+});
+
+test("11개 시설 일정의 행정동은 대조한 도로명과 좌표 경계에 일치하고 신청 대상과 구분된다", async () => {
+  const { homeDistrict } = await import("../src/lib/home-candidate.ts");
+  const expected = new Map([
+    ["오산스포츠센터", ["경기동로 33","중앙동"]],
+    ["오산오색문화체육센터", ["오산천로 271","중앙동"]],
+    ["오산종합사회복지관", ["현충로 104","중앙동"]],
+    ["원동초 스포츠센터", ["오산로 92","대원1동"]],
+    ["오산남부청소년문화의집", ["오산로132번길 28-5","대원1동"]],
+    ["오산시 소리울도서관", ["경기대로 102-25","대원1동"]],
+    ["세교복지타운 수영장", ["수청로 192","신장1동"]],
+    ["죽미체육공원", ["수청로 204-26","신장1동"]],
+    ["꿈빛나래청소년문화의집", ["청학로 125","신장1동"]],
+    ["오산세교종합사회복지관", ["수청로 192 4층","신장1동"]],
+  ]);
+  assert.equal(all.length, 11);
+  assert.deepEqual(new Set(all.map(i => i.place)), new Set(expected.keys()));
+  for (const item of all) {
+    const [address, dong] = expected.get(item.place);
+    assert.equal(item.address, "경기도 오산시 " + address);
+    assert.equal(item.dong, dong, item.place);
+    assert.equal(homeDistrict(item.lon, item.lat), dong, item.place);
+  }
+  assert.equal(all.find(i => i.id === "youth-onycc-242").audience, "오산시 9~24세 청소년");
+  assert.match(all.find(i => i.category === "체육 강좌").audience, /오산시 거주자이거나 오산시 학교/);
 });

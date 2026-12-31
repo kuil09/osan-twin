@@ -1,4 +1,4 @@
-import { periodLines, applicationTiming, eventSessions, waitlistFor, onMilestone, validMilestones, milestoneLabel, type DatedNotice, type ApplicationDates } from "./life-timing";
+import { isCourse, isApplication, periodLines, applicationTiming, eventSessions, waitlistFor, onMilestone, validMilestones, milestoneLabel, type DatedNotice, type ApplicationDates } from "./life-timing";
 import { DAY_MS, seoulDay } from "./service-day";
 
 export type CalendarItem = ApplicationDates & DatedNotice & {
@@ -59,7 +59,7 @@ export function formatRange(item:CalendarItem, currentYear:string, today=seoulDa
 export function agendaFor<T extends CalendarItem>(items:T[], date:string, now:Date) {
   const today=seoulDay(now).date;
   const first=monthStart(date), after=monthStart(first,1);
-  const periods:T[]=[], notices:T[]=[];
+  const periods:T[]=[], inquiries:T[]=[], notices:T[]=[];
   const byDay=new Map<string,AgendaEntry<T>[]>();
   const seen=new Set<string>();
   let last=today;
@@ -111,6 +111,11 @@ export function agendaFor<T extends CalendarItem>(items:T[], date:string, now:Da
       if (from) add(from,action+" 시작"+(timed.opening?" "+timed.opening:""),1);
       if (due) add(due,action+" 마감"+(timed.time?" "+timed.time:""),0);
     }
+    // A course may open registration this month and begin in the next.
+    // Keep a way to ask the operator without presuming seats or a deadline.
+    if (isCourse(item) && from && !due && !timed.upcoming && isApplication(item,now)) {
+      inquiries.push(item);
+    }
     if (long) {
       if (end>last) last=end;
       if (start<after && end>=first) periods.push(item);
@@ -141,5 +146,6 @@ export function agendaFor<T extends CalendarItem>(items:T[], date:string, now:Da
   const days=[...byDay.keys()].sort();
   periods.sort((a,b)=>Number(a.start!>today)-Number(b.start!>today) ||
     (a.start!>today?a.start!:a.end!).localeCompare(b.start!>today?b.start!:b.end!));
-  return {byDay, days, periods, notices, last, first, after, today};
+  inquiries.sort((a,b)=>a.start!.localeCompare(b.start!));
+  return {byDay, days, periods, inquiries, notices, last, first, after, today};
 }

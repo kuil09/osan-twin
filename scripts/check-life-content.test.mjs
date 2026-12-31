@@ -173,6 +173,7 @@ test("공고 게시일과 선착순 개시 시각, 수업을 구분하고 개강
   assert.ok(applicationTiming(cls).upcoming && isApplication(cls));
   assert.equal(eventDates(cls),"신청 시작 2027.01.04 10:00\n수업 2027.01.19 ~ 2027.02.11");
   assert.match(detail(cls),/10:00 신청 시작 저장/);
+  assert.match(detail(cls),/선착순/);
   t.mock.timers.tick(1000);
   assert.ok(!applicationTiming(cls).upcoming);
   assert.doesNotMatch(detail(cls),/신청 시작 저장/);
@@ -185,7 +186,8 @@ test("공고 게시일과 선착순 개시 시각, 수업을 구분하고 개강
   assert.ok(!isApplication(event("ev-001")));
   t.mock.timers.setTime(Date.parse("2027-01-19T00:00:00+09:00"));
   assert.ok(!isApplication(cls));
-  assert.doesNotMatch(detail(cls),/신청 안내|신청 시작/);
+  assert.doesNotMatch(detail(cls),/신청 안내|신청 시작|선착순/);
+  assert.match(detail(cls),/세 강좌가 각각 네 번/);
   assert.equal(eventDates(cls),"수업 2027.01.19 ~ 2027.02.11");
   assert.ok((await loadNeighborhood()).events.some(x=>x.id===cls.id));
 });

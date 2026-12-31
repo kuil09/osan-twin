@@ -249,3 +249,25 @@ test("공유 링크에는 지정된 공개 달력 탭만 허용한다", async()=
     assert.equal(calendarView(fragment),undefined);
   }
 });
+
+test("선착순 문의는 실제 시작 시각부터 개강 전까지만, 달력과 장기 행사에는 각 날짜만 표시", () => {
+  const library=event("ev-006"), center=event("welfare-segyo-3225"), next=event("ev-007");
+  const swim=events.find(item=>item.category==="체육 강좌");
+  const items=[library,center,library,next,swim,event("ev-003")];
+  const first=agendaFor(items,"2026-12-31",now);
+  assert.deepEqual(first.inquiries,[center,library]);
+  assert.ok(!first.periods.includes(library));
+  assert.ok(!rows(first,library.id).length);
+  assert.deepEqual(summary(first,next.id),[["2027-01-04","신청 시작 10:00"]]);
+  const at=time=>agendaFor(items,january,new Date(time+"+09:00"));
+  assert.deepEqual(at("2027-01-04T09:59:59").inquiries,[library]);
+  assert.deepEqual(at("2027-01-04T10:00:00").inquiries,[library,next]);
+  assert.deepEqual(at("2027-01-12T00:00:00").inquiries,[next]);
+  const started=at("2027-01-19T00:00:00");
+  assert.deepEqual(started.inquiries,[]);
+  for(const c of [center,library,next,swim]){
+    assert.equal(started.periods.filter(x=>x.id===c.id).length,1);
+    assert.equal(rows(started,c.id).length,0);
+  }
+  assert.deepEqual(agendaFor([{...library,title:"수강생 모집 결과"}],january,now).inquiries,[]);
+});

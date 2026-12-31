@@ -4,6 +4,7 @@ export type Milestone = { day:string; label:string; title:string; summary:string
 export type Session = { at:string; minutes?:number; label?:string };
 export type Waitlist = { day:string; opens:string; closes:string };
 export type DatedNotice = {
+  enrollment?:string;
   // One source and one listing. The outer dates only bound its visibility.
   period_parts?:{label:string; start:string; end:string; restricted?:boolean}[];
   sessions?:Session[];
@@ -126,6 +127,16 @@ export function isApplication(source:EventInfo, now = new Date()) {
   // first class keep the event in notices without offering enrollment.
   if (item.start && item.start <= today) return false;
   return !!item.apply_from;
+}
+
+// Application opening and course dates come from different fields. A term
+// can have several classes and does not imply daily attendance or open seats.
+export function isCourse(item:{category?:string;start?:string|null}) {
+  return !!item.start && /강좌|평생교육/.test(item.category??"");
+}
+
+export function courseTitle(item:{title:string;category?:string;start?:string|null}) {
+  return isCourse(item) ? item.title.replace(/\s+(?:수강생|교육생)\s*모집(?:\s*공고)?\s*$/, "") : item.title;
 }
 
 export function periodLines(item:DatedNotice, today:string, format:(date:string)=>string) {

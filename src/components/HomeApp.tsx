@@ -35,7 +35,7 @@ import { homeHealth, type MedicalBatch } from "@/lib/home-health";
 import { DailyBrief } from "./DailyBrief";
 import { pollNearby } from "@/lib/live/poll-nearby";
 import { Traffic, TrafficBar, useTraffic, IncidentRows } from "./Traffic";
-import { applicationTiming, currentApplication, eventSessions, waitlistFor, changeIsCurrent, isApplication, eventDates as lifeWhen, referenceLabel, type DatedNotice, type ApplicationDates } from "@/lib/life-timing";
+import { courseTitle, applicationTiming, currentApplication, eventSessions, waitlistFor, changeIsCurrent, isApplication, eventDates as lifeWhen, referenceLabel, type DatedNotice, type ApplicationDates } from "@/lib/life-timing";
 import { LifeContent } from "./LifeContent";
 import type { Activity, HoursMap } from "@/lib/live/hours";
 import type { WeatherView } from "@/lib/live/openmeteo";
@@ -202,7 +202,7 @@ const StationTimes = dynamic(() => import("./StationTimes").then(m=>m.StationTim
 function VenueArticles({items,open}:{items:LifeItem[];open:(item:LifeItem)=>void}) {
   return items.map(item => (
     <button key={item.id} className="today-row venue-article" type="button" onClick={() => open(item)}>
-      <span><SheetIcon name={lifeIcon(item)} /><strong>{item.title}</strong></span>
+      <span><SheetIcon name={lifeIcon(item)} /><strong>{courseTitle(item)}</strong></span>
       <span className="small muted date-lines">{joinBits([lifeWhen(item), item.category])}</span>
     </button>
   ));
@@ -534,7 +534,7 @@ export function HomeApp({
       {life.url && safeHttpUrl(life.url) && <a href={life.url} rel="noreferrer" target="_blank">{referenceLabel(life.url)} ↗</a>}
     </> :
     <>
-      <h2 className="article-title"><SheetIcon name={lifeIcon(life)} /><span>{life.title}</span></h2>
+      <h2 className="article-title"><SheetIcon name={lifeIcon(life)} /><span>{courseTitle(life)}</span></h2>
       <p className="small muted date-lines">{joinBits([lifeWhen(life), life.kind === "business" ? life.dong : life.place || life.dong])}</p>
       <LifeContent item={life} />
       {life.address ? <p className="small muted">{life.address}</p> : null}

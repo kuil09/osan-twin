@@ -222,3 +222,21 @@ test("내일 준비는 대기 접수와 이튿날 공연을 해당 날짜에 맞
   assert.equal(next?.label,"공연 11:00");
   assert.equal(next.item.session_day,"2027-01-17");
 });
+
+test("내일 준비에 첫 수업과 학교도서관 휴관·이용 제한 첫날을 각각 표시한다",async()=>{
+  const {events}=await loadNeighborhood("2026-12-31");
+  for(const [name,day,label] of [
+    [/청학·초평/,"2027-01-12","수업 시작"],[/소리울도서관 겨울독서/,"2027-01-19","수업 시작"],
+    [/세담초 겨울방학 학교도서관/,"2027-02-18","휴관 시작"],[/운암초 겨울방학 학교도서관/,"2027-02-19","이용 제한 시작"],
+  ]){
+    const row=events.find(item=>name.test(item.title));
+    assert.ok(row,name.source);
+    const home=row.lat ? row : {lat:37.15,lon:127.07,dong:"초평동"};
+    const chosen=tomorrowNotice(home,[row],day);
+    assert.equal(chosen.label,label);
+    assert.doesNotMatch(chosen.item.title,/수강생 모집/);
+    if(label==="수업 시작")assert.match(row.title,/수강생 모집/);
+    const next=new Date(Date.parse(day)+86400000).toISOString().slice(0,10);
+    assert.equal(tomorrowNotice(home,[row],next),undefined);
+  }
+});

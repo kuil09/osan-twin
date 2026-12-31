@@ -5,7 +5,7 @@ import welfare from "./map/municipal-welfare.json";
 
 type Schedule = Pick<LifeRecord, "place" | "title" | "summary"> &
   Partial<Pick<LifeRecord, "start" | "end" | "period_parts" | "highlights" | "waitlist" | "apply_from" | "apply_at" |
-    "deadline" | "deadline_at" | "audience" | "category" | "address" | "phone" | "contact">> &
+    "deadline" | "deadline_at" | "enrollment" | "audience" | "category" | "address" | "phone" | "contact">> &
   ({ post: string } | { id: string; url: string; category: string });
 
 const januaryClosures = (...dates: string[]) =>
@@ -59,7 +59,8 @@ const schedules: Schedule[] = [
     waitlist: { day:"2027-01-06", opens:"2027-01-06T06:00:00+09:00", closes:"2027-01-06T20:00:00+09:00" },
     start: "2027-01-11", end: "2027-02-05",
     audience: "2015~2020년생 초등학생. 접수일 기준 주민등록상 오산시 거주자이거나 오산시 학교에 다녀야 합니다.",
-    summary: "1월 11일부터 2월 5일까지 월~금요일 오후 2시부터 2시 50분까지 수영 기초부터 배영까지 배웁니다. 입문 A·B반은 각 25명이며 수강료는 5만 5천 원입니다.\n1월 4일 오전 6시부터 5일 오후 8시까지 온라인 선착순으로 신청합니다. 대기 신청은 6일 오전 6시부터 오후 8시까지 받습니다. 7일에 대기 명단을 공지하고 8일까지 빈자리가 생기면 순서대로 연락합니다.",
+    summary: "1월 11일부터 2월 5일까지 월~금요일 오후 2시부터 2시 50분까지 수영 기초부터 배영까지 배웁니다. 입문 A·B반은 각 25명이며 수강료는 5만 5천 원입니다.",
+    enrollment: "1월 4일 오전 6시부터 5일 오후 8시까지 온라인 선착순으로 신청합니다. 대기 신청은 6일 오전 6시부터 오후 8시까지 받습니다. 7일에 대기 명단을 공지하고 8일까지 빈자리가 생기면 순서대로 연락합니다.",
   },
   {
     id: "youth-onycc-242", url: "https://onycc.or.kr/bbs/board.php?bo_table=notice&wr_id=242",
@@ -90,7 +91,8 @@ const schedules: Schedule[] = [
     place: "오산세교종합사회복지관", category: "교육문화 강좌",
     title: "오산세교종합사회복지관 1분기 교육문화 강좌",
     apply_from: "2026-12-14", start: "2027-01-04", end: "2027-03-26",
-    summary: "1월 4일부터 3월 26일까지 12주간 운영합니다. 12월 14일부터 정원이 찰 때까지 선착순으로 접수하므로 신청 전에 남은 자리를 문의하세요.\n복지관 4층 사무실이나 홈페이지 교육문화 메뉴에서 신청할 수 있습니다. 온라인 접수는 정원의 절반까지 받습니다.",
+    summary: "1월 4일부터 3월 26일까지 12주간 운영합니다.",
+    enrollment: "정원이 찰 때까지 선착순으로 접수합니다. 복지관 4층 사무실이나 홈페이지 교육문화 메뉴에서 신청할 수 있습니다. 온라인 접수는 정원의 절반까지 받습니다.",
     phone: "031-290-8510", contact: "교육문화 담당자 031-290-8510",
   },
   {
@@ -117,6 +119,21 @@ function sportsSchedule({post, ...schedule}: Schedule & {post:string}) {
 
 const facilities = [...culture, ...welfare, ...libraries];
 
+// Facility location for proximity ordering only. Eligibility stays in audience.
+// Address and boundary checks are offline (see docs/dong-coverage.md).
+const venueDistricts = new Map([
+  ["오산스포츠센터", "중앙동"],
+  ["오산오색문화체육센터", "중앙동"],
+  ["오산종합사회복지관", "중앙동"],
+  ["원동초 스포츠센터", "대원1동"],
+  ["오산남부청소년문화의집", "대원1동"],
+  ["오산시 소리울도서관", "대원1동"],
+  ["세교복지타운 수영장", "신장1동"],
+  ["죽미체육공원", "신장1동"],
+  ["꿈빛나래청소년문화의집", "신장1동"],
+  ["오산세교종합사회복지관", "신장1동"],
+]);
+
 export function municipalCalendar(today: string): LifeRecord[] {
   const result: LifeRecord[] = [];
   for (const entry of schedules) {
@@ -132,7 +149,8 @@ export function municipalCalendar(today: string): LifeRecord[] {
       source: facility.manager, checked_at: "2026-12-31", published_at: notice.date, url: notice.url,
       phone: facility.phone, contact: facility.name + " " + facility.phone,
       address: ("address" in facility && facility.address) || "",
-      lat: ("lat" in facility && facility.lat) || null, lon: ("lon" in facility && facility.lon) || null, dong: "",
+      lat: ("lat" in facility && facility.lat) || null, lon: ("lon" in facility && facility.lon) || null,
+      dong: venueDistricts.get(facility.name) ?? "",
       start: null, end: null, deadline: null, extra_url: null, hours_text: null,
       affected: "", comment_how: null, positions: [], child_ok: null, traits: [],
       ...schedule, highlights,

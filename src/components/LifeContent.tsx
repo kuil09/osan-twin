@@ -1,5 +1,5 @@
 import { addSchedule } from "@/lib/schedule-file";
-import { applicationTiming, currentApplication, eventSessions, milestoneLabel, isApplication, referenceLabel, type DatedNotice, type ApplicationDates } from "@/lib/life-timing";
+import { isCourse, applicationTiming, currentApplication, eventSessions, milestoneLabel, isApplication, referenceLabel, type DatedNotice, type ApplicationDates } from "@/lib/life-timing";
 import { safeHttpUrl } from "@/lib/format";
 import { seoulDay } from "@/lib/service-day";
 import { paragraphs } from "@/lib/place-format";
@@ -51,14 +51,21 @@ export function LifeContent({ item:source }: { item: Content }) {
     : item.kind === "business" ? "공고 읽기" : item.id === "ev-008" ? "설문 참여 안내"
     : accepting ? "신청 안내" : "공지 읽기";
   const lines=paragraphs(item.summary).filter(line=>!item.published_at || line!==item.source+" · "+item.published_at.replaceAll("-",".")+" 게시");
+  if (item.enrollment && item.start && today<item.start) lines.push(...paragraphs(item.enrollment));
   if (show && item.start!==item.end && sessions.length) {
     const days=Array.from(new Set(sessions.map(slot=>slot.day)));
     lines.unshift(...days.map(day=>shortDay(day)+" 공연은 "+sessions.filter(slot=>slot.day===day)
       .map(slot=>slot.time).join(", ")+"에 시작해요."));
   }
+  const inquiry=isCourse(item) && accepting && !upcoming && !deadline;
+  const contact=item.contact && <p className="life-contact"><strong>{inquiry ? "강좌 문의" : "문의"}</strong>
+    {item.contact.replace(/(\d{4}), /g,"$1\n").split(/(0\d{1,3}-\d{3,4}-\d{4}|\d{4}-\d{4})/).map((part, i) =>
+      i % 2 ? <a key={i} href={"tel:" + part} aria-label={part + " 전화 문의"}>{part}</a> : part)}
+  </p>;
   const structured = program && (item.audience || item.benefit || item.how_to_apply);
   return (
     <div className="life-content">
+      {inquiry && contact}
       {!structured && lines.map((line,i) => <p key={i}>{line}</p>)}
       {item.audience && <p><strong>{show ? "관람 연령" : program ? "지원 대상" : "참여 대상"}</strong>{item.audience}</p>}
       {item.payments?.length ? <dl className="support-payments" aria-label="자녀 순서별 지원액">
@@ -70,10 +77,7 @@ export function LifeContent({ item:source }: { item: Content }) {
         ))}
       </dl> : item.benefit && <p><strong>{program ? "지원 내용" : "비용과 혜택"}</strong>{item.benefit}</p>}
       {item.how_to_apply && <p><strong>이용 방법</strong>{item.how_to_apply}</p>}
-      {item.contact && <p className="life-contact"><strong>문의</strong>
-        {item.contact.split(/(0\d{1,3}-\d{3,4}-\d{4}|\d{4}-\d{4})/).map((part, i) =>
-          i % 2 ? <a key={i} href={"tel:" + part} aria-label={part + " 전화 문의"}>{part}</a> : part)}
-      </p>}
+      {!inquiry && contact}
       {item.apply_from && accepting && upcoming && (
         <button type="button" onClick={() => addSchedule(item, item.apply_from!, "opening")}>
           {shortDay(item.apply_from)}{opening && " " + opening} {item.waiting ? "대기 시작 저장" : "신청 시작 저장"}

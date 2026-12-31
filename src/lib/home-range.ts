@@ -1,5 +1,5 @@
 import { haversineM } from "./format";
-import { applicationTiming,waitlistFor,eventSessions,onMilestone,validMilestones,milestoneLabel,type DatedNotice } from "./life-timing";
+import { courseTitle,isCourse,applicationTiming,waitlistFor,eventSessions,onMilestone,validMilestones,milestoneLabel,type DatedNotice } from "./life-timing";
 import type { LifeRecord } from "./local-data";
 import type { NearbyPlace } from "./nearby";
 
@@ -67,16 +67,24 @@ export function tomorrowNotice<T extends LocalItem>(home:Home, events:T[], date:
     const due=item.deadline?.slice(0,10)===date;
     const opening=item.apply_from?.slice(0,10)===date;
     const special=item.highlights?.find(h=>h.day===date && (!item.start || date>=item.start) && (!item.end || date<=item.end));
-    if (!due && !opening && !special && !sessions.length && item.start?.slice(0,10)!==date) return [];
+    const restriction=item.period_parts?.find(p=>p.restricted && p.start===date && date<=p.end &&
+      (!item.start || item.start<=date) && (!item.end || date<=item.end));
+    const course=isCourse(item) && item.start===date;
+    if (!due && !opening && !special && !restriction && !sessions.length && item.start?.slice(0,10)!==date) return [];
     const times=applicationTiming(item);
     const action=item.category?.includes("공연") ? "예매" : item.kind==="change" ? "의견" : "신청";
     const first=sessions[0];
     const label=item.waiting ? ["대기 신청",times.opening+"–"+times.time] : due ? [action+" 마감",times.time] : opening ? [action+" 시작",times.opening] :
       item.event_label ? [milestoneLabel(item)] :
       first ? [first.label ?? (item.category?.includes("공연") ? "공연" : "내일 일정"),first.time] : special ? [special.label] :
+      restriction ? [restriction.label+" 시작"] : course ? ["수업 시작"] :
       [item.kind==="road" ? "통제 시작" : item.category?.includes("학사일정") ? "학교 일정" : "내일 일정"];
-    // Within the same area a precise change of hours outranks a generic schedule.
-    return [{item,rank,distance,exact:!!(item.event_label || first || special),priority:due?0:opening?1:2, label:label.filter(Boolean).join(" ")}];
+    // Nearby changes affect the next trip directly. An unrelated sign-up
+    // deadline elsewhere in the same district should not displace them.
+    const disrupted=rank===0 && (item.event_label || restriction);
+    const priority=disrupted ? -1 : due ? 0 : opening ? 1 : 2;
+    const title=course && !due && !opening ? courseTitle(item) : item.title;
+    return [{item:title===item.title?item:{...item,title},rank,distance,exact:!!(item.event_label || first || special || restriction || course),priority,label:label.filter(Boolean).join(" ")}];
   });
   return candidates.sort((a,b)=>a.priority-b.priority || a.rank-b.rank || Number(b.exact)-Number(a.exact) || a.distance-b.distance)[0];
 }
