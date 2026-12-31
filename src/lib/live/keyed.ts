@@ -37,9 +37,9 @@ const SPECS = [
     id: "its_traffic",
     label: "국가교통정보센터 소통·돌발",
     env: "ITS_API_KEY",
-    cadence: "5분",
+    cadence: "10분 이내 관측",
     signup: "https://www.its.go.kr/opendata/opendataList",
-    ttl: 5 * 60_000,
+    ttl: 0, // Recheck individual samples after the shared ITS cache.
   },
   {
     id: "kma_weather",
@@ -128,8 +128,7 @@ async function fetchGbis(apiKey: string) {
 
 async function fetchIts() {
   const { getItsEvents, getItsTraffic, slowRoads } = await import("@/lib/live/its");
-  const traffic = await getItsTraffic();
-  const events = await getItsEvents();
+  const [traffic, events] = await Promise.all([getItsTraffic(), getItsEvents()]);
   return {
     traffic_links: traffic ? slowRoads(traffic.items, 12) : [],
     incidents: events?.items.slice(0, 12) ?? [],

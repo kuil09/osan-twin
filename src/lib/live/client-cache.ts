@@ -35,7 +35,7 @@ export function cachedJson<T>(url: string, ttlMs: number): Promise<T> {
 
 // Resume at the original expiry, even when joining another view's request.
 export function pollJson<T>(url: string, ttlMs: number, receive: (data: T | null) => void,
-  retryMs = ttlMs, incomplete?: (value: T) => boolean) {
+  retryMs = ttlMs, incomplete?: (value: T) => boolean, refreshBy?: (value: T) => number) {
   let timer = 0;
   let stopped = false;
   let loading = false;
@@ -61,7 +61,10 @@ export function pollJson<T>(url: string, ttlMs: number, receive: (data: T | null
         // the entire normal TTL when a consumer remounts or the tab wakes.
         const early = incomplete?.(value);
         due = at + (early ? Math.min(retryMs, ttlMs) : ttlMs);
-        if (early && entry) entry.retryAt = due;
+        // Some feeds expire at the source, even after a very recent fetch.
+        // A past deadline must not turn an unavailable feed into a tight loop.
+        if (refreshBy) due = Math.min(due, Math.max(at + retryMs, refreshBy(value)));
+        if (entry && due < at + ttlMs) entry.retryAt = due;
       }
       receive(value);
       refresh();

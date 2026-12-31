@@ -95,3 +95,11 @@ TAGO allows 10,000 calls per day per operation (verified, free). The old paths `
 집을 등록하지 않아도 [공지·소식](https://osan-twin.vercel.app/#calendar/notices)에서 재난문자·대피시설·침수 지도를 열 수 있다. 집을 등록한 경우 지금 주변에서도 같은 내용을 제공한다. 앱 전용 `GET /api/safety`는 위치나 조회 조건을 받지 않는다. 서버는 동시 요청을 합치며 오류도 45초간 보관하고 5.5초를 넘기면 응답을 포기한다. 6분 이상 지난 피드나 24시간이 지난 문자는 표시하지 않는다. 화면을 떠나거나 접으면 조회를 중단한다. 시각은 공공데이터의 생성일시와 조회 시각으로 구분한다. 원문과 출처를 보존한다.
 
 모의 검증은 저장소 루트에서 `node --experimental-strip-types --test scripts/check-safekorea.test.mjs scripts/check-safety-client.test.mjs`로 실행한다. 화면 검증은 전용 로컬 서버 두 개를 사용한다. 두 번째 서버에만 위 플래그와 `DATA_PROXY_BASE=https://relay.invalid`를 적용한다. `node scripts/check-safety-ui.mjs http://localhost:3000 http://localhost:3001`은 브라우저에서 중계 응답을 대체하며 정부 API를 호출하지 않는다.
+
+### ITS 도로 소통과 돌발 정보
+
+- `/its/traffic`, `/its/events`는 각 서비스의 기존 Durable Object와 월간 사용량을 그대로 사용합니다. 요청이 있을 때만 5분 이상 간격으로 갱신하며 실패하면 5분부터 최대 60분까지 대기 시간을 두 배씩 늘립니다. 이전 배포가 기록한 재시도 시각도 존중합니다.
+- KST 기준 월별 서비스당 최대 900회입니다. 각 HTTPS 시도 직전에 누적 한도 `min(900, 30 + floor(870 × 이달 경과시간 / 이달 전체시간))`를 검사해 예약합니다. 기본 포트 9443과 대체 포트 443은 따로 차감합니다. 리디렉션을 따라가지 않고, 4xx는 다른 포트로 재시도하지 않습니다. 수요가 많으면 5분보다 갱신이 늦어질 수 있습니다.
+- `fetchedAt`은 최근 채택한 응답의 확인 시각입니다. `observedAt`은 반환된 도로 구간 중 가장 이른 관측 시각이며 돌발은 확인 시각을 사용합니다. `ageSeconds`는 이 기준으로 계산합니다. 도로의 `createdDate`는 KST 14자리여야 하며 누락, 잘못된 날짜, 수집 당시 미래 시각, 관측 후 10분 이상인 행은 제외합니다. 돌발의 정상 빈 목록은 이전 기록을 지웁니다.
+- 장애 중에도 매 응답마다 남은 유효 시간을 검사합니다. 유효한 자료가 없으면 HTTP 503과 `stale: true`, `items: []`를 반환합니다. 원본 응답은 전달하지 않습니다. 소통 정보와 돌발 정보는 각각 독립적으로 처리하세요.
+- 네트워크 없는 회귀 검사 (저장소 루트, Node 22.17+) — `node --experimental-strip-types --test relay/check-its.test.mjs`.

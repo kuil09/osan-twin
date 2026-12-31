@@ -1,3 +1,4 @@
+import { itsExpiresAt } from "@/lib/live/traffic-time";
 import type * as THREE from "three";
 import type { RoadFeed } from "@/components/Traffic";
 
@@ -21,21 +22,9 @@ export function trafficStyle(road: string, speed: number) {
   return speed < low ? trafficLevels.slow : speed < high ? trafficLevels.medium : trafficLevels.fast;
 }
 
-// Mirror live/its.ts including the shorter lifetime from 06:00 KST.
 function expiresAt(feed: RoadFeed | null, now: number) {
   if (!feed?.fetchedAt || feed.stale || feed.unavailable || !feed.roads.length) return 0;
   return itsExpiresAt(feed.fetchedAt, now);
-}
-
-// Both ITS relay feeds use the same daytime/nighttime cadence.
-export function itsExpiresAt(fetchedAt: string, now: number) {
-  const stamp = Date.parse(fetchedAt);
-  if (!Number.isFinite(stamp) || stamp > now) return 0;
-  const hour = 3600_000;
-  const kst = new Date(now + 9 * hour);
-  if (kst.getUTCHours() >= 6) return stamp + hour;
-  const morning = kst.setUTCHours(6, 0, 0, 0) - 9 * hour;
-  return Math.min(stamp + 3 * hour, Math.max(morning, stamp + hour));
 }
 
 export function isTrafficFresh(feed: RoadFeed | null, now = Date.now()) {

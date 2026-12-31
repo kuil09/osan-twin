@@ -28,7 +28,7 @@ try {
     await page.route("**/api/its**",r=>r.fulfill({json:{events:null}}));
     await page.route("**/api/traffic**",r=>{
       traffic++;
-      return r.fulfill({json:{roads:[{road:"경부고속도로",speed:14},{road:"경기대로",speed:36},{road:"동부대로",speed:42}],stale,unavailable:false,fetchedAt:new Date(Date.now()-1200000).toISOString()}});
+      return r.fulfill({json:{roads:[{road:"경부고속도로",speed:14},{road:"경기대로",speed:36},{road:"동부대로",speed:42}],stale,unavailable:false,fetchedAt:new Date(Date.now()-120000).toISOString()}});
     });
     await page.route("**/api/cameras**",async r=>{
       if(!r.request().url().includes("?")) return r.fulfill({json:{available:true,items:[{id:"sample",name:"테스트 A",provider:"국가교통정보센터",lat:37.156,lon:127.087}]}});

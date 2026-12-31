@@ -4,7 +4,7 @@ import { test, after } from "node:test";
 import { registerHooks } from "node:module";
 import { pollNearby } from "../src/lib/live/poll-nearby.ts";
 import { pollJson } from "../src/lib/live/client-cache.ts";
-import { isTrafficFresh } from "../src/lib/map/traffic-lines.ts";
+
 
 after(() => {
   delete globalThis.window;
@@ -13,7 +13,7 @@ after(() => {
 let snapshot;
 registerHooks({
   resolve(id, ctx, next) {
-    if (id === "@/lib/map/traffic-lines") return next(new URL("../src/lib/map/traffic-lines.ts", import.meta.url).href, ctx);
+    if (id === "@/lib/live/traffic-time") return next(new URL("../src/lib/live/traffic-time.ts", import.meta.url).href, ctx);
     const mocks = {
       "next/server": "export const NextResponse=Response",
       "@/lib/data": "export const readDataJson=()=>{throw Error()}",
@@ -24,6 +24,7 @@ registerHooks({
     return next(id, ctx);
   },
 });
+const { isTrafficFresh } = await import("../src/lib/map/traffic-lines.ts");
 const { watchObservation } = await import("../src/lib/live/watch-observation.ts");
 const { GET } = await import("../src/app/api/its/route.ts");
 const flush = () => new Promise(resolve => setImmediate(resolve));
@@ -100,6 +101,7 @@ test("#44 등록 핀의 280ms 대기와 위치 교체, 오류 후 다음 주기 
 });
 
 test("#45 돌발 API는 해제와 장애를 구분하고 교통 API를 추가 호출하지 않는다", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: morning });
   globalThis.itsFixture = () => snapshot;
   t.after(() => {delete globalThis.itsFixture;});
   const query = async () => (await (await GET(new Request("https://example.org/api/its?only=events"))).json()).events;
@@ -111,11 +113,11 @@ test("#45 돌발 API는 해제와 장애를 구분하고 교통 API를 추가 �
   assert.equal(await query(), null);
 });
 
-test("#45 돌발은 15분간 재사용, 숨김 중 정지, 복귀 후 해제 반영", async t => {
+test("#45 돌발은 3분간 재사용, 숨김 중 정지, 복귀 후 해제 반영", async t => {
   let calls = 0;
   const rows = [];
   const visibility = browser(t, async () => Response.json({events:{items:++calls === 1 ? ["통제"] : []}}));
-  const subscribe = () => pollJson("/api/its?only=events", 900_000, v => rows.push(v.events.items));
+  const subscribe = () => pollJson("/api/its?only=events", 180_000, v => rows.push(v.events.items));
   const close = subscribe();
   await flush();
   close();
@@ -132,7 +134,7 @@ test("#45 돌발은 15분간 재사용, 숨김 중 정지, 복귀 후 해제 반
 });
 
 test("교통 피드는 짧은 탭 복귀 시 재사용하며 관측 유효시각에 색선과 범례를 함께 갱신한다", async t => {
-  const stamp = new Date(morning - 3599_000).toISOString();
+  const stamp = new Date(morning - 599_000).toISOString();
   const data = {roads:[{road:"경기대로",speed:20}],fetchedAt:stamp,stale:false,unavailable:false};
   let calls = 0, expired = 0;
   const visibility = browser(t, async () => { calls++; return Response.json(data); });

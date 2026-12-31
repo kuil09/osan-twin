@@ -1,6 +1,7 @@
 import { get } from "node:https";
 import { itsKey } from "@/lib/live/keys";
-import { cached } from "@/lib/live/cache";
+import { TRAFFIC_MAX_AGE, itsExpiresAt } from "@/lib/live/traffic-time";
+import { cached, peekCache } from "@/lib/live/cache";
 import { dataProxyBase } from "@/lib/live/proxy";
 import { fetchJson } from "@/lib/live/sanitize";
 
@@ -34,10 +35,35 @@ function relay(host: string) {
     ? "https://osan-twin-data.under-09.workers.dev" : "";
 }
 
-function measurementTime(value: string | undefined) {
-  if (!value || !/^\d{14}$/.test(value)) return null;
-  const kst = value.replace(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})$/, "$1-$2-$3T$4:$5:$6+09:00");
-  return Number.isFinite(Date.parse(kst)) ? kst : null;
+function measurementTime(value: unknown) {
+  const digits = String(value ?? "");
+  if (!/^\d{14}$/.test(digits)) return NaN;
+  const local = digits.replace(/(....)(..)(..)(..)(..)(..)/, "$1-$2-$3T$4:$5:$6");
+  const stamp = Date.parse(local + "+09:00");
+  // Date.parse otherwise rolls Feb 30 or 24:00 into a different date.
+  return Number.isFinite(stamp) && new Date(stamp + 9 * 3600_000).toISOString().slice(0, 19) === local ? stamp : NaN;
+}
+
+// Validate at ingestion and after every cache read. Neither the CDN
+// response date nor the relay download time is an observation.
+function currentSpeeds(rows: ItsTrafficItem[], now: number, checked = now): ItsTrafficPayload | null {
+  const items: ItsTrafficItem[] = [];
+  let oldest = Infinity;
+  for (const row of rows) {
+    const roadName = typeof row?.roadName === "string" ? row.roadName.trim() : "";
+    const speed = Number(row?.speed);
+    const createdDate = String(row?.createdDate ?? "");
+    const stamp = measurementTime(createdDate);
+    if (!Number.isFinite(stamp) || stamp > checked || stamp > now || now - stamp >= TRAFFIC_MAX_AGE) continue;
+    if (!/^[가-힣a-zA-Z0-9 ()·_.-]{1,90}$/.test(roadName) || roadName === "-" ||
+        !Number.isFinite(speed) || speed <= 0 || speed > 200) continue;
+    items.push({ roadName, speed: String(speed), createdDate });
+    oldest = Math.min(oldest, stamp);
+  }
+  return items.length ? {
+    items, count: items.length, fetchedAt: new Date(oldest).toISOString(),
+    stale: false, ageSeconds: Math.floor((now - oldest) / 1000),
+  } : null;
 }
 
 // The app and relay are mutually exclusive for speeds. No query-bearing URL
@@ -48,22 +74,8 @@ function directSnapshot(text: string, key: string): ItsTrafficPayload | null {
   if (root?.header && !/^0+$/.test(String(root.header.resultCode))) return null;
   const raw = root?.body?.items;
   const rows = Array.isArray(raw) ? raw : raw?.item;
-  const items: ItsTrafficItem[] = [];
-  let oldest = Infinity;
-  const now = Date.now();
-  for (const row of Array.isArray(rows) ? rows : [rows]) {
-    const roadName = typeof row?.roadName === "string" ? row.roadName.trim() : "";
-    const speed = Number(row?.speed);
-    const createdDate = String(row?.createdDate ?? "");
-    const stamp = Date.parse(measurementTime(createdDate) ?? "");
-    if (!Number.isFinite(stamp) || stamp > now || now - stamp >= lifetime(now)) continue;
-    if (!/^[가-힣a-zA-Z0-9 ()·_.-]{1,90}$/.test(roadName) || roadName === "-" ||
-        !Number.isFinite(speed) || speed <= 0 || speed > 200) continue;
-    items.push({ roadName, speed: String(speed), createdDate });
-    oldest = Math.min(oldest, stamp);
-  }
-  if (!items.length || JSON.stringify(items).includes(key)) return null;
-  return { items, count: items.length, fetchedAt: new Date(oldest).toISOString(), stale: false, ageSeconds: 0 };
+  const snapshot = currentSpeeds(Array.isArray(rows) ? rows : [rows], Date.now());
+  return snapshot && !JSON.stringify(snapshot.items).includes(key) ? snapshot : null;
 }
 
 function requestSpeeds(key: string): Promise<ItsTrafficPayload | null> {
@@ -99,23 +111,23 @@ function requestSpeeds(key: string): Promise<ItsTrafficPayload | null> {
   });
 }
 
-function lifetime(now: number) {
-  return (new Date(now + 9 * 3600_000).getUTCHours() < 6 ? 180 : 60) * 60_000;
-}
-
 async function sharedTraffic(key: string): Promise<ItsTrafficPayload | null> {
   const { sql } = await import("@/lib/db");
   type Slot = { month_kst: string; calls: number; snapshot: ItsTrafficPayload | null };
   // A conditional UPDATE reserves one attempt across workers before any I/O.
   // A failed or interrupted call consumes the slot, but keeps the last sample.
   const [slot] = await sql<Slot>(`
+    with clock as (select now() at time zone 'Asia/Seoul' as kst),
+      budget as (select to_char(kst,'YYYY-MM') as month,
+        30 + floor(870 * extract(epoch from kst - date_trunc('month', kst))
+          / extract(epoch from (date_trunc('month', kst) + interval '1 month') - date_trunc('month', kst))) as allowance
+        from clock)
     update its_traffic_refresh set
-      calls = case when month_kst = to_char(now() at time zone 'Asia/Seoul','YYYY-MM') then calls+1 else 1 end,
-      month_kst = to_char(now() at time zone 'Asia/Seoul','YYYY-MM'), attempted_at = now()
-    where singleton and (calls < 900 or month_kst <> to_char(now() at time zone 'Asia/Seoul','YYYY-MM'))
-      and (attempted_at is null or attempted_at <= now() -
-        case when extract(hour from now() at time zone 'Asia/Seoul') < 6
-          then interval '3 hours' else interval '1 hour' end)
+      calls = case when month_kst = budget.month then calls+1 else 1 end,
+      month_kst = budget.month, attempted_at = now()
+    from budget
+    where singleton and (month_kst <> budget.month or calls < least(900, budget.allowance))
+      and (attempted_at is null or attempted_at <= now() - interval '5 minutes')
     returning month_kst, calls, snapshot`);
   if (!slot) {
     const [prior] = await sql<Slot>("select snapshot from its_traffic_refresh where singleton");
@@ -134,50 +146,36 @@ export async function getItsTraffic(host = ""): Promise<ItsTrafficPayload | null
   const key = process.env.DATABASE_URL?.trim() ? itsKey() : "";
   const base = key ? "" : relay(host);
   if (!key && !base) return null;
-  const snapshot = await cached(key ? "its-traffic:shared" : `its-traffic:${base}`, 60_000, async () => {
-    if (key) return sharedTraffic(key).catch(() => null);
-    const payload = await fetchJson<ItsTrafficPayload>(`${base}/its/traffic`, 15000);
-    const items = Array.isArray(payload.items) ? payload.items : [];
-    // Do not make old link measurements fresh by using the relay download time.
-    const stamps = items.map(item => Date.parse(measurementTime(item.createdDate) ?? "")).filter(Number.isFinite);
-    const oldest = stamps.reduce((a, b) => Math.min(a, b), Infinity);
-    return {
-      fetchedAt: Number.isFinite(oldest) ? new Date(oldest).toISOString() : payload.fetchedAt,
-      ageSeconds: payload.ageSeconds ?? null,
-      stale: Boolean(payload.stale),
-      count: items.length,
-      items,
-    };
-  });
-  if (!snapshot) return null;
-  const now = Date.now();
-  const stamp = Date.parse(snapshot.fetchedAt ?? "");
-  const valid = Number.isFinite(stamp) && stamp <= now;
-  const ageSeconds = valid ? Math.max(snapshot.ageSeconds ?? 0, Math.floor((now - stamp) / 1000)) : null;
-  return {
-    ...snapshot,
-    fetchedAt: valid ? snapshot.fetchedAt : null,
-    ageSeconds,
-    stale: snapshot.stale || ageSeconds == null || ageSeconds * 1000 >= lifetime(now),
-  };
+  const cacheKey = key ? "its-traffic:shared" : `its-traffic:${base}`;
+  const snapshot = await cached(cacheKey, 60_000, async () => {
+    if (key) {
+      const data = await sharedTraffic(key);
+      if (!data) throw new Error("No current traffic");
+      return data;
+    }
+    const payload = await fetchJson<ItsTrafficPayload>(`${base}/its/traffic`, 15_000);
+    const now = Date.now();
+    const checked = Date.parse(payload.fetchedAt ?? "");
+    if (payload.stale || !Array.isArray(payload.items) || itsExpiresAt(payload.fetchedAt, now) <= now) return null;
+    return currentSpeeds(payload.items, now, checked);
+  }).catch(() => peekCache<ItsTrafficPayload>(cacheKey));
+  return snapshot && !snapshot.stale ? currentSpeeds(snapshot.items, Date.now()) : null;
 }
 
 export async function getItsEvents(host = ""): Promise<ItsEventsPayload | null> {
   const base = relay(host);
   if (!base) return null;
-  return cached(`its-events:${base}`, 15 * 60_000, async () => {
-    try {
-      const payload = await fetchJson<{ stale?: boolean; fetchedAt?: string | null; items?: Array<Record<string, unknown>>; body?: { items?: Array<Record<string, unknown>> }; error?: string }>(
-        `${base}/its/events`,
-        15000,
-      );
-      if (payload.error) return { fetchedAt: null, items: [], unavailable: true };
-      const items = payload.items ?? payload.body?.items ?? [];
-      return { fetchedAt: payload.fetchedAt ?? null, stale: Boolean(payload.stale), items: Array.isArray(items) ? items : [] };
-    } catch {
-      return { fetchedAt: null, items: [], unavailable: true };
-    }
-  });
+  const cacheKey = `its-events:${base}`;
+  const snapshot = await cached(cacheKey, 60_000, async () => {
+    const payload = await fetchJson<ItsEventsPayload & { body?: { items?: ItsEventsPayload["items"] }; error?: string }>(
+      `${base}/its/events`, 15_000,
+    );
+    const items = payload.items ?? payload.body?.items;
+    if (payload.error || payload.unavailable || payload.stale || !Array.isArray(items) ||
+        itsExpiresAt(payload.fetchedAt) <= Date.now()) return null;
+    return { fetchedAt: payload.fetchedAt, items, stale: false };
+  }).catch(() => peekCache<ItsEventsPayload>(cacheKey));
+  return snapshot && itsExpiresAt(snapshot.fetchedAt) > Date.now() ? snapshot : null;
 }
 
 export function roadAverages(items: ItsTrafficItem[]) {

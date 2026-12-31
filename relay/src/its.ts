@@ -27,12 +27,11 @@ const SERVICES: Record<ItsService, { path: string; params: Record<string, string
 };
 
 const ITS_HOST = "openapi.its.go.kr";
-const DAY_INTERVAL = 60 * MINUTE; // 06:00-23:59 KST
-const NIGHT_INTERVAL = 180 * MINUTE; // 00:00-05:59 KST
-const ERROR_BACKOFF_BASE = 60 * MINUTE;
-const ERROR_BACKOFF_MAX = 6 * HOUR;
+const REFRESH = 5 * MINUTE;
+const MAX_AGE = 10 * MINUTE;
+const ERROR_BACKOFF_MAX = HOUR;
 const MONTHLY_CAP = 900;
-const UPSTREAM_TIMEOUT = 15000;
+const UPSTREAM_TIMEOUT = 6000; // Both attempts must fit the 15s app deadline.
 const MAX_BODY = 5 * 1024 * 1024;
 
 type Bbox = typeof OSAN;
@@ -65,9 +64,62 @@ function kstMonth(now: number): string {
   return d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0");
 }
 
-function refreshInterval(now: number): number {
-  const h = new Date(now + KST).getUTCHours();
-  return h < 6 ? NIGHT_INTERVAL : DAY_INTERVAL;
+// Reserve roughly one day of calls upfront. Each transport, including a
+// fallback request crossing midnight, is charged in its actual KST month.
+function pacedCap(now: number) {
+  const d = new Date(now + KST);
+  const year = d.getUTCFullYear(), month = d.getUTCMonth();
+  const start = Date.UTC(year, month, 1) - KST;
+  const end = Date.UTC(year, month + 1, 1) - KST;
+  return Math.min(MONTHLY_CAP, 30 + Math.floor(870 * (now - start) / (end - start)));
+}
+
+function rollMonth(st: State, now: number) {
+  const month = kstMonth(now);
+  if (st.month !== month) {
+    st.month = month;
+    st.calls = 0;
+  }
+}
+
+function measurement(value: unknown) {
+  if (typeof value !== "string" && typeof value !== "number") return NaN;
+  const digits = String(value);
+  if (!/^\d{14}$/.test(digits)) return NaN;
+  const iso = digits.replace(/(....)(..)(..)(..)(..)(..)/, "$1-$2-$3T$4:$5:$6");
+  const t = Date.parse(iso + "+09:00");
+  // Date.parse normalizes impossible dates and 24:00 into the following day.
+  return Number.isFinite(t) && new Date(t + KST).toISOString().slice(0, 19) === iso ? t : NaN;
+}
+
+// Validate both newly fetched and previously persisted snapshots at read
+// time. A link dated after collection must never become valid as time passes.
+function observation(service: ItsService, snapshot: Snapshot | undefined, now: number) {
+  if (!snapshot || (snapshot.upstream as {stale?: boolean} | null)?.stale) return null;
+  const checked = Date.parse(snapshot.fetchedAt);
+  if (!Number.isFinite(checked) || checked > now || now - checked >= MAX_AGE ||
+      new Date(checked).toISOString() !== snapshot.fetchedAt) return null;
+  const rows = itemsOf(snapshot.upstream);
+  if (!rows) return null;
+  if (service === "events") {
+    if (rows.some(row => !row || typeof row !== "object" || (row as { stale?: boolean }).stale)) return null;
+    return { items: rows, stamp: checked };
+  }
+  let stamp = checked;
+  const items = [];
+  for (const row of rows) {
+    if (!row || typeof row !== "object") continue;
+    const r = row as Record<string, unknown>;
+    const time = measurement(r.createdDate);
+    const speed = Number(r.speed);
+    const roadName = typeof r.roadName === "string" ? r.roadName.trim() : "";
+    if (!Number.isFinite(time) || time > checked || now - time >= MAX_AGE || r.stale ||
+        (typeof r.speed !== "number" && typeof r.speed !== "string") ||
+        !roadName || roadName === "-" || !Number.isFinite(speed) || speed <= 0 || speed > 200) continue;
+    stamp = Math.min(stamp, time);
+    items.push({ roadName, speed: String(speed), createdDate: String(r.createdDate) });
+  }
+  return items.length ? { items, stamp } : null;
 }
 
 function bboxParams(b: Bbox): Record<string, string> {
@@ -92,9 +144,9 @@ function itemsOf(data: unknown): unknown[] | null {
     const inner = (items as Record<string, unknown>).item;
     if (Array.isArray(inner)) return inner;
     if (inner) return [inner];
-    return [];
+    return inner === null ? [] : null;
   }
-  if (items === undefined || items === null || items === "") return [];
+  if (items === null || items === "" || (items === undefined && Number(body.totalCount) === 0)) return [];
   return null;
 }
 
@@ -198,90 +250,74 @@ export class ItsCache {
       month: kstMonth(now),
       calls: 0,
     };
-    const month = kstMonth(now);
-    if (st.month !== month) {
-      st.month = month;
-      st.calls = 0;
-    }
-
+    rollMonth(st, now);
     const key = (this.env as unknown as { ITS_API_KEY?: string }).ITS_API_KEY?.trim() ?? "";
-    const age = st.snapshot ? now - Date.parse(st.snapshot.fetchedAt) : Infinity;
-    const due = !st.snapshot || age >= refreshInterval(now);
-    let refreshed = false;
+    const last = Math.max(st.lastAttemptAt ?? 0, st.lastSuccessAt ?? 0,
+      Date.parse(st.snapshot?.fetchedAt ?? "") || 0);
     let refreshError: string | undefined;
-
-    if (due && now >= st.nextAttemptAt) {
+    if ((last > now || now - last >= REFRESH) && now >= st.nextAttemptAt) {
       if (!key) {
         refreshError = "ITS credential is not configured";
-      } else if (st.calls >= MONTHLY_CAP) {
-        refreshError = "monthly upstream call cap reached";
+      } else if (st.calls >= pacedCap(now)) {
+        refreshError = "monthly upstream call budget not available";
       } else {
         const outcome = await fetchIts(service, key, async () => {
-          if (st.calls >= MONTHLY_CAP) return false;
+          const attempt = Date.now();
+          rollMonth(st, attempt);
+          if (st.calls >= pacedCap(attempt)) return false;
           st.calls++;
-          st.lastAttemptAt = Date.now();
+          st.lastAttemptAt = attempt;
           await this.state.storage.put("state", st);
           return true;
         });
         st.lastTransport = outcome.transport;
-        if (outcome.ok) {
-          const items = itemsOf(outcome.data) ?? [];
-          st.snapshot = { fetchedAt: new Date().toISOString(), upstream: outcome.data, count: items.length };
-          st.lastSuccessAt = Date.now();
+        const completed = Date.now();
+        const candidate = outcome.ok ? {
+          fetchedAt: new Date(completed).toISOString(), upstream: outcome.data, count: itemsOf(outcome.data)!.length,
+        } : undefined;
+        const sample = observation(service, candidate, completed);
+        if (sample && candidate) {
+          // A confirmed empty incident list clears the old one.
+          st.snapshot = candidate;
+          st.lastSuccessAt = completed;
           st.failures = 0;
           st.nextAttemptAt = 0;
           st.lastError = undefined;
-          refreshed = true;
         } else {
-          st.failures += 1;
-          const backoff = Math.min(ERROR_BACKOFF_BASE * 2 ** (st.failures - 1), ERROR_BACKOFF_MAX);
-          st.nextAttemptAt = Date.now() + backoff;
-          st.lastError = outcome.error;
-          refreshError = outcome.error;
+          st.failures++;
+          st.nextAttemptAt = completed + Math.min(REFRESH * 2 ** (st.failures - 1), ERROR_BACKOFF_MAX);
+          st.lastError = outcome.ok ? "no recent ITS observation" : outcome.error;
         }
         await this.state.storage.put("state", st);
       }
     }
 
-    const spec = SERVICES[service];
+    const at = Date.now();
+    rollMonth(st, at);
     const meta = {
       service,
-      bbox: spec.bbox,
+      bbox: SERVICES[service].bbox,
       refresh: {
-        dayIntervalMinutes: DAY_INTERVAL / MINUTE,
-        nightIntervalMinutes: NIGHT_INTERVAL / MINUTE,
+        intervalMinutes: REFRESH / MINUTE,
         month: st.month,
         upstreamCallsThisMonth: st.calls,
+        pacedCap: pacedCap(at),
         monthlyCap: MONTHLY_CAP,
       },
     };
-
-    if (!st.snapshot) {
-      return {
-        status: 503,
-        body: {
-          error: "ITS data is not available yet",
-          reason: refreshError ?? st.lastError ?? (now < st.nextAttemptAt ? "backing off after upstream error" : "not fetched"),
-          fetchedAt: null,
-          ...meta,
-        },
-      };
+    const sample = observation(service, st.snapshot, at);
+    const error = refreshError ?? st.lastError;
+    if (!sample || !st.snapshot) {
+      return {status: 503, body: {
+        ...meta, error: "No recent ITS observation", reason: error ?? "observation unavailable",
+        fetchedAt: null, observedAt: null, ageSeconds: null, stale: true, count: 0, items: [],
+      }};
     }
-
-    const items = itemsOf(st.snapshot.upstream) ?? [];
-    const fresh = refreshed || (!due && !refreshError);
-    return {
-      status: 200,
-      body: {
-        fetchedAt: st.snapshot.fetchedAt,
-        ageSeconds: Math.max(0, Math.round((Date.now() - Date.parse(st.snapshot.fetchedAt)) / 1000)),
-        stale: !fresh && Date.now() - Date.parse(st.snapshot.fetchedAt) >= refreshInterval(Date.now()),
-        count: items.length,
-        items,
-        upstream: st.snapshot.upstream,
-        ...(refreshError || st.lastError ? { lastRefreshError: refreshError ?? st.lastError } : {}),
-        ...meta,
-      },
-    };
+    return {status: 200, body: {
+      ...meta, fetchedAt: st.snapshot.fetchedAt, observedAt: new Date(sample.stamp).toISOString(),
+      ageSeconds: Math.floor((at - sample.stamp) / 1000), stale: false,
+      count: sample.items.length, items: sample.items,
+      ...(error ? { lastRefreshError: error } : {}),
+    }};
   }
 }

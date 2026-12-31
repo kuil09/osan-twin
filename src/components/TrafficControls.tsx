@@ -238,7 +238,7 @@ const corridors = ["경부고속도로","수도권제2순환고속도로","경�
 export function Traffic({feed, cameras, onOpen, camera, onCamera}: ControlProps & CameraProps & { cameras?: boolean }) {
   if (cameras) return <section className="traffic-view"><Cameras camera={camera} onCamera={onCamera} /></section>;
   const fresh = isTrafficFresh(feed);
-  const rows = (feed?.roads ?? []).flatMap(({road,speed}) => {
+  const rows = (fresh && feed ? feed.roads : []).flatMap(({road,speed}) => {
     const state = trafficStyle(road,speed);
     return state ? [{road,state,speed}] : [];
   });
@@ -249,14 +249,13 @@ export function Traffic({feed, cameras, onOpen, camera, onCamera}: ControlProps 
   </div>;
   return <section className="traffic-view">
     <h2>도로 상황</h2>
-    {feed?.fetchedAt && <p className="small muted">{formatDateTime(feed.fetchedAt)} {fresh ? "관측" : "마지막 관측"}</p>}
+    {fresh && feed?.fetchedAt && <p className="small muted">{formatDateTime(feed.fetchedAt)} 관측 · 10분 이내 자료</p>}
     <div className="traffic-actions">
       <button type="button" onClick={() => onOpen("cameras")}>교통 CCTV</button>
       <a target="_blank" rel="noopener noreferrer" href={trafficSource}>경기도 교통지도 열기</a>
     </div>
     {!feed ? <p>도로 상황을 불러오고 있어요.</p> : !fresh ?
-      <><p>현재 상황은 경기도 교통지도나 CCTV에서 확인하세요.</p>
-        {!!main.length && <details><summary>{formatClock(feed.fetchedAt)} 관측 기록 보기</summary>{main.map(render)}</details>}</> :
+      <p>최근 10분 안에 관측된 도로 정보가 없어요. 경기도 교통지도나 CCTV에서 이동할 구간을 확인하세요.</p> :
       <><p className="small">색선은 도로명이 같은 관측 구간의 평균입니다. 방향별 속도는 다를 수 있어요. 색선이 없는 도로는 소통 상태를 판정하지 않아요.</p>
         {main.map(render)}
         {!!other.length && <details><summary>다른 도로 {other.length}곳</summary>{other.map(render)}</details>}

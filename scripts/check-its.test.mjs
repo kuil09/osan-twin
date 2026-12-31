@@ -18,6 +18,7 @@ const fake = {
 registerHooks({
   resolve(name, context, next) {
     if (!context.parentURL?.includes("/live/its.ts")) return next(name, context);
+    if (name === "@/lib/live/traffic-time") return next(new URL("./traffic-time.ts",context.parentURL).href, context);
     if (fake[name]) return {url:"data:text/javascript," + encodeURIComponent(fake[name]), shortCircuit:true};
     if (name === "@/lib/live/cache") {
       const url = new URL("./cache.ts",context.parentURL);
@@ -57,15 +58,16 @@ harness.get = (opts,callback) => {
   return new EventEmitter();
 };
 
-test("설정이 불완전하면 기존 중계를 쓰고 혼합 관측시각의 오래된 값은 표시한다", async () => {
+test("설정이 불완전하면 기존 중계를 쓰고 혼합 관측시각에서 최신 측정만 집계한다", async () => {
   process.env.DATA_PROXY_BASE="https://test.invalid";
   process.env.DATABASE_URL="fixture";
   harness.credential="";
   const a=await (await worker()).getItsTraffic();
-  assert.equal(a.stale,true);
+  assert.equal(a.stale,false);
+  assert.deepEqual(a.items,[item]);
   process.env.DATABASE_URL="";
   harness.credential=sample;
-  assert.equal((await (await worker()).getItsTraffic()).stale,true);
+  assert.deepEqual((await (await worker()).getItsTraffic()).items,[item]);
   assert.equal(harness.reads,0);
   assert.equal(harness.relayReads,2);
 });
@@ -130,7 +132,7 @@ test("중계는 HTTPS만 사용하며 리디렉션과 거부를 구분하고 쿼
   assert.equal(ports.length,2);
 });
 
-test("중계 마지막 호출은 실패해도 기존 표본을 유지하고 월별 한도를 초과하지 않는다", async t => {
+test("중계는 월별 예산이 소진되면 추가 호출과 만료 표본 노출을 막는다", async t => {
   const { ItsCache } = await import("../relay/src/its.ts");
   let state = {
     calls:899, failures:0, nextAttemptAt:0,
@@ -141,9 +143,9 @@ test("중계 마지막 호출은 실패해도 기존 표본을 유지하고 월�
   const send=t.mock.method(globalThis,"fetch",async()=>new Response("",{status:302}));
   const relay=new ItsCache({storage},{ITS_API_KEY:sample});
   const body=await (await relay.fetch(new Request("https://test.invalid/?service=traffic"))).json();
-  assert.equal(send.mock.callCount(),1);
+  assert.equal(send.mock.callCount(),0);
   assert.equal(body.stale,true);
-  assert.equal(state.calls,900);
-  assert.deepEqual(body.items,[item,stale]);
+  assert.equal(state.calls,899);
+  assert.deepEqual(body.items,[]);
   assert.equal(JSON.stringify([state,body]).includes(sample),false);
 });

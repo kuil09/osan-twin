@@ -1,4 +1,4 @@
-import { itsExpiresAt } from "@/lib/map/traffic-lines";
+import { itsExpiresAt } from "@/lib/live/traffic-time";
 
 // Both feeds are public. Keep the last observation separate from its expiry:
 // the map may otherwise present an idle WebGL frame for several minutes.
@@ -14,7 +14,7 @@ export function watchObservation(
   function check() {
     window.clearTimeout(timer);
     const now = Date.now();
-    const delay = itsExpiresAt(stamp!, now) - now;
+    const delay = itsExpiresAt(stamp, now) - now;
     if (delay <= 0) {
       stop();
       onExpiry();

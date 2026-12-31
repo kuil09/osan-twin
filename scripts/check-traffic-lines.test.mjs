@@ -35,12 +35,14 @@ test("경기도 기준 속도 경계와 도로명 일치", () => {
   assert.equal(trafficStyle(" - ", 30), null);
 });
 
-test("새벽 자료는 06시부터 주간 유효기간으로 전환", () => {
-  const data = feed({ 오산로: 20 }, Date.parse("2026-12-31T04:00:00+09:00"));
-  const morning = Date.parse("2026-12-31T06:00:00+09:00");
-  assert.equal(isTrafficFresh(data, morning - 1), true);
-  assert.equal(isTrafficFresh(data, morning), false);
-  assert.equal(isTrafficFresh(feed({ 오산로: 20 }, morning - 3600_000 + 1), morning), true);
+test("새벽 6시와 자정을 지나도 실제 관측 후 10분 미만만 유효", () => {
+  for (const time of ["2026-12-31T05:58:00+09:00","2026-12-31T23:59:00+09:00"]) {
+    const start = Date.parse(time);
+    const data = feed({ 오산로: 20 }, start);
+    assert.equal(isTrafficFresh(data, start-1),false);
+    assert.equal(isTrafficFresh(data, start+599999),true);
+    assert.equal(isTrafficFresh(data, start+600000),false);
+  }
 });
 
 test("곡선 중앙을 잇고 철도·자전거길과 미관측 도로는 그리지 않는다", t => {
