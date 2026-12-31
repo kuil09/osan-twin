@@ -14,6 +14,12 @@ type Props<E, P> = {
   weather: WeatherView;
   air?: Dust;
   stop?: string;
+  stopNo?: string;
+  example?: {route_no:string;next_stop:string};
+  other?: import("@/lib/stop-directory").Platform;
+  onOther?:(id:string)=>void;
+  stopAlternatives?: number;
+  onStops?:()=>void;
   stopDirection?: string;
   stopDistance?: number;
   routeNumbers?: string[];
@@ -85,8 +91,12 @@ export function DailyBrief<E extends Event, P extends Pharmacy>(props: Props<E, 
   const bus = showArrival
     ? `${route.replace(/번$/, "") + "번 · "}${Number(minutes) <= 1 ? "곧 도착" : minutes + "분 후"}`
     : sample.length > 15 || /[가-힣]{4}/.test(sample) ? `경유 ${routes.length}개 노선` : sample || "버스 시간표";
-  const nextStop = showArrival ? arrival?.next_stop : props.stopDirection;
-  const direction = showArrival && ["예약버스","전세버스"].includes(arrival?.vehicle_type ?? "") ? arrival?.vehicle_type : nextStop ? "다음 · " + nextStop : "노선별 방향 확인";
+  const nextStop = (showArrival && arrival?.next_stop) || props.stopDirection;
+  const example=props.example;
+  const other=props.other;
+  const second=other?.directionExamples?.[0];
+  const toward=other?.direction ? "다음 · "+other.direction : second ? second.route_no+"번 → "+second.next_stop : "";
+  const direction = showArrival && ["예약버스","전세버스"].includes(arrival?.vehicle_type ?? "") ? arrival?.vehicle_type : nextStop ? "다음 · " + nextStop : example ? example.route_no+"번 → "+example.next_stop : "노선별 방향 확인";
   const health = healthSummary(places,new Date(night ? now+DAY_MS : now),night);
   const dateForPanel = night ? tomorrow.date : day.date;
 
@@ -115,20 +125,33 @@ export function DailyBrief<E extends Event, P extends Pharmacy>(props: Props<E, 
           <span className="brief-full">{first?.train === tomorrow.train ? first.text : `1호선 ${calendar} 시간표 보기`}</span>
         </a>
       ) : stop ? (
-        <button type="button" className="brief-main" onClick={() => props.onDay("bus",dateForPanel)}
-          title={[stop, direction, routes.join(" · ")].filter(Boolean).join(" / ")}>
-          <span className="brief-full brief-stop">
-            <b>{stop}{!stop.endsWith("정류장") && " 정류장"}</b>
-            <span>{props.stopDistance != null ? `직선 ${props.stopDistance}m` : "버스"} ›</span>
-          </span>
-          <span>{direction}</span><strong>{bus}</strong>
-        </button>
+        <div className="brief-platforms">
+          <button type="button" className="brief-main" onClick={() => props.onDay("bus",dateForPanel)}
+            title={[stop,props.stopNo,direction,routes.join(" · ")].filter(Boolean).join(" / ")}>
+            <span className="brief-stop">
+              <b>{stop}</b><strong>{props.stopNo}</strong>
+            </span>
+            <span>{direction}</span>
+            <span className="brief-ride"><strong>{bus}</strong>
+              {props.stopDistance!=null && <small>{props.stopDistance}m ›</small>}</span>
+          </button>
+          {other && <button className="brief-other" type="button" onClick={()=>props.onOther?.(other.station_id)}
+            title={[other.name,other.station_no,toward].filter(Boolean).join(" / ")}>
+            <span className="brief-other-name"><b>{other.name}</b><strong>{other.station_no}</strong></span>
+            <span>{toward || other.routes.slice(0,3).map(r=>r.route_no).join(" · ")}</span>
+            <span className="brief-ride"><strong>도착 보기</strong><small>{other.dist_m}m ›</small></span>
+          </button>}
+        </div>
       ) : (
         <button type="button" className="brief-main" onClick={() => onSheet("traffic")}>
           <b>출근길 교통</b><strong>도로 상황 보기 ›</strong>
         </button>
       )}
       <div className="brief-links">
+        {!night && props.onStops && <button type="button" className="brief-stops" onClick={props.onStops}>
+          <strong>정류장 전체 ›</strong>
+          <small>{props.stopAlternatives ? "집 근처 "+props.stopAlternatives+"곳" : "오산 전역"}</small>
+        </button>}
         {night && stop && <button type="button" onClick={() => props.onDay("bus",dateForPanel)}>내일 버스 시간표</button>}
         {(!night || event) && <a href={stationLink}>오산역 시간표</a>}
         <button type="button" className="brief-health" onClick={() => props.onDay("health",dateForPanel)}>

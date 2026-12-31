@@ -5,7 +5,7 @@ import { seoulDay } from "@/lib/service-day";
 import { facilities, recentBulletins } from "@/lib/map/municipal";
 import { bulletinId } from "@/lib/map/venue-news";
 import { CityNotices } from "./CityNotices";
-import { CivicFeed } from "./CivicFeed";
+
 import type { LifeItem, NearbyPayload } from "./HomeApp";
 
 const dotted=(date:string)=>date.replaceAll("-",".");
@@ -53,7 +53,10 @@ export function BulletinBoard({today,items,regional}:Props) {
       </a>)}
     </details>}
     <CityNotices today={today} exclude={seen}/>
-    <CivicFeed/>
+    <a href="#civic" className="today-row">
+      <strong>시장·국회의원·시의회 활동 ›</strong>
+      <small>회의록·보도·영상과 공식 채널</small>
+    </a>
     {!!news.length && <h3>지역 소식</h3>}
     {news.map(event=>{
       const url=safeHttpUrl(event.url);

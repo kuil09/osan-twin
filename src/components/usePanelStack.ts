@@ -71,7 +71,7 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
     if (!panel) { closeAll(); return; }
     if (!session.current) session.current = String(performance.timeOrigin) + "-" + performance.now();
     const curr = entries.current[at.current];
-    const dock = ["today","apply","changes","news"];
+    const dock = ["today","apply","changes","news","officials"];
     // Bound recursive nearby-place taps, not transitions between a list
     // and its detail. A detail always needs its own parent for Back.
     const replace = !adopt && !!curr.panel && ((dock.includes(curr.panel) && dock.includes(panel)) ||
@@ -105,7 +105,7 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
 
   useEffect(() => {
     const pop = (event: PopStateEvent) => {
-      if ((location.hash.startsWith("#site-") || calendarView(location.hash) || cameraRoute(location.hash)) && event.state?.osanStack !== session.current) return;
+      if ((location.hash==="#civic" || location.hash==="#pins" || location.hash.startsWith("#site-") || calendarView(location.hash) || cameraRoute(location.hash)) && event.state?.osanStack !== session.current) return;
       const index = event.state?.osanStack === session.current ? event.state.level : 0;
       // Forward can revisit a viewer history entry after its iframe has
       // been destroyed. Return to the still-open camera sheet. Never create

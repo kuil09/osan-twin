@@ -26,7 +26,15 @@ import { civicPlaces } from "@/lib/map/civic-places";
 import { OsanCatalog } from "./OsanCatalog";
 import { Neighborhood } from "./Neighborhood";
 import trafficCameras from "@/lib/map/traffic-cameras.json";
-import { BusPanel, platformRoutes, type BusStop } from "./BusPanel";
+import { platformRoutes, type BusStop } from "./BusPanel";
+import { StopDetails, useStopDirectory } from "./BusStops";
+import { HomePins, type PinView } from "./HomePins";
+import { LocalPost, useLocalPosts } from "./LocalPosts";
+import type { MapPost } from "@/lib/map/post-label";
+import { PinButton } from "./PinButton";
+import { placeKey, useHomePins } from "@/lib/home-pins";
+import { homePlatform, otherPlatform, stopKey } from "@/lib/stop-directory";
+import { homeDistance } from "@/lib/home-range";
 import { useArrivals } from "@/lib/live/use-arrivals";
 import { SafetyResources } from "./SafetyResources";
 import { WaterLevelPanel } from "./WaterLevelPanel";
@@ -50,6 +58,12 @@ import type { HomeMarker, MapVehicle } from "@/components/CityMap";
 
 const cameraMarkers: HomeMarker[] = trafficCameras.items.map(item => ({
   id:"camera:" + item.id, label:item.name + " CCTV", lat:item.lat, lon:item.lon, image:"", kind:"life"
+}));
+const CivicFeed = dynamic(()=>import("./CivicFeed").then(m=>m.CivicFeed), {
+  loading:()=> <p role="status">활동 소식을 불러오고 있어요.</p>,
+});
+const civicMarkers:HomeMarker[]=civicPlaces.map(([kind,label,addr,lon,lat,note])=>({
+  id:"civic:"+kind+":"+label,kind:"life",image:clayIcon(kind),label,lat,lon,lines:[label,addr,note],
 }));
 const CityMap = dynamic(() => import("@/components/CityMap").then((mod) => mod.CityMap), { ssr: false });
 
@@ -142,6 +156,7 @@ const sections = [
   { id: "today", label: "지금 주변", icon: "today" },
   { id: "news", label: "행사·공지", icon: "news" },
   { id: "apply", label: "모집·지원", icon: "recruitment" },
+  { id: "officials", label: "시장·의원", icon: "community_center" },
   { id: "changes", label: "동네 변화", icon: "development" },
 ] as const;
 type Section = typeof sections[number]["id"];
@@ -213,7 +228,8 @@ function VenueArticles({items,open}:{items:LifeItem[];open:(item:LifeItem)=>void
   ));
 }
 
-function SitePanel({ site, onClose, onBack, previous, articles, openArticle, retrySchedule }: {
+function SitePanel({ site, pins, onClose, onBack, previous, articles, openArticle, retrySchedule }: {
+  pins:string[];
   site: Site; onClose: () => void; onBack?: () => void; previous?: string|null;
   articles?: LifeItem[]; openArticle?:(item:LifeItem)=>void; retrySchedule?:()=>void;
 }) {
@@ -225,7 +241,10 @@ function SitePanel({ site, onClose, onBack, previous, articles, openArticle, ret
         {previous && <button type="button" className="sheet-back" onClick={onBack}>‹ {previous}</button>}
         <button className="sheet-close" type="button" onClick={onClose}>닫기</button>
       </div>
-      <h2>{site.name}</h2>
+      <div className="pin-title">
+        <h2>{site.name}</h2>
+        <PinButton id={"site:"+site.id} name={site.name} pins={pins}/>
+      </div>
       <p className="small muted">{site.category} · {roadAddress(site.address)}</p>
       <OpeningHours site={site} />
       {market && <MarketDays />}
@@ -322,15 +341,31 @@ export function HomeApp({
   const [previewNearby, setPreviewNearby] = useState<{lat:number;lon:number;data:NearbyPayload} | null>(null);
   const registerNearby = previewNearby?.lat === pin.lat && previewNearby?.lon === pin.lon ? previewNearby.data : null;
   const [stopId, setStopId] = useState("");
-  const busStop = nearby?.stops?.find(s => s.station_id === stopId) ?? nearby?.stop;
-  const bus = useArrivals(busStop?.station_id);
-  const { arrivals, arrivalAt, arrivalStatus } = bus;
+  const [choice,setChoice]=useState("");
+  const [pinView,setPinView]=useState<PinView>("saved");
+  const pins=useHomePins();
+  const posts=useLocalPosts();
+  const [post,selectPost]=useState<MapPost>();
+  const registered=!!home && !editing;
+  const origin=registered ? home : pin;
+  const stops=useStopDirectory(origin,registered ? nearby : registerNearby);
+  const mainStop=registered ? homePlatform(stops.all,pins,choice) : undefined;
+  const pinPlaces=useMemo(()=>{
+    const batch=registered ? nearby : registerNearby;
+    const items=new Map<string,NearbyPlace>();
+    for (const p of [...(batch?.places ?? []),...(batch?.open_places ?? []),...(medical?.items ?? [])]) {
+      if (p.kind==="shop") continue;
+      const dist=homeDistance(origin,p);
+      items.set(placeKey(p),{...p,dist_m:Number.isFinite(dist)?Math.round(dist):null});
+    }
+    return [...items.values()].sort((a,b)=>(a.dist_m ?? Infinity)-(b.dist_m ?? Infinity));
+  },[registered,nearby,registerNearby,origin,medical]);
   const [vehicle, setVehicle] = useState<Pick<MapVehicle,"id"|"route_id"|"route_no"|"is_village">>();
   const [vehicles, setVehicles] = useState<MapVehicle[]>([]);
   const currentVehicle = selectedVehicle(vehicles,vehicle);
   const [camera, setCamera] = useState<typeof trafficCameras.items[number]>();
   const roadFeed = useTraffic(ready);
-  type Sheet = Section | "site" | "weather" | "civic" | "vehicle" | "traffic" | "cameras" | "health" | "place" | "bus" | "life" | "venue" | "venueItem";
+  type Sheet = Section | "post" | "pins" | "site" | "weather" | "civic" | "vehicle" | "traffic" | "cameras" | "health" | "place" | "bus" | "life" | "venue" | "venueItem";
   const [civic, setCivic] = useState<HomeMarker | null>(null);
   const [savedVenue, setVenueNews] = useState<(VenueNews & {markerId:string}) | null>(null);
   const [place, setPlace] = useState<NearbyPlace | null>(null);
@@ -360,8 +395,11 @@ export function HomeApp({
     document.addEventListener("visibilitychange", visible);
     return () => {clearTimeout(timer);document.removeEventListener("visibilitychange", visible)};
   }, [nearby,publicSchedule,registerNearby,savedLife,clockTick,weather.observed_at,air?.time]);
-  const selection = {selectedSite, life:savedLife, place, civic, venueNews:savedVenue, camera,vehicle,healthKind,healthDate,busDate,weatherDate,placeDate,calendar};
+  const selection = {post,stopId,pinView,selectedSite, life:savedLife, place, civic, venueNews:savedVenue, camera,vehicle,healthKind,healthDate,busDate,weatherDate,placeDate,calendar};
   const {sheet, setSheet:openPanel, previous, back, depth, ownsEntry, calendarArticle} = usePanelStack<Sheet, typeof selection>(selection, value => {
+    selectPost(value.post);
+    setStopId(value.stopId);
+    setPinView(value.pinView);
     setSite(value.selectedSite);
     setLife(value.life);
     setPlace(value.place);
@@ -376,11 +414,15 @@ export function HomeApp({
     setPlaceDate(value.placeDate);
     setCalendar(value.calendar);
   });
+  const selectedStop=sheet==="bus" && stopId ? stops.all.find(s=>s.station_id===stopId) : undefined;
+  const busStop=sheet==="bus" && stopId ? selectedStop : mainStop;
+  const bus=useArrivals(busStop?.boarding ? undefined : busStop?.station_id);
+  const { arrivals, arrivalAt, arrivalStatus } = bus;
   const setSheet = useCallback((next:Sheet|null,hash?:string,adopt?:boolean) => {
     if (next!=="news" || !hash) setLinkedEntry(undefined);
     if (isUsageEvent(next)) recordUsage(next);
     if (next === "site" && adopt && hash?.startsWith("#site-osan-station")) recordUsage("station");
-    const route = next==="news" ? calendarHash("month") : next==="cameras" ? cameraHash() : undefined;
+    const route = next==="officials" ? "#civic" : next==="pins" ? "#pins" : next==="news" ? calendarHash("month") : next==="cameras" ? cameraHash() : undefined;
     if (next==="cameras" && !hash) setCamera(undefined);
     openPanel(next,hash ?? route,adopt);
   }, [openPanel]);
@@ -389,6 +431,12 @@ export function HomeApp({
   useEffect(() => {
     const readSite = (event?:HashChangeEvent) => {
       const route = location.hash;
+      if ((route==="#civic" || route==="#pins") && !ownsEntry()) {
+        if (!event) history.replaceState(history.state,"",location.pathname+location.search);
+        if (route==="#pins") setPinView("saved");
+        setSheet(route==="#civic" ? "officials" : "pins",route,Boolean(event));
+        return;
+      }
       const cameras=cameraRoute(route);
       if (cameras && !ownsEntry()) {
         if (!event) history.replaceState(history.state, "", location.pathname+location.search);
@@ -436,11 +484,14 @@ export function HomeApp({
       setRecenter(n => n + 1);
       if (!readHome()) setPin({lat: fallback.lat, lon: fallback.lon});
     };
+    const showPins=()=>{setPinView("saved");setSheet("pins")};
+    window.addEventListener("osan:pins",showPins);
     window.addEventListener("osan:home", goHome);
     setReady(true);
     return () => {
       mounted=false;
       window.removeEventListener("hashchange", readSite);
+      window.removeEventListener("osan:pins",showPins);
       window.removeEventListener("osan:home", goHome);
     };
   }, [apartments, fallback.lat, fallback.lon, fallback.name, setSheet, ownsEntry]);
@@ -449,6 +500,8 @@ export function HomeApp({
 
   // Deep links to a facility and its articles keep the same map centre.
   // The station timetable and campsite booking do not need a calendar fetch.
+  const openPost=useCallback((item:MapPost)=>{ selectPost(item);setSheet("post") },[setSheet]);
+  const independent=sheet==="post" || sheet==="pins" || sheet==="bus" || sheet==="place" || sheet==="civic" || sheet==="officials";
   const trafficOpen=sheet==="cameras" || sheet==="traffic";
   const publicSite=(!home || editing) && (sheet==="site" || sheet==="venueItem") ? selectedSite : undefined;
   const publicOpen=(!home || editing) && (sheet==="news" || sheet==="life" || !!publicSite);
@@ -467,14 +520,14 @@ export function HomeApp({
   },[wantsSchedule,publicRetry,registerNearby]);
 
   useEffect(() => {
-    if (!ready || publicOpen || trafficOpen || (home && !editing) || !candidate.inside) return;
+    if (!ready || independent || publicOpen || trafficOpen || (home && !editing) || !candidate.inside) return;
     const lat = pin.lat, lon = pin.lon;
     return pollNearby<NearbyPayload>({ lat, lon }, data => {
       setPinFailure(undefined);
       setPublicSchedule(undefined);
       setPreviewNearby({lat, lon, data});
     }, 280, (retry,asOf)=>setPinFailure({lat,lon,retry,asOf}));
-  }, [ready, publicOpen, trafficOpen, home, editing, candidate.inside, pin.lat, pin.lon]);
+  }, [ready, independent, publicOpen, trafficOpen, home, editing, candidate.inside, pin.lat, pin.lon]);
 
   useEffect(() => {
     if (!home || editing) return;
@@ -506,6 +559,7 @@ export function HomeApp({
     setShopCategory("");
     setHome(next);
     setStopId("");
+    setChoice("");
     setEditing(false);
     setNearHome(true);
     setNearby(null);
@@ -514,13 +568,19 @@ export function HomeApp({
 
   const openDaily = (section:"health"|"weather"|"bus",date="") => {
     if (section==="health") { setHealthKind("clinic"); setHealthDate(date); }
-    else if (section==="bus") setBusDate(date);
+    else if (section==="bus") { setStopId(mainStop?.station_id ?? "");setBusDate(date); }
     else setWeatherDate(date);
     setSheet(section);
   };
+  const showStops=()=>{setPinView("stops");setSheet("pins")};
+  const openBus=(id:string)=>{
+    setStopId(id);
+    setBusDate("");
+    setSheet("bus");
+  };
   const openPlace = (item: NearbyPlace, date="") => {
     setPlaceDate(date);
-    setPlace(item);
+    setPlace(registered ? item : {...item,dist_m:null});
     setSheet("place");
   };
 
@@ -634,14 +694,46 @@ export function HomeApp({
         </div>
       : !unavailable && <p role="status">행사와 공지를 불러오고 있어요.</p>);
 
+  const resetChoice=()=>setChoice("");
+  const pinPanel=sheet==="pins" && <HomePins pins={pins} view={pinView} home={registered}
+    setView={next=>{
+      setPinView(next);
+      document.querySelector(".pin-sheet")?.scrollTo(0,0);
+    }}
+    all={stops.all} stopError={stops.failed} retryStops={stops.retry}
+    places={pinPlaces} civics={civicMarkers} resetStop={resetChoice}
+    choosePlace={openPlace} chooseStop={s=>openBus(s.station_id)}
+    chooseSite={s=>{setSite(s);setSheet("site","#site-"+s.id)}}
+    chooseCivic={m=>{setCivic(m);setSheet("civic")}}/>;
+  const busPanel=sheet==="bus" && <StopDetails key={busDate} initialDate={busDate} data={bus} stop={busStop}
+    all={stops.all} home={registered} pins={pins} onPin={resetChoice}
+    select={s=>{
+      setStopId(s.station_id);
+      if (registered && s.dist_m<=HOME_RADIUS_M) setChoice(s.station_id);
+    }}/>;
+  const placePanel=sheet==="place" && place && <PlaceDetails place={place} icon={markerImage(place)} initialDate={placeDate}
+    pinControl={place.kind!=="shop" && <PinButton key={place.id} id={placeKey(place)} name={place.name} pins={pins}/>}/>;
+  const civicPin=(marker:HomeMarker)=><PinButton key={marker.id} id={marker.id} name={marker.label} pins={pins}/>;
+  const civicPanel=sheet==="civic" && civic && <CivicPlacePanel marker={civic} home={registered?home:null} pinControl={civicPin(civic)}/>;
+  const officials=sheet==="officials" ? <CivicFeed/> : sheet==="post" && post ? <LocalPost post={post} posts={posts}/> : null;
+  const sheetClass=sheet==="bus"?" bus-sheet":sheet==="pins"?" pin-sheet":sheet==="officials"?" civic-sheet":"";
+  const previousLabel = previous && ({
+    today:"지금 주변", site:"시설 안내", weather:"날씨", apply:"모집·지원", news:"행사·공지", changes:"동네 변화",
+    vehicle:"버스 위치", health:"병의원·약국", bus:"버스", traffic:"도로 상황", venue:"소식 목록", place:"이전 장소",
+    cameras:"CCTV", civic:"시설 안내", life:"이전 소식", venueItem:"소식", pins:"우리집 고정 장소", officials:"시장·의원", post:"동네 글",
+  })[previous];
+  const stopActive=sheet==="bus" && busStop ? stopKey(busStop) : undefined;
+  const selectPlatform=(marker:HomeMarker)=>{
+    if (marker.kind==="stop" && marker.id.startsWith("stop:")) openBus(marker.id.slice(5));
+  };
   const openArticle = (item:LifeItem) => { setLife(item);setSheet("venueItem"); };
   if (publicSite) {
     const groups=groupVenueNews(scheduleItems ?? [],[],[],[publicSite]);
     const articles=[...groups.values()].find(group=>group.venue && group.name===publicSite.name)?.items;
     return <main className="map-page home-page">
-      <CityMap variant="home" activeId={publicSite.name} roadFeed={roadFeed} focus={publicSite} busMode="off" weather={weatherKind(weather)} />
+      <CityMap variant="home" activeId={publicSite.name} markers={stops.markers} onMarker={selectPlatform} roadFeed={roadFeed} focus={publicSite} busMode="off" weather={weatherKind(weather)} />
       {sheet==="site" ?
-        <SitePanel key={publicSite.id} site={publicSite} onClose={closeSite} articles={articles} openArticle={openArticle}
+        <SitePanel pins={pins} onBack={back} previous={previousLabel} key={publicSite.id} site={publicSite} onClose={closeSite} articles={articles} openArticle={openArticle}
           retrySchedule={wantsSchedule && !registerNearby && publicSchedule===null ? retrySchedule : undefined}/>
         : <section className="home-sheet detail-sheet" aria-label="시설 일정 상세">
           <div className="panel-actions">
@@ -671,29 +763,34 @@ export function HomeApp({
         open: Boolean(item.open),
         closingSoon: item.closing_soon,
       }]),
-      ...(registerNearby?.stop ? [{
-        id: "stop",
-        kind: "stop" as const,
-        lat: registerNearby.stop.lat,
-        lon: registerNearby.stop.lon,
-        label: registerNearby.stop.name,
-        image: clayIcon("bus_stop"),
-      }] : []),
+      ...stops.markers,
     ];
+    const registerPreview = sheet==="bus" ? busStop : sheet==="place" && place?.lat!=null && place.lon!=null
+      ? {lat:place.lat,lon:place.lon} : sheet==="civic" ? civic : null;
     return (
       <main className="map-page home-page register-page">
-        {!trafficOpen && !publicOpen && <TrafficBar feed={roadFeed} onOpen={setSheet} />}
-        {!trafficOpen && !publicOpen && <div className="register-bar">
+        {!independent && !trafficOpen && !publicOpen && <TrafficBar feed={roadFeed} onOpen={setSheet} />}
+        {!independent && !trafficOpen && !publicOpen && <div className="register-bar">
           {editing && <button className="edit-house" type="button" onClick={() => { setEditing(false); setNearHome(true); setRecenter(n => n + 1); }}>취소</button>}
           {registerMap!=="failed" && <span className="pin-help">{registerMap==="loading" ? "지도를 불러오고 있어요." : "지도를 움직여 집을 가운데에 맞춰 주세요"}</span>}
         </div>}
-        <CityMap key={mapAttempt} onMapState={setRegisterMap} roadFeed={roadFeed} variant="register" recenter={recenter} focus={pin} busMode="off" weather={weatherKind(weather)}
-          markers={browsingCameras ? cameraMarkers : registerMarkers}
-          onCenterChange={trafficOpen || publicOpen ? undefined : setPin}
-          preview={trafficOpen ? (browsingCameras && camera) || pin : publicOpen ? eventPoint ?? pin : undefined}
-          activeId={browsingCameras && camera ? "camera:" + camera.id : eventPoint ? life?.place : undefined}
-          onMarker={browsingCameras ? marker => chooseCamera(trafficCameras.items.find(item => "camera:" + item.id === marker.id)) : undefined} />
-        {publicOpen ?
+        <CityMap key={mapAttempt} onMapState={setRegisterMap} onMedical={setMedical} roadFeed={roadFeed} variant="register" recenter={recenter} focus={pin} busMode="off" weather={weatherKind(weather)}
+          localPosts={sheet ? undefined : posts} onPost={openPost}
+          markers={browsingCameras ? [...cameraMarkers,...stops.markers] : registerMarkers}
+          onCenterChange={independent || trafficOpen || publicOpen ? undefined : setPin}
+          preview={registerPreview ?? (trafficOpen ? (browsingCameras && camera) || pin : publicOpen ? eventPoint ?? pin : undefined)}
+          activeId={stopActive ?? (browsingCameras && camera ? "camera:" + camera.id : eventPoint ? life?.place : undefined)}
+          onMarker={marker=>{
+            if(marker.kind==="stop") selectPlatform(marker);
+            else if(browsingCameras && marker.id.startsWith("camera:")) chooseCamera(trafficCameras.items.find(item => "camera:" + item.id === marker.id));
+          }}/>
+        {independent ? <section className={"home-sheet detail-sheet"+sheetClass} key={sheet+String(depth)} aria-label="상세 안내">
+          <div className="panel-actions">
+            {previousLabel && <button className="sheet-back" type="button" onClick={back}>‹ {previousLabel}</button>}
+            <button type="button" className="sheet-close" onClick={closeSite}>닫기</button>
+          </div>
+          {busPanel}{pinPanel}{placePanel}{civicPanel}{officials}
+        </section> : publicOpen ?
           <section className={sheet==="news" ? "home-sheet detail-sheet calendar-sheet dock-sheet public-schedule" : "home-sheet detail-sheet"}
             key={sheet+String(depth)} aria-label={sheet==="news"?"행사·공지":"상세 안내"}>
             <div className="panel-actions">
@@ -737,6 +834,9 @@ export function HomeApp({
             {!editing && <button className="calendar-open" type="button" onClick={()=>{setCalendar({view:"month"});setSheet("news")}}>
               <SheetIcon name="news"/>행사·공지
             </button>}
+            {!editing && <button className="civic-open" type="button" onClick={()=>setSheet("officials")}>
+              <SheetIcon name="community_center"/>시장·의원
+            </button>}
             {registerMap==="failed"
               ? <button className="home-save" type="button" onClick={()=>{
                   setRegisterMap("loading");
@@ -762,19 +862,11 @@ export function HomeApp({
       open: Boolean(item.open),
       closingSoon: item.closing_soon,
     }]),
-    ...(busStop ? [{
-      id: "stop",
-      kind: "stop" as const,
-      lat: busStop.lat,
-      lon: busStop.lon,
-      label: busStop.name,
-      image: clayIcon("bus_stop"),
-    }] : []),
+    ...stops.markers,
   ];
-  for (const [kind,name,addr,lon,lat,note] of civicPlaces) {
-    const image = clayIcon(kind);
-    if (markers.some(marker => marker.image === image && haversineM(marker.lat,marker.lon,lat,lon) < 3)) continue;
-    markers.push({ id: `civic:${kind}:${name}`, kind: "life", image, lat, lon, label: name, lines: [name,addr,note] });
+  for (const point of civicMarkers) {
+    if (!markers.some(marker=>marker.image===point.image && haversineM(marker.lat,marker.lon,point.lat,point.lon)<3))
+      markers.push({...point});
   }
   // A library with news can be closed or outside the eight featured places.
   // Keep the library model so the notice stays attached to its actual venue.
@@ -811,6 +903,7 @@ export function HomeApp({
     });
   }
   const onMarker = (marker: HomeMarker) => {
+    if (marker.kind==="stop") {selectPlatform(marker);return}
     if (marker.kind==="bus" && marker.vehicle) {
       const {id,route_id,route_no,is_village} = marker.vehicle;
       setVehicle({id,route_id,route_no,is_village});
@@ -822,7 +915,7 @@ export function HomeApp({
       return;
     }
     if (marker.kind === "home") {
-      setSheet("today");
+      setPinView("saved");setSheet("pins");
       return;
     }
     const news = venueGroups.get(marker.id);
@@ -838,7 +931,7 @@ export function HomeApp({
       return;
     }
     if (marker.place) { openPlace(marker.place); return; }
-    if (marker.kind === "stop" || marker.kind === "bus") {
+    if (marker.kind === "bus") {
       openDaily("bus");
       return;
     }
@@ -861,16 +954,11 @@ export function HomeApp({
     },
   } as const;
   const feed = sheet === "apply" || sheet === "changes" ? feeds[sheet] : null;
-  const preview = site ?? (sheet === "cameras" ? camera ?? home :
+  const preview = site ?? (sheet==="bus" ? busStop : sheet === "cameras" ? camera ?? home :
     (sheet === "life" || sheet === "venueItem") && life?.lat != null && life.lon != null && life.kind==="event"
       ? {lat:life.lat,lon:life.lon} :
     sheet === "place" && place?.lat != null && place.lon != null && !(place.kind === "shop" && isDining(place)) ? {lat:place.lat,lon:place.lon} :
     sheet === "civic" ? civic ?? undefined : sheet === "venue" ? venueNews ?? undefined : undefined);
-  const previousLabel = previous && ({
-    today:"지금 주변", site:"시설 안내", weather:"날씨", apply:"모집·지원", news:"행사·공지", changes:"동네 변화",
-    vehicle:"버스 위치", health:"병의원·약국", bus:"버스", traffic:"도로 상황", venue:"소식 목록", place:"이전 장소",
-    cameras:"CCTV", civic:"시설 안내", life:"이전 소식", venueItem:"소식",
-  })[previous];
   const siblings = !place || place.lat == null || place.lon == null ? [] :
     (place.kind === "shop" ? shops : place.kind==="library" ? nearby?.places : health)?.flatMap(item =>
       item.kind !== place.kind || item.id === place.id || item.lat == null || item.lon == null ||
@@ -879,7 +967,7 @@ export function HomeApp({
       .filter(({distance})=>distance <= 2000).sort((a,b)=>a.distance-b.distance).slice(0,4) ?? [];
   return (
     <main className="map-page home-page">
-      {nearHome && !preview && <div className="home-top">
+      {nearHome && !preview && sheet!=="pins" && sheet!=="officials" && <div className="home-top">
         <div className="home-chip">
           <Image unoptimized width={38} height={38} src={clayIcon("home")} alt="" />
           <span>
@@ -896,9 +984,13 @@ export function HomeApp({
           }}>집 위치 변경</button>
         </div>
       </div>}
-      <div hidden={!nearHome || !!preview}><DailyBrief
-        weather={weather} air={air} loaded={Boolean(nearby)} stop={busStop?.name} stopDirection={busStop?.direction}
-        routeNumbers={busStop?.routes.map(route => route.route_no)} stopDistance={busStop?.dist_m}
+      <div hidden={!nearHome || !!preview || sheet==="pins" || sheet==="officials"}><DailyBrief
+        stopNo={mainStop?.station_no} example={mainStop?.directionExamples?.[0]}
+        other={otherPlatform(stops.all,mainStop,pins)} onOther={openBus}
+        stopAlternatives={stops.all.filter(s=>!s.boarding && s.dist_m<=HOME_RADIUS_M).length}
+        onStops={showStops}
+        weather={weather} air={air} loaded={Boolean(nearby)} stop={mainStop?.name} stopDirection={mainStop?.direction}
+        routeNumbers={mainStop?.routes.map(route => route.route_no)} stopDistance={mainStop?.dist_m}
         arrival={arrivals[0]} arrivalAt={arrivalAt} arrivalStatus={arrivalStatus}
         home={home} places={health} events={lifeItems} onSheet={setSheet} onDay={openDaily}
         failure={unavailable && {pending:unavailable.pending, retry:retryNearby, previous:!!snapshot}}
@@ -906,6 +998,7 @@ export function HomeApp({
       /></div>
       <CityMap
         onMedical={setMedical}
+        localPosts={sheet ? undefined : posts} onPost={openPost}
         variant="home"
         recenter={recenter}
         onHomeFocus={setNearHome}
@@ -915,11 +1008,11 @@ export function HomeApp({
         weather={weatherKind(weather)}
         busMode="nearby" onVehicles={setVehicles}
         nearbyRoutes={platformRoutes(busStop)}
-        markers={sheet === "cameras" ? cameraMarkers : markers}
-        activeId={site ? site.name : sheet === "cameras" && camera ? "camera:" + camera.id : sheet === "place" ? place?.id : sheet === "civic" ? civic?.label : sheet === "venue" ? venueNews?.name : undefined}
+        markers={sheet === "cameras" ? [...cameraMarkers,...stops.markers] : markers}
+        activeId={stopActive ?? (site ? site.name : sheet === "cameras" && camera ? "camera:" + camera.id : sheet === "place" ? place?.id : sheet === "civic" ? civic?.label : sheet === "venue" ? venueNews?.name : undefined)}
         onMarker={onMarker}
       />
-      {site && <SitePanel key={site.id} site={site} onClose={closeSite} onBack={back} previous={previousLabel} articles={siteArticles} openArticle={openArticle} />}
+      {site && <SitePanel pins={pins} key={site.id} site={site} onClose={closeSite} onBack={back} previous={previousLabel} articles={siteArticles} openArticle={openArticle} />}
       {!sheet && !site && <TrafficBar feed={roadFeed} onOpen={setSheet} />}
       {!site && (!sheet || sections.some(section => section.id === sheet)) && <nav className="home-dock" aria-label="동네 정보">
         {sections.map(({ id, label, icon }) => (
@@ -933,7 +1026,7 @@ export function HomeApp({
       </nav>}
 
       {!site && sheet ? (
-        <section key={sheet+depth} aria-label="상세 안내" className={`home-sheet detail-sheet${sections.some(({ id }) => id === sheet) ? " dock-sheet" : ""}${sheet === "news" ? " calendar-sheet" : ""}`}>
+        <section key={sheet+depth} aria-label="상세 안내" className={`home-sheet detail-sheet${sections.some(({ id }) => id === sheet) ? " dock-sheet" : ""}${sheet === "news" ? " calendar-sheet" : ""}${sheetClass}`}>
           <div className="panel-actions">
             {calendarTabs}
             {previousLabel && !(sheet==="news" && previous==="news") && <button type="button" className="sheet-back" onClick={back}>‹ {previousLabel}</button>}
@@ -948,7 +1041,7 @@ export function HomeApp({
               </button>
             </div>
           )}
-          {sheet === "civic" && civic && <CivicPlacePanel marker={civic} home={home} />}
+          {civicPanel}{pinPanel}{officials}
           {(sheet === "traffic" || sheet === "cameras") && <Traffic feed={roadFeed} cameras={sheet === "cameras"} onOpen={setSheet} camera={camera} onCamera={chooseCamera} />}
           {sheet === "weather" && <WeatherPanel weather={weather} air={air} tomorrow={weatherDate===seoulDay(new Date(Date.now()+DAY_MS)).date} />}
           {sheet === "health" && <>
@@ -972,10 +1065,10 @@ export function HomeApp({
               <span className="small">{busStop.name} 정류장 · 도착 정보와 운행표</span>
             </button>}
           </section>}
-          {sheet === "bus" && <BusPanel key={busDate} initialDate={busDate} data={bus} stop={busStop} stops={nearby?.stops} onSelect={s => setStopId(s.station_id)} />}
+          {busPanel}
           {sheet === "place" && place ? (
             <>
-              <PlaceDetails place={place} icon={markerImage(place)} initialDate={placeDate}/>
+              {placePanel}
               {communityEnabled && place.kind==="shop" && <ShopFeedback key={place.id} id={place.id} name={place.name} />}
               {siblings.length > 0 && <h3>{place.name}에서 가까운 {place.kind === "pharmacy" ? "약국" : place.kind === "clinic" ? "병의원" : place.kind === "library" ? "도서관" : isDining(place) ? "음식점" : "가게"}</h3>}
               {siblings.map(({item,distance}) => (
@@ -993,7 +1086,7 @@ export function HomeApp({
                 ? <VenueArticles items={venueNews.items.filter(item=>changeIsCurrent(item,now))} open={openArticle} />
                 : <p role="status">이곳에 현재 표시할 소식이 없어요.</p>}
               {venueCivic ?
-                <CivicPlacePanel marker={venueCivic} home={home} compact excludeNotices={venueNews.items}/> :
+                <CivicPlacePanel marker={venueCivic} pinControl={civicPin(venueCivic)} home={home} compact excludeNotices={venueNews.items}/> :
                 <FacilityDetails name={venueNews.name} excludeNotices={venueNews.items}/>}
               {venuePlace && <button type="button" className="today-row" onClick={()=>openPlace(venuePlace)}>
                 {venuePlace.kind==="library" ? "도서관 이용시간·길찾기" : "장소 정보·길찾기"} ›
@@ -1039,7 +1132,7 @@ export function HomeApp({
               <a href="#site-malgeumteo-camping" className="today-row">맑음터공원 캠핑장 예약·요금</a>
               <button type="button" className="today-row" onClick={() => openDaily("weather")}>{todayWeatherLabel(weather)}</button>
               <WaterLevelPanel />
-              {busStop && <button className="today-row" type="button" onClick={() => openDaily("bus")}>버스 · {busStop.name} {busStop.direction && busStop.direction + " 방향"} · {distanceText(busStop.dist_m)}</button>}
+              <button className="today-row" type="button" onClick={showStops}>버스 정류장 전체 보기 · 방향별 도착과 시간표 ›</button>
               <IncidentRows lat={home.lat} lon={home.lon} />
               <button className="today-row" type="button" onClick={() => openDaily("health")}>집 근처 병의원·약국 운영시간</button>
               <WasteGuide address={home.address}/>

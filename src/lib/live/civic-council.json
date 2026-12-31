@@ -1,0 +1,116 @@
+[
+  {
+    "name": "김종욱",
+    "role": "시의회",
+    "profile": "https://www.osancouncil.go.kr/council/member/10010/main.do",
+    "source": "https://www.osancouncil.go.kr/council/kr/member/name.do",
+    "checkedAt": "2027-01-01",
+    "channels": [
+      {
+        "label": "페이스북",
+        "url": "https://www.facebook.com/gimjong.ug.157908"
+      }
+    ]
+  },
+  {
+    "name": "정윤영",
+    "role": "시의회",
+    "profile": "https://www.osancouncil.go.kr/council/member/10050/main.do",
+    "source": "https://www.osancouncil.go.kr/council/kr/member/name.do",
+    "checkedAt": "2027-01-01",
+    "channels": [
+      {
+        "label": "페이스북",
+        "url": "https://www.facebook.com/jeong.yun.yeong.964978"
+      }
+    ]
+  },
+  {
+    "name": "조미선",
+    "role": "시의회",
+    "profile": "https://www.osancouncil.go.kr/council/member/09040/main.do",
+    "source": "https://www.osancouncil.go.kr/council/kr/member/name.do",
+    "checkedAt": "2027-01-01",
+    "channels": [
+      {
+        "label": "페이스북",
+        "url": "https://www.facebook.com/osan.chomisun"
+      },
+      {
+        "label": "인스타그램",
+        "url": "https://www.instagram.com/osan_chomisun"
+      },
+      {
+        "label": "유튜브",
+        "url": "https://www.youtube.com/@osan_chomisun",
+        "feed": "https://www.youtube.com/feeds/videos.xml?channel_id=UCvmfwtca0XDRqN92CNdhrgw",
+        "source": "https://www.osancouncil.go.kr/council/member/09040/main.do"
+      }
+    ]
+  },
+  {
+    "name": "유종대",
+    "role": "시의회",
+    "profile": "https://www.osancouncil.go.kr/council/member/10020/main.do",
+    "source": "https://www.osancouncil.go.kr/council/kr/member/name.do",
+    "checkedAt": "2027-01-01",
+    "channels": [
+      {
+        "label": "페이스북",
+        "url": "https://www.facebook.com/jadyoo"
+      }
+    ]
+  },
+  {
+    "name": "박창선",
+    "role": "시의회",
+    "profile": "https://www.osancouncil.go.kr/council/member/10060/main.do",
+    "source": "https://www.osancouncil.go.kr/council/kr/member/name.do",
+    "checkedAt": "2027-01-01",
+    "channels": [
+      {
+        "label": "페이스북",
+        "url": "https://www.facebook.com/profile.php?id=100009693904829"
+      }
+    ]
+  },
+  {
+    "name": "김상미",
+    "role": "시의회",
+    "profile": "https://www.osancouncil.go.kr/council/member/10040/main.do",
+    "source": "https://www.osancouncil.go.kr/council/kr/member/name.do",
+    "checkedAt": "2027-01-01",
+    "channels": [
+      {
+        "label": "페이스북",
+        "url": "https://www.facebook.com/profile.php?id=100009457615072"
+      }
+    ]
+  },
+  {
+    "name": "권혁만",
+    "role": "시의회",
+    "profile": "https://www.osancouncil.go.kr/council/member/10030/main.do",
+    "source": "https://www.osancouncil.go.kr/council/kr/member/name.do",
+    "checkedAt": "2027-01-01",
+    "channels": [
+      {
+        "label": "페이스북",
+        "url": "https://www.facebook.com/profile.php?id=100006872479471"
+      }
+    ]
+  },
+  {
+    "name": "김민희",
+    "role": "시의회",
+    "profile": "https://www.osancouncil.go.kr/council/member/10070/main.do",
+    "source": "https://www.osancouncil.go.kr/council/kr/member/name.do",
+    "checkedAt": "2027-01-01",
+    "channels": [
+      {
+        "label": "페이스북",
+        "url": "https://www.facebook.com/minheeosan"
+      }
+    ]
+  }
+]

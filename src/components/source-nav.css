@@ -36,3 +36,17 @@
 .source-groups .chip-btn {display:inline-block;white-space:normal}
 .sources-page {word-break:keep-all;overflow-wrap:anywhere}
 .sources-page .license {white-space:pre-wrap}
+
+.shell .desktop-nav .saved-shortcut {font-weight:700;color:#80402a;padding-inline:6px;font-size:.84rem;gap:3px}
+.saved-shortcut b {background:#8b3928;color:white;border-radius:20px;min-width:18px;font-size:.71rem;text-align:center;padding:2px 4px}
+@media(max-width:425px) {
+  .home-shell .topbar,.shell:has(.saved-shortcut) .topbar {padding-inline:9px}
+  .shell .desktop-nav:has(.saved-shortcut) {gap:1px}
+  .shell .desktop-nav:has(.saved-shortcut) a {padding-inline:6px;font-size:.79rem}
+  .shell:has(.saved-shortcut) .brand-stack {min-width:0}
+  .shell:has(.saved-shortcut) .osm-credit {font-size:.625rem}
+}
+@media(max-width:365px) {
+  .saved-shortcut svg {display:none}
+  .shell .desktop-nav:has(.saved-shortcut) a {padding-inline:4px}
+}

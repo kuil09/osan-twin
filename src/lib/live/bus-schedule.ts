@@ -84,7 +84,10 @@ async function atStop(line: Line, station: string, prefix: string): Promise<Stat
   // Use the exact directed stop ID. A platform may be visited multiple times,
   // and the turn can be a pair of consecutive stops sharing the same name.
   const index = stops.findIndex(s => s.gbis_station_id === station);
-  if (index < 0 || !stops[index + 1] || stops.some((s, i) => i > index && s.gbis_station_id === station)) return info;
+  // A terminal arrival has no onward leg. A route starting and ending at
+  // the same platform (e.g. 한신대학교 56) still has one boarding direction.
+  if (index < 0 || !stops[index + 1] ||
+      stops.some((s,i) => i>index && i<stops.length-1 && s.gbis_station_id===station)) return info;
   // A non-boarding turnaround must never lead us to suggest a stop
   // on the return leg. Unknown or repeated turns cannot safely be skipped.
   if (isBoardingStop(stops[index + 1])) info.next_stop = stops[index + 1].name;

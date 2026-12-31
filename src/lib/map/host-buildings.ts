@@ -130,5 +130,11 @@ export function hostBuildingMask(geometry: THREE.BufferGeometry, pick: Uint32Arr
     if (changed) attr.needsUpdate = true;
     hidden = next;
   };
-  return Object.assign(mask,{remainder: cutaway.mesh});
+  // Shelters are not tenants. Test the original roof projection (including
+  // a currently masked building) so nearby stops never delete a building.
+  const coversPoint = (x:number,z:number) => {
+    const bucket = grid.get(key(Math.floor(x / cell),Math.floor(z / cell)));
+    return bucket?.some(b=>contains(b,positions,x,z)) ?? false;
+  };
+  return Object.assign(mask,{remainder: cutaway.mesh,coversPoint});
 }

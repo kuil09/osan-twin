@@ -28,6 +28,10 @@ const { placeMapCamera } = await import("../src/lib/map/camera.ts");
 // Exercise the actual event handler without starting React, a browser or WebGL.
 const source = readFileSync(new URL("components/CityMap.tsx", src), "utf8");
 const ast = ts.createSourceFile("CityMap.tsx", source, ts.ScriptTarget.Latest, true);
+function syncLayer(node) {
+  if (ts.isFunctionDeclaration(node) && node.name?.text==="syncExtras") return node.getText(ast);
+  return ts.forEachChild(node,syncLayer);
+}
 function picker(node) {
   if (ts.isVariableDeclaration(node) && node.name.getText(ast) === "pick" &&
       node.initializer && ts.isArrowFunction(node.initializer)) return node.initializer.getText(ast);
@@ -166,13 +170,13 @@ test("축소 시 숨긴 의료시설 아래 10층·4층 건물의 원래 삼각�
   const layersRef = { current: { buildings: true, clinics: true, pharmacies: true, libraries: true, civic: true } };
   let updates = 0, groveUpdates = 0;
   const mask = hostBuildingMask(geometry, pick);
-  const snippet = source.slice(source.indexOf("function syncExtras("), source.indexOf("const markerButtons ="));
+  const snippet = syncLayer(ast);
   const sync = runInNewContext(ts.transpileModule("(" + snippet + ")", {
     compilerOptions: { target: ts.ScriptTarget.ES2022 },
   }).outputText, {
     THREE, groups, layersRef, terrainGrid: terrain, projector, markersRef: { current: [] },
     lastLayoutNear: undefined, lastMarkers: undefined, lastPlaces: undefined, lastVariant: "", lastLayers: undefined,
-    lastSiteMinute: -1, drawnPlaces: [], variantRef: { current: "city" }, extras: new Map(),
+    lastSiteMinute: -1, drawnPlaces: [], variantRef: { current: "city" }, extras: new Map(), stopIds: new Set(), otherLabels: [],
     scenery: { siteRecords: structuredClone(scene.siteRecords), syncSites() {},
       reserveGroves(batch) { groveUpdates++; scene.reserveGroves(batch); },
     }, facilityById: new Map(),
@@ -384,4 +388,147 @@ test("손가락 여백을 눌러도 보이지 않는 뒤 시설을 보정 대상
   assert.equal(select(),undefined);
   stock.visible=false;
   assert.equal(select(),"hidden");
+});
+
+const { platformNumber, stopRadius, stopView, stopLabelLimit } = await import("../src/lib/map/stop-view.ts");
+const { clearStopCentres, facilityClearance } = await import("../src/lib/map/facility-layout.ts");
+
+function platformLayer(variant, current) {
+  const extras = new Map(), root = new THREE.Group(), facilityById = new Map();
+  const snippet = syncLayer(ast);
+  const context = {
+    THREE, groups: {}, layersRef: { current: {} }, terrainGrid: terrain, projector, markersRef: {current},
+    lastLayoutNear: undefined, lastMarkers: undefined, lastPlaces: undefined, lastVariant: "", lastLayers: undefined,
+    lastSiteMinute: -1, drawnPlaces: [], variantRef: {current:variant}, extras, stopIds:new Set(), otherLabels:[],
+    scenery:{siteRecords:[],syncSites(){},reserveGroves(){}}, facilityById, root, onCenterChangeRef:{},
+    civicRecords:[], placeLayers:[], mobile:true, layoutFacilities, drapeFacilities, markersFromPoints,
+    stopRadius, stopView, maskHosts:undefined,
+    markerMesh(records,color,radius,mobile,scale,kind) {
+      return new THREE.InstancedMesh(facilityGeometry(kind,mobile).scale(radius,radius,radius),
+        new THREE.MeshBasicMaterial(),records.length);
+    },
+  };
+  const sync=runInNewContext(ts.transpileModule("("+snippet+")", {
+    compilerOptions:{target:ts.ScriptTarget.ES2022},
+  }).outputText,context);
+  sync(true);
+  const mesh=extras.get("stop");
+  assert.ok(mesh);
+  const data=mesh.userData;
+  return {extras,mesh,data,sync,context,update:(camera,distant=false)=>data.updateStops(camera,distant,data.records,data.platforms)};
+}
+
+test("정류장 양방향과 동일 좌표의 플랫폼은 전체·집·등록 지도에서 서로 다른 클릭 대상",()=>{
+  const camera=new THREE.PerspectiveCamera(38,1,2,40000);
+  const coord={lon:127.067,lat:37.15,label:"오산",kind:"stop",image:"bus_stop.png"};
+  const pair=["223000001","223000003"].map(id=>({...coord,id:"stop:"+id}));
+  const outside={...coord,id:"stop:far",lon:127.02};
+  for (const variant of ["home","register","city"]) {
+    const {mesh,extras,data,update,sync,context}=platformLayer(variant,[outside,...pair]);
+    assert.equal(data.records.length,3);
+    for (let i=0;i<pair.length;i++) {
+      const row=data.records[i+1];
+      const {drawX:x,drawZ:z}=row.props;
+      camera.position.set(x,row.y+180,z);
+      camera.lookAt(x,row.y,z);
+      camera.updateMatrixWorld();
+      update(camera);
+      assert.equal(mesh.count,2);
+      assert.equal(data.markers[i],pair[i]);
+      const version=mesh.instanceMatrix.version;
+      update(camera);
+      assert.equal(mesh.instanceMatrix.version,version);
+      const received=[];
+      const onMarkerRef={current:m=>received.push(m)};
+      const options={extras,onMarkerRef,scenery:null,variantRef:context.variantRef};
+      click(camera,new THREE.Vector2(),{},options);
+      assert.deepEqual(received,[pair[i]]);
+      const roof=new THREE.Mesh(new THREE.BoxGeometry(50,20,50),new THREE.MeshBasicMaterial());
+      roof.position.set(x,row.y+60,z); roof.updateMatrixWorld();
+      click(camera,new THREE.Vector2(),{buildings:roof},{...options,buildings:roof,
+        buildingRecords:["roof"],buildingPick:new Uint32Array(12),showBuilding:id=>received.push(id)});
+      assert.equal(received.at(-1),"roof");
+    }
+    const routePin=new THREE.InstancedMesh(new THREE.BoxGeometry(8,8,8),new THREE.MeshBasicMaterial(),1);
+    routePin.setMatrixAt(0,new THREE.Matrix4().makeTranslation(camera.position.x,camera.position.y-50,camera.position.z));
+    routePin.userData.routeStops=[{gbis_station_id:"223000003",name:"오산"}];
+    let stop;
+    click(camera,new THREE.Vector2(),{buses:new THREE.Group()},{extras,scenery:null,
+      routeLine:new THREE.Group().add(routePin),onMarkerRef:{current:m=>{stop=m;}}});
+    assert.equal(stop,pair[1]);
+    update(camera,true);
+    assert.ok(mesh.geometry.index.count/3<=120);
+    context.markersRef.current=[outside];
+    sync(false); update(camera);
+    assert.equal(mesh.count,0);
+    assert.equal(data.markers.length,0);
+    camera.position.x=data.records[0].x;
+    camera.updateMatrixWorld(); update(camera);
+    assert.equal(mesh.count,1);
+    assert.equal(data.markers[0],outside);
+    context.markersRef.current=[];
+    sync(false);
+    assert.equal(mesh.visible,false);
+  }
+});
+
+test("공개 승차 정류장 전체의 배치와 시야 경계, 축소 시 모델 유지 및 표찰 예산",async()=>{
+  const {GET}=await import("../src/app/api/bus-stops/route.ts");
+  const {stops,other_stops}=await (await GET()).json();
+  const list=[...stops,...other_stops].map(s=>({kind:"stop",id:"stop:"+s.station_id,lon:s.lon,lat:s.lat,label:s.name,image:""}));
+  const {mesh,data,update}=platformLayer("city",list);
+  const records=data.records;
+  assert.equal(records.length,list.length);
+  assert.equal(records.length,452);
+  assert.equal(new Set(records.map(r=>r.props.id)).size,list.length);
+  const combined=[...structuredClone(allRecords),...records];
+  layoutFacilities(combined);
+  const {buildBuildings}=await import("../src/lib/map/meshes.ts");
+  const {hostBuildingMask}=await import("../src/lib/map/host-buildings.ts");
+  const {geometry,pick}=buildBuildings(read("buildings.geojson"),terrain,projector);
+  const {coversPoint}=hostBuildingMask(geometry,pick);
+  const covered=()=>records.filter(r=>coversPoint(r.props.drawX,r.props.drawZ)).length;
+  const before=covered();
+  clearStopCentres(combined,coversPoint);
+  assert.ok(covered()<=before && covered()<=2);
+  const bounds=combined.map(r=>{
+    const c=facilityClearance(r),s=r.props.layoutScale;
+    return {r,x:r.props.drawX,z:r.props.drawZ,w:c.width*s,d:c.depth*s};
+  });
+  for (const a of bounds.filter(b=>b.r.props.kind==="stop")) {
+    assert.ok(a.w>0 && Math.hypot(a.x-a.r.x,a.z-a.r.z)<=10.00001);
+    assert.ok(!bounds.some(b=>a!==b && Math.abs(a.x-b.x)<a.w+b.w-1e-6 && Math.abs(a.z-b.z)<a.d+b.d-1e-6));
+  }
+  drapeFacilities(records,terrain,projector);
+  const camera=new THREE.PerspectiveCamera(38,390/844,2,40000);
+  for (const [i,r] of records.entries()) {
+    const radius=i%2 ? 950 : 590;
+    placeMapCamera(camera,new THREE.Vector3(r.x,0,r.z),{radius,theta:i*.3,phi:.75},terrain,projector);
+    update(camera);
+    assert.ok(mesh.count>0 && mesh.count<records.length/4);
+    assert.ok(data.markers.includes(list[i]));
+    assert.ok(data.markers.every((m,j)=>m.id===data.visibleStops[j].props.id));
+  }
+  const ray=new THREE.Raycaster();
+  for (const [i,r] of records.entries()) {
+    const {drawX:x,drawZ:z}=r.props;
+    camera.position.set(x,r.y+400,z);
+    camera.lookAt(x,r.y,z);
+    camera.updateMatrixWorld();
+    update(camera);
+    ray.setFromCamera(new THREE.Vector2(),camera);
+    const hit=ray.intersectObject(mesh,false)[0];
+    assert.equal(data.markers[hit?.instanceId],list[i],list[i].id);
+  }
+  camera.aspect=2; camera.updateProjectionMatrix();
+  placeMapCamera(camera,new THREE.Vector3(0,0,0),{radius:16000,theta:0,phi:.28},terrain,projector);
+  update(camera,true);
+  assert.ok(mesh.count>records.length*.8);
+  assert.equal(stopLabelLimit(16000,1280*800,false),0);
+  assert.equal(stopLabelLimit(950,390*844,true),1);
+  assert.equal(platformNumber("정류장 24379",950),"24379");
+  assert.equal(platformNumber("정류장 24380",1051),undefined);
+  assert.equal(platformNumber("정류장 223000267",500),undefined);
+  assert.ok(stopLabelLimit(580,390*844,true)<=3);
+  assert.ok(stopLabelLimit(580,1920*1080,false)<=6);
 });

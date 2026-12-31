@@ -11,27 +11,74 @@
 .bus-panel small, .bus-meta { display: block; font-size: .81rem; color: var(--muted); }
 .bus-panel a { display: inline-flex; align-items: center; min-height: 38px; color: #185966; font-weight: 700; font-size: .81rem; text-underline-offset: 3px; }
 .bus-panel :is(button, a):focus-visible { outline: 3px solid #155461; outline-offset: 2px; }
-.bus-picker { padding: 3px; border-radius: 16px; background: #f2e4d7; }
-.bus-picker button {
+.bus-panel-head, .bus-panel-head h2 {
   display: flex;
-  gap: 10px;
   align-items: center;
-  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+}
+.bus-panel-head { justify-content: space-between; }
+.bus-panel-head h2 { font-size: 1.08rem; }
+.bus-picker {
+  padding: 3px;
+  border-radius: 17px;
+  background: #efdfcf;
+}
+.bus-picker button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
   width: 100%;
-  min-height: 48px;
-  padding: 9px 11px;
+  min-height: 44px;
+  padding: 8px 10px;
   border: 0;
-  border-radius: 13px;
-  background: transparent;
+  border-radius: 14px;
+  background: #fffaf4;
   font: inherit;
-  color: inherit;
+  color: #184e56;
   text-align: left;
   cursor: pointer;
+  scroll-margin-block: 58px 8px;
 }
-.bus-picker button[aria-expanded] { color: white; background: #225c65; box-shadow: inset 0 -3px #16323930; }
-.bus-picker button[aria-expanded] small { color: #e5f4ef; }
-.bus-picker button[aria-pressed=true] { background: #fffaf4; color: #17545b; }
-.bus-picker button > :last-child { flex: none; font-size: .79rem; }
+.bus-picker button[aria-pressed=false] { margin-top: 3px; }
+.bus-picker button[aria-pressed=false]:hover { background: #e1f2ea; }
+.bus-picker button[aria-pressed=true] { color: white; background: #225c65; box-shadow: inset 0 -3px #16323930; }
+.bus-picker button[aria-pressed=true]:hover { background: #164d57; }
+.bus-picker button[aria-pressed=true] small { color: #e5f4ef; }
+.bus-picker button[aria-pressed=true]:focus-visible { outline-color: #fff; outline-offset: -4px; }
+.bus-platform { min-width: 0; display: grid; gap: 2px; }
+.bus-platform-name, .bus-platform .bus-platform-lines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 9px;
+  align-items: baseline;
+}
+.bus-platform-name b { font-size: .98rem; }
+.bus-platform-name > span {
+  border-radius: 6px;
+  color: #164b4f;
+  background: #d8f1e9;
+  padding: 1px 5px;
+  font-size: .78rem;
+  font-weight: 750;
+}
+.bus-direction { font-weight: 700; font-size: .86rem; }
+.bus-switch { display: grid; justify-items: center; gap: 4px; font-size: .77rem; }
+.bus-switch b { padding: 4px 7px; border-radius: 10px; background: #f9e4ce; color: #733f20; font-size: .81rem; }
+.bus-picker [aria-pressed=true] .bus-switch b { background: #15464d; color: white; }
+.bus-picker .bus-platform-more { display: block; text-align: center; font-size: .83rem; font-weight: 700; background: transparent; }
+.bus-picker .bus-platform-more:hover { background: #fff6eb; }
+.bus-results { scroll-margin-top: 58px; }
+.bus-results:focus-visible { outline: 2px solid #155461; outline-offset: 2px; }
+.bus-results > .bus-meta b { flex: 1 1 110px; color: #174c54; }
+.bus-results > .bus-meta a { min-height: 44px; }
+@media (max-width: 380px) {
+  .bus-picker button { padding: 7px 8px; gap: 4px; }
+  .bus-platform-name, .bus-platform .bus-platform-lines { column-gap: 5px; }
+  .bus-platform-name b { font-size: .92rem; }
+}
 .bus-meta, .bus-departure { display: flex; align-items: center; gap: 3px 12px; flex-wrap: wrap; }
 .bus-meta { justify-content: space-between; padding: 0 3px; }
 .bus-eta { border-radius: 14px; background: #def0e8; color: #15484a; padding: 10px 12px 4px; }
@@ -71,3 +118,16 @@
   font-weight: 700;
 }
 .bus-dates button[aria-pressed=true] { background: #225c65; color: #fff; }
+
+.map-labels .home-clay-marker.stop.numbered {
+  width:max-content;max-width:126px;border-radius:12px;border:1.5px solid #fffaf4;
+  box-shadow:0 1.5px 1px #6c43394f,0 3px 10px #482c181c;background:#fffaf4;overflow:hidden;
+}
+.map-labels .home-clay-marker.stop.numbered span {
+  font-size:11px;color:#553629;line-height:15px;padding:2px 6px;box-shadow:none;
+  margin:0;border-radius:0;background:none;
+}
+.map-labels .home-clay-marker.stop.numbered small {
+  background:#225c65;color:white;min-width:100%;padding:1px 5px;font:700 10.5px/14px system-ui;font-variant-numeric:tabular-nums;
+}
+.map-labels .home-clay-marker.stop.numbered.selected-place {outline-color:#a64a2a}

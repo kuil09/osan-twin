@@ -113,14 +113,14 @@ async function checkVehicle() {
   assert.match(text,/\d{1,2}:\d{2}[^\n]*위치 기준/);
   await info.getByRole("button",{name:/집 앞 버스 보기/}).click();
   const panel=page.locator(".bus-panel");
-  await panel.getByText("정류장 ID "+art,{exact:true}).waitFor();
+  await panel.locator('.bus-picker button[aria-pressed="true"][data-station-id="'+art+'"]').waitFor();
   await panel.locator(".bus-picker button").first().click();
   const updated = page.waitForRequest(req => {
     const url=new URL(req.url());
     return url.pathname==="/api/buses" && url.searchParams.get("routes")?.includes("GGB241317012");
   });
-  await panel.locator(".bus-picker button").filter({hasText:health}).click();
-  await Promise.all([updated,panel.getByText("정류장 ID "+health,{exact:true}).waitFor()]);
+  await panel.locator('.bus-picker button[data-station-id="'+health+'"]').click();
+  await Promise.all([updated,panel.locator('.bus-picker button[aria-pressed="true"][data-station-id="'+health+'"]').waitFor()]);
   await page.locator(".sheet-close").first().click();
   await page.getByRole("link",{name:"집으로",exact:true}).click();
   await page.locator(".brief-main").filter({hasText:stop(health).name}).waitFor();

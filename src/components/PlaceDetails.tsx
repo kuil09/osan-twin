@@ -51,7 +51,7 @@ export function MarketDays() {
   </section>;
 }
 
-export function PlaceDetails({place,icon,initialDate}:{place:NearbyPlace;icon:string;initialDate?:string}) {
+export function PlaceDetails({place,icon,initialDate,pinControl}:{pinControl?:React.ReactNode;place:NearbyPlace;icon:string;initialDate?:string}) {
   const {profile} = place;
   const city = hasFacilityDetails(place.name);
   const bits = [profile?.category, profile?.designation, place.child_ok && "아이 동반 가능"].filter(Boolean);
@@ -63,6 +63,7 @@ export function PlaceDetails({place,icon,initialDate}:{place:NearbyPlace;icon:st
         <h2>{place.name}</h2>
         {place.dist_m != null && <small>집에서 직선 {distanceText(place.dist_m)}</small>}
       </div>
+      {pinControl}
     </div>
     {bits.length>0 && <p className="place-bits">{bits.join(" · ")}</p>}
     <OpeningHours key={place.id+(initialDate ?? "")} place={place} initialDate={initialDate} />

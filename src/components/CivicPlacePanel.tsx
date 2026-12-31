@@ -6,18 +6,20 @@ import type { HomeMarker } from "./CityMap";
 import civicLinks from "@/lib/map/civic-links.json";
 import { haversineM } from "@/lib/format";
 
-export function CivicPlacePanel({ marker, home, compact, excludeNotices }: { compact?:boolean; excludeNotices?:{url?:string|null}[]; marker: HomeMarker; home: {lat:number;lon:number} }) {
+export function CivicPlacePanel({ marker, home, compact, excludeNotices, pinControl }: { pinControl?:React.ReactNode; compact?:boolean; excludeNotices?:{url?:string|null}[]; marker: HomeMarker; home: {lat:number;lon:number}|null }) {
   const [name, address, note] = marker.lines ?? [marker.label, "", ""];
   const school = marker.id.startsWith("civic:school:");
   const city = hasFacilityDetails(name);
   const links = !school && city ? [] : civicLinks.filter(entry => name.split(" · ").includes(entry.name));
-  const metres = Math.round(haversineM(home.lat, home.lon, marker.lat, marker.lon));
+  const metres = home ? Math.round(haversineM(home.lat, home.lon, marker.lat, marker.lon)) : 0;
   const distance = metres >= 1000 ? (metres / 1000).toFixed(1) + "km" : metres + "m";
   return <section className="civic-place" aria-label={school ? "학교 안내" : "행정복지센터 안내"}>
     {!compact && <div className="place-head">
       <Image unoptimized src={marker.image} width={42} height={42} alt="" />
-      <div><h2>{name}</h2><span className="small muted">우리집에서 직선 {distance}</span></div>
+      <div><h2>{name}</h2>{home && <span className="small muted">우리집에서 직선 {distance}</span>}</div>
+      {pinControl}
     </div>}
+    {compact && pinControl}
     <p>{roadAddress(address)}</p>
     {note && (school || !city) && <p className="small">{note}</p>}
     <div className="visit-actions">

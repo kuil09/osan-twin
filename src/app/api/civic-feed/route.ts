@@ -1,3 +1,4 @@
+import { mayorFeed } from "@/lib/live/civic-posts";
 import { combine, duringTerm, type Entry as Item, type Feed } from "@/lib/civic-feed";
 import type { TwinEvent } from "@/lib/data";
 import { fetchCouncilPress, getSnapshotEvents } from "@/lib/live/events";
@@ -76,12 +77,20 @@ export async function GET() {
   const result = await cached<Feed>(key, 30 * 60_000, async () => {
     const checkedAt = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 16).replace("T", " ");
     const today = checkedAt.slice(0, 10);
-    const [videos, press] = await Promise.all([
+    const [videos, press, mayor] = await Promise.all([
       duringTerm("국회의원", today) ? latestVideos().catch(() => null) : null,
       fetchCouncilPress(3000).then(result => councilNews(result.items)).catch(() => []),
+      duringTerm("오산시장", today) ? mayorFeed().catch(()=>null) : null,
     ]);
     const previous = peekCache<Feed>(key)?.items ?? [];
+    const blog=mayor ?? previous.filter(row=>row.role==="오산시장" && row.url.startsWith("https://blog.naver.com/yooa0618/"));
     const updates = [
+      ...blog.filter(post=>Date.parse(today)-Date.parse(post.date)<30*86400000).map(post=>{
+        const item:Item={role:post.role, date:post.date, time:post.time, title:post.title, source:post.source,
+          url:post.url, summary:"", stage:post.stage};
+        if (/교통|철도|정류장|도로|버스|주차장/.test(post.title)) item.topics=["교통"];
+        return item;
+      }),
       ...(videos ?? previous.filter(item => item.role === "국회의원")),
       ...(press.length ? press : previous.filter(item => item.role === "시의회")),
     ];
@@ -89,7 +98,7 @@ export async function GET() {
       const snapshot = await getSnapshotEvents().catch(() => null);
       if (snapshot) updates.push(...councilNews(snapshot.events));
     }
-    return { checkedAt, items: combine(updates, today, civic), refreshed: videos !== null, councilRefreshed: press.length > 0 };
+    return { checkedAt, mayorRefreshed:mayor!==null, items: combine(updates, today, civic), refreshed: videos !== null, councilRefreshed: press.length > 0 };
   });
   const current = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   return Response.json({ ...result, items: result.items.filter(item => duringTerm(item.role, current)) }, {

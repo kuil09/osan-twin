@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { clayIcon } from "@/lib/clay-icons";
 import { formatClock } from "@/lib/format";
 import { DAY_MS, seoulDay } from "@/lib/service-day";
@@ -11,6 +11,7 @@ import "./bus-panel.css";
 
 export type BusStop = {
   station_id: string;
+  station_no?: string;
   name: string;
   dist_m: number;
   lat: number;
@@ -34,6 +35,9 @@ type Props = {
   stop?: BusStop | null;
   stops?: BusStop[];
   onSelect: (stop: BusStop) => void;
+  pinControl?: ReactNode;
+  home?: boolean;
+  selectedNearby?: boolean;
 };
 
 function TimetableRow({ route }: { route: StationRoute }) {
@@ -85,8 +89,35 @@ function useBusDates() {
   return {today,tomorrow};
 }
 
-export function BusPanel({ data, stop, stops = [], onSelect, initialDate }: Props) {
-  const trigger = useRef<HTMLButtonElement>(null);
+function publicNumber(stop:BusStop) {
+  return /^\d{5}$/.test(stop.station_no ?? "") ? stop.station_no : undefined;
+}
+
+function PlatformLabel({stop,current,home}:{stop:BusStop; current:boolean; home:boolean}) {
+  const number=publicNumber(stop);
+  const routes=[...new Set(stop.routes.map(route=>route.route_no))];
+  const distance=Number.isFinite(stop.dist_m) && (home || !current)
+    ? (home ? "집에서" : "선택한 곳에서")+" 직선 "+Math.round(stop.dist_m)+"m" : "";
+  return <span className="bus-platform">
+    <span className="bus-platform-name">
+      <b>{stop.name}</b>
+      {number && <span>정류장 {number}</span>}
+    </span>
+    <span className="bus-direction">
+      {stop.direction ? "다음 정류장 · "+stop.direction+" 방향" : stop.directionExamples?.length ? "노선별 방향 · 다음 정류장" : "노선별 방향 확인"}
+    </span>
+    {!stop.direction && stop.directionExamples?.map(({route_no,next_stop})=>
+      <small key={route_no+":"+next_stop}>{route_no}번 → {next_stop}</small>)}
+    <small className="bus-platform-lines">
+      {!!routes.length && <span>버스 {routes.slice(0,5).join(" · ")}{routes.length>5 && " 외 "+(routes.length-5)+"개"}</span>}
+      {distance && <span>{distance}</span>}
+    </small>
+  </span>;
+}
+
+export function BusPanel({ data, stop, stops = [], onSelect, initialDate, pinControl, home=true, selectedNearby=true }: Props) {
+  const results = useRef<HTMLDivElement>(null);
+  const moreId = useId();
   const [choosing, setChoosing] = useState(false);
   const { today, tomorrow } = useBusDates();
   const [selected,setSelected] = useState(initialDate);
@@ -103,85 +134,101 @@ export function BusPanel({ data, stop, stops = [], onSelect, initialDate }: Prop
   const scheduleDay = next?.day ?? (sameDay ? data.scheduleDay : "");
   const scheduleAt = next?.collected ?? data.scheduleAt;
   if (!stop) return <h2>가까운 정류장을 찾고 있어요</h2>;
-  const stationName = (s: BusStop) => (
-    <span>
-      <b>{s.name}</b>
-      <small>{s.direction ? s.direction + " 방향" : "노선별 방향 확인"} · 직선 {s.dist_m}m</small>
-      {s.directionExamples?.map(({route_no, next_stop}) =>
-        <small key={route_no}>{route_no}번 → {next_stop}</small>)}
-    </span>
-  );
+  const title=home && selectedNearby ? "집 근처 정류장" : "버스 정류장";
+  // Same name and same routes can still mean two separate platforms.
+  // Preserve the caller's proximity order within each group.
+  const others=[...new Map(stops.filter(s=>s.station_id!==stop.station_id)
+    .map(s=>[s.station_id,s])).values()];
+  const sameName=(s:BusStop)=>s.name.replace(/\s/g,"")===stop.name.replace(/\s/g,"");
+  const alternatives=others.sort((a,b)=>Number(sameName(b))-Number(sameName(a)));
+  const [nearby,...more]=alternatives;
+  const showResults=()=>{
+    results.current?.focus({preventScroll:true});
+    results.current?.scrollIntoView({block:"start"});
+  };
+  const choose=(s:BusStop)=>{
+    setChoosing(false);
+    onSelect(s);
+    // The expanded list can be much taller than the bottom sheet.
+    requestAnimationFrame(showResults);
+  };
+  const alternative=(s:BusStop)=><button key={s.station_id} type="button"
+    data-station-id={s.station_id} aria-pressed={false} onClick={()=>choose(s)}>
+    <PlatformLabel stop={s} current={false} home={home}/>
+    <span className="bus-switch">{sameName(s) ? "같은 이름" : "다른 곳"}<b>선택 ›</b></span>
+  </button>;
 
   return (
-    <section className="bus-panel" aria-label="우리 집 주변 버스">
-      <h2><Image unoptimized className="sheet-icon" src={clayIcon("bus_stop")} alt="" width={30} height={30} />집 앞 버스</h2>
+    <section className="bus-panel" aria-label={title} data-station-id={stop.station_id}>
+      <div className="bus-panel-head">
+        <h2><Image unoptimized className="sheet-icon" src={clayIcon("bus_stop")} alt="" width={30} height={30} />{title}</h2>
+        {pinControl}
+      </div>
       <div className="bus-dates" role="group" aria-label="버스 이용일">
         <button type="button" aria-pressed={!planning} onClick={() => setSelected(today.date)}>오늘 도착·운행표</button>
         <button type="button" aria-pressed={planning} onClick={() => setSelected(tomorrow.date)}>내일 운행표</button>
       </div>
-      {stops.length > 1 ? (
-        <div className="bus-picker">
-          <button ref={trigger} type="button" aria-expanded={choosing} onClick={() => setChoosing(!choosing)}>
-            {stationName(stop)}
-            <strong>{choosing ? "접기" : "정류장 변경"}</strong>
+      <div className="bus-picker" role="group" aria-label="탈 정류장 선택">
+        <button type="button" aria-pressed={true} data-station-id={stop.station_id}
+          onClick={showResults}>
+          <PlatformLabel stop={stop} current home={home}/>
+          <span className="bus-switch">선택됨<b>{planning ? "운행표" : "도착"} ↓</b></span>
+        </button>
+        {nearby && alternative(nearby)}
+        {!!more.length && <>
+          <button className="bus-platform-more" type="button" aria-expanded={choosing} aria-controls={moreId}
+            onClick={()=>setChoosing(!choosing)}>
+            {choosing ? "승강장 목록 접기 ↑" : "다른 승강장 "+more.length+"곳 더 보기 ↓"}
           </button>
-          {choosing && stops.map(s => (
-            <button key={s.station_id} type="button" aria-pressed={s.station_id === stop.station_id}
-              onClick={() => {
-                trigger.current?.focus();
-                setChoosing(false);
-                onSelect(s);
-              }}>
-              {stationName(s)}
-              <small>{s.station_id === stop.station_id ? "선택됨" : s.station_id}</small>
-            </button>
-          ))}
-        </div>
-      ) : stationName(stop)}
-      <div className="bus-meta">
-        <span>정류장 ID {stop.station_id}</span>
-        <a href={`https://map.kakao.com/link/to/${encodeURIComponent(stop.name)},${stop.lat},${stop.lon}`} target="_blank" rel="noopener noreferrer">정류장 길찾기 ↗</a>
-      </div>
-
-      {!planning && <div aria-live="polite">
-        {arrivals.length > 0 ? (
-          <div className="bus-eta">
-            <div className="bus-meta"><b>이 정류장 도착 예정</b><span>경기버스 {formatClock(arrivalAt)} 기준</span></div>
-            {arrivals.map((a, i) => (
-              <div className="bus-line" key={i}>
-                <strong>{a.route_name}</strong>
-                <span>{a.destination && a.destination + " 방면"}
-                  {a.vehicle_type && <small className="bus-vehicle">{a.vehicle_type}</small>}
-                  {a.next_stop && <small>다음 정류장 · {a.next_stop}</small>}
-                  {Number(a.remain_stops) > 0 && <small>{a.remain_stops}정류장 전</small>}
-                </span>
-                <b>{Number(a.predict_min) <= 1 ? "곧 도착" : a.predict_min + "분 후"}</b>
-              </div>
-            ))}
-          </div>
-        ) : <>
-          {arrivalStatus === "loading" ? <p>도착 시간을 조회하고 있어요.</p> :
-            <p>{arrivalStatus === "ok" ? "지금은 도착 예측이 없어요." :
-              "도착 시간을 불러오지 못했어요."} 경기버스에서 ‘{stop.name}’ 검색 후 {stop.direction ? stop.direction + " 방향" : "승차 방향"}을 확인하세요.</p>}
-          <a className="bus-check" href={timetableUrl} target="_blank" rel="noopener noreferrer">경기버스에서 도착 시간 보기 ↗</a>
+          <div id={moreId} hidden={!choosing}>{choosing && more.map(alternative)}</div>
         </>}
-      </div>}
+      </div>
+      <div ref={results} className="bus-results" tabIndex={-1} role="region"
+        aria-label={[stop.name,publicNumber(stop),planning ? "내일 운행표" : "오늘 도착과 운행표"].filter(Boolean).join(" ")}>
+        <div className="bus-meta">
+          <b>{stop.name} {publicNumber(stop)}</b>
+          <a href={`https://map.kakao.com/link/to/${encodeURIComponent(stop.name)},${stop.lat},${stop.lon}`} target="_blank" rel="noopener noreferrer">정류장 길찾기 ↗</a>
+        </div>
+        {!planning && <div aria-live="polite">
+          {arrivals.length > 0 ? (
+            <div className="bus-eta">
+              <div className="bus-meta"><b>이 정류장 도착 예정</b><span>경기버스 {formatClock(arrivalAt)} 기준</span></div>
+              {arrivals.map((a, i) => (
+                <div className="bus-line" key={i}>
+                  <strong>{a.route_name}</strong>
+                  <span>{a.destination && a.destination + " 방면"}
+                    {a.vehicle_type && <small className="bus-vehicle">{a.vehicle_type}</small>}
+                    {a.next_stop && <small>다음 정류장 · {a.next_stop}</small>}
+                    {Number(a.remain_stops) > 0 && <small>{a.remain_stops}정류장 전</small>}
+                  </span>
+                  <b>{Number(a.predict_min) <= 1 ? "곧 도착" : a.predict_min + "분 후"}</b>
+                </div>
+              ))}
+            </div>
+          ) : <>
+            {arrivalStatus === "loading" ? <p>도착 시간을 조회하고 있어요.</p> :
+              <p>{arrivalStatus === "ok" ? "지금은 도착 예측이 없어요." :
+                "도착 시간을 불러오지 못했어요."} 경기버스에서 ‘{publicNumber(stop) || stop.name}’ 검색 후 {stop.direction ? stop.direction + " 방향" : "승차 방향"}을 확인하세요.</p>}
+            <a className="bus-check" href={timetableUrl} target="_blank" rel="noopener noreferrer">경기버스에서 도착 시간 보기 ↗</a>
+          </>}
+        </div>}
 
-      <h3 aria-live="polite">{date.month}월 {date.dayOfMonth}일({date.name}) {date.holiday} {scheduleDay} · 경유 노선 {routes.length || stop.routes.length}개</h3>
-      {routes.length ? (
-        <>
-          <small>첫차와 막차는 기점이나 회차지에서 출발하는 시각이에요. 이 정류장의 도착 시각과 다를 수 있어요.</small>
-          <ul>{routes.map(r => <TimetableRow key={r.id} route={r} />)}</ul>
-          <div className="bus-meta">
-            <span>경기버스정보 · {scheduleAt?.slice(0, 10)} 수집</span>
-            {(planning || arrivals.length > 0) && <a href={timetableUrl} target="_blank" rel="noopener noreferrer">노선 검색 ↗</a>}
-          </div>
-        </>
-      ) : <>
-        <p>{stop.routes.map(r => r.route_no).join(" · ")}</p>
-        <p>{arrivalStatus === "loading" ? "운행표를 불러오고 있어요." : "경기버스에서 노선 번호와 이용할 요일을 확인하세요."}</p>
-        {planning && <a className="bus-check" href={timetableUrl} target="_blank" rel="noopener noreferrer">경기버스 노선 검색 ↗</a>}
-      </>}
+        <h3 aria-live="polite">{date.month}월 {date.dayOfMonth}일({date.name}) {date.holiday} {scheduleDay} · 경유 노선 {routes.length || stop.routes.length}개</h3>
+        {routes.length ? (
+          <>
+            <small>첫차와 막차는 기점이나 회차지에서 출발하는 시각이에요. 이 정류장의 도착 시각과 다를 수 있어요.</small>
+            <ul>{routes.map(r => <TimetableRow key={r.id} route={r} />)}</ul>
+            <div className="bus-meta">
+              <span>경기버스정보 · {scheduleAt?.slice(0, 10)} 수집</span>
+              {(planning || arrivals.length > 0) && <a href={timetableUrl} target="_blank" rel="noopener noreferrer">노선 검색 ↗</a>}
+            </div>
+          </>
+        ) : <>
+          <p>{stop.routes.map(r => r.route_no).join(" · ")}</p>
+          <p>{arrivalStatus === "loading" ? "운행표를 불러오고 있어요." : "경기버스에서 노선 번호와 이용할 요일을 확인하세요."}</p>
+          {planning && <a className="bus-check" href={timetableUrl} target="_blank" rel="noopener noreferrer">경기버스 노선 검색 ↗</a>}
+        </>}
+      </div>
     </section>
   );
 }

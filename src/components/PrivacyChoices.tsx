@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { isUsageEvent, usageConsent, type UsageEvent } from "@/lib/usage";
+import { savePins, useHomePins } from "@/lib/home-pins";
 import "./usage.css";
 
 const choice = { statistics: "osan:statistics:v1", marketing: "osan:marketing:v1" };
@@ -135,6 +136,8 @@ export function PrivacyChoices({marketingAvailable = false}: {marketingAvailable
 }
 
 function HomeStorage() {
+  const pins=useHomePins();
+  const [confirmPins,setConfirmPins]=useState(false);
   const [stored, setStored] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [message, setMessage] = useState("");
@@ -157,6 +160,15 @@ function HomeStorage() {
       <button type="button" className="chip-btn" onClick={()=>setConfirm(false)}>취소</button>
       <button type="button" className="chip-btn" onClick={clear}>집 위치 지우기</button>
     </> : <button type="button" className="chip-btn" onClick={()=>setConfirm(true)}>이 기기의 집 위치 삭제</button>)}
+    <p>고정 장소는 이 브라우저에 장소 식별 번호로 저장합니다. 집 위치를 바꾸거나 삭제해도 고정 목록은 남아요. 버스 도착을 조회할 때 해당 정류장 번호를 앱 서버로 보냅니다.</p>
+    {!!pins.length && (confirmPins ? <>
+      <p>이 기기에 고정한 {pins.length}곳을 모두 지울까요?</p>
+      <button type="button" className="chip-btn" onClick={()=>setConfirmPins(false)}>취소</button>
+      <button type="button" className="chip-btn" onClick={()=>{
+        setMessage(savePins([])?"고정한 장소를 지웠어요.":"브라우저의 사이트 데이터 설정을 확인해 주세요.");
+        setConfirmPins(false);
+      }}>모두 고정 해제</button>
+    </> : <button type="button" className="chip-btn" onClick={()=>setConfirmPins(true)}>고정 장소 {pins.length}곳 삭제</button>)}
     <span role="status">{message}</span>
   </details>;
 }

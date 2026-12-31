@@ -116,6 +116,18 @@ export function facilityGeometry(kind: string, mobile: boolean) {
     add(new THREE.CylinderGeometry(r, r * 1.05, depth, sides).rotateX(Math.PI / 2), paint, x, y, z);
   const signs = [-1, 1];
 
+  // At city scale keep the same shelter and sign silhouette without
+  // spending hundreds of triangles on sub-pixel bevels and bench legs.
+  if (kind === "stop-distant") {
+    box(-.18,.75,-.36,1.29,1.4,.12,glass);
+    for (const x of [-.82,.46]) box(x,.69,0,.25,1.38,.88,blue);
+    box(-.18,1.4,0,1.63,.42,1.13,wheat);
+    box(-.18,.4,.075,1.04,.16,.57,gold);
+    box(.84,.49,.35,.13,.98,.13,blue);
+    disc(.84,1.03,.35,.29,.144,blue);
+    box(.84,1.03,.44,.37,.22,.068,cream);
+    return finish();
+  }
   if (kind === "stop") {
     box(-.18, .75, -.36, 1.29, 1.4, .12, glass, .057);
     for (const x of [-.82, .46]) box(x, .69, 0, .25, 1.38, .88, blue, .12);

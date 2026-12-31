@@ -11,7 +11,13 @@ import rows from "../src/lib/civic.json" with {type:"json"};
 
 registerHooks({
   resolve(id, ctx, next) {
-    if (id==="@/lib/civic-feed") return next(new URL("../src/lib/civic-feed.ts",import.meta.url).href,ctx);
+    if (id==="./CivicPeople") return next(new URL("../src/components/CivicPeople.tsx",import.meta.url).href,ctx);
+    if (id.endsWith(".css")) return {url:"data:text/javascript,export default null",shortCircuit:true};
+    if (id.endsWith(".json")) {
+      const path=id.startsWith("@/") ? new URL("../src/"+id.slice(2),import.meta.url).href : id;
+      return {...next(path,ctx),importAttributes:{type:"json"}};
+    }
+    if (id.startsWith("@/")) return next(new URL("../src/"+id.slice(2)+".ts",import.meta.url).href,ctx);
     return next(id,ctx);
   },
   load(url, ctx, next) {
@@ -22,7 +28,8 @@ registerHooks({
     return {format:"module", source, shortCircuit:true};
   },
 });
-const { CivicActivities }=await import("../src/components/CivicFeed.tsx");
+const { CivicPeople }=await import("../src/components/CivicPeople.tsx");
+const { CivicActivities, CivicFeed }=await import("../src/components/CivicFeed.tsx");
 
 test("공식 활동과 개인 채널을 구분하고 회의일을 게시일로 표기하지 않는다",()=>{
   const html=renderToStaticMarkup(createElement(CivicActivities,{feed:{items:rows,checkedAt:reviewed}}));
@@ -32,6 +39,7 @@ test("공식 활동과 개인 채널을 구분하고 회의일을 게시일로 �
   assert.match(html,/저장본/);
   assert.match(html,/국회도서관/);
   assert.match(html,/의원별 홈페이지/);
+  assert.match(html,/인물별 SNS/);
   assert.equal(rows.length,combine([],reviewed,rows).length);
   for (const item of rows) {
     assert.ok(item.meeting ? item.url.includes("/viewer/minutes/") :
@@ -78,12 +86,15 @@ test("공개 원본 이외의 출처와 광고를 제외하고 자동 조회 실
   let connected=true;
   const get=runInNewContext(script.replace(/^import .*$/gm,"").replace(/^export /gm,"")+"\nGET", {
     AbortSignal, URL, Response, Date, combine, duringTerm, civic:rows, cached:(_key,_time,loader)=>loader(),
+    mayorFeed:async()=>{if(!connected) throw Error("offline");return [{role:"오산시장",title:"버스 소식",date:"2026-12-31",time:"16:30",source:"시장 블로그",stage:"블로그 게시",url:"https://blog.naver.com/yooa0618/111",mentions:["오산역"]}]},
     peekCache:()=>null, getSnapshotEvents:async()=>null,
     fetch:async()=>new Response(connected?xml:xml.replace("미남 차지호","다른 채널")),
     fetchCouncilPress:async()=>({items:connected?[news("www.osancouncil.go.kr"),news("example.com"),news("www.osancouncil.go.kr","2021-01-01")]:[]}),
   });
   const data=await (await get()).json();
-  assert.equal(data.items.length,rows.length+2);
+  assert.equal(data.items.length,rows.length+3);
+  assert.equal(data.mayorRefreshed,true);
+  assert.ok(filterActivities(data.items,"오산시장","교통","").some(row=>row.title==="버스 소식" && !("mentions" in row)));
   assert.equal(data.items[0].time,"00:22");
   assert.equal(data.items[0].date,"2027-01-01");
   assert.doesNotMatch(JSON.stringify(data),/example\.com|후원|광고|숨긴 설명문|page=1/);
@@ -91,5 +102,54 @@ test("공개 원본 이외의 출처와 광고를 제외하고 자동 조회 실
   const fallback=await (await get()).json();
   assert.equal(fallback.refreshed,false);
   assert.equal(fallback.councilRefreshed,false);
+  assert.equal(fallback.mayorRefreshed,false);
   assert.equal(fallback.items.length,rows.length);
+});
+
+test("외부 응답 전에도 최신순 활동과 주체 필터, 인물 채널이 노출되고 조회 시각은 만들지 않는다",()=>{
+  const html=renderToStaticMarkup(createElement(CivicFeed));
+  assert.match(html,/<h2>시장·국회의원·시의회 활동<\/h2>/);
+  assert.match(html,/활동 주체.*인물별 SNS.*예산 비교.*최신순.*<article/s);
+  assert.ok(html.indexOf("<article") < html.indexOf("<details"));
+  assert.doesNotMatch(html,/한국시간 조회|오산시의회 유튜브/);
+  assert.match(html,/저장본/);
+  const cards=html.split("<article").slice(1);
+  const dates=cards.map(card=>card.match(/\d{4}-\d{2}-\d{2}/)[0]);
+  assert.deepEqual(dates,[...dates].sort().reverse());
+  for(const card of cards)assert.match(card,/<a [^>]*class="civic-original"[^>]*><strong>[^<]+.* ↗.*?<\/a>/);
+});
+
+test("시장의 도로 사업은 금암동 교통과 예산 양쪽으로 찾을 수 있고 주체가 다른 영상은 섞이지 않는다",()=>{
+  const roads=filterActivities(rows,"오산시장","교통","금암동");
+  assert.equal(roads.length,1);
+  assert.match(roads[0].title,/도로 사업/);
+  assert.deepEqual(roads,filterActivities(rows,"오산시장","예산","금암동"));
+  assert.deepEqual(filterActivities(rows,"국회의원","교통","금암동"),[]);
+});
+
+test("전체 10명, 시의원 8명, 시장과 국회의원 각각의 외부 채널을 임기 안에만 표시한다",()=>{
+  const view=(role,today="2027-01-01")=>renderToStaticMarkup(createElement(CivicPeople,{role,today}));
+  const all=view("전체");
+  const council=view("시의회");
+  assert.equal(all.match(/<option/g)?.length,11);
+  assert.equal(council.match(/<option/g)?.length,9);
+  assert.match(council,/오산시의회 유튜브/);
+  assert.match(council,/조미선 시의원/);
+  assert.doesNotMatch(council,/차지호|조용호/);
+  assert.match(view("오산시장"),/조용호 오산시장 공식 소개.*blog.naver.com\/yooa0618/);
+  assert.match(view("국회의원"),/차지호 국회의원 유튜브/);
+  assert.doesNotMatch(view("전체","2028-05-30"),/차지호/);
+  assert.equal(view("국회의원","2028-05-30"),"");
+  assert.equal(view("전체","2030-07-01"),"");
+});
+
+test("시장 블로그 게시물과 시의회 공식 회의록은 서로 구분되는 원문 링크로 표시한다",()=>{
+  const personal={role:"오산시장",title:"공개 게시물",url:"https://blog.naver.com/yooa0618/1234",date:"2026-12-31",
+    source:"시장 블로그",stage:"게시",summary:""};
+  const html=renderToStaticMarkup(createElement(CivicActivities,{feed:{items:[personal,...rows],mayorRefreshed:true,checkedAt:reviewed}}));
+  assert.match(html,/조용호 시장 개인 블로그/);
+  assert.match(html,/차지호 의원 채널 영상/);
+  assert.match(html,/시장 블로그 목록 연결/);
+  assert.match(html,/오산시의회 제308회 본회의 임시회의록/);
+  assert.match(html,/href="https:\/\/blog.naver.com\/yooa0618\/1234"/);
 });

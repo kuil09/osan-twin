@@ -6,10 +6,10 @@ export const terms = {
 } as const;
 export type Entry = {
   role: string; title: string; date: string; source: string; url: string; summary: string;
-  stage: string; meeting?: boolean; time?: string; also?: string; areas?: string[];
+  stage: string; meeting?: boolean; time?: string; also?: string; areas?: string[]; topics?: string[];
   relatedUrl?: string; relatedLabel?: string;
 };
-export type Feed = { items: Entry[]; refreshed: boolean; councilRefreshed: boolean; checkedAt: string };
+export type Feed = { mayorRefreshed?:boolean; items: Entry[]; refreshed: boolean; councilRefreshed: boolean; checkedAt: string };
 
 export function duringTerm(role: string, date: string) {
   const term = terms[role as keyof typeof terms];
@@ -31,5 +31,5 @@ export function combine(updates: Entry[], today: string, reviewedItems: Entry[])
 export function filterActivities(items: Entry[], role: string, topic: string, area: string) {
   return items.filter(item => (role === "전체" || item.role === role || item.also === role) &&
     (!area || item.areas?.includes(area)) &&
-    (!topic || [item.title, item.summary, item.stage].join(" ").includes(topic)));
+    (!topic || item.topics?.includes(topic) || [item.title, item.summary, item.stage].join(" ").includes(topic)));
 }

@@ -52,6 +52,17 @@ export default async function SourcesPage() {
     return catalog && !item.url ? { ...item, url: catalog.url } : item;
   });
   const groups: Array<[string, Reference[]]> = [
+    ["버스 정류장과 승차 방향", [
+      {title:"국토교통부 전국 버스정류장 위치정보 · 2026년 11월 9일 자료의 정류장 번호",url:"https://www.data.go.kr/data/15067528/fileData.do"},
+      {title:"경기버스정보 · 정류장별 경유 노선과 다음 정류장",url:"https://www.gbis.go.kr/gbis2014/schBus.action"},
+    ]],
+    ["시장·국회의원·시의회 활동과 지도 글",[
+      {title:"오산시 공식 블로그",url:"https://blog.naver.com/osan_si"},
+      {title:"조용호 시장 블로그",url:"https://blog.naver.com/yooa0618"},
+      {title:"차지호 의원 유튜브",url:"https://www.youtube.com/@future_chajiho"},
+      {title:"오산시의회 의원 명단과 개인 SNS",url:"https://www.osancouncil.go.kr/council/kr/member/name.do"},
+      {title:"오산시의회 언론보도",url:"https://www.osancouncil.go.kr/council/kr/pressBBS.do"},
+    ]],
     ["오산역 시간표와 공휴일", [
       ...[metro,rail].map(t => ({title:t.source + " · " + t.asOf + " 기준", url:t.url})),
       {title:"우주항공청 2026년 월력요항",url:"https://www.kasa.go.kr/prog/plcyBrf/brief/kor/sub01_01_04/view.do?plcyBrfNo=202"},
@@ -250,6 +261,8 @@ export default async function SourcesPage() {
           <li>집 화면의 초미세먼지·미세먼지는 CAMS 자료를 바탕으로 Open-Meteo에서 제공한 오산 지역 추정치입니다. 실측값은 에어코리아에서 확인할 수 있습니다.</li>
           <li>오산천 수위는 <a href="https://www.hrfco.go.kr/sumun/waterlevelList.do">한강홍수통제소 오산시(탑동대교)</a> 관측값입니다. 앱에서는 갱신 실패 시 또는 관측 후 20분부터 오래된 값으로 표시하고, 60분부터 수치를 숨깁니다. <a href="https://www.hrfco.go.kr/flood/fldfctCurrentList.do">홍수특보</a>는 별도로 확인하세요.</li>
           <li>시설 좌표에는 확인된 위치, 도로명 보간, 대략 위치가 있습니다. 대략 위치는 실제와 수백 m 차이가 날 수 있습니다.</li>
+          <li>정류장은 같은 이름이어도 번호와 운행 방향별로 나눕니다. 종점이나 승차 노선을 연결할 수 없는 곳은 도착 예측을 표시하지 않습니다.</li>
+          <li>지도의 말풍선은 오산시와 시장의 최근 14일 공개 블로그 글에서 언급한 공공장소를 기준으로 표시합니다. 해당 장소는 글쓴이가 게시한 위치를 의미하지 않습니다.</li>
           <li>아파트 가까운 시설 거리는 직선거리이며 보행 경로가 아닙니다.</li>
           <li>2024년 이전 대원동·신장동 인구 시계열은 분동 전 자료입니다.</li>
           <li>침수 참고 레이어는 지형과 수계로 만든 스크리닝이며 공식 홍수위험지도나 침수흔적도가 아닙니다. 제방, 관거, 펌프장, 공식 침수흔적은 반영하지 않습니다.</li>

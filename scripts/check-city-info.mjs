@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
+import leaders from "../src/lib/live/civic-leaders.json" with {type:"json"};
+import councillors from "../src/lib/live/civic-council.json" with {type:"json"};
+import activities from "../src/lib/civic.json" with {type:"json"};
 
 const base = process.argv[2] ?? "http://localhost:3000";
 const browser = await chromium.launch({channel:"chrome",args:["--enable-unsafe-swiftshader"]});
@@ -90,12 +93,57 @@ try {
   await summary("오산시청 공식 공지");
   await page.getByText("시청 게시판 전체 보기 ↗").waitFor();
   await summary("오산시청 공식 공지");
-  await summary("시장·국회의원");
-  await click("시의회");
-  await page.locator("article.today-row").first().waitFor();
-  assert.ok((await page.locator("article.today-row small").allTextContents()).every(s=>s.includes("시의회")));
-  await click("예산 비교");
-  await page.waitForFunction(()=>document.querySelectorAll("article.today-row").length>=2);
+  let activityLoads=0;
+  await page.route("**/api/civic-feed",route=>++activityLoads===1 ? route.fulfill({status:503}) :
+    route.fulfill({json:{items:[...activities].sort((a,b)=>b.date.localeCompare(a.date)),
+      checkedAt:"2027-01-01 03:58",refreshed:true,councilRefreshed:true}}));
+  await page.locator('.cal-notices a[href="#civic"]').click();
+  const civic=page.locator(".civic-feed");
+  await civic.getByRole("heading",{name:"시장·국회의원·시의회 활동"}).waitFor();
+  assert.equal(new URL(page.url()).hash,"#civic");
+  const filter=name=>civic.locator(".civic-roles, .civic-topics, .civic-count").getByRole("button",{name,exact:true});
+  const cards=civic.locator("article.today-row");
+  await cards.first().waitFor();
+  await civic.locator(".civic-retry button").click();
+  await civic.getByText(/2027-01-01 03:58 한국시간 조회/).waitFor();
+  assert.equal(activityLoads,2);
+  const chooser=civic.locator(".civic-people select");
+  const channels=civic.locator(".civic-channels");
+  const expectChannels=async person=>{
+    const links=channels.getByRole("link");
+    assert.deepEqual(await links.evaluateAll(nodes=>nodes.map(a=>a.getAttribute("href"))),
+      [person.profile,...person.channels.map(channel=>channel.url)]);
+    assert.ok(await links.evaluateAll(nodes=>nodes.every(a=>a.target==="_blank" && a.rel.includes("noreferrer"))));
+    assert.ok(await civic.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  };
+  assert.equal(await chooser.locator("option").count(),11);
+  await chooser.selectOption("조미선");
+  await expectChannels(councillors.find(person=>person.name==="조미선"));
+  for (const person of leaders) {
+    await filter(person.role).click();
+    await expectChannels(person);
+  }
+  await filter("시의회").click();
+  assert.equal(await chooser.locator("option").count(),9);
+  await channels.getByRole("link",{name:"오산시의회 유튜브"}).waitFor();
+  for (const person of councillors) {
+    await chooser.selectOption(person.name);
+    await expectChannels(person);
+  }
+  await chooser.selectOption("");
+  assert.equal(activityLoads,2);
+  assert.ok((await cards.locator("small").allTextContents()).every(s=>s.includes("시의회")));
+  await filter("예산 비교").click();
+  await cards.nth(1).waitFor();
+  assert.equal(await filter("시의회").getAttribute("aria-pressed"),"true");
+  await filter("오산시장").click();
+  await filter("교통 비교").click();
+  await civic.getByRole("link",{name:/도로 사업 계획/}).waitFor();
+  await civic.getByRole("combobox",{name:"원문에서 확인한 관련 동"}).selectOption("금암동");
+  assert.ok((await cards.count())>=1);
+  await filter("필터 해제").click();
+  assert.equal(await filter("전체").getAttribute("aria-pressed"),"true");
+  assert.ok(await civic.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   assert.deepEqual(errors,[]);
   console.log("notice and activity filters OK");

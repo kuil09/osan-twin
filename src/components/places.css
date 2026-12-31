@@ -61,10 +61,10 @@
 }
 @media(max-width:819px) and (min-height:540px) {
   .home-shell .home-page:has(.home-top) .home-sheet.detail-sheet {
-    max-height:min(62%,calc(100% - 215px - env(safe-area-inset-top)));
+    max-height:min(62%,calc(100% - 238px - env(safe-area-inset-top)));
   }
   .home-shell .home-page:has(.home-top) .home-sheet.detail-sheet.dock-sheet {
-    max-height:min(62%,calc(100% - 309px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+    max-height:min(62%,calc(100% - 332px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
   }
 }
 @media(max-height:539px) and (max-width:819px) {
@@ -92,7 +92,7 @@
 
 .register-actions {display:flex;gap:8px;align-items:stretch}
 .register-actions > button {flex:1;min-height:46px}
-.register-actions .calendar-open {
+.register-actions :is(.calendar-open,.civic-open) {
   display:flex;align-items:center;justify-content:center;gap:6px;
   border-radius:16px;border:1px solid #dcbf9f;background:#fff6e9;
   color:var(--ink);font-weight:700;cursor:pointer;white-space:nowrap;

@@ -2,11 +2,14 @@
 
 import "./source-nav.css";
 import { UsagePageView, recordUsage } from "./PrivacyChoices";
+import { useHomePins } from "@/lib/home-pins";
+import { PinIcon } from "./PinButton";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const pins = useHomePins();
   const home = pathname === "/";
   return (
     <div className={`shell ${home ? "home-shell" : ""}`}>
@@ -23,6 +26,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             recordUsage("map");
             window.dispatchEvent(new Event("osan:home"));
           }} className={home ? "active" : ""}>집으로</Link>
+          {(home || pathname==="/map" || pins.length>0) &&
+            <Link prefetch={false} className="saved-shortcut" href="/#pins" aria-label={"우리집 고정 장소 "+pins.length+"곳"} onClick={e=>{
+              if (!home || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+              e.preventDefault();
+              window.dispatchEvent(new Event("osan:pins"));
+            }}>
+              <PinIcon filled={!!pins.length}/>고정 장소{pins.length>0 && <b>{pins.length}</b>}
+            </Link>}
           <Link href="/sources" prefetch={false} aria-current={pathname === "/sources" ? "page" : undefined}>출처</Link>
         </nav>
       </header>

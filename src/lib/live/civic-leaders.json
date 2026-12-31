@@ -1,0 +1,61 @@
+[
+  {
+    "name": "조용호",
+    "role": "오산시장",
+    "profile": "https://www.osan.go.kr/mayor/main.do",
+    "source": "https://nwww.newsis.com/view/NISX20261016_0003829199",
+    "checkedAt": "2027-01-01",
+    "channels": [
+      {
+        "label": "블로그",
+        "url": "https://blog.naver.com/yooa0618",
+        "feed": "https://rss.blog.naver.com/yooa0618.xml",
+        "source": "https://m.site.naver.com/2ddEs"
+      },
+      {
+        "label": "페이스북",
+        "url": "https://www.facebook.com/profile.php?id=100079506165317",
+        "source": "https://m.site.naver.com/2aUZX"
+      },
+      {
+        "label": "인스타그램",
+        "url": "https://www.instagram.com/joyho645",
+        "source": "https://m.site.naver.com/2aV0j"
+      },
+      {
+        "label": "유튜브",
+        "url": "https://www.youtube.com/channel/UCEbpD7dh_vM6WC5Ejv9Ab8A",
+        "feed": "https://www.youtube.com/feeds/videos.xml?channel_id=UCEbpD7dh_vM6WC5Ejv9Ab8A",
+        "source": "https://m.site.naver.com/2aV0R"
+      }
+    ]
+  },
+  {
+    "name": "차지호",
+    "role": "국회의원",
+    "profile": "https://ampos.nanet.go.kr/activityCongressDetail.do?congress_no=G1900002",
+    "source": "https://www.youtube.com/@future_chajiho",
+    "checkedAt": "2027-01-01",
+    "channels": [
+      {
+        "label": "유튜브",
+        "url": "https://www.youtube.com/@future_chajiho",
+        "feed": "https://www.youtube.com/feeds/videos.xml?channel_id=UC4MYU9cTj7bbmw78J29VtuA"
+      },
+      {
+        "label": "블로그",
+        "url": "https://blog.naver.com/chajiho5301",
+        "feed": "https://rss.blog.naver.com/chajiho5301.xml",
+        "source": "https://www.p-um.net/p/politics/information/detail?monaCd=RC885085"
+      },
+      {
+        "label": "페이스북",
+        "url": "https://www.facebook.com/osanchajiho"
+      },
+      {
+        "label": "인스타그램",
+        "url": "https://www.instagram.com/chajiho_oh"
+      }
+    ]
+  }
+]

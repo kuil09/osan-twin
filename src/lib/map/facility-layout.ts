@@ -34,6 +34,39 @@ function footprint(record: MarkerRecord) {
 }
 type Footprint = ReturnType<typeof footprint>;
 
+// Nudge only a shelter whose centre would be inside a stock building.
+// Respect the same drift budget and every previously reserved miniature.
+// Do not change a real platform coordinate, shrink a neighbour or cut a roof.
+export function clearStopCentres(records: MarkerRecord[], covered:(x:number,z:number)=>boolean) {
+  const nearby=records.map(record=>{
+    const size=facilityClearance(record), p=record.props, scale=Number(p.layoutScale ?? 1);
+    return {record,x:Number(p.drawX ?? record.x),z:Number(p.drawZ ?? record.z),
+      width:size.width*scale,depth:size.depth*scale};
+  });
+  for (const tile of nearby) {
+    const {record,x,z,width,depth}=tile;
+    if (record.props.kind!=="stop" || !covered(x,z)) continue;
+    const blockers=nearby.filter(other=>other!==tile &&
+      Math.abs(record.x-other.x)<width+other.width+drift && Math.abs(record.z-other.z)<depth+other.depth+drift);
+    // Prefer a few metres of clearance around the roof centre when possible.
+    let score=Infinity;
+    for (let dist=1; dist<=2*drift && dist<=score; dist++) {
+      for (let step=0; step<16; step++) {
+        const cx=x+dist*Math.cos(step*Math.PI/8), cz=z+dist*Math.sin(step*Math.PI/8);
+        if (Math.hypot(cx-record.x,cz-record.z)>drift ||
+            blockers.some(b=>Math.abs(b.x-cx)<width+b.width && Math.abs(b.z-cz)<depth+b.depth) ||
+            covered(cx,cz)) continue;
+        const value=dist+Number(covered(cx+width*.4,cz) || covered(cx-width*.4,cz) ||
+          covered(cx,cz+depth*.5) || covered(cx,cz-depth*.5))*4;
+        if (value>=score) continue;
+        score=value;
+        record.props.drawX=tile.x=cx;
+        record.props.drawZ=tile.z=cz;
+      }
+    }
+  }
+}
+
 // Layout is deliberately independent of camera and selection. Never move the
 // geographic record or remove a tenant from the original picking order.
 export function layoutFacilities(records: MarkerRecord[]): void {

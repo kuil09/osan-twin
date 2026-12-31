@@ -9,8 +9,7 @@ import { regionalNews, loadNeighborhood, type LifeRecord } from "@/lib/local-dat
 import { libraryHours, medicalHours, openState, activity, type Activity, type HoursMap } from "@/lib/live/hours";
 import branches from "./map/municipal-libraries.json";
 import { refreshedNotices } from "@/lib/live/local-refresh";
-import { stationTimetable, platformDirection } from "@/lib/live/bus-schedule";
-import { loadRelayStops } from "@/lib/osan-stops";
+import { loadBoardingStops, type BoardingStop } from "@/lib/boarding-stops";
 
 type PlaceItem = {
   id: string;
@@ -54,23 +53,14 @@ export type NearbyPlace = {
   summary?: string;
 };
 
-export type NearbyStop = {
-  direction?: string;
-  directionExamples?: { route_no: string; next_stop: string }[];
-  station_id: string;
-  name: string;
-  lat: number;
-  lon: number;
-  dist_m: number;
-  routes: Array<{ id: string; route_no: string; is_village: boolean }>;
-};
+export type NearbyStop = BoardingStop & { dist_m: number };
 
 export async function nearbyAround(lat: number, lon: number, radiusM = HOME_RADIUS_M, dong = "", shopRadiusM = radiusM) {
   const [pharmacies, clinics, events, relayStops, neighborhood] = await Promise.all([
     readFile(path.join(process.cwd(), "data", "pharmacies.json"), "utf8").then(text => JSON.parse(text) as PlaceFile),
     readFile(path.join(process.cwd(), "data", "clinics.json"), "utf8").then(text => JSON.parse(text) as PlaceFile),
     readDataJson<EventsFile>("events.json"),
-    loadRelayStops(),
+    loadBoardingStops(),
     loadNeighborhood(undefined, refreshedNotices()),
   ]);
   const radius = radiusM;
@@ -157,19 +147,12 @@ export async function nearbyAround(lat: number, lon: number, radiusM = HOME_RADI
       }
     }
   }
-  // Preserve the nearest stop even outside the local radius. Reserve room
-  // for its opposite platform in busy areas; station IDs identify direction.
+  // All local platforms, even when more than six share the same corridor.
+  // Only the nearest fallback lies outside the radius. No shape or ETA reads.
   candidates.sort((a, b) => a.dist - b.dist);
-  const local = candidates.filter((s, i) => i === 0 || s.dist <= radiusM);
-  const selected = local.slice(0, 6);
-  const opposite = local.find(({ stop }, i) => i > 0 && stop.name === local[0].stop.name &&
-    haversineM(stop.lat, stop.lon, local[0].stop.lat, local[0].stop.lon) <= 120);
-  if (opposite && !selected.includes(opposite)) selected[5] = opposite;
-  const stops: NearbyStop[] = await Promise.all(selected.map(async ({ stop, dist }) => {
-    // Local shapes only. Do not spend a real-time arrival call on each choice.
-    const timetable = await stationTimetable(stop.station_id);
-    return { ...stop, dist_m: Math.round(dist), ...platformDirection(timetable?.routes ?? []) };
-  }));
+  const stops: NearbyStop[] = candidates
+    .filter(({dist}, i) => i === 0 || dist <= radius)
+    .map(({stop, dist}) => ({...stop, dist_m: Math.round(dist)}));
   // 같은 정류장에서는 마을버스부터 보여 주고 위치 조회는 기존 3개 노선으로 제한한다.
   const nearbyRoutes = [...routeHits.values()]
     .sort((a, b) => a.dist - b.dist || Number(b.is_village) - Number(a.is_village))
