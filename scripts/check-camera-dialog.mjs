@@ -1,153 +1,141 @@
-// node scripts/check-camera-dialog.mjs 3386
-// Local only. The official page and every API are replaced with offline fixtures.
+// node scripts/check-camera-dialog.mjs http://localhost:3000
+// Offline H.264/MP4 and HLS fixtures in Chrome. No upstream media or keys.
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { chromium } from "playwright-core";
+import sites from "../src/lib/map/traffic-cameras.json" with {type:"json"};
 
-const port=Number(process.argv[2] || 3000);
-assert.ok(Number.isInteger(port) && port>0 && port<65536);
-const base="http://localhost:"+port;
-const official="https://gits.gg.go.kr/web/trafficInfo/webMapInfo.do?opt=3";
+const target=process.argv[2]||"3000";
+const base=new URL(/^\d+$/.test(target) ? "http://localhost:"+target : target).origin;
 const out=process.env.SHOT_DIR;
 if (out) await mkdir(out,{recursive:true});
-// Align browser and viewport DPR for out-of-process frames in headless Chrome.
-const browser=await chromium.launch({channel:"chrome",args:["--enable-unsafe-swiftshader","--force-device-scale-factor=2"]});
+const dir=await mkdtemp(join(tmpdir(),"osan-cctv-"));
+const file=join(dir,"test.mp4");
+let browser;
 try {
-  for (const width of [320,390,1280]) {
+  execFileSync("ffmpeg",["-nostdin","-loglevel","error","-f","lavfi","-i","testsrc2=size=320x180:rate=15:duration=12",
+    "-an","-g","30","-pix_fmt","yuv420p","-c:v","libx264","-preset","ultrafast","-movflags","+faststart",file]);
+  execFileSync("ffmpeg",["-nostdin","-loglevel","error","-i",file,"-c","copy","-f","hls","-hls_time","2",
+    "-hls_list_size","0","-hls_segment_filename",join(dir,"part%d.ts"),join(dir,"index.m3u8")]);
+  browser=await chromium.launch({channel:"chrome",args:["--enable-unsafe-swiftshader"]});
+  for(const width of [320,390,1280]) {
     const touch=width<820;
     const page=await browser.newPage({viewport:{width,height:width===320?640:844},isMobile:touch,
-      hasTouch:touch,deviceScaleFactor:2,reducedMotion:"reduce",serviceWorkers:"block"});
-    page.setDefaultTimeout(9000);
-    const errors=[],requests=[];
+      hasTouch:touch,reducedMotion:"reduce",serviceWorkers:"block",timezoneId:"Asia/Seoul"});
+    const click=node=>touch?node.tap():node.click();
+    const errors=[],requests=[],files=[],external=[];
     page.on("pageerror",e=>errors.push(e.message));
-    await page.addInitScript(()=>{
-      localStorage.setItem("osan-home",JSON.stringify({lat:37.14331667,lon:127.07816389,name:"오산IC",address:"경기대로",dong:"대원1동"}));
-    });
-    await page.route("**/*",r=>{
-      const u=new URL(r.request().url());
-      if (u.origin!==base) {
-        if (u.hostname==="gits.gg.go.kr") requests.push(u.href);
-        if (u.href===official) return r.fulfill({contentType:"text/html",body:'<button>Search</button>'});
-        return r.abort();
+    page.setDefaultTimeout(16000);
+    const a=sites.items.find(s=>s.slug==="osan-ic");
+    const b=sites.items.find(s=>s.slug==="osan");
+    const viewers=[a,b].map((s,i)=>({name:i?"[경부선] 오산":s.name,id:(i?"a":"b").repeat(24),lat:s.lat,lon:s.lon,provider:"국가교통정보센터"}));
+    await page.addInitScript(({lat,lon})=>{
+      localStorage.setItem("osan-home",JSON.stringify({lat,lon,name:"오산IC",address:"경기대로",dong:"대원1동"}));
+    },{lat:a.lat,lon:a.lon});
+    let nearby=false;
+    await page.route("**/*",async route=>{
+      const u=new URL(route.request().url());
+      if(u.hostname==="its.go.kr") {
+        const name=u.pathname.slice(1);
+        if(!/^(test\.mp4|index\.m3u8|part\d+\.ts)$/.test(name)) return route.abort();
+        files.push(name);
+        const type=name.endsWith("ts")?"video/mp2t":name.endsWith("mp4")?"video/mp4":"application/vnd.apple.mpegurl";
+        return route.fulfill({path:join(dir,name),contentType:type,headers:{"Access-Control-Allow-Origin":"*","Cache-Control":"no-store"}});
       }
-      if (u.pathname.startsWith("/api/")) return r.fulfill({status:503,json:{}});
-      return r.continue();
+      if(u.origin!==base) {
+        if(u.protocol==="https:" && u.hostname!=="cdn.jsdelivr.net") external.push(u.hostname);
+        return route.abort();
+      }
+      if(u.pathname==="/api/cameras") {
+        const id=u.searchParams.get("id");
+        requests.push(id);
+        if(!id)return route.fulfill({json:{items:nearby?[viewers[1]]:viewers,available:true}});
+        const name=id===viewers[0].id?"index.m3u8":"test.mp4";
+        return route.fulfill({json:{available:true,url:"https://its.go.kr/"+name}});
+      }
+      if(u.pathname.startsWith("/api/")&&!u.pathname.startsWith("/api/data/"))return route.fulfill({status:503,json:{}});
+      return route.continue();
     });
-    await page.goto(base,{waitUntil:"domcontentloaded"});
-    const click=el=>touch?el.tap():el.click();
-    await click(page.locator(".traffic-controls button").last());
-    const dialog=page.getByRole("dialog",{name:"경기도교통정보센터 CCTV"});
-    const open=page.getByRole("button",{name:"이 화면에서 CCTV 보기",exact:true});
-    const sheet=page.locator(".traffic-view");
-    const frame=page.frameLocator(".camera-dialog iframe");
-    const locations=page.locator(".camera-list button");
-    const save=async stage=>{
-      if (out) await page.screenshot({path:out+"/camera-"+width+"-"+stage+".png"});
+    const sheet=page.locator(".detail-sheet");
+    const video=page.locator(".camera-player video");
+    async function playing(name) {
+      const stream=video.filter({visible:true});
+      await stream.waitFor();
+      assert.equal(await stream.getAttribute("aria-label"),name+" 교통 영상");
+      await page.waitForFunction(()=>{
+        const v=document.querySelector(".camera-player video");
+        return v?.videoWidth===320 && v.videoHeight===180 && !v.paused && v.muted && v.playsInline && v.currentTime>.3;
+      });
+      const first=await stream.evaluate(v=>v.currentTime);
+      await page.waitForFunction(s=>document.querySelector(".camera-player video")?.currentTime>s+.22,first);
+      const rect=await stream.boundingBox();
+      assert.ok(rect.y>=0 && rect.y+rect.height<=page.viewportSize().height+1,JSON.stringify(rect));
+      assert.equal(await page.locator("video").count(),1);
+      assert.equal(await page.locator("iframe,.camera-open,dialog.camera-dialog").count(),0);
+    }
+    const released=async previous=>{
+      await page.waitForFunction(v=>!v.isConnected && v.paused && !v.hasAttribute("src") && !v.srcObject,previous);
+      await previous.dispose();
     };
-    const show=async (keyword,detail)=>{
-      const before=requests.length;
-      await click(open);
-      await dialog.waitFor();
-      await frame.getByText("Search").waitFor();
-      assert.deepEqual(requests.slice(before),[official]);
-      assert.equal(await dialog.locator("b").innerText(),keyword);
-      assert.match(await dialog.locator("header small").innerText(),detail);
-      assert.match(await dialog.locator("header span").innerText(),/검색 후 .*선택/);
-      assert.ok(await dialog.evaluate(el=>el.querySelector("header").getBoundingClientRect().bottom
-        <=el.querySelector("iframe").getBoundingClientRect().top + 1));
-      assert.equal(await dialog.locator("a").getAttribute("href"),official);
-      assert.equal(await dialog.locator("iframe").getAttribute("sandbox"),"allow-forms allow-scripts allow-same-origin");
-      assert.equal(await dialog.locator("iframe").getAttribute("referrerpolicy"),"no-referrer");
-      assert.deepEqual(await dialog.evaluate(el=>[el,...el.querySelectorAll("header, header div, .camera-viewport")]
-        .filter(child=>child.scrollWidth>child.clientWidth+1).map(child=>child.outerHTML.slice(0,55))),[]);
-      assert.ok(await dialog.evaluate(el=>el.matches(":modal") && el.contains(document.activeElement)));
-    };
-    const closed=async()=>{
-      await page.locator(".camera-dialog").waitFor({state:"detached"});
-      await page.waitForFunction(()=>!history.state?.osanCameraViewer);
-      await sheet.waitFor();
-      assert.equal(await page.locator(".traffic-view iframe").count(),0);
-      assert.ok(await open.evaluate(el=>el===document.activeElement));
-    };
-    await open.waitFor();
-    assert.deepEqual(requests,[]);
-    await show("오산",/전체 지점 검색/);
-    await save("search");
-    await click(dialog.getByRole("button",{name:"닫기"}));
-    await closed();
-    await click(locations.filter({hasText:"대원2동"}).filter({has:page.locator("b",{hasText:/^오산$/})}));
-    await page.locator(".camera-choice small").filter({hasText:"한국도로공사"}).waitFor();
-    await show("오산",/대원2동.*한국도로공사/);
-    await click(dialog.getByRole("button",{name:"닫기"}));
-    await closed();
-    await click(locations.first());
-    await page.locator(".camera-choice b").filter({hasText:"오산IC"}).waitFor();
-    await save("point");
-    await show("오산IC",/대원1동.*경기도교통정보센터.*북오산IC와 구분/);
-    // The parent cannot receive keystrokes from the provider's origin.
-    // Exercise Escape from the dialog controls, then Back inside the frame.
-    await dialog.getByRole("button",{name:"닫기"}).focus();
-    await page.keyboard.press("Escape");
-    await closed();
-    await show("오산IC",/대원1동.*경기도교통정보센터.*북오산IC와 구분/);
-    await click(frame.getByText("Search"));
-    await page.goBack();
-    await closed();
-    await page.goForward();
-    await page.waitForFunction(()=>!history.state?.osanCameraViewer);
-    assert.equal(await page.locator(".camera-dialog").count(),0);
-    await show("오산IC",/대원1동.*경기도교통정보센터.*북오산IC와 구분/);
-    await page.evaluate(()=>{
-      Object.defineProperty(document,"hidden",{value:true,configurable:true});
-      document.dispatchEvent(new Event("visibilitychange"));
-      window.dispatchEvent(new PageTransitionEvent("pagehide",{persisted:true}));
-      delete document.hidden;
-      window.dispatchEvent(new PageTransitionEvent("pageshow",{persisted:true}));
-    });
-    await closed();
-    await click(locations.last());
-    const last=await locations.last().locator("b").innerText();
-    await page.locator(".camera-choice b").filter({hasText:last}).waitFor();
-    await show(last,/신장2동.*경기고속도로.*오산IC와 구분/);
-    await click(dialog.getByRole("button",{name:"닫기"}));
-    await closed();
-    await page.goBack();
-    await sheet.waitFor({state:"hidden"});
-
-    // A forward traversal to a closed viewer must not leave a phantom
-    // viewer entry that prevents the next point from updating its URL.
-    const south = base+"/#cctv/osan-ic";
-    const north = base+"/#cctv/north-osan-ic";
-    const expectPoint = async (name,url)=>{
-      await sheet.locator(".camera-choice").getByText(name,{exact:true}).waitFor();
-      assert.equal(await sheet.locator('.camera-list button[aria-pressed="true"] b').innerText(),name);
-      assert.equal(page.url(),url);
-      assert.equal(await page.locator(".camera-dialog").count(),0);
-    };
-    await page.goto(south,{waitUntil:"domcontentloaded"});
-    await expectPoint("오산IC",south);
-    await show("오산IC",/대원1동.*북오산IC와 구분/);
-    const afterOpen=requests.length;
-    await page.goBack();
-    await closed();
-    await page.goForward();
-    await page.waitForFunction(()=>!history.state?.osanCameraViewer);
-    await expectPoint("오산IC",south);
-    await click(page.locator(".camera-list").getByText("북오산IC",{exact:true}));
-    await expectPoint("북오산IC",north);
-    await page.goBack();
-    await sheet.waitFor({state:"hidden"});
-    assert.equal(page.url(),base+"/");
-    await page.goForward();
-    await expectPoint("북오산IC",north);
-    await page.reload({waitUntil:"domcontentloaded"});
-    await expectPoint("북오산IC",north);
-    await page.goBack();
-    await sheet.waitFor({state:"hidden"});
-    assert.equal(page.url(),base+"/");
-    assert.equal(requests.length,afterOpen,"history and point selection must not reopen the player");
-    assert.deepEqual(errors,[]);
-    console.log(width,"공식 화면 7회 명시적 열기·닫기, Escape, 뒤로/앞으로, 숨김·복귀, 북오산IC 주소·새로고침 통과");
-    await page.close();
+    const snap=async s=>{ if(out)await page.screenshot({path:join(out,width+"-"+s+".png"),animations:"disabled"}); };
+    try {
+      await page.goto(base,{waitUntil:"domcontentloaded"});
+      const menu=page.locator(".traffic-controls").getByRole("button",{name:"교통 CCTV"});
+      await menu.waitFor();
+      assert.deepEqual(requests,[]);
+      await click(menu);
+      await playing(viewers[0].name);
+      assert.deepEqual(requests,[null,viewers[0].id]);
+      assert.ok(files.includes("index.m3u8") && files.some(s=>s.endsWith(".ts")));
+      await snap("hls");
+      let previous=await video.elementHandle();
+      await click(page.locator(".camera-list").getByText(b.name,{exact:true}));
+      await released(previous);
+      await playing(viewers[1].name);
+      assert.ok(page.url().endsWith("/#cctv/osan"));
+      assert.equal(requests.at(-1),viewers[1].id);
+      await snap("mp4");
+      previous=await video.elementHandle();
+      await page.evaluate(()=>{
+        Object.defineProperty(document,"hidden",{value:true,configurable:true});
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      await released(previous);
+      const n=requests.length;
+      await page.evaluate(()=>{
+        delete document.hidden;
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      await page.locator(".camera-resume").waitFor();
+      assert.equal(await video.count(),0);
+      assert.equal(requests.length,n);
+      await click(page.getByRole("button",{name:"다시 연결",exact:true}));
+      await playing(viewers[1].name);
+      previous=await video.elementHandle();
+      await page.goBack();
+      await released(previous);
+      await sheet.waitFor({state:"hidden"});
+      nearby=true;
+      await page.goto(base+"/#cctv/osan-ic",{waitUntil:"domcontentloaded"});
+      await playing(viewers[1].name);
+      assert.match(await page.locator(".camera-near").innerText(),/오산IC.*546m.*경부선.*오산/);
+      await snap("nearby");
+      previous=await video.elementHandle();
+      await click(sheet.locator(".sheet-close"));
+      await released(previous);
+      assert.deepEqual(external,[]);
+      assert.deepEqual(errors,[]);
+      console.log(width,"모의 HLS·MP4 자동 재생, 지점 전환, 탭 숨김, 뒤로, 인근 지점 구분, 닫기 OK");
+    } catch(e) {
+      await snap("failed");
+      console.log(width,await page.locator(".camera-panel").innerText({timeout:1000}).catch(()=>"no panel"),requests.length,files.slice(-4),errors);
+      throw e;
+    } finally {await page.close();}
   }
-} finally {await browser.close();}
+} finally {
+  await browser?.close();
+  await rm(dir,{recursive:true,force:true});
+}

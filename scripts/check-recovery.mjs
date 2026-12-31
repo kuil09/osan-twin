@@ -29,6 +29,8 @@ try {
         return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
       }),"element covered "+(await locator.innerText()));
     };
+    await page.route("**/api/cameras**",r=>r.fulfill({json:{items:[]}}));
+    await page.route("https://gits.gg.go.kr/**",r=>r.fulfill({contentType:"text/html",body:"<p>Official CCTV</p>"}));
     const cameras=async mode=>{
       const stored=await storage();
       const original=mode==="home"?null:await query();
@@ -43,8 +45,9 @@ try {
         const area=sheet.locator(".camera-choice");
         await area.filter({hasText:label}).waitFor();
         await page.waitForFunction(()=>document.activeElement?.classList.contains("camera-choice"));
-        await view(area.locator("button"));
-        await view(sheet.locator(".traffic-external"));
+        await view(area.locator("b"));
+        await view(sheet.locator(".camera-guide button"));
+        await sheet.frameLocator(".camera-viewport iframe").getByText("Official CCTV").waitFor();
         await view(close);
         await page.locator(".home-clay-marker.selected-place").filter({hasText:label}).waitFor();
       }

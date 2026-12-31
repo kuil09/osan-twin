@@ -15,7 +15,8 @@ registerHooks({
     if (id.startsWith("@/")) id = new URL("../src/" + id.slice(2) + (id.endsWith(".json") ? "" : ".ts"), import.meta.url).href;
     if (id.endsWith(".json")) return { ...next(id, ctx), importAttributes: { type: "json" } };
     if (id === "./parks") return next("./parks.ts", ctx);
-    if (id === "./MobilityGuide") return next("./MobilityGuide.tsx", ctx);
+    if (["./MobilityGuide", "./CameraPanel", "./CameraPlayer"].includes(id)) return next(id + ".tsx", ctx);
+    if (id === "../format") return next(id + ".ts", ctx);
     return next(id, ctx);
   },
   load(url, ctx, next) {

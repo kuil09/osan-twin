@@ -232,6 +232,14 @@ export default async function SourcesPage() {
         ))}
       </section>
       <PrivacyChoices />
+      <section>
+        <h2>교통 CCTV</h2>
+        <p>교통 CCTV 메뉴나 공유 주소를 열면 선택한 지점에 해당하는 영상을 음소거로 재생합니다.
+          재생할 때는 <a href="https://www.data.go.kr/data/15040466/openapi.do">국가교통정보센터</a>의 영상 제공 서버에 연결됩니다.
+          해당 지점이나 인근 영상이 없으면 <a href={cameras.url}>경기도교통정보센터</a> 화면을 불러옵니다.</p>
+        <p>영상 제공처에 접속한 기기의 IP 주소 등이 전달될 수 있습니다.
+          오산 트윈은 집 좌표를 영상 제공처에 보내지 않으며 영상을 녹화하거나 보관하지 않습니다.</p>
+      </section>
       <section id="youtube" className="card" style={{scrollMarginTop:84}}>
         <h2>영상 이용 및 개인정보 처리방침</h2>
         <p><Link href="/#videos" prefetch={false}>영상으로 보는 오산</Link>은 오산시·오산문화재단·오산시립미술관의 공개 영상과 YouTube API 서비스를 이용합니다.

@@ -603,11 +603,11 @@ export function HomeApp({
     return joinBits([caption, "집에서 직선 "+distanceText(distance)]);
   };
   // Only curated public points have a shareable route. Changing the point
-  // keeps the same panel depth. Playing the external viewer is a separate tap.
+  // replaces the player without adding an intermediate history entry.
   const chooseCamera=(next?:typeof camera)=>{
     setCamera(next);
     const route=cameraHash(next);
-    if (ownsEntry() && sheet==="cameras" && !history.state?.osanCameraViewer && location.hash!==route) {
+    if (ownsEntry() && sheet==="cameras" && location.hash!==route) {
       history.replaceState(history.state,"",location.pathname+location.search+route);
     }
   };

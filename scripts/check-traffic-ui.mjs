@@ -31,7 +31,7 @@ try {
       return r.fulfill({json:{roads:[{road:"경부고속도로",speed:14},{road:"경기대로",speed:36},{road:"동부대로",speed:42}],stale,unavailable:false,fetchedAt:new Date(Date.now()-120000).toISOString()}});
     });
     await page.route("**/api/cameras**",async r=>{
-      if(!r.request().url().includes("?")) return r.fulfill({json:{available:true,items:[{id:"sample",name:"테스트 A",provider:"국가교통정보센터",lat:37.156,lon:127.087}]}});
+      if(!r.request().url().includes("?")) return r.fulfill({json:{available:true,items:[{id:"sample",name:"테스트 A",provider:"국가교통정보센터",lat:37.18,lon:127.024}]}});
       streams++;
       if(streams===2 || streams===4) await new Promise(resolve=>setTimeout(resolve,700));
       return r.fulfill({json:{url:null}});
@@ -51,52 +51,40 @@ try {
     assert.deepEqual(rows,["경부고속도로14 km/h정체","경기대로36 km/h서행","동부대로42 km/h원활"]);
     assert.match(await page.locator(".traffic-view").innerText(),/색선이 없는 도로/);
     await click(page.locator(".traffic-actions button"));
-    const a=page.locator(".traffic-view .today-row").first();
     const marker=page.getByRole("button",{name:"오산IC CCTV",exact:true});
     const current=page.locator(".camera-choice");
-    for (let repeat=0;repeat<2;repeat++){
-      await click(a);
-      if(!repeat) await page.locator(".traffic-view [role=status]").filter({hasText:"열지 못했어요"}).waitFor();
-      else await page.locator(".traffic-view [role=status]").filter({hasText:"불러오고"}).waitFor();
-      assert.match(await page.locator(".camera-player figcaption").innerText(),/테스트 A.*국토교통부 국가교통정보센터/);
-      assert.equal(await current.locator("b").innerText(),"테스트 A");
-      if (!repeat) {
-        const retry=page.getByRole("button",{name:"영상 다시 시도",exact:true});
-        const waitRequest=page.waitForRequest(req=>req.url().includes("/api/cameras?id="));
-        await click(retry);
-        await waitRequest;
-        await page.locator(".traffic-view [role=status]").filter({hasText:"불러오고"}).waitFor();
-        await page.evaluate(()=>{
-          Object.defineProperty(document,"hidden",{value:true,configurable:true});
-          document.dispatchEvent(new Event("visibilitychange"));
-          delete document.hidden;
-          document.dispatchEvent(new Event("visibilitychange"));
-        });
-        await page.locator(".traffic-view [role=status]").filter({hasText:"중지"}).waitFor();
-        assert.equal(streams,2);
-        await click(retry);
-        await page.locator(".traffic-view [role=status]").filter({hasText:"열지 못했어요"}).waitFor();
-        await click(page.locator(".camera-open"));
-        const dialog=page.locator(".camera-dialog");
-        await dialog.waitFor();
-        assert.equal(await dialog.locator("iframe").getAttribute("src"),official);
-        assert.equal(await dialog.locator("b").innerText(),"테스트 A");
-        assert.match(await dialog.locator("header small").innerText(),/국가교통정보센터.*같은 지점이 없을 수/);
-        await click(dialog.getByRole("button",{name:"닫기"}));
-        await dialog.waitFor({state:"detached"});
-        await page.waitForFunction(()=>!history.state?.osanCameraViewer);
-        assert.equal(await current.locator("b").innerText(),"테스트 A");
-        assert.equal(await page.locator(".camera-player").count(),0);
-        assert.equal(streams,3);
-      }
-      await click(marker);
-      await current.waitFor();
-      await page.waitForTimeout(repeat?900:300);
-      assert.match(await current.innerText(),/오산IC/);
-      assert.match(await current.locator("small").innerText(),/대원1동.*북오산IC와 구분/);
-      assert.equal(await a.getAttribute("aria-pressed"),"false");
-      assert.equal(await page.locator(".traffic-view :is([role=status],video)").count(),0);
-    }
+    const failed=page.locator(".traffic-view [role=status]").filter({hasText:"열지 못했어요"});
+    await failed.waitFor();
+    assert.equal(streams,1);
+    assert.match(await page.locator(".camera-player figcaption").innerText(),/테스트 A.*국토교통부 국가교통정보센터/);
+    assert.equal(await current.locator("b").innerText(),"테스트 A");
+    const retry=page.getByRole("button",{name:"영상 다시 시도",exact:true});
+    const reload=async()=>{
+      const pending=page.waitForRequest(req=>req.url().includes("/api/cameras?id="));
+      await click(retry);
+      await pending;
+      await page.locator(".traffic-view [role=status]").filter({hasText:"불러오고"}).waitFor();
+    };
+    await reload();
+    await page.evaluate(()=>{
+      Object.defineProperty(document,"hidden",{value:true,configurable:true});
+      document.dispatchEvent(new Event("visibilitychange"));
+      delete document.hidden;
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    await page.locator(".traffic-view [role=status]").filter({hasText:"중지"}).waitFor();
+    assert.equal(streams,2);
+    assert.equal(await page.locator(".camera-player,iframe").count(),0);
+    await click(page.getByRole("button",{name:"다시 연결",exact:true}));
+    await failed.waitFor();
+    assert.equal(streams,3);
+    await reload();
+    await click(marker);
+    await current.filter({hasText:"오산IC"}).waitFor();
+    await page.waitForTimeout(900);
+    assert.match(await current.locator("small").innerText(),/대원1동.*경기도교통정보센터/);
+    assert.equal(await page.locator(".traffic-view :is([role=status],video)").count(),0);
+    assert.equal(await page.locator(".camera-viewport iframe").getAttribute("src"),official);
     assert.equal(streams,4);
     await capture("camera");
     assert.equal(await page.locator(".traffic-external").getAttribute("href"),"https://gits.gg.go.kr/web/trafficInfo/webMapInfo.do?opt=3");

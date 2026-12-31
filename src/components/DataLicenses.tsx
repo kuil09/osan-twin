@@ -97,7 +97,7 @@ export function DataLicenses() {
           <li>국토교통부 국가교통정보센터 · <a href={publicData+"15040463/openapi.do"}>교통소통정보</a>
             {" · "}<a href="https://www.its.go.kr/opendata/opendataList">돌발 상황</a></li>
           <li>국토교통부 국가교통정보센터 · <a href={publicData+"15040466/openapi.do"}>CCTV 화상자료</a>
-            <span>직접 재생 영상 · <a href="https://www.kogl.or.kr/info/licenseType1.do">공공누리 제1유형 (출처 표시)</a></span>
+            <span>직접 재생할 때 적용 · <a href="https://www.kogl.or.kr/info/licenseType1.do">공공누리 제1유형 (출처 표시)</a></span>
           </li>
           <li>
             {publicApis.map(([name, id], i) => (

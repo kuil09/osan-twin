@@ -63,19 +63,15 @@ try {
     await page.locator(".traffic-controls button").first().click();
     await page.locator(".traffic-view").waitFor();
     await save("06-traffic");
+    const official="https://gits.gg.go.kr/web/trafficInfo/webMapInfo.do?opt=3";
+    await page.route(official,r=>r.fulfill({contentType:"text/html",body:"<p>Offline camera test</p>"}));
+    await page.route("**/api/cameras**",r=>r.fulfill({json:{items:[]}}));
     await page.locator(".traffic-view").getByRole("button",{name:"교통 CCTV",exact:true}).click();
     await page.locator(".camera-list button").first().click();
     await page.locator(".camera-choice b").filter({hasText:"오산IC"}).waitFor();
-    const official="https://gits.gg.go.kr/web/trafficInfo/webMapInfo.do?opt=3";
     assert.equal(await page.locator(".traffic-external").getAttribute("href"),official);
-    await page.route(official,r=>r.fulfill({contentType:"text/html",body:"<p>Offline camera test</p>"}));
-    await click("이 화면에서 CCTV 보기");
-    const viewer=page.getByRole("dialog",{name:"경기도교통정보센터 CCTV"});
-    await viewer.waitFor();
-    assert.equal(await viewer.locator("iframe").getAttribute("src"),official);
-    await viewer.getByRole("button",{name:"닫기"}).click();
-    await viewer.waitFor({state:"detached"});
-    await page.waitForFunction(()=>!history.state?.osanCameraViewer);
+    await page.frameLocator(".camera-viewport iframe").getByText("Offline camera test").waitFor();
+    assert.equal(await page.locator(".camera-open,.camera-dialog").count(),0);
     await page.locator(".home-clay-marker.selected-place").filter({hasText:"CCTV"}).waitFor();
     await page.waitForFunction(() => {
       const selected = document.querySelector(".home-clay-marker.selected-place")?.getBoundingClientRect();
@@ -84,6 +80,7 @@ try {
     });
     await save("07-camera");
     await goHome();
+    assert.equal(await page.locator(".camera-viewport iframe").count(),0);
     await page.mouse.move(width*.57,490);
     for(let n=0;n<12;n++) await page.mouse.wheel(0,240);
     await brief.waitFor({state:"hidden"});

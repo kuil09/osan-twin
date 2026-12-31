@@ -4,7 +4,7 @@
   border:1px solid var(--line); background:var(--floating); border-radius:18px;
   box-shadow:var(--shadow-float); padding:3px;
 }
-.traffic-controls button, .camera-open, .traffic-external, .traffic-actions :is(button,a) {
+.traffic-controls button, .traffic-external, .traffic-actions :is(button,a) {
   display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:38px;
   font-size:.84rem; font-weight:700; background:none; border:0; border-radius:15px;
   padding:0 12px; color:var(--ink); white-space:nowrap;
@@ -21,7 +21,7 @@
 @media (hover:hover) {
   .traffic-controls button:hover {background:var(--primary-hover)}
 }
-.traffic-actions button,.camera-open {
+.traffic-actions button {
   background:var(--primary); color: var(--on-primary);
 }
 .traffic-controls button span { font-size:.78rem; font-weight:550; }
@@ -43,34 +43,44 @@
 .traffic-actions {display:flex; align-items:center; gap:5px;}
 .traffic-actions a {background:var(--primary-soft);}
 .traffic-view summary { cursor:pointer; padding:14px 0; font-weight:700; }
-.camera-open {margin:10px 0 0; min-height:46px; width:100%;}
-.traffic-external { min-height:44px; width:100%; color:var(--primary-strong); text-decoration:underline; }
-.camera-dialog {
-  position:fixed; inset:0; width:100%; height:100dvh; max-width:none; max-height:none;
-  border:0; margin:0; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-  color:var(--ink); background:var(--surface); overscroll-behavior:contain; overflow:hidden;
+.camera-choice h2 {display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 8px;}
+.camera-choice h2 b {min-width:0; overflow-wrap:anywhere;}
+.camera-choice h2 span {font-size:.84rem; letter-spacing:.03em; color:var(--muted);}
+.camera-choice small,.camera-list small {display:block; font-size:.82rem; line-height:1.5; color:var(--muted);}
+.camera-player {margin:12px 0 0; overflow-wrap:anywhere;}
+.camera-screen {
+  display:grid; position:relative; background:#152a33; color:#fff;
+  width:100%; aspect-ratio:16/9; overflow:hidden; border-radius:16px;
 }
-.camera-dialog[open] {display:grid; grid-template-rows:auto minmax(0,1fr);}
-.camera-dialog::backdrop {background:var(--surface);}
-.camera-dialog header {padding:4px 10px;}
-.camera-dialog header div {display:flex; gap:6px; align-items:center; font-size:.85rem; line-height:1.3;}
-.camera-dialog header :is(strong,span) {flex:1; min-width:0; word-break:keep-all; overflow-wrap:anywhere;}
-.camera-dialog header :is(a,button) {display:inline-flex;align-items:center; justify-content:center; min-height:44px; padding:0 10px; font-weight:650; white-space:nowrap; color:var(--primary-strong);}
-.camera-dialog header button {border:0; border-radius:12px; background:var(--surface-inset); cursor:pointer;}
-.camera-dialog header div:first-child button {background:var(--primary);color: var(--on-primary);}
-.camera-dialog header small {display:block; font-size:.78rem; color:var(--primary-strong); margin-top:3px;}
-.camera-player {margin:10px 0; overflow-wrap:anywhere;}
-.camera-player figcaption {margin-bottom:5px; font-size:.85rem; font-weight:650;}
-.camera-choice span {overflow-wrap:anywhere; word-break:keep-all;}
-.camera-dialog header div + div {margin-top:2px;}
-.camera-viewport {overflow:auto; overscroll-behavior:contain;}
-.camera-viewport iframe {display:block; width:100%; height:100%; min-height:610px; border:0;}
-.traffic-view video {width:100%; background:#202e34; border-radius:14px;}
-.camera-choice,.camera-list {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; margin-top:10px;}
-.camera-choice {align-items:center; grid-template-columns:minmax(0,1fr) auto;}
-.camera-list button,.camera-choice button {min-height:44px; padding:9px 12px; border-radius:14px; text-align:left; background:var(--surface-soft); border:1px solid transparent; color:var(--ink); font-size:.9rem;}
+.camera-screen video {width:100%; height:100%; position:absolute; inset:0; display:block; object-fit:contain;}
+.camera-message {
+  display:flex; position:absolute; inset:0; background:#152a33; color:white; align-items:center;
+  gap:14px; justify-content:center; flex-direction:column; font-size:.93rem; text-align:center; padding:12px;
+}
+.camera-message button,.camera-resume button,.camera-guide button {
+  font:inherit; font-size:.86rem; font-weight:700; min-height:44px; padding:6px 12px; border:0;
+  color:var(--primary-strong); background:var(--surface-soft); border-radius:12px; flex-shrink:0;
+}
+.camera-resume,.camera-guide {display:flex; align-items:center; gap:10px; justify-content:space-between; margin:12px 0; line-height:1.5; font-size:.87rem;}
+.camera-resume {flex-wrap:wrap;}
+.camera-player figcaption {font-size:.8rem; margin-top:7px; color:var(--muted);}
+.camera-player a,.traffic-external {color:var(--primary-strong); text-decoration:underline; text-underline-offset:.15em;}
+.traffic-external {min-height:44px; padding-inline:0; margin-top:8px; white-space:normal; text-align:center; width:100%;}
+.camera-panel .camera-near {border-left:3px solid var(--primary);padding-left:10px; line-height:1.5; font-size:.9rem;}
+.camera-viewport {border-radius:14px; overflow:auto; border:1px solid var(--line);}
+.camera-viewport iframe {display:block; width:100%; height:max(615px,62dvh); border:0;}
+.camera-list {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; margin-top:8px;}
+.camera-list button {
+  min-height:54px; padding:9px 11px; border-radius:14px; text-align:left; background:var(--surface-soft);
+  border:1px solid transparent; color:var(--ink); font-size:.9rem; overflow-wrap:anywhere; word-break:keep-all;
+}
 .camera-list [aria-pressed=true] {background:var(--primary-soft); color:var(--primary-strong); border-color:var(--primary);}
-.camera-list small,.camera-choice small {display:block; margin-top:3px; font-size:.8rem;}
+.camera-list [aria-pressed=true] small {color:inherit;}
+.camera-list small {margin-top:3px; font-size:.79rem;}
+.camera-panel > .small {text-align:center; margin:0 0 6px;}
+@media (hover:hover) {
+  .camera-list button:hover,.camera-guide button:hover {background:var(--primary-hover)}
+}
 .register-page .traffic-controls { top:70px; bottom:auto; }
 .register-page .register-bar { pointer-events:none; }
 .register-page .register-bar button { pointer-events:auto; }

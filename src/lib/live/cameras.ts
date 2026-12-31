@@ -4,6 +4,7 @@ import districts from "../../../data/dong_stats.json";
 import { pointInRing } from "../map/project";
 import { cached } from "./cache";
 import { itsKey } from "./keys";
+import { busProxyBase } from "./proxy";
 
 const provider = "국가교통정보센터";
 const areas = districts.features.flatMap(({ geometry }) =>
@@ -22,14 +23,15 @@ function insideOsan(lon: number, lat: number) {
 
 // Only pass through public HTTPS media URLs explicitly returned by the official service.
 // Never rewrite HTTP, follow a redirect, forward a signed query or fetch the stream here.
-const domains = ["its.go.kr", "ex.co.kr", "roadplus.co.kr", "gits.gg.go.kr"];
+const domains = ["its.go.kr", "ex.co.kr", "roadplus.co.kr", "gits.gg.go.kr", "ktict.co.kr"];
 const sensitive = /(?:0(?:1[016789]|2|[3-6]\d)[- .]?\d{3,4}[- .]?\d{4}|[0-9]{6}-?[1-8]\d{6}|@|token|signature|apikey|password|secret)/i;
 
 function playback(raw: unknown, key: string) {
-  if (typeof raw !== "string" || raw.length > 512 || raw.includes(key) || sensitive.test(raw)) return null;
-  if (!/^https:\/\/[a-z0-9.-]+\/[\w./-]+\.(?:m3u8|mp4)$/i.test(raw)) return null;
+  if (typeof raw !== "string" || raw.length > 512 || (key && raw.includes(key)) || sensitive.test(raw)) return null;
+  if (!/^https:\/\/[a-z0-9.-]+(?::8082)?\/[\w./-]+\.(?:m3u8|mp4)$/i.test(raw)) return null;
   const parsed = URL.parse(raw);
   if (!parsed || parsed.href !== raw || !domains.some(d => parsed.hostname === d || parsed.hostname.endsWith("." + d))) return null;
+  if (parsed.port && !(parsed.hostname === "cctvsec.ktict.co.kr" && parsed.port === "8082")) return null;
   return raw;
 }
 
@@ -38,19 +40,21 @@ function entries(payload: unknown, key: string): Entry[] {
   const root = payload as Row;
   const response = (root.response ?? root) as Row;
   const header = response.header as Row | undefined;
-  if (header?.resultCode != null && !/^0+$/.test(String(header.resultCode))) return [];
-  const body = response.body as Row | undefined;
-  const source = body?.items;
-  const raw = Array.isArray(source) ? source : (source as Row | undefined)?.item;
+  if (header?.resultCode != null && !/^(?:0+|200)$/.test(String(header.resultCode))) return [];
+  const body = (response.body ?? response) as Row;
+  const source = body.items ?? body.data;
+  const raw = Array.isArray(source) ? source : (source as Row | undefined)?.item ?? source;
   const rows = Array.isArray(raw) ? raw : [raw];
   const result: Entry[] = [];
   for (const row of rows) {
-    if (!row || typeof row !== "object" || typeof row.cctvName !== "string") continue;
-    const name = row.cctvName.trim();
-    if (!name || name.length > 90 || !/^[가-힣a-z0-9 ._()[\]·~/-]+$/i.test(name) || name.includes(key) || sensitive.test(name)) continue;
-    const lon = Number(row.coordX), lat = Number(row.coordY);
+    if (!row || typeof row !== "object") continue;
+    const title = row.cctvName ?? row.cctvname;
+    if (typeof title !== "string") continue;
+    const name = title.trim();
+    if (!name || name.length > 90 || !/^[가-힣a-z0-9 ._()[\]·~/-]+$/i.test(name) || (key && name.includes(key)) || sensitive.test(name)) continue;
+    const lon = Number(row.coordX ?? row.coordx), lat = Number(row.coordY ?? row.coordy);
     if (!Number.isFinite(lon) || !Number.isFinite(lat) || !insideOsan(lon, lat)) continue;
-    const url = playback(row.cctvUrl, key);
+    const url = playback(row.cctvUrl ?? row.cctvurl, key);
     if (!url) continue;
     const id = createHash("sha256").update(JSON.stringify([name, lat, lon])).digest("hex").slice(0, 24);
     result.push({ camera: { id, name, lat, lon, provider }, url });
@@ -110,9 +114,30 @@ function requestIts(type: "ex" | "its", key: string): Promise<unknown> {
   });
 }
 
-export function cameraService(read = requestIts, credential = itsKey) {
+// The production relay owns the credentials and the global request budget.
+// It receives neither a selected camera ID nor a visitor's home or position.
+async function requestDirectory(base: string): Promise<unknown> {
+  const response = await fetch(base + "/its/cameras", {
+    signal: AbortSignal.timeout(13_000), redirect: "error", cache: "no-store",
+    headers: { Accept: "application/json" },
+  });
+  if (!response.ok || Number(response.headers.get("content-length")) > 1_000_000) return null;
+  const text = await response.text();
+  return text.length <= 1_000_000 ? JSON.parse(text) : null;
+}
+
+const cameraKey = () => process.env.ITS_CCTV_API_KEY?.trim() || itsKey();
+
+export function cameraService(read = requestIts, credential = cameraKey, relay = requestDirectory) {
   // Two road classes per refresh, at most 744 calls per continuously running instance in 31 days.
-  async function load() {
+  async function load(host: string) {
+    const base = host && busProxyBase(host);
+    if (base) {
+      return cached("its-camera-relay:" + base, 60_000, async () => {
+        const data = await relay(base);
+        return uniqueCameras([entries(data, "")]);
+      });
+    }
     const key = credential();
     if (!key) return [];
     const scope = createHash("sha256").update(key).digest("hex");
@@ -123,9 +148,9 @@ export function cameraService(read = requestIts, credential = itsKey) {
       return uniqueCameras(groups);
     });
   }
-  return async (id: string | null) => {
+  return async (id: string | null, host = "") => {
     if (id !== null && !/^[a-f0-9]{24}$/.test(id)) return { available: false, url: null };
-    const list = await load().catch(() => []);
+    const list = await load(host).catch(() => []);
     if (id !== null) {
       const url = list.find(entry => entry.camera.id === id)?.url ?? null;
       return { available: !!url, url };

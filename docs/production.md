@@ -48,7 +48,7 @@ npm run build
 (cd relay && npm ci && ./node_modules/.bin/tsc --noEmit)
 ```
 
-Chrome이 설치된 경우 `npm start -- --hostname 127.0.0.1`을 실행한 뒤 별도 터미널에서 `node scripts/check-camera-dialog.mjs 3000`, `node scripts/check-weather-ui.mjs http://localhost:3000`으로 모의 화면을 확인합니다. 실제 외부 API 호출이나 운영 DB 연결은 이 검사의 전제가 아닙니다.
+Chrome과 FFmpeg가 설치된 경우 `npm start -- --hostname 127.0.0.1`을 실행한 뒤 별도 터미널에서 `node scripts/check-camera-dialog.mjs 3000`, `node scripts/check-weather-ui.mjs http://localhost:3000`으로 모의 화면을 확인합니다. CCTV 검사는 로컬에서 만든 무음 HLS와 MP4의 실제 재생, 탭 숨김과 패널 종료를 검사합니다. 실제 외부 API 호출이나 운영 DB 연결은 이 검사의 전제가 아닙니다.
 
 ## 스키마 변경과 기존 서비스 이관
 

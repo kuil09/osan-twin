@@ -116,3 +116,37 @@ test("#117 같은 좌표에서 촬영 방향과 영상이 다른 지점은 둘 �
   assert.deepEqual(items.map(i=>i.name),[row.cctvName,next.cctvName]);
   assert.deepEqual(await Promise.all(items.map(async i=>(await service(i.id)).url)),[row.cctvUrl,next.cctvUrl]);
 });
+
+test("운영 CCTV 공유 목록은 한 번만 조회하고 오산 경계, 공개 호스트와 지점 충돌을 다시 검사한다",async()=>{
+  const save = {env:process.env.VERCEL_ENV, base:process.env.DATA_PROXY_BASE};
+  try {
+    process.env.VERCEL_ENV="production";
+    delete process.env.DATA_PROXY_BASE;
+    const calls=[];
+    const url="https://cctvsec.ktict.co.kr:8082/road/fixture/playlist.m3u8";
+    const client=cameraService(async()=>{throw new Error("direct")},()=>"",async base=>{
+      calls.push(base);
+      return {items:[
+        {...row,cctvUrl:url},
+        {...row,coordX:126.996,coordY:37.2002,cctvName:"다른도시"},
+        {...row,cctvUrl:"https://its.go.kr:8082/invalid.mp4"},
+        {...row,cctvUrl:"https://its.go.kr/invalid.mp4?key=bad"},
+        {...row,cctvUrl:"https://ktict.co.kr.evil.invalid/fixture.mp4"},
+      ]};
+    });
+    const host="osan-twin.vercel.app";
+    assert.deepEqual(await client(null,host+".elsewhere"),empty);
+    assert.equal(calls.length,0);
+    const [first,second]=await Promise.all([client(null,host),client(null,host)]);
+    assert.deepEqual(first,second);
+    assert.equal(first.items.length,1);
+    assert.equal(JSON.stringify(first).includes("https:"),false);
+    assert.deepEqual(await client(first.items[0].id,host),{available:true,url});
+    assert.deepEqual(calls,["https://osan-twin-data.under-09.workers.dev"]);
+    process.env.DATA_PROXY_BASE="";
+    assert.deepEqual(await client(null,host),empty);
+  } finally {
+    if(save.env===undefined)delete process.env.VERCEL_ENV;else process.env.VERCEL_ENV=save.env;
+    if(save.base===undefined)delete process.env.DATA_PROXY_BASE;else process.env.DATA_PROXY_BASE=save.base;
+  }
+});
