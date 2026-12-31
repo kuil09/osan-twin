@@ -188,3 +188,89 @@ export function agendaFor<T extends CalendarItem>(items:T[], date:string, now:Da
   inquiries.sort((a,b)=>a.start!.localeCompare(b.start!));
   return {byDay, days, periods, applications, inquiries, notices, last, first, after, today};
 }
+
+type Detail<T> = {
+  state?:CalendarState;
+  message?:string;
+  next?:{label:string; item:T; state:CalendarState};
+};
+
+// A period may outlive the date someone shared. Only move a selection
+// within the same published period. Never promote a gap to a visit day.
+export function periodDetail(item:CalendarItem, selection:CalendarState, today:string) {
+  // An empty group can fall back to all entries in the list. Its original
+  // filter would make a copied link fail as soon as that group gained a row.
+  const state=selection.group && selection.group!=="all" && selection.group!==periodGroup(item)
+    ? {...selection,group:periodGroup(item)} : selection;
+  const day=state.date ?? today;
+  const first=item.start?.slice(0,7);
+  const last=item.end?.slice(0,7) || lastCourseMonth(item);
+  if (!first || !last || day.slice(0,7)<first || day.slice(0,7)>last ||
+      (state.periodDay && !includesPeriodDay(item,day))) return;
+  if (state.periodDay ? day>=today : day.slice(0,7)>=today.slice(0,7)) return {state};
+  if (item.end ? item.end<today : last<today.slice(0,7)) return;
+  const visit=!!state.periodDay && includesPeriodDay(item,today);
+  return {
+    state:{...state,date:today,periodDay:visit},
+    message:visit ? "선택한 날짜가 지나 오늘 일정을 보여드려요." :
+      state.periodDay ? "선택한 날짜가 지나 이번 달의 전체 운영 기간을 보여드려요." :
+        "선택한 달이 지나 이번 달 일정을 보여드려요.",
+  };
+}
+
+// Resolve the source again at the instant of sharing. One notice can
+// produce a registration deadline, a waitlist and a course with the same
+// id. A replacement for an expired action always requires an explicit tap.
+export function calendarDetail<T extends CalendarItem>(source:T,item:T,state:CalendarState,now:Date):Detail<T> {
+  const today=seoulDay(now).date;
+  const day=state.date ?? today;
+  const agenda=agendaFor([source],day<today ? today : day,now);
+  const unavailable={message:"일정이 끝났거나 변경됐어요. 목록에서 최신 안내를 확인하세요."};
+  if (item.id!==source.id) return unavailable;
+  if (state.view==="periods") {
+    if (!agenda.periods.length) return unavailable;
+    return periodDetail(source,state,today) ?? unavailable;
+  }
+  const notice=agenda.notices.length || agenda.inquiries.length || agenda.applications.length;
+  const match=agenda.byDay.get(day)?.some(e=>
+    !!e.item.waiting===!!item.waiting && e.item.highlight_day===item.highlight_day &&
+    e.item.session_day===item.session_day && e.item.event_label===item.event_label);
+  if (state.view==="month" ? match : notice) return {state};
+  if (item.event_label || item.session_day || item.highlight_day) return unavailable;
+
+  const expired=applicationTiming(item,now).expired;
+  const message=expired ? item.waiting ? "대기 신청이 마감됐어요." : item.waitlist ? "본접수가 마감됐어요." : item.category?.includes("공연") ? "예매가 마감됐어요." : "신청이 마감됐어요." :
+    state.view==="notices" && isCourse(item) && item.start && item.start<=today ? "수업이 시작되어 잔여 자리 문의 안내가 끝났어요." :
+    item.apply_from===day && day<today ? "접수 시작일이 지났어요." :
+    "선택한 일정이 지났거나 변경됐어요.";
+  const waiting=waitlistFor(source);
+  if (!item.waiting && expired && waiting && agenda.byDay.get(waiting.deadline)?.some(e=>e.item.waiting)) {
+    return {message,next:{label:"대기 신청 일정 보기",item:waiting,state:{view:"month",date:waiting.deadline,periodDay:true}}};
+  }
+  if (state.view!=="notices" && (agenda.applications.length || agenda.inquiries.length)) {
+    const label=agenda.inquiries.length ? "잔여 자리 문의 보기" : "현재 접수 안내 보기";
+    return {message,next:{label,item:source,state:{view:"notices"}}};
+  }
+  const start=source.start && source.start>today ? source.start : today;
+  if (agendaFor([source],start,now).periods.length) {
+    return {message,next:{label:"전체 일정 보기",item:source,state:{view:"periods",date:start,group:periodGroup(source)}}};
+  }
+  return {message};
+}
+
+// A recipient might first open a link after a cutoff. Offer a new action
+// only if the old URL really referred to registration for this same notice.
+export function formerAction<T extends CalendarItem>(source:T|undefined,state:CalendarState,now:Date) {
+  if (!source || state.view==="periods") return;
+  const today=seoulDay(now).date;
+  const day=state.view==="month" ? state.date : source.apply_from;
+  if (!day || !dateOnly(day) || day>today) return;
+  const opening=state.view==="notices" ? applicationTiming(source,now).opens : null;
+  const past=agendaFor([source],day,new Date(opening ?? day+"T00:00:00+09:00"));
+  const original=state.view==="month"
+    ? past.byDay.get(day)?.find(e=>e.action)?.item
+    : past.inquiries[0] ?? past.applications[0];
+  if (!original) return;
+  const {message,next}=calendarDetail(source,original,state,now);
+  if (message && next) return {message,next,title:original.title};
+}

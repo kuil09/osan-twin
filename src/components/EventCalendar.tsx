@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import Image from "next/image";
-import { agendaFor, includesPeriodDay, applicationCaption, periodOrder, periodGroup, type PeriodGroup, formatRange, monthDays, monthStart, offsetDate, week,
+import { agendaFor, formerAction, periodDetail, includesPeriodDay, applicationCaption, periodOrder, periodGroup, type PeriodGroup, formatRange, monthDays, monthStart, offsetDate, week,
   type AgendaEntry, type CalendarState } from "@/lib/event-calendar";
 import { clayIcon, lifeIcon } from "@/lib/clay-icons";
 import { exhibitionToday, periodVisit, courseTitle, isCourse } from "@/lib/life-timing";
@@ -13,6 +13,7 @@ import type { LifeItem, NearbyPayload } from "./HomeApp";
 import { SafetyResources } from "./SafetyResources";
 import { BulletinBoard } from "./BulletinBoard";
 import "./event-calendar.css";
+export { CalendarArticle } from "./CalendarArticle";
 
 type Props = {
   safetyEnabled?:boolean;
@@ -21,7 +22,7 @@ type Props = {
   select:(state:CalendarState)=>void;
   linkedEntry?:string;
   showPeriods:(date:string)=>void;
-  open:(item:LifeItem,day?:string)=>void;
+  open:(item:LifeItem,day?:string,alternative?:CalendarState)=>void;
   location:(item:LifeItem)=>string;
   regional?:NearbyPayload["events"];
 };
@@ -48,7 +49,8 @@ function caption(day:string) {
 
 export default function EventCalendar({safetyEnabled,state,items,select,linkedEntry,showPeriods,open,location,regional}:Props) {
   const panel=useRef<HTMLDivElement>(null);
-  const [feedback,setFeedback]=useState<{view:CalendarState["view"];date:string;text:string}>();
+  const [feedback,setFeedback]=useState<{view:CalendarState["view"];date:string;text:string;
+    previous?:{id:string;state:CalendarState}}>();
   const now=new Date();
   const today=seoulDay(now).date;
   const wanted=state.date && state.date>today ? state.date : today;
@@ -81,11 +83,11 @@ export default function EventCalendar({safetyEnabled,state,items,select,linkedEn
   const nextDay=next[0];
   const monthText=first.slice(0,4)+"년 "+month[0].month+"월";
   // Resolve shared links against the same live day or period as a normal
-  // tap. An expired link must not silently open another date of that event.
+  // tap. Only ongoing periods can follow a date change, with an explanation.
   const linked=linkedEntry ? (view==="month"
     ? (!state.date || state.date===date ? selected.find(e=>e.item.id===linkedEntry)?.item : undefined)
     : view==="periods"
-      ? (!state.date || (state.periodDay ? state.date===date : monthStart(state.date)===first) ? visible.find(row=>row.id===linkedEntry) : undefined)
+      ? visible.find(row=>row.id===linkedEntry && periodDetail(row,state,today))
       : [...applications,...notices,...inquiries].find(row=>row.id===linkedEntry)) : undefined;
   useEffect(()=>{
     if (!linkedEntry) {
@@ -107,7 +109,8 @@ export default function EventCalendar({safetyEnabled,state,items,select,linkedEn
       return;
     }
     if (!linked) {
-      setFeedback({view,date,text:"이 일정은 끝났거나 변경됐어요. 현재 목록을 확인하세요."});
+      setFeedback({view,date,text:"이 일정은 끝났거나 변경됐어요. 현재 목록을 확인하세요.",
+        previous:{id:linkedEntry,state}});
       select({...state,date,periodDay:oneDay});
       return;
     }
@@ -120,8 +123,17 @@ export default function EventCalendar({safetyEnabled,state,items,select,linkedEn
     });
     return ()=>cancelAnimationFrame(frame);
   },[linkedEntry,linked,open,view,date,wanted,today,select,state,oneDay]);
-  const feedbackLine=feedback?.view===view && feedback.date===date &&
-    <p role="status" className="cal-hint">{feedback.text}</p>;
+  const previous=feedback?.previous;
+  const alternative=previous && formerAction(items.find(row=>row.id===previous.id),previous.state,now);
+  const feedbackLine=feedback?.view===view && feedback.date===date && (alternative ?
+    <div className="cal-hint">
+      <div role="status"><b>{alternative.title}</b><br/>{alternative.message}</div>
+      <div className="calendar-copy">
+        <button type="button" onClick={()=>open(alternative.next.item,undefined,alternative.next.state)}>
+          {alternative.next.label}
+        </button>
+      </div>
+    </div> : <p role="status" className="cal-hint">{feedback.text}</p>);
   const upcomingCenters=view==="periods" && !oneDay && (group==="all" || group==="class") ?
     items.filter(item=>item.community_term && item.start?.slice(0,7)===after.slice(0,7)) : [];
   const change=(target:string, focus=false, reveal=false, filter?:PeriodGroup)=>{

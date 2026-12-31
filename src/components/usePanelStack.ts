@@ -1,7 +1,7 @@
 "use client";
 
 import { cameraRoute } from "@/lib/camera-link";
-import { calendarView } from "@/lib/calendar-link";
+import { calendarRoute, calendarView } from "@/lib/calendar-link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 // The calendar unmounts when an article opens. A stable identifier lets
@@ -10,6 +10,7 @@ type Trigger = HTMLElement | { entry:string; occurrence?:string };
 type Entry<T extends string, D> = {
   panel:T | null;
   selected?: D;
+  calendarArticle?:boolean;
   trigger?: Trigger;
   y?:number;
   expanded?:number[];
@@ -48,8 +49,18 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
   const closeAll = useCallback(() => {
     const n = at.current;
     if (!n) return;
-    if (history.state?.osanStack === session.current) history.go(-n);
-    else visit(0);
+    if (history.state?.osanStack !== session.current) {visit(0);return}
+    if (n<history.length) {history.go(-n);return}
+    // Browsers can evict the original map entry on a long trail. Going
+    // back past the beginning would silently leave the detail open.
+    const state={...history.state};
+    delete state.osanStack;
+    delete state.level;
+    delete state.osanCameraViewer;
+    history.replaceState(state,"",location.pathname+location.search);
+    visit(0);
+    session.current="";
+    entries.current=[{panel:null}];
   },[visit]);
   const back = useCallback(() => {
     if (at.current < 1) return;
@@ -61,8 +72,10 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
     if (!session.current) session.current = String(performance.timeOrigin) + "-" + performance.now();
     const curr = entries.current[at.current];
     const dock = ["today","apply","changes","news"];
+    // Bound recursive nearby-place taps, not transitions between a list
+    // and its detail. A detail always needs its own parent for Back.
     const replace = !adopt && !!curr.panel && ((dock.includes(curr.panel) && dock.includes(panel)) ||
-      (curr.panel === panel && panel !== "place") || at.current >= 10);
+      (curr.panel === panel && (panel !== "place" || at.current >= 10)));
     const node = document.querySelector<HTMLElement>(".detail-sheet, .site-panel");
     if (node) {
       curr.y = node.scrollTop;
@@ -72,7 +85,8 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
     const index = replace ? at.current : at.current + 1;
     const active = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
     const trigger = active?.dataset.entry ? { entry:active.dataset.entry,occurrence:active.dataset.occurrence } : active;
-    entries.current.splice(index,Infinity,{ panel,trigger:replace ? curr.trigger : trigger });
+    const calendarArticle=panel==="life" && !!calendarRoute(hash)?.entry;
+    entries.current.splice(index,Infinity,{ panel,calendarArticle,trigger:replace ? curr.trigger : trigger });
     // A public detail link can open during hydration, before
     // the framework starts wrapping pushState. Keep its existing route
     // metadata so Back restores the panel without a document reload.
@@ -81,6 +95,8 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
     const url = location.pathname + location.search + hash;
     if (replace || adopt) history.replaceState(state, "", url);
     else history.pushState(state, "", url);
+    const evicted=index-history.length;
+    if (evicted>0) delete entries.current[evicted];
     at.current = index;
     focusReturn.current = undefined;
     restoring.current = false;
@@ -118,6 +134,9 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
     if (!mounted.current) { mounted.current = true; return; }
     const pane = document.querySelector<HTMLElement>(".detail-sheet, .site-panel");
     const item = entries.current[step.index];
+    // Calendar rows have stable identifiers. Other DOM nodes can only
+    // receive focus while connected, so don't retain detached sheets.
+    if (item?.trigger instanceof HTMLElement && !item.trigger.isConnected) item.trigger=undefined;
     if (pane) {
       if (restoring.current) {
         const expanded = item?.expanded ?? [];
@@ -141,5 +160,6 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
   },[step]);
 
   return {ownsEntry, sheet:entries.current[step.index]?.panel ?? null, setSheet:open, closeAll, back,
+    calendarArticle:entries.current[step.index]?.calendarArticle,
     previous:entries.current[step.index - 1]?.panel ?? null, depth:step.index};
 }

@@ -11,7 +11,7 @@ registerHooks({
     return id.endsWith(".json") ? {url:url.href,shortCircuit:true,importAttributes:{type:"json"}} : next(url.href+".ts",ctx);
   },
 });
-const {agendaFor,applicationCaption}=await import("../src/lib/event-calendar.ts");
+const {agendaFor,applicationCaption,calendarDetail,formerAction}=await import("../src/lib/event-calendar.ts");
 const {calendarPath,calendarRoute}=await import("../src/lib/calendar-link.ts");
 const {loadNeighborhood}=await import("../src/lib/local-data.ts");
 const {events}=await loadNeighborhood("2026-12-31");
@@ -78,4 +78,108 @@ test("공연·수업·대기 신청과 선착순 잔여 자리 문의, 기간 �
   assert.ok(a.periods.includes(swim));
   assert.ok(a.byDay.get("2027-01-06").some(e=>e.item.waiting));
   for(const item of other)assert.equal(applicationCaption(item,now),"");
+});
+
+test("전날·지난달 장기 링크는 같은 기간의 오늘 날짜로만 이어지고 공백일은 월별로 연다",()=>{
+  const state={view:"periods",date:"2027-01-27",periodDay:true,group:"school"};
+  const maru=get("letter-maru-h-1354460");
+  const after=at("2027-01-28T00:00:00");
+  assert.deepEqual(calendarDetail(maru,maru,state,new Date(+after-1)),{state});
+  const resumed=calendarDetail(maru,maru,state,after);
+  assert.equal(resumed.state.date,"2027-01-28");
+  assert.equal(resumed.state.periodDay,true);
+  assert.match(resumed.message,/오늘/);
+  assert.equal(calendarDetail(maru,maru,{...state,date:"2027-01-01"},after).state,undefined);
+  assert.equal(calendarDetail(maru,maru,state,at("2027-02-26T00:00:00")).state,undefined);
+  const central=get("ev-001");
+  const month={view:"periods",date:"2027-01-01",group:"class"};
+  const resumedMonth=calendarDetail(central,central,month,at("2027-02-01T00:00:00"));
+  assert.equal(resumedMonth.state.date,"2027-02-01");
+  assert.equal(resumedMonth.state.periodDay,false);
+  assert.deepEqual(calendarDetail(central,central,month,after),{state:month});
+  const skip=calendarDetail(central,central,{...month,periodDay:true,date:"2027-04-23"},at("2027-04-24T00:00:00"));
+  assert.equal(skip.state.periodDay,false);
+  assert.match(skip.message,/전체 운영 기간/);
+  assert.equal(calendarDetail(central,central,{...month,periodDay:true,date:"2027-04-24"},at("2027-04-27T12:00:00")).state,undefined);
+});
+
+test("같은 강좌의 본접수와 대기 신청 마감 직후 복사 대상이 바뀌면 사용자가 직접 선택한다",()=>{
+  const course=events.find(row=>row.waitlist);
+  const state={view:"month",date:course.deadline};
+  const close=at("2027-01-05T20:00:00");
+  assert.deepEqual(calendarDetail(course,course,state,new Date(+close-1)),{state});
+  const stale=calendarDetail(course,course,state,close);
+  assert.equal(stale.state,undefined);
+  assert.match(stale.message,/본접수/);
+  const {state:day,item:waiting}=stale.next;
+  assert.equal(day.date,"2027-01-06");
+  assert.equal(waiting.waiting,true);
+  assert.equal(calendarDetail(course,course,day,close).state,undefined);
+  const waitEnd=at("2027-01-06T20:00:00");
+  assert.deepEqual(calendarDetail(course,waiting,day,new Date(+waitEnd-1)),{state:day});
+  const over=calendarDetail(course,waiting,day,waitEnd);
+  assert.equal(over.state,undefined);
+  assert.match(over.message,/대기 신청/);
+  assert.equal(over.next.item.id,course.id);
+  assert.equal(over.next.state.view,"periods");
+  assert.deepEqual(calendarDetail(course,course,over.next.state,waitEnd),{state:over.next.state});
+});
+
+test("문의 목록에서 사라진 개강 강좌와 날짜가 지난 접수 시작은 살아 있는 원래 자료로만 연결한다",()=>{
+  const notices={view:"notices"};
+  const start=at("2027-01-04T00:00:00");
+  const classItem=get("welfare-segyo-3225");
+  assert.deepEqual(calendarDetail(classItem,classItem,notices,new Date(+start-1)),{state:notices});
+  const resumed=calendarDetail(classItem,classItem,notices,start);
+  assert.equal(resumed.state,undefined);
+  assert.equal(resumed.next.state.view,"periods");
+  assert.equal(resumed.next.item.id,classItem.id);
+  for (const id of ["ev-003","ev-007"]) {
+    const item=get(id), day={view:"month",date:item.apply_from};
+    const result=calendarDetail(item,item,day,new Date(+at(day.date+"T00:00:00")+86400000));
+    assert.equal(result.state,undefined);
+    assert.equal(result.next.item.id,item.id);
+    assert.equal(result.next.state.view,"notices");
+  }
+  const show=get("ev-009"), day={view:"month",date:"2027-01-16"};
+  const ended=calendarDetail(show,{...show,session_day:day.date},day,at("2027-01-17T00:00:00"));
+  assert.equal(ended.state,undefined);
+  assert.equal(ended.next,undefined);
+});
+
+test("실제 자료의 목록에 나온 모든 날짜·월·공지는 눌렀을 때 같은 상세로 다시 열 수 있다",()=>{
+  for (const stamp of ["2026-12-31T22:00:00","2027-01-05T20:00:00","2027-01-28T07:05:00","2027-02-09T01:00:00"]) {
+    const now=at(stamp), today=stamp.slice(0,10);
+    const a=agendaFor(events,today,now);
+    const valid=(item,state)=>{
+      const result=calendarDetail(get(item.id),item,state,now);
+      assert.ok(result.state,JSON.stringify([stamp,item.id,state,result.message]));
+      const hash=calendarPath(result.state,today,item.id);
+      assert.equal(calendarRoute(hash)?.entry,item.id,hash);
+    };
+    for (const [date,rows] of a.byDay) for (const {item} of rows) valid(item,{view:"month",date});
+    for (const item of [...a.notices,...a.inquiries,...a.applications]) valid(item,{view:"notices"});
+    for (const item of a.periods) valid(item,{view:"periods",date:today});
+  }
+});
+
+test("마감 뒤 도착한 주소는 원본과 연결된 다음 동작만 제안한다",()=>{
+  const now=at("2027-01-05T20:00:00");
+  const course=events.find(row=>row.waitlist);
+  const link={view:"month",date:"2027-01-05"};
+  assert.equal(formerAction(course,link,new Date(+now-1)),undefined);
+  const waiting=formerAction(course,link,now);
+  assert.match(waiting.message,/본접수/);
+  assert.equal(waiting.next.state.date,"2027-01-06");
+  assert.equal(waiting.next.item.waiting,true);
+  assert.equal(formerAction(course,{...link,date:"2027-01-03"},now),undefined);
+  assert.equal(formerAction(get("ev-009"),{...link,date:"2027-01-16"},at("2027-01-17T00:00:00")),undefined);
+  for(const id of ["ev-006","welfare-segyo-3225"]){
+    const next=formerAction(get(id),{view:"notices"},at("2027-01-15T00:00:00")).next;
+    assert.equal(next.state.view,"periods");
+    assert.equal(next.item.id,id);
+  }
+  const maru=get("letter-maru-h-1354460");
+  const changed={view:"periods",date:"2027-01-01",group:"class"};
+  assert.equal(calendarDetail(maru,maru,changed,now).state.group,"school");
 });

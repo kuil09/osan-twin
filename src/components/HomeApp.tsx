@@ -90,6 +90,7 @@ const EventCalendar=dynamic(()=>import("./EventCalendar"), {
   loading:()=> <p role="status">일정을 준비하고 있어요.</p>,
 });
 
+const CalendarArticle=dynamic(()=>import("./EventCalendar").then(m=>m.CalendarArticle));
 export type LifeItem = ApplicationDates & DatedNotice & {
   bid_closes_at?:string;
   visible_until?:string;
@@ -202,24 +203,6 @@ const LocalReview = dynamic(()=>import("@/features/community/ShopFeedback").then
 const CivicPlacePanel = dynamic(() => import("./CivicPlacePanel").then(m => m.CivicPlacePanel), {loading:()=> <p>시설 안내를 열고 있어요.</p>});
 const Camping = dynamic(() => import("./Camping").then(m => m.Camping), {ssr:false,loading:()=> <p>캠핑장 이용 안내를 열고 있어요.</p>});
 const StationTimes = dynamic(() => import("./StationTimes").then(m=>m.StationTimes),{ssr:false,loading:()=> <p>시간표를 불러오고 있습니다.</p>});
-
-function PublicEventLink({id}:{id:string}) {
-  const [status,setStatus]=useState("");
-  async function copy(){
-    const route=calendarRoute(location.hash);
-    if (route?.entry!==id) return;
-    const link=location.origin+"/"+location.hash;
-    try {
-      await navigator.clipboard.writeText(link);
-      setStatus("copied");
-    } catch { setStatus(link); }
-  }
-  return <div className="calendar-copy">
-    <button type="button" onClick={copy}>{status==="copied" ? "링크를 복사했어요" : "일정 링크 복사"}</button>
-    {status && status!=="copied" && <input aria-label="복사할 일정 주소" readOnly value={status} autoFocus
-      onFocus={event=>event.currentTarget.select()} onClick={event=>event.currentTarget.select()}/>}
-  </div>;
-}
 
 function VenueArticles({items,open}:{items:LifeItem[];open:(item:LifeItem)=>void}) {
   return items.map(item => (
@@ -378,7 +361,7 @@ export function HomeApp({
     return () => {clearTimeout(timer);document.removeEventListener("visibilitychange", visible)};
   }, [nearby,publicSchedule,registerNearby,savedLife,clockTick,weather.observed_at,air?.time]);
   const selection = {selectedSite, life:savedLife, place, civic, venueNews:savedVenue, camera,vehicle,healthKind,healthDate,busDate,weatherDate,placeDate,calendar};
-  const {sheet, setSheet:openPanel, previous, back, depth, ownsEntry} = usePanelStack<Sheet, typeof selection>(selection, value => {
+  const {sheet, setSheet:openPanel, previous, back, depth, ownsEntry, calendarArticle} = usePanelStack<Sheet, typeof selection>(selection, value => {
     setSite(value.selectedSite);
     setLife(value.life);
     setPlace(value.place);
@@ -609,9 +592,12 @@ export function HomeApp({
         life.event_booking && life.event_label ? lifeWhen(life,now).replace(life.event_label+" ","") : lifeWhen(life,now),
         life.community_term ? "" : life.kind === "business" ? life.dong : life.place && life.title.includes(life.place) ? "" : life.place || life.dong,
       ])}</p>
-      <LifeContent item={life} visit={previous==="news" && calendar.view==="periods" &&
-        calendar.periodDay && calendar.date && calendar.date>=seoulDay(now).date ? calendar.date : undefined}/>
-      {previous==="news" && sheet==="life" && <PublicEventLink key={life.id} id={life.id} />}
+      {calendarArticle
+        ? <CalendarArticle source={scheduleItems?.find(row=>row.id===life.id) ?? life}
+            item={life} state={calendar} now={now} ownsEntry={ownsEntry}
+            refresh={()=>updateClock(t=>t+1)}
+            move={(item,state)=>{setLife(item);setCalendar(state)}}/>
+        : <LifeContent item={life}/>}
       {life.address ? <p className="small muted">{life.address}</p> : null}
       {life.affected && <p className="small"><strong>영향을 받는 주민</strong><br />{life.affected}</p>}
       {life.comment_how ? <p className="small">{life.comment_how}</p> : null}
@@ -633,9 +619,12 @@ export function HomeApp({
         items={home && !editing ? orderForHome(home,scheduleItems ?? []) : scheduleItems ?? []}
         regional={scheduleData?.events}
         select={selectCalendar} linkedEntry={linkedEntry}
-        open={(item,day)=>{
-          const state=day ? {...calendar,date:day} : calendar;
+        open={(item,day,alternative)=>{
+          // A "next event" row can have a different day from the grid.
+          // Keep the actual selection with the article and the grid with Back.
+          const state=alternative ?? {...calendar,date:day ?? calendar.date ?? seoulDay(now).date};
           replaceCalendar(calendar);
+          setCalendar(state);
           setLife(item);
           setSheet("life",calendarPath(state,seoulDay(now).date,item.id));
         }} location={feedPlace}/>
