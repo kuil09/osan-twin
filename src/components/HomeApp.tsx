@@ -200,16 +200,16 @@ const StationTimes = dynamic(() => import("./StationTimes").then(m=>m.StationTim
 
 function VenueArticles({items,open}:{items:LifeItem[];open:(item:LifeItem)=>void}) {
   return items.map(item => (
-    <button key={item.id} className="today-row" type="button" onClick={() => open(item)}>
-      <span><SheetIcon name={lifeIcon(item)} />{item.title}</span>
+    <button key={item.id} className="today-row venue-article" type="button" onClick={() => open(item)}>
+      <span><SheetIcon name={lifeIcon(item)} /><strong>{item.title}</strong></span>
       <span className="small muted date-lines">{joinBits([lifeWhen(item), item.category])}</span>
     </button>
   ));
 }
 
-function SitePanel({ site, onClose, onBack, previous, articles, openArticle }: {
+function SitePanel({ site, onClose, onBack, previous, articles, openArticle, retrySchedule }: {
   site: Site; onClose: () => void; onBack?: () => void; previous?: string|null;
-  articles?: LifeItem[]; openArticle?:(item:LifeItem)=>void;
+  articles?: LifeItem[]; openArticle?:(item:LifeItem)=>void; retrySchedule?:()=>void;
 }) {
   const municipal = hasFacilityDetails(site.name);
   const market = site.model === "market";
@@ -229,6 +229,10 @@ function SitePanel({ site, onClose, onBack, previous, articles, openArticle }: {
       {!market && <div className="visit-actions">
         {site.phone && !municipal && <a href={"tel:" + site.phone}>전화 {site.phone}</a>}
         <VisitLink name={site.name} lat={site.lat} lon={site.lon}/>
+      </div>}
+      {retrySchedule && <div className="nearby-outage" role="status">
+        시설 일정을 불러오지 못했어요.
+        <button className="nearby-retry" type="button" onClick={retrySchedule}>다시 시도</button>
       </div>}
       {!!articles?.length && openArticle && <section aria-label="시설 일정과 공지">
         <h3>일정과 공지</h3>
@@ -413,13 +417,17 @@ export function HomeApp({
 
   const candidate = useMemo(() => homeCandidate(pin, apartments), [apartments,pin]);
 
-  const publicOpen=(!home || editing) && (sheet==="news" || sheet==="life");
+  // Deep links to a facility and its articles keep the same map centre.
+  // The station timetable and campsite booking do not need a calendar fetch.
+  const publicSite=(!home || editing) && (sheet==="site" || sheet==="venueItem") ? selectedSite : undefined;
+  const publicOpen=(!home || editing) && (sheet==="news" || sheet==="life" || !!publicSite);
+  const wantsSchedule=publicOpen && (!publicSite || hasFacilityDetails(publicSite.name));
   useEffect(()=>{
-    if (!publicOpen || registerNearby) return;
+    if (!wantsSchedule || registerNearby) return;
     return pollJson<PublicSchedule>("/api/calendar",60_000,result=>{
       setPublicSchedule(previous=>Array.isArray(result?.local_events) ? result : previous ?? null);
     });
-  },[publicOpen,publicRetry,registerNearby]);
+  },[wantsSchedule,publicRetry,registerNearby]);
 
   useEffect(() => {
     if (!ready || publicOpen || (home && !editing) || !candidate.inside) return;
@@ -531,6 +539,7 @@ export function HomeApp({
   // Direct links start without asking for a location or creating a home.
   const scheduleData=publicOpen ? registerNearby ?? publicSchedule : nearby;
   const scheduleItems=scheduleData?.local_events;
+  const retrySchedule=()=>{setPublicSchedule(undefined);setPublicRetry(n=>n+1)};
   const schedule=sheet==="news" && (scheduleItems || calendar.view==="notices"
     ? <EventCalendar state={calendar}
         items={home && !editing ? orderForHome(home,scheduleItems ?? []) : scheduleItems ?? []}
@@ -540,14 +549,26 @@ export function HomeApp({
         open={item=>{setLife(item);setSheet("life")}} location={feedPlace}/>
     : publicOpen && publicSchedule===null
       ? <div className="nearby-outage" role="status">일정을 불러오지 못했어요.
-          <button type="button" className="nearby-retry" onClick={()=>{setPublicSchedule(undefined);setPublicRetry(n=>n+1)}}>다시 시도</button>
+          <button type="button" className="nearby-retry" onClick={retrySchedule}>다시 시도</button>
         </div>
       : !unavailable && <p role="status">행사와 공지를 불러오고 있어요.</p>);
 
-  if (site && (!home || editing)) {
+  const openArticle = (item:LifeItem) => { setLife(item);setSheet("venueItem"); };
+  if (publicSite) {
+    const groups=groupVenueNews(scheduleItems ?? [],[],[],[publicSite]);
+    const articles=[...groups.values()].find(group=>group.venue && group.name===publicSite.name)?.items;
     return <main className="map-page home-page">
-      <CityMap variant="home" activeId={site.name} roadFeed={roadFeed} focus={site} busMode="off" weather={weatherKind(weather)} />
-      <SitePanel key={site.id} site={site} onClose={closeSite} />
+      <CityMap variant="home" activeId={publicSite.name} roadFeed={roadFeed} focus={publicSite} busMode="off" weather={weatherKind(weather)} />
+      {sheet==="site" ?
+        <SitePanel key={publicSite.id} site={publicSite} onClose={closeSite} articles={articles} openArticle={openArticle}
+          retrySchedule={wantsSchedule && !registerNearby && publicSchedule===null ? retrySchedule : undefined}/>
+        : <section className="home-sheet detail-sheet" aria-label="시설 일정 상세">
+          <div className="panel-actions">
+            <button className="sheet-back" type="button" onClick={back}>‹ {publicSite.name}</button>
+            <button className="sheet-close" type="button" onClick={closeSite}>닫기</button>
+          </div>
+          {article}
+        </section>}
     </main>;
   }
 
@@ -682,7 +703,6 @@ export function HomeApp({
     ...openPlaces, ...(nearby?.places ?? []), ...(nearby?.life_places ?? []),
   ], sites);
   const siteArticles = site && [...venueGroups.values()].find(group=>group.venue && group.name===site.name)?.items;
-  const openArticle = (item:LifeItem) => { setLife(item);setSheet("venueItem"); };
   const venuePlace = venueNews && [...openPlaces, ...(nearby?.places ?? []), ...(nearby?.life_places ?? [])]
     .find(p => p.name===venueNews.name && p.lat===venueNews.lat && p.lon===venueNews.lon);
   for (const marker of markers) {

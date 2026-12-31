@@ -186,6 +186,9 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 .map-life.on span { outline: 2px solid #2c241c; }
 .sheet-icon { vertical-align: middle; object-fit: contain; margin-right: 7px; }
 .today-row .sheet-icon { width: 23px; height: 23px; }
+.venue-article > span:first-child { display: flex; align-items: flex-start; text-wrap: pretty; word-break: keep-all; overflow-wrap: anywhere; }
+.venue-article .sheet-icon { flex: none; }
+.venue-article .date-lines { text-wrap: balance; }
 .map-panel {
   position: absolute; z-index: 5; background: rgba(251, 238, 222, 0.96); border: 1px solid var(--line);
   border-radius: 18px; box-shadow: var(--shadow), var(--inset);
