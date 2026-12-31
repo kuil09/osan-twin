@@ -3,8 +3,8 @@
   "city": "오산시 (경기도, 41370)",
   "crs": "EPSG:4326 (WGS84)",
   "file_count": 20,
-  "total_bytes": 8571224,
-  "total_mb": 8.571,
+  "total_bytes": 8192953,
+  "total_mb": 8.193,
   "max_file_mb": 3.393,
   "limits_ok": true,
   "ko_labels": {
@@ -156,9 +156,9 @@
     },
     {
       "file": "roads.geojson",
-      "bytes": 1293038,
-      "size_mb": 1.233,
-      "sha256": "07774578e89b883cb19a07859164831804c8e17520ffee7afe5d6d9e82dd0018"
+      "bytes": 1368766,
+      "size_mb": 1.369,
+      "sha256": "8e92fbd738e2dd4db369af7481b60b397ae36ce9dadaf1a170c66590bbfe5d20"
     },
     {
       "file": "scenario_flood.json",

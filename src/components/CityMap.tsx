@@ -4,11 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import type { FeatureCollection } from "geojson";
 import { civicPlaces } from "@/lib/map/civic-places";
 import { sites } from "@/lib/map/sites";
-import { speedTone, useTraffic, type RoadFeed } from "./Traffic";
+import { useTraffic, type RoadFeed } from "./Traffic";
 import { pollJson } from "@/lib/live/client-cache";
 import { siteActivity } from "@/lib/map/site-status";
 import { createDistrictFloor } from "@/lib/map/district-floor";
 import { hostBuildingMask } from "@/lib/map/host-buildings";
+import { handleMapKey, placeMapCamera } from "@/lib/map/camera";
 import { layoutFacilities } from "@/lib/map/facility-layout";
 import type { Activity, HoursMap } from "@/lib/live/hours";
 import type { NearbyPlace } from "@/lib/nearby";
@@ -17,7 +18,7 @@ import * as THREE from "three";
 import { busGeometry, pinGeometry, facilityGeometry } from "@/lib/map/miniatures";
 import { clay } from "claymation/kit";
 import { miniatureScene } from "@/lib/map/landmarks";
-import { clayLens } from "claymation/post";
+import { createTiltShift } from "@/lib/map/tilt-shift";
 import {
   BUILDING_CLASSES,
   COORD_PRECISIONS,
@@ -275,6 +276,7 @@ export function CityMap({
   activeId,
   roadFeed,
   onCenterChange,
+  onHomeFocus, recenter, preview,
   onMarker,
 }: {
   variant?: "city" | "home" | "register";
@@ -285,16 +287,28 @@ export function CityMap({
   markers?: HomeMarker[];
   activeId?: string;
   roadFeed?: RoadFeed|null;
+  onHomeFocus?: (near: boolean) => void;
+  recenter?: number;
+  preview?: {lat:number; lon:number};
   onCenterChange?: (point: { lat: number; lon: number }) => void;
   onMarker?: (marker: HomeMarker) => void;
 } = {}) {
-  const cityFeed = useTraffic(variant==="city");
-  const roadsFeed = roadFeed ?? cityFeed;
-  const roadRef=useRef(new Map<string,number>());
-  useEffect(()=>{
-    roadRef.current=new Map((roadsFeed?.stale||roadsFeed?.unavailable ? [] : roadsFeed?.roads??[]).map(r=>[r.road,r.speed]));
+  const cityFeed = useTraffic(roadFeed === undefined);
+  const roadsFeed = roadFeed === undefined ? cityFeed : roadFeed;
+  const roadFeedRef = useRef<RoadFeed | null>(roadsFeed);
+  const trafficMeshRef = useRef<ReturnType<typeof buildRoads>["traffic"] | null>(null);
+  const homeFocusRef = useRef(onHomeFocus);
+  homeFocusRef.current = onHomeFocus;
+  useEffect(() => {
+    roadFeedRef.current = roadsFeed;
+    trafficMeshRef.current?.update(roadsFeed);
     apiRef.current?.redraw();
-  },[roadsFeed]);
+  }, [roadsFeed]);
+  useEffect(() => {
+    if (!recenter) return;
+    setDetail(null);
+    apiRef.current?.reset();
+  }, [recenter]);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const labelRef = useRef<HTMLDivElement | null>(null);
   const focusRef = useRef(focus);
@@ -350,6 +364,7 @@ export function CityMap({
     setLayers: (next: Record<LayerKey, boolean>) => void;
     loadStores: () => void;
     reset: () => void;
+    preview: (point?: {lat: number; lon: number}) => void;
     setLive: (payload: { buses: LiveBus[]; places: OpenPlace[]; snapshot: boolean }) => void;
     setGauge: (payload: GaugePayload | null) => void;
     focusRoute: (routeId: string) => void;
@@ -419,18 +434,12 @@ export function CityMap({
     const root = new THREE.Group();
     scene.add(root);
 
-    let lens: ReturnType<typeof clayLens> | null = null;
-    const useLens = !mobile && !reduced;
-    if (useLens) {
-      lens = clayLens(renderer, scene, camera, {
-        focus: 0.52,
-        band: 0.34,
-        blur: 1.15,
-        vignette: 0.22,
-        grain: 0.018,
-        samples: 2,
-      });
-    }
+    const lens = createTiltShift(renderer, scene, camera, { mobile, reduced });
+    const focusProjection = new THREE.Vector3();
+    let wheelTimer = 0;
+    let previouslyNear: boolean | undefined;
+    const neighborhoodRadius = mobile ? 1420 : 1840;
+    const inNeighborhood = () => orbit.radius < neighborhoodRadius;
 
     const groups: Partial<Record<LayerKey | "rail" | "terrain", THREE.Object3D>> = {};
     let buildings: THREE.Mesh | null = null;
@@ -465,16 +474,7 @@ export function CityMap({
     const busMotion = new Map<string, { fromLat: number; fromLon: number; toLat: number; toLon: number; started: number }>();
     const routeShapes = new Map<string, RouteShape>();
 
-    const placeCamera = () => {
-      const sinPhi = Math.sin(orbit.phi);
-      camera.position.set(
-        target.x + orbit.radius * sinPhi * Math.sin(orbit.theta),
-        target.y + orbit.radius * Math.cos(orbit.phi),
-        target.z + orbit.radius * sinPhi * Math.cos(orbit.theta),
-      );
-      camera.lookAt(target);
-      camera.updateMatrixWorld();
-    };
+    const placeCamera = () => placeMapCamera(camera, target, orbit, terrainGrid, projector);
 
     const applyLayers = (next: Record<LayerKey, boolean>) => {
       (Object.keys(next) as LayerKey[]).forEach((keyName) => {
@@ -820,7 +820,7 @@ export function CityMap({
         for (const marker of variantRef.current==="city" ? [] : current) {
           // The saved home has a single anchored icon. Keep the 3D preview
           // only while choosing a home in registration mode.
-          if (marker.kind === "home") continue;
+          if (marker.kind === "home" || marker.id.startsWith("camera:")) continue;
           if (marker.venue || marker.id.startsWith("civic:") || ["pharmacy","clinic","library","bus"].includes(marker.kind)) continue;
           if (/\/(school|community_center|library|market|pharmacy|clinic)\.png$/.test(marker.image)) continue;
           if (marker.kind === "shop" && marker.activity) continue;
@@ -908,6 +908,7 @@ export function CityMap({
           const x = (1 + v.x) * width / 2;
           const y = (1 - v.y) * height / 2 - 13;
           const site = siteByName.get(pin.name);
+          if (site?.model === "vet" && !inNeighborhood()) continue;
           if (priority && (!site || ["vet","grocery","post","education"].includes(site.model))) continue;
           const ceiling = variant === "home" ? mobile ? 181 : x<504 ? 203 : 72 : minTop;
           if (x < 18 || x > width-18 || y < ceiling-42 || y > bottom+10) continue;
@@ -924,11 +925,6 @@ export function CityMap({
           const status = site && siteActivity(site);
           if (status?.text) addTimeLabel(sign, pin.name, status.text, status.tone);
           else sign.textContent = pin.name;
-          const speed=roadRef.current.get(pin.name);
-          if(speed!=null && (pin.kind==="highway" || pin.kind==="avenue")){
-            sign.textContent=pin.name+" · 평균 "+speed+" km/h";
-            sign.classList.add("road-speed",speedTone(speed));
-          }
           sign.style.left = signX+"px";
           sign.style.top = signY+"px";
           nodes.push(sign);
@@ -948,7 +944,7 @@ export function CityMap({
           }
         } else {
           const rank = (marker: HomeMarker) => {
-            if (marker.kind === "home") return -3;
+            if (marker.kind === "home" || marker.id.startsWith("camera:")) return -3;
             if (marker.id === activeRef.current) return -2;
             if (marker.newsCount) return -1;
             if (marker.kind === "stop" || marker.kind === "bus") return 1;
@@ -959,10 +955,11 @@ export function CityMap({
           const projected = [];
           const labels = markersRef.current;
           const homeIds = new Set(labels.map(item => item.id));
-          const candidates = variantRef.current === "city" ? labels :
+          const candidates = variantRef.current === "city" || labels[0]?.id.startsWith("camera:") ? labels :
             labels.concat(liveLabels.filter(item => !homeIds.has(item.id) && (item.activity?.text ||
               item.id === activeRef.current || orbit.radius < 1050)));
           for (const marker of candidates) {
+            if (!inNeighborhood() && (marker.kind === "clinic" || marker.kind === "pharmacy")) continue;
             const ground = sampleTerrain(terrainGrid, marker.lon, marker.lat);
             if (ground == null) continue;
             const xz = projector.xz(marker.lon, marker.lat);
@@ -1138,7 +1135,7 @@ export function CityMap({
           for (const record of busRecords) addLife(record, record.props.village === 1 ? "village_bus" : "bus");
         }
         for (const kind of placeLayers) {
-          if (layersRef.current[kind]) for (const record of placeRecords[kind]) addLife(record, placeIcons[kind]);
+          if (groups[kind]?.visible) for (const record of placeRecords[kind]) addLife(record, placeIcons[kind]);
         }
         if (layersRef.current.civic) {
           for (const record of civicRecords) {
@@ -1214,8 +1211,23 @@ export function CityMap({
       placeCamera();
       syncExtras();
       syncLifeScale();
-      if (lens) lens.render(0);
-      else renderer.render(scene, camera);
+      const near = inNeighborhood();
+      for (const kind of ["clinics", "pharmacies"] as const) {
+        const group = groups[kind];
+        if (group) group.visible = near && layersRef.current[kind];
+      }
+      if (homeFocusRef.current && projector && focusRef.current && variantRef.current === "home") {
+        const point = projector.xz(focusRef.current.lon, focusRef.current.lat);
+        // Don't flicker between the brief and the map when dragging near the boundary.
+        const centered = near && Math.hypot(point.x - target.x, point.z - target.z) <
+          Math.min(195, orbit.radius * (previouslyNear ? .21 : .15));
+        if (previouslyNear !== centered) homeFocusRef.current(centered);
+        previouslyNear = centered;
+      }
+      const active = activeRef.current && facilityById.get(activeRef.current);
+      const point = active && focusProjection.set(drawX(active), active.y + 16, drawZ(active)).project(camera);
+      const focusY = point && Math.abs(point.z) <= 1 && Math.abs(point.x) <= 1 ? (1 - point.y) / 2 : null;
+      lens.render({radius: orbit.radius, moving: pointers.size > 0 || wheelTimer !== 0, focusY});
       drawLabels();
     };
 
@@ -1338,58 +1350,79 @@ export function CityMap({
       raycaster.setFromCamera(pointer, camera);
       const visible = (keyName: LayerKey) => layersRef.current[keyName] && groups[keyName]?.visible;
 
-      if (layersRef.current.water && gaugeMesh && gaugeDetail) {
-        const hits = raycaster.intersectObject(gaugeMesh, false);
-        const hit = hits.find((item) => item.instanceId != null);
-        if (hit) {
+      // A closer marker can obscure a landmark even when their footprints
+      // don't intersect. Raycast all enabled marker batches in one depth order.
+      const targets: THREE.Object3D[] = [];
+      if (layersRef.current.water && gaugeMesh && gaugeDetail) targets.push(gaugeMesh);
+      if (visible("buildings") && scenery) targets.push(...scenery.models);
+      if (onMarkerRef.current) targets.push(...extras.values());
+      for (const kind of ["civic", "buses", ...placeLayers] as const) {
+        if (visible(kind)) targets.push(...groups[kind]!.children);
+      }
+      for (const kind of ["stores", "facilities", "accidents"] as const) {
+        if (visible(kind)) targets.push(groups[kind]!);
+      }
+      const hits = raycaster.intersectObjects(targets.filter(mesh => mesh.visible), false);
+      for (const hit of hits) {
+        const { object, instanceId } = hit;
+        if (object === gaugeMesh && gaugeDetail) {
           setDetail(waterDetail(gaugeDetail));
           return;
         }
-      }
-      if (visible("buildings") && scenery) {
-        const hit = raycaster.intersectObjects(scenery.models, false)[0];
-        const id = hit?.object.userData.siteId ?? (hit?.instanceId != null && hit.object.userData.siteIds?.[hit.instanceId]);
+        const id = object.userData.siteId ?? (instanceId != null && object.userData.siteIds?.[instanceId]);
         if (id) { location.href = "/#site-" + id; return; }
-      }
-      for (const mesh of extras.values()) {
-        if (!mesh.visible) continue;
-        const hit = raycaster.intersectObject(mesh,false)[0];
-        const marker = hit?.instanceId != null && mesh.userData.markers[hit.instanceId];
+        if (instanceId == null) continue;
+        const marker = object.userData.markers?.[instanceId];
         if (marker && onMarkerRef.current) { onMarkerRef.current(marker); return; }
-      }
-      if (visible("civic") && groups.civic) {
-        const hit = raycaster.intersectObject(groups.civic,true)[0];
-        if (hit?.instanceId != null) {
-          showLiveDetail(hit.object.userData.records[hit.instanceId]);
+        if (object.parent === groups.civic) {
+          const record = object.userData.records?.[instanceId];
+          if (record) { showLiveDetail(record); return; }
+        }
+        for (const kind of ["buses", ...placeLayers] as const) {
+          const group = groups[kind];
+          if (!group || object.parent !== group) continue;
+          // Child 0 holds city buses / regular places, child 1 the rest.
+          const offset = object === group.children[1] ? (group.children[0] as THREE.InstancedMesh).count : 0;
+          const record = (kind === "buses" ? busRecords : placeRecords[kind])[offset + instanceId];
+          if (record) { showLiveDetail(record); return; }
+        }
+        if (object === groups.stores && storeRecords[instanceId]) {
+          const props = storeRecords[instanceId].props;
+          setDetail({
+            title: String(props.n ?? "상호 없음"),
+            lines: [`업종: ${props.c ?? "정보 없음"}`, `행정동: ${props.d ?? "정보 없음"}`],
+          });
           return;
         }
-      }
-      if (visible("buses") && groups.buses) {
-        const hits = raycaster.intersectObject(groups.buses, true);
-        const hit = hits.find((item) => item.instanceId != null);
-        if (hit && hit.instanceId != null) {
-          const mesh = hit.object as THREE.InstancedMesh;
-          const villageMesh = groups.buses.children?.[1] === mesh;
-          const cityCount = busRecords.filter((record) => record.props.village !== 1).length;
-          const record = busRecords[(villageMesh ? cityCount : 0) + hit.instanceId];
-          if (record) {
-            showLiveDetail(record);
-            return;
-          }
+        if (object === groups.facilities && facilityRecords[instanceId]) {
+          const props = facilityRecords[instanceId].props;
+          const date = facilityDate(String(props.reference_date ?? ""));
+          setDetail({
+            title: String(props.n ?? "시설명 없음"),
+            lines: [
+              `종류: ${labelOf(FACILITY_TYPES, String(props.t ?? ""))}`,
+              ...(date ? [date] : []),
+              `행정동: ${props.hd ?? "정보 없음"}`,
+              `주소: ${props.addr || "주소 없음"}`,
+              `위치: ${labelOf(COORD_PRECISIONS, String(props.prec ?? ""))}`,
+            ],
+            tag: props.prec === "low_precision_centroid" ? "대략 위치" : props.prec === "interpolated" ? "추정" : undefined,
+          });
+          return;
         }
-      }
-      for (const kind of placeLayers) {
-        if (visible(kind) && groups[kind]) {
-          const hits = raycaster.intersectObject(groups[kind], true);
-          const hit = hits.find((item) => item.instanceId != null);
-          if (hit && hit.instanceId != null) {
-            const closingMesh = groups[kind]?.children?.[1] === hit.object;
-            const openCount = placeRecords[kind].filter((record) => record.props.closing !== 1).length;
-            const record = placeRecords[kind][(closingMesh ? openCount : 0) + hit.instanceId];
-            if (!record) continue;
-            showLiveDetail(record);
-            return;
-          }
+        if (object === groups.accidents && accidentRecords[instanceId]) {
+          const props = accidentRecords[instanceId].props;
+          setDetail({
+            title: String(props.location ?? "사고다발지역"),
+            lines: [
+              `연도: ${props.year ?? "—"}`,
+              `유형: ${props.type ?? "—"}`,
+              `사고: ${props.accidents ?? "—"}건`,
+              `행정동: ${props.dong ?? "—"}`,
+            ],
+            tag: "다발지역",
+          });
+          return;
         }
       }
 
@@ -1436,53 +1469,6 @@ export function CityMap({
         const best = placeWins ? bestPlace : bestBus;
         if (best) {
           showLiveDetail(best);
-          return;
-        }
-      }
-      if (visible("stores") && groups.stores) {
-        const hit = raycaster.intersectObject(groups.stores, false)[0];
-        if (hit && hit.instanceId != null && storeRecords[hit.instanceId]) {
-          const props = storeRecords[hit.instanceId].props;
-          setDetail({
-            title: String(props.n ?? "상호 없음"),
-            lines: [`업종: ${props.c ?? "정보 없음"}`, `행정동: ${props.d ?? "정보 없음"}`],
-          });
-          return;
-        }
-      }
-      if (visible("facilities") && groups.facilities) {
-        const hit = raycaster.intersectObject(groups.facilities, false)[0];
-        if (hit && hit.instanceId != null && facilityRecords[hit.instanceId]) {
-          const props = facilityRecords[hit.instanceId].props;
-          const date = facilityDate(String(props.reference_date ?? ""));
-          setDetail({
-            title: String(props.n ?? "시설명 없음"),
-            lines: [
-              `종류: ${labelOf(FACILITY_TYPES, String(props.t ?? ""))}`,
-              ...(date ? [date] : []),
-              `행정동: ${props.hd ?? "정보 없음"}`,
-              `주소: ${props.addr || "주소 없음"}`,
-              `위치: ${labelOf(COORD_PRECISIONS, String(props.prec ?? ""))}`,
-            ],
-            tag: props.prec === "low_precision_centroid" ? "대략 위치" : props.prec === "interpolated" ? "추정" : undefined,
-          });
-          return;
-        }
-      }
-      if (visible("accidents") && groups.accidents) {
-        const hit = raycaster.intersectObject(groups.accidents, false)[0];
-        if (hit && hit.instanceId != null && accidentRecords[hit.instanceId]) {
-          const props = accidentRecords[hit.instanceId].props;
-          setDetail({
-            title: String(props.location ?? "사고다발지역"),
-            lines: [
-              `연도: ${props.year ?? "—"}`,
-              `유형: ${props.type ?? "—"}`,
-              `사고: ${props.accidents ?? "—"}건`,
-              `행정동: ${props.dong ?? "—"}`,
-            ],
-            tag: "다발지역",
-          });
           return;
         }
       }
@@ -1543,6 +1529,12 @@ export function CityMap({
       target.z = THREE.MathUtils.clamp(target.z, panLimit.minZ, panLimit.maxZ);
     };
 
+    const publishCenter = () => {
+      if (variantRef.current !== "register" || !projector) return;
+      const [lon, lat] = projector.lonLat(target.x, target.z);
+      onCenterChangeRef.current?.({ lat, lon });
+    };
+
     const groundAt = (clientX: number, clientY: number) => {
       const rect = renderer.domElement.getBoundingClientRect();
       pointer.x = ((clientX - rect.left) / Math.max(1, rect.width)) * 2 - 1;
@@ -1567,7 +1559,9 @@ export function CityMap({
       return { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
     };
 
+    let previousView: {x:number; z:number; radius:number} | undefined;
     const resetView = () => {
+      previousView = undefined;
       orbit.theta = home.theta;
       orbit.phi = home.phi;
       orbit.radius = home.radius;
@@ -1672,6 +1666,7 @@ export function CityMap({
     let lastTapX = 0;
     let lastTapY = 0;
     const zoomToward = (clientX: number, clientY: number, factor: number) => {
+      placeCamera();
       const before = groundAt(clientX, clientY);
       orbit.radius = THREE.MathUtils.clamp(orbit.radius * factor, 180, 16000);
       placeCamera();
@@ -1692,6 +1687,7 @@ export function CityMap({
         return;
       }
       if (pointers.size === 0) {
+        requestPresent();
         renderer.domElement.style.cursor = "grab";
         const tapSlop = gesture.pointerType === "touch" || gesture.pointerType === "pen" ? 16 : 6;
         const marker = gesture.marker;
@@ -1715,43 +1711,24 @@ export function CityMap({
           }
         }
         gesture.anchor = null;
-        if (variantRef.current === "register" && projector) {
-          const [lon, lat] = projector.lonLat(target.x, target.z);
-          onCenterChangeRef.current?.({ lat, lon });
-        }
+        publishCenter();
       }
     };
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
+      window.clearTimeout(wheelTimer);
+      wheelTimer = window.setTimeout(() => { wheelTimer = 0; requestPresent(); }, 130);
       orbit.radius = THREE.MathUtils.clamp(orbit.radius * (event.deltaY > 0 ? 1.08 : 0.92), 180, 16000);
       requestPresent(1);
     };
     const onContext = (event: Event) => event.preventDefault();
     const onKey = (event: KeyboardEvent) => {
-      const node = event.target as HTMLElement | null;
-      const tag = node?.tagName;
-      if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA" || node?.isContentEditable) return;
-      if (event.key === "Home") {
-        event.preventDefault();
-        resetView();
-        return;
-      }
-      if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
-      event.preventDefault();
-      placeCamera();
-      const forward = new THREE.Vector3();
-      camera.getWorldDirection(forward);
-      forward.y = 0;
-      if (forward.lengthSq() < 1e-6) forward.set(0, 0, -1);
-      forward.normalize();
-      const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
-      const step = Math.max(90, orbit.radius * 0.06);
-      if (event.key === "ArrowLeft") target.addScaledVector(right, -step);
-      if (event.key === "ArrowRight") target.addScaledVector(right, step);
-      if (event.key === "ArrowUp") target.addScaledVector(forward, step);
-      if (event.key === "ArrowDown") target.addScaledVector(forward, -step);
-      clampTarget();
-      requestPresent(1);
+      if (!projector) return;
+      handleMapKey(event, target, orbit, resetView, () => {
+        clampTarget();
+        publishCenter();
+        requestPresent(1);
+      });
     };
 
     renderer.domElement.addEventListener("pointerdown", onPointerDown);
@@ -1764,7 +1741,7 @@ export function CityMap({
     renderer.domElement.addEventListener("pointercancel", onPointerUp);
     renderer.domElement.addEventListener("wheel", onWheel, { passive: false });
     renderer.domElement.addEventListener("contextmenu", onContext);
-    window.addEventListener("keydown", onKey);
+    renderer.domElement.addEventListener("keydown", onKey);
 
     const ensureStores = async () => {
       if (storesRequested || !terrainGrid || !projector) return;
@@ -1884,6 +1861,23 @@ export function CityMap({
       },
       loadStores: () => void ensureStores(),
       reset: resetView,
+      preview: point => {
+        if (!projector) return;
+        if (point) {
+          previousView ??= {x:target.x, z:target.z, radius:orbit.radius};
+          const at = projector.xz(point.lon,point.lat);
+          target.x = at.x;
+          target.z = at.z;
+          orbit.radius = mobile ? 1080 : 1550;
+          clampTarget();
+        } else if (previousView) {
+          target.x = previousView.x;
+          target.z = previousView.z;
+          orbit.radius = previousView.radius;
+          previousView = undefined;
+        }
+        requestPresent(2);
+      },
       setLive: (payload) => {
         pendingLive = payload;
         drawLive();
@@ -1982,6 +1976,9 @@ export function CityMap({
         const roadMeshes = buildRoads(roads, terrain, projector);
         const roadMesh = new THREE.Mesh(roadMeshes.roads, clayMat(0xffffff, { detail: 0.3, scale: 0.07, mobile, shine: 0.22 }));
         const railMesh = new THREE.Mesh(roadMeshes.rails, clayMat(0xffffff, { detail: 0.3, scale: 0.07, mobile, shine: 0.2 }));
+        trafficMeshRef.current = roadMeshes.traffic;
+        roadMesh.add(roadMeshes.traffic.mesh);
+        roadMeshes.traffic.update(roadFeedRef.current);
         roadMesh.receiveShadow = true;
         railMesh.receiveShadow = true;
         root.add(roadMesh, railMesh);
@@ -2029,7 +2026,7 @@ export function CityMap({
           target.z = point.z;
           home.x = point.x;
           home.z = point.z;
-          if (variantRef.current !== "city") orbit.radius = mobile ? 920 : 1280;
+          if (variantRef.current !== "city") home.radius = orbit.radius = mobile ? 920 : 1280;
         }
 
         ensureLayers(layersRef.current);
@@ -2065,9 +2062,12 @@ export function CityMap({
       renderer.domElement.removeEventListener("pointercancel", onPointerUp);
       renderer.domElement.removeEventListener("wheel", onWheel);
       renderer.domElement.removeEventListener("contextmenu", onContext);
-      window.removeEventListener("keydown", onKey);
+      renderer.domElement.removeEventListener("keydown", onKey);
       districtFloor?.dispose();
-      lens?.composer.dispose();
+      window.clearTimeout(wheelTimer);
+      trafficMeshRef.current?.dispose();
+      trafficMeshRef.current = null;
+      lens.dispose();
       if (gaugeMesh) {
         gaugeMesh.geometry.dispose();
         gaugeMesh = null;
@@ -2119,6 +2119,10 @@ export function CityMap({
     tick();
     return () => window.clearTimeout(timer);
   }, [focus?.lat, focus?.lon, variant]);
+
+  useEffect(() => {
+    if (!status) apiRef.current?.preview(preview);
+  }, [preview, status]);
 
   // Each endpoint updates only its part of the scene, even if another is offline.
   const publishLive = (update: { places: OpenPlace[] } | { buses: LiveBus[]; snapshot: boolean }) => {

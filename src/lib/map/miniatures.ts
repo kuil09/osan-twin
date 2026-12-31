@@ -183,28 +183,156 @@ export function facilityGeometry(kind: string, mobile: boolean) {
     return finish();
   }
 
+  // Rounded horizontal slabs use a short outline rather than a bevel mesh
+  // on every edge. This keeps the large, repeated rooflines inexpensive.
+  function slab(x: number, y: number, z: number, w: number, h: number, d: number, paint: number, r: number) {
+    const outline = new THREE.Shape();
+    const a = w / 2, b = d / 2;
+    outline.moveTo(-a + r, -b);
+    outline.lineTo(a - r, -b);
+    outline.quadraticCurveTo(a, -b, a, -b + r);
+    outline.lineTo(a, b - r);
+    outline.quadraticCurveTo(a, b, a - r, b);
+    outline.lineTo(-a + r, b);
+    outline.quadraticCurveTo(-a, b, -a, b - r);
+    outline.lineTo(-a, -b + r);
+    outline.quadraticCurveTo(-a, -b, -a + r, -b);
+    const geo = new THREE.ExtrudeGeometry(outline, { depth: h, bevelEnabled: false, curveSegments: 2 });
+    add(geo.rotateX(-Math.PI / 2), paint, x, y - h / 2, z);
+  }
+
   if (kind === "school") {
-    box(0, .45, 0, 1.8, .9, 1.21, wheat, .11);
-    for (const sign of signs) {
-      const roof = new RoundedBoxGeometry(2, .16, .86, 1, .075);
-      add(roof.rotateX(sign * .4), gold, 0, 1.02, sign * .34);
-      for (const y of [.26, .65]) {
-        for (const x of [.39, .69]) box(sign * x, y, .61, .207, .25, .095, blue, mobile ? 0 : .047);
-        for (const z of [-.24, .24]) box(sign * .9, y, z, .056, .24, .24, blue);
+    const yellow = 0xffca46, sky = 0x328dce, navy = 0x214979, white = 0xfffbec;
+    // Low classroom wings around a small front court. Windows wrap around
+    // the ends and rear so the building still reads as a school in orbit.
+    slab(0, .045, 0, 1.99, .09, 1.49, 0x8cc269, .14);
+    box(0, .089, .455, 1.52, .034, .56, 0xf5ca93);
+    box(0, .433, -.179, 1.88, .72, .89, yellow, .078);
+    slab(0, .8, -.179, 1.95, .1, .98, 0xe88c2c, .096);
+    box(0, .862, -.179, 1.81, .034, .86, 0xffdb64);
+    for (const side of signs) {
+      for (const y of [.282, .601]) {
+        for (const x of [.45, .741]) {
+          box(side*x, y, .268, .218, .205, .048, sky);
+          if (!mobile) box(side*x, y + .054, .294, .18, .033, .013, 0x98def3);
+        }
+        for (const z of [-.364, -.015]) box(side*.942, y, z, .032, .2, .235, sky);
+        box(side*.61, y, -.633, .507, .195, .032, sky);
+      }
+      box(side*.595, .437, .274, .628, .053, .074, white);
+      box(side*.857, .154, .467, .192, .161, .361, 0x52a260, mobile ? 0 : .08);
+      if (!mobile) {
+        box(side*.59, .113, .507, .054, .016, .324, white);
+        bead(side*.855, .244, .535, .17, .16, .174, 0xbacc49);
       }
     }
-    box(0, .23, .616, .36, .46, .12, blue, .06);
-    box(0, 1.26, 0, .53, .51, .48, cream, .065);
-    disc(0, 1.32, .25, .155, .05, 0x92562e);
-    bead(0, 1.31, .29, .2, .24, .12, gold);
-    bead(0, 1.53, 0, .69, .36, .59, gold);
-    box(0, 1.77, 0, .056, .39, .056, wheat);
-    box(.17, 1.85, 0, .32, .18, .078, coral, .035);
+    // Recessed glass doors, wide steps and a bright entrance canopy.
+    box(0, .637, .119, .602, 1.117, .661, white, .074);
+    box(0, .363, .456, .41, .448, .048, navy);
+    box(0, .361, .489, .038, .42, .027, white);
+    box(0, .144, .526, .64, .076, .241, white);
+    box(0, .116, .668, .712, .04, .116, cream);
+    slab(0, .601, .482, .686, .096, .308, coral, .062);
+    box(0, .925, .453, .522, .53, .045, yellow);
+    slab(0, 1.208, .122, .698, .088, .745, white, .074);
+    // A broad white dial and raised hands stay legible at map scale.
+    const dial = (r: number, z: number, color: number) =>
+      add(new THREE.CylinderGeometry(r, r, .043, mobile ? 14 : 24).rotateX(Math.PI/2), color, 0, .928, z);
+    dial(.25, .489, navy);
+    dial(.213, .518, white);
+    box(-.047, .964, .548, .155, .045, .026, navy, 0, -.65);
+    box(.062, .989, .552, .202, .044, .027, navy, 0, .78);
+    add(new THREE.CylinderGeometry(.033, .033, .023, 6).rotateX(Math.PI / 2), coral, 0, .928, .57);
+    if (!mobile) {
+      for (const s of signs) {
+        box(0, .928 + .173*s, .544, .025, .049, .017, navy);
+        box(.173*s, .928, .544, .049, .025, .017, navy);
+      }
+    }
+    // Keep the flag a solid folded sheet, visible from either side.
+    add(new THREE.CylinderGeometry(.023, .028, .343, 6), navy, 0, 1.407, .087);
+    const flag = new THREE.BoxGeometry(.38, .174, .033, mobile ? 4 : 8, 1, 1);
+    const p = flag.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const t = p.getX(i) / .38 + .5, wave = Math.sin(2*Math.PI*t);
+      p.setY(i, p.getY(i) + .025*wave - .018*t);
+      p.setZ(i, p.getZ(i) + .063*wave);
+    }
+    flag.computeVertexNormals();
+    add(flag, 0xf04c38, .199, 1.46, .087);
     return finish();
   }
 
-  const clinic = kind === "clinic", pharmacy = kind === "pharmacy", library = kind === "library";
-  const paint = clinic || kind === "home" ? coral : pharmacy ? 0x56aa3e : library ? 0x9875bc : 0x13a5a1;
+  if (kind === "library") {
+    const binding = 0x61488f, pages = 0xfff7dd, ribbon = 0xe94651;
+    // Pull the glazing back between two shelves, leaving a sheltered lobby.
+    slab(0, .05, 0, 1.88, .1, 1.69, binding, .13);
+    box(0, .454, -.139, 1.624, .73, 1.08, 0xb49ace, .075);
+    box(0, .474, .412, .775, .684, .066, 0x325182);
+    for (const side of signs) {
+      box(side*.167, .44, .453, .272, .56, .045, 0x5caed3);
+      box(side*.05, .421, .493, .032, .19, .046, gold);
+      box(side*.799, .446, -.225, .069, .428, .63, 0x5479a2);
+      if (!mobile) {
+        box(side*.837, .446, -.225, .027, .428, .041, cream);
+        box(side*.42, .458, -.682, .582, .376, .032, blue);
+      }
+    }
+    box(0, .115, .635, .78, .076, .51, pages);
+    box(0, .055, .903, .934, .11, .143, wheat);
+    const spines = [0x45aaa5, 0xffac54, 0xe87874, 0x71b4dd, 0x9b71bf, 0x6ec6a2];
+    spines.forEach((color, i) => {
+      const x = (i < 3 ? -1 : 1) * (.421 + (i % 3) * .189);
+      const z = .519 + .024 * Math.sin(i * 2);
+      box(x, .481, z - .05, .188, .795, .37, color);
+      add(new THREE.CylinderGeometry(.095, .095, .795, mobile ? 4 : 6, 1, false, -Math.PI / 2, Math.PI),
+        color, x, .481, z + .135);
+      box(x, .664, z + .228, .142, .054, .024, pages);
+      if (!mobile) box(x, .231, z + .228, .139, .028, .023, cream);
+    });
+    slab(0, .836, -.004, 1.825, .124, 1.454, binding, .093);
+
+    // The cover and both page blocks bend down into the central gutter.
+    // Extrude the entire spread at once to avoid a mirrored seam or z-fighting.
+    const spread = (width: number, depth: number, y: number, thickness: number,
+      arch: number, color: number, bevel = 0) => {
+      const shape = new THREE.Shape();
+      const n = mobile ? 5 : 6;
+      const curve = (i: number, upper: boolean) => {
+        const t = Math.abs(i / n);
+        const lift = .123*t + arch * (upper ? 1 : .36) * Math.sin(Math.PI*t);
+        return [width*i/n, y + lift + (upper ? thickness : 0)] as const;
+      };
+      shape.moveTo(...curve(-n, false));
+      for (let i = -n+1; i <= n; i++) shape.lineTo(...curve(i, false));
+      for (let i = n; i >= -n; i--) shape.lineTo(...curve(i, true));
+      shape.closePath();
+      add(new THREE.ExtrudeGeometry(shape, {
+        depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 1,
+      }), color, 0, 0, -depth/2);
+    };
+    spread(.97, 1.615, .778, .118, .046, binding, .023);
+    spread(.909, 1.534, .832, .25, .22, pages, .018);
+    spread(.914, 1.577, .976, .025, .116, 0xe6b578);
+    // A fabric bookmark lies on the right page, turns over the fore-edge,
+    // then ends in a split tail. Its end stays clear of the entrance.
+    const tail = new THREE.Shape();
+    tail.moveTo(.358, 1.38);
+    tail.lineTo(.582, 1.412);
+    tail.lineTo(.582, .827);
+    tail.lineTo(.47, .935);
+    tail.lineTo(.358, .827);
+    tail.closePath();
+    add(new THREE.ExtrudeGeometry(tail, { depth: .042, bevelEnabled: false }), ribbon, 0, 0, .779);
+    box(.47, 1.374, .026, .229, .061, 1.588, ribbon, 0, .101);
+    if (!mobile) {
+      for (const z of [-.34, -.105, .13]) box(-.519, 1.388, z, .231, .016, .033, 0xe6b578, 0, -.065);
+    }
+    return finish();
+  }
+
+  const clinic = kind === "clinic", pharmacy = kind === "pharmacy";
+  const paint = clinic || kind === "home" ? coral : pharmacy ? 0x56aa3e : 0x13a5a1;
   box(0, .44, 0, 1.68, .88, 1.26, wheat, .12);
   // Close both ends under the paired sloping roof panels.
   const gable = new THREE.CylinderGeometry(1, 1, 1.24, 3).rotateX(-Math.PI / 2).scale(.97, .4, 1);
@@ -226,17 +354,6 @@ export function facilityGeometry(kind: string, mobile: boolean) {
     disc(0, .88, .657, .388, .118, cream);
     box(0, .88, .735, .613, .184, .114, paint, mobile ? 0 : .055);
     box(0, .88, .736, .184, .613, .114, paint, mobile ? 0 : .055);
-  } else if (library) {
-    box(0, .846, .67, 1.53, .12, .154, cream, .055);
-    for (const s of signs) {
-      add(new THREE.CylinderGeometry(.085, .092, .78, sides), cream, s * .61, .4, .664);
-      box(s * .61, .076, .664, .247, .15, .21, cream);
-    }
-    for (const [i, tint] of [blue, gold, coral].entries()) {
-      const x = -.48 + (i % 2) * .055;
-      box(x, .077 + i * .154, .761, .63, .15, .386, tint, .046);
-      box(x + .045, .077 + i * .154, .949, .51, .069, .029, cream);
-    }
   } else {
     disc(0, .916, .655, .194, .12, paint);
     for (const s of signs) box(s * .49, .458, .636, .27, .33, .13, blue, .065);

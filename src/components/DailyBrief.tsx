@@ -10,6 +10,8 @@ type Props<E, P> = {
   weather: WeatherView;
   air: string;
   stop?: string;
+  stopDistance?: number;
+  routeNumbers?: string[];
   arrival?: { route_name: string | null; predict_min: string | null };
   arrivalAt: string | null;
   arrivalStatus: string;
@@ -18,7 +20,7 @@ type Props<E, P> = {
   loaded: boolean;
   onEvent: (item: E) => void;
   onPharmacy: (item: P) => void;
-  onSheet: (sheet: "bus" | "today" | "traffic" | "news") => void;
+  onSheet: (sheet: "bus" | "today" | "traffic" | "news" | "health") => void;
 };
 
 const dateKey = (epoch: number) => new Date(epoch + 9 * 3600000).toISOString().slice(0, 10);
@@ -44,7 +46,7 @@ export function DailyBrief<E extends Event, P extends Pharmacy>(props: Props<E, 
   const night = choice?.period === period ? choice.night : hour >= 17;
   const due = events.find(event => event.deadline?.slice(0, 10) === tomorrow);
   const event = due ?? events.find(event => event.start?.slice(0, 10) === tomorrow);
-  const pharmacy = places.find(place => place.kind === "pharmacy" && place.open);
+  const healthcare = (kind: string) => places.find(place => place.kind === kind && place.open && place.closes_at);
   const stamp = weather.observed_at;
   const observed = stamp ? Date.parse(/[Z+]|-\d\d:\d\d$/.test(stamp) ? stamp : stamp + "+09:00") : NaN;
   const fresh = Number.isFinite(observed) && dateKey(observed) === today && now - observed < 3 * 3600000;
@@ -59,7 +61,7 @@ export function DailyBrief<E extends Event, P extends Pharmacy>(props: Props<E, 
   const age = arrivalAt ? now - Date.parse(arrivalAt) : Infinity;
   const predicted = arrivalStatus === "ok" && age >= -30000 && age < 120000 && arrival?.predict_min != null && arrival.route_name;
   const bus = predicted ? `${arrival.route_name}번 · ${Number(arrival.predict_min) <= 1 ? "곧 도착" : arrival.predict_min + "분 후"}`
-    : arrivalStatus === "loading" ? "도착 조회 중" : arrivalStatus === "stale" ? "도착 갱신 지연" : arrivalStatus === "ok" && !arrival ? "도착 예정 없음" : "경유 노선 보기";
+    : Array.from(new Set(props.routeNumbers)).join(" · ") || "버스 시간표";
 
   return (
     <section className="daily-brief" aria-label="우리집 생활 안내" data-night={night}>
@@ -75,15 +77,19 @@ export function DailyBrief<E extends Event, P extends Pharmacy>(props: Props<E, 
         </button>
       ) : (
         <button type="button" className="brief-main" onClick={() => onSheet(stop ? "bus" : "traffic")}>
-          <b>{stop ? bus : "출근길 교통"}</b>
-          <span>{stop ?? "주변 도로 상황 보기"}</span>
+          <b>{stop ? stop + " 정류장" : "출근길 교통"}</b>
+          <span>{stop && props.stopDistance != null ? props.stopDistance + "m" : "도로 상황"}</span>
+          <strong>{stop ? bus : ""}</strong>
         </button>
       )}
       <div className="brief-links">
-        <button type="button" onClick={() => onSheet("traffic")}>도로 상황</button>
+        {night && stop && <button type="button" onClick={() => onSheet("bus")}>버스 시간표</button>}
         <a href="#site-osan-station">오산역 시간표</a>
-        <button type="button" onClick={() => pharmacy ? props.onPharmacy(pharmacy) : onSheet("today")}>
-          {pharmacy ? `${pharmacy.name} · ${pharmacy.closes_at ? pharmacy.closes_at + "까지" : "영업 중"}` : "주변 영업 정보"}
+        <button type="button" className="brief-health" onClick={() => onSheet("health")}>
+          {["clinic", "pharmacy"].map(kind => {
+            const next = healthcare(kind);
+            return <span key={kind}>{next ? <><small>{next.name}</small><b>{kind === "clinic" ? "진료" : "영업"} {next.closes_at}까지</b></> : kind === "clinic" ? "병의원" : "약국"}</span>;
+          })}
         </button>
       </div>
     </section>

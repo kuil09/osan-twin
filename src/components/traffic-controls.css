@@ -1,0 +1,69 @@
+.traffic-controls {
+  position:absolute; z-index:8; bottom:calc(101px + env(safe-area-inset-bottom)); right:12px;
+  max-width:calc(100% - 24px); display:flex; align-items:stretch;
+  border:1px solid #725a4222; background:#fffaf5f7; border-radius:18px;
+  box-shadow:0 2px 10px #28180920; padding:3px;
+}
+.traffic-controls button, .traffic-external, .traffic-actions :is(button,a) {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:38px;
+  font-size:.84rem; font-weight:700; background:none; border:0; border-radius:15px;
+  padding:0 12px; color:var(--ink); white-space:nowrap;
+}
+.traffic-controls button:last-child,.traffic-actions button,.traffic-external {
+  background:#304f54; color:white;
+}
+.traffic-controls button span { font-size:.78rem; font-weight:550; }
+.road-legend,.road-legend span,.road-status b { display:inline-flex; align-items:center; gap:5px; }
+.road-legend {gap:9px;}
+.road-legend i,.road-status i {
+  width:15px; height:5px; border-radius:4px; box-shadow: inset 0 0 0 1px #2b1c1428;
+}
+.road-status, .health-row {
+  display:flex; width:100%; min-height:44px; color:var(--ink); align-items:center;
+  text-align:left; justify-content:space-between; border:0; background:none;
+  gap:12px; border-bottom:1px solid var(--line); font-size:.94rem; padding:9px 1px;
+}
+.health-row small { display:block; margin-top:4px; color:var(--muted); }
+.health-row strong { flex:none; font-size:.87rem; color:#46505a; }
+.health-row strong[data-open=true] {color:#12624f}
+.traffic-view h2 { margin:.35rem 0; font-size:1.25rem; }
+.traffic-view p {line-height:1.6; word-break:keep-all; margin:10px 0;}
+.traffic-actions {display:flex; align-items:center; gap:5px;}
+.traffic-actions a {background:#ede1d1;}
+.traffic-view summary { cursor:pointer; padding:14px 0; font-weight:700; }
+.traffic-external { margin:10px 0 0; min-height:46px; width:100%; }
+.traffic-view video {width:100%; background:#202e34; border-radius:14px;}
+.camera-choice,.camera-list {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; margin-top:10px;}
+.camera-choice {align-items:center; grid-template-columns:minmax(0,1fr) auto;}
+.camera-list button,.camera-choice button {min-height:44px; padding:9px 12px; border-radius:14px; text-align:left; background:#f7eee2; border:1px solid transparent; color:var(--ink); font-size:.9rem;}
+.camera-list [aria-pressed=true] {background:#e4f3ef; color:#145447; border-color:#267b6a;}
+.camera-list small,.camera-choice small {display:block; margin-top:3px; font-size:.8rem;}
+.register-page .traffic-controls { top:70px; bottom:auto; }
+.register-page .register-bar { pointer-events:none; }
+.register-page .register-bar button { pointer-events:auto; }
+.home-page .home-top {width:min(434px,calc(100% - 24px)); pointer-events:none;}
+.home-page .home-chip {max-width:100%; padding:4px 5px 4px 9px; font-size:.94rem;}
+.home-chip span {min-width:0;}
+.home-chip strong,.home-chip em {white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.home-page .edit-house { flex:none; pointer-events:auto; color:#693c2c; border:0; padding:0 11px; min-height:40px; border-radius:14px; background:#f4e6d6; font-weight:650; font-size:.8rem; }
+.home-page .sheet-close {min-width:48px; min-height:44px; color:#793b27; font-weight:650; right:9px; top:6px; z-index:1;}
+.home-page .home-sheet {word-break:keep-all; overflow-wrap:anywhere; overscroll-behavior:contain; padding-bottom:calc(22px + env(safe-area-inset-bottom));}
+.home-page .detail-sheet > h2:first-of-type,.home-page .place-head,.traffic-view h2 {padding-right:50px;}
+.home-page :is(button,a,summary):focus-visible {outline:3px solid #185899; outline-offset:1px;}
+@media(min-width:820px) {
+  .home-page .home-dock {width:min(510px,calc(100% - 24px));margin:auto;}
+  .home-page .traffic-controls {bottom:calc(18px + env(safe-area-inset-bottom));}
+  .home-page.register-page .traffic-controls {bottom:auto; top:18px;}
+  .home-page .home-sheet {left:auto;right:14px;width:min(486px,45%);padding-inline:22px;}
+  .home-page .home-sheet.register-sheet {left:50%;right:auto;transform:translateX(-50%);}
+  .home-page .home-sheet.detail-sheet {max-height:calc(100% - 86px);}
+  .home-page .home-sheet.dock-sheet {max-height:calc(100% - 130px);}
+}
+@media(min-width:820px) and (max-width:1150px) {
+  .home-page:not(.register-page) .traffic-controls {bottom:106px;}
+}
+@media(max-width:365px) {
+  .traffic-controls button {padding-inline:8px;gap:5px;font-size:.78rem;}
+  .road-legend {gap:5px;}
+  .road-legend i {width:10px;}
+}

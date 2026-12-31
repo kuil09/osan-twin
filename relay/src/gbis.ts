@@ -17,6 +17,8 @@ const LOCATION_MIN_TTL = 2 * MINUTE;
 const ARRIVAL_MIN_TTL = 1 * MINUTE;
 const NIGHT_TTL_FACTOR = 3; // 00:00-04:59 KST
 const ACTIVE_WINDOW = 30 * MINUTE;
+const ARRIVAL_WINDOW = 2 * MINUTE;
+const ARRIVAL_RESERVE = 45;
 const ERROR_BACKOFF_BASE = 1 * MINUTE;
 const ERROR_BACKOFF_MAX = 15 * MINUTE;
 const QUOTA_BACKOFF = 30 * MINUTE;
@@ -205,8 +207,9 @@ export class GbisCache {
     if (st.budget.day !== day) st.budget = { day, calls: 0, blockedUntil: 0 };
 
     // Track recently requested keys (active set) and drop old ones.
+    const windowMs = service === "arrival" ? ARRIVAL_WINDOW : ACTIVE_WINDOW;
     for (const [k, v] of Object.entries(st.keys)) {
-      if (now - v.lastRequestedAt > ACTIVE_WINDOW && k !== id) delete st.keys[k];
+      if (now - v.lastRequestedAt > windowMs && k !== id && now >= v.nextAttemptAt) delete st.keys[k];
     }
     const ks: KeyState = st.keys[id] ?? { lastRequestedAt: now, failures: 0, nextAttemptAt: 0 };
     ks.lastRequestedAt = now;
@@ -214,7 +217,12 @@ export class GbisCache {
     const active = Object.keys(st.keys).length;
 
     let entry = await this.state.storage.get<Entry>(entryKey);
-    const ttl = refreshTtl(service, active, now);
+    // While there is spare allowance, keep the 30s client poll below the
+    // 120s validity horizon. Heavy sustained traffic returns to paced sharing.
+    // Neither the hard daily limit nor the upstream backoff is bypassed.
+    const spare = allowance(now) - st.budget.calls;
+    const ttl = service === "arrival" && spare > ARRIVAL_RESERVE
+      ? 90_000 : refreshTtl(service, active, now);
     const age = entry ? now - entry.fetchedAt : Infinity;
 
     let cacheState: "HIT" | "MISS" | "REFRESH" | "STALE" = "HIT";

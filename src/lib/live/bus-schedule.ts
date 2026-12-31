@@ -1,0 +1,102 @@
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { loadRelayStops, type RelayStop } from "@/lib/osan-stops";
+import { seoulDay } from "@/lib/service-day";
+import { cached } from "@/lib/live/cache";
+
+import holidayFile from "./bus-holidays.json";
+
+// GBIS 노선현황 lists public holidays separately from Sundays. Match by
+// busInfoView route ID, route number and endpoints; never infer a holiday
+// schedule from a village bus's generic "weekend" entry.
+const official: Record<string, {
+  centerId: string;
+  up_first?: string; up_last?: string; down_first?: string; down_last?: string;
+  peak?: number; off_peak?: number;
+}> = holidayFile.routes;
+
+type Line = RelayStop["routes"][number];
+type Shape = {
+  start: string;
+  end: string;
+  stops: Array<{ gbis_station_id: string; name: string }>;
+  first_last: Record<string, string | null>;
+  headway_min: Record<string, number | null>;
+};
+
+export type StationRoute = Line & {
+  timetable_url: string | null;
+  next_stop: string | null;
+  origin: string | null;
+  destination: string | null;
+  first: string | null;
+  last: string | null;
+  interval_min: number | null;
+  interval_max: number | null;
+};
+
+async function shape(id: string) {
+  if (!/^GGB\d{6,12}$/.test(id)) return null;
+  return cached(`schedule:${id}`, Infinity, async () => {
+    const file = path.join(process.cwd(), "data", "bus_shapes", id + ".json");
+    const { stops, start, end, first_last, headway_min } = JSON.parse(await readFile(file, "utf8")) as Shape;
+    return { stops, start, end, first_last, headway_min };
+  }).catch(() => null);
+}
+
+async function atStop(line: Line, station: string, prefix: string): Promise<StationRoute> {
+  const listing = official[line.id];
+  const page = line.is_village ? "townBus.action?cmd=townBus" : "metroBus.action?cmd=metroBusList";
+  const info: StationRoute = {
+    ...line,
+    timetable_url: listing ? `https://www.gbis.go.kr/service/busInfo/${page}&centerId=${listing.centerId}` : null,
+    next_stop: null, origin: null, destination: null, first: null, last: null,
+    interval_min: null, interval_max: null,
+  };
+  const data = await shape(line.id);
+  if (!data) return info;
+  const { stops, start, end, first_last, headway_min } = data;
+  const holiday = prefix === "holiday";
+  const intervals = (holiday ? [listing?.peak, listing?.off_peak] : [headway_min[prefix + "peak"], headway_min[prefix + "off_peak"]])
+    .filter((n): n is number => n != null && n > 0);
+  if (intervals.length === 2) {
+    info.interval_min = Math.min(...intervals);
+    info.interval_max = Math.max(...intervals);
+  }
+
+  // Use the exact directed stop ID. A platform may be visited multiple times,
+  // and the turn can be a pair of consecutive stops sharing the same name.
+  const index = stops.findIndex(s => s.gbis_station_id === station);
+  if (index < 0 || !stops[index + 1] || stops.some((s, i) => i > index && s.gbis_station_id === station)) return info;
+  info.next_stop = stops[index + 1].name;
+  const turn = stops.findIndex(s => s.name === end);
+  if (turn < 1 || start === end || stops.some((s, i) => i > turn + 1 && s.name === end)) return info;
+  if (index === turn && stops[index + 1].name === end) return info;
+  const outbound = index < turn;
+  info.origin = outbound ? start : end;
+  info.destination = outbound ? end : stops[stops.length - 1].name;
+  // These are departure times at the route origin/turn, never stop ETAs.
+  if (holiday) {
+    info.first = (outbound ? listing?.up_first : listing?.down_first) ?? null;
+    info.last = (outbound ? listing?.up_last : listing?.down_last) ?? null;
+    return info;
+  }
+  const direction = prefix + (outbound ? "up_" : "down_");
+  info.first = first_last[direction + "first"] ?? null;
+  info.last = first_last[direction + "last"] ?? null;
+  return info;
+}
+
+export async function stationTimetable(stationId: string, at = new Date()) {
+  const file = await loadRelayStops();
+  const stop = file.stops.find(item => item.station_id === stationId);
+  if (!stop) return null;
+  const { weekday, holiday } = seoulDay(at);
+  const prefix = holiday ? "holiday" : weekday === 7 ? "sun_" : weekday === 6 ? "sat_" : "";
+  return {
+    routes: await Promise.all(stop.routes.map(line => atStop(line, stationId, prefix))),
+    schedule_at: holiday ? holidayFile.checked_at : file.collected_at,
+    schedule_day: holiday ? "공휴일" : prefix === "sun_" ? "일요일" : prefix === "sat_" ? "토요일" : "평일",
+    timetable_url: "https://gbis.go.kr/gbis2014/schBus.action",
+  };
+}

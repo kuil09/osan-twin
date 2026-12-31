@@ -1,5 +1,6 @@
 import type { FeatureCollection, Geometry } from "geojson";
 import * as THREE from "three";
+import { createTrafficLines, type TrafficSpan } from "./traffic-lines";
 import {
   clipLine,
   makeProjector,
@@ -595,8 +596,11 @@ export function buildRoads(
 ) {
   const roads = new Builder(collection.features.length * 32), rails = new Builder(collection.features.length * 3);
   const fallback = terrain.elevation_stats_m.min;
-  const groups = new Map<string, { lines: LonLat[][]; rail: boolean; style: RibbonStyle;
+  const groups = new Map<string, { lines: LonLat[][]; rail: boolean; style: RibbonStyle; road: string;
     color: RibbonPoint; width: number; lift: number }>();
+  // Preserve OSM overpasses when roadRuns merges adjacent ways. Grouping the
+  // whole route by name alone would put both decks at the same height at a JC.
+  const bridges = new Set<string>();
   for (const feature of collection.features) {
     const props = feature.properties ?? {};
     const rail = props.st === "rail";
@@ -604,14 +608,25 @@ export function buildRoads(
     const express = props.c === "trunk";
     const primary = props.c === "primary";
     const avenue = primary || props.c === "secondary";
-    const style: RibbonStyle = rail ? "rail" : motorway && props.n ? "motorway" : express ? "express" : avenue ? "avenue" : "plain";
-    const width = rail ? 7 : motorway ? (props.n ? 14 : 8) : express ? 32 : primary ? 24 : avenue ? 17 : ROAD_WIDTH[String(props.c ?? "")] ?? 4;
-    const lift = rail ? 3 : motorway ? (props.n ? 6 : 3.5) : express ? 5.2 : primary ? 4 : avenue ? 3.5 : 2.7;
+    const mainline = motorway && props.n && !props.link;
+    const style: RibbonStyle = rail ? "rail" : mainline ? "motorway" : express ? "express" : avenue ? "avenue" : "plain";
+    const width = rail ? 7 : motorway ? (mainline ? 14 : 8) : express ? 32 : primary ? 24 : avenue ? 17 : ROAD_WIDTH[String(props.c ?? "")] ?? 4;
+    const lift = rail ? 3 : motorway ? (mainline ? 6 : 3.5) : express ? 5.2 : primary ? 4 : avenue ? 3.5 : 2.7;
     const color: RibbonPoint = rail ? [0.45, 0.34, 0.28] : express || motorway ? [0.055, 0.14, 0.23]
       : primary ? [0.14, 0.24, 0.32] : avenue ? [0.26, 0.34, 0.39] : [0.93, 0.88, 0.78];
-    const key = `${props.st}/${props.c}/${props.n ?? ""}`;
-    const group = groups.get(key) ?? { lines: [] as LonLat[][], rail, style, width, lift, color };
-    group.lines.push(...asLines(feature.geometry).filter(line => line.length > 1));
+    // IC ramps can carry a road name, but the mainline measurement doesn't describe them.
+    const key = `${props.st}/${props.c}/${props.n ?? ""}/${props.link ? "ramp" : ""}`;
+    const road = props.st === "road" && !props.link && !["cycleway", "path", "pedestrian", "footway", "steps", "track"].includes(props.c)
+      ? String(props.n ?? "").trim() : "";
+    const group = groups.get(key) ?? { lines: [] as LonLat[][], rail, style, width, lift, color, road };
+    for (const line of asLines(feature.geometry)) {
+      if (line.length < 2) continue;
+      group.lines.push(line);
+      if (motorway && props.bridge) for (let i = 1; i < line.length; i++) {
+        bridges.add(`${line[i - 1]}/${line[i]}`);
+        bridges.add(`${line[i]}/${line[i - 1]}`);
+      }
+    }
     groups.set(key, group);
   }
   // Match the actual terrain triangles (a,d,b and b,d,e), not the
@@ -647,6 +662,7 @@ export function buildRoads(
     group.lines = [];
     for (const run of runs) for (const part of clipLine(run, terrain.bounds)) {
       const samples: LonLat[] = [];
+      const elevated = new Set<number>();
       for (let i = 0; i < part.length; i++) {
         const point = nodes.get(`${rail}/${part[i]}`)?.point ?? part[i];
         if (i) {
@@ -654,6 +670,9 @@ export function buildRoads(
           const a = projector.xz(...prev), b = projector.xz(...point);
           const steps = Math.ceil(Math.hypot(a.x - b.x, a.z - b.z) / 46);
           if (!steps) continue;
+          if (bridges.size && bridges.has(`${prev}/${part[i]}`)) {
+            for (let j = 0; j <= steps; j++) elevated.add(samples.length - 1 + j);
+          }
           for (let n = 1; n < steps; n++) samples.push([
             prev[0] + (point[0] - prev[0]) * n / steps, prev[1] + (point[1] - prev[1]) * n / steps,
           ]);
@@ -669,6 +688,18 @@ export function buildRoads(
       };
       const points = samples.map(point => projector.xz(...point));
       const deck = points.map(({ x, z }) => clearance(x, z));
+      if (elevated.size) {
+        // Symbolic vertical clearance, easing back into the regular road.
+        // The underlying coordinates and the continuous ribbon stay intact.
+        const offset: number[] = points.map((_, i) => elevated.has(i) ? 6 : 0);
+        const ease = (i: number, j: number) => {
+          const a = points[i], b = points[j];
+          offset[i] = Math.max(offset[i], offset[j] - Math.hypot(a.x - b.x, a.z - b.z) * .12);
+        };
+        for (let i = 1; i < points.length; i++) ease(i, i - 1);
+        for (let i = points.length - 2; i >= 0; i--) ease(i, i + 1);
+        for (let i = 0; i < points.length; i++) deck[i] += offset[i];
+      }
       for (let i = 1; i < samples.length; i++) {
         const a = points[i - 1], b = points[i];
         let raise = 0;
@@ -685,8 +716,17 @@ export function buildRoads(
       group.lines.push(samples);
     }
   }
-  for (const { lines, width, lift, color, rail, style } of groups.values()) {
+  const traffic = new Builder();
+  const spans: TrafficSpan[] = [];
+  for (const { lines, width, lift, color, rail, style, road } of groups.values()) {
     for (const line of lines) addRibbon(rail ? rails : roads, line, width, lift, color, projector, terrain, fallback, style, heights);
+    if (!road || road === "-") continue;
+    // A plain strip shares the deck's samples, joint miters and junction heights.
+    const start = traffic.tri.length * 3;
+    const stripe = Math.min(5, width * .32);
+    for (const line of lines) addRibbon(traffic, line, stripe, lift, color, projector, terrain, fallback, "plain", heights);
+    const end = traffic.tri.length * 3;
+    if (end > start) spans.push({ road, start, end });
   }
   for (const { point, width, color, rail, count } of nodes.values()) {
     if (count < 2 || !heights.has(point)) continue;
@@ -698,7 +738,13 @@ export function buildRoads(
       [x, y + .1, z], edge(i * Math.PI / 4), edge((i + 1) * Math.PI / 4), color,
     );
   }
-  return { roads: roads.geometry(), rails: rails.geometry() };
+  const { BufferAttribute, DynamicDrawUsage, Mesh, MeshBasicMaterial, DoubleSide, Color } = THREE;
+  return {
+    roads: roads.geometry(), rails: rails.geometry(),
+    traffic: createTrafficLines(traffic.geometry(), spans, {
+      BufferAttribute, DynamicDrawUsage, Mesh, MeshBasicMaterial, DoubleSide, Color,
+    }),
+  };
 }
 
 type ClayTone = [number, number, number];

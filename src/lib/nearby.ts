@@ -7,6 +7,7 @@ import { haversineM } from "@/lib/format";
 import { articleTime, loadNeighborhood, type LifeRecord } from "@/lib/local-data";
 import { libraryHours, medicalHours, openState, activity, type Activity, type HoursMap } from "@/lib/live/hours";
 import { kickLocalRefresh, refreshedCheckedAt } from "@/lib/live/local-refresh";
+import { stationTimetable } from "@/lib/live/bus-schedule";
 import { loadRelayStops } from "@/lib/osan-stops";
 
 type PlaceItem = {
@@ -27,6 +28,7 @@ type PlaceFile = {
 };
 
 export type NearbyPlace = {
+  profile?: LifeRecord["profile"];
   id: string;
   kind: "pharmacy" | "clinic" | "library" | "shop";
   name: string;
@@ -51,6 +53,7 @@ export type NearbyPlace = {
 };
 
 export type NearbyStop = {
+  direction?: string;
   station_id: string;
   name: string;
   lat: number;
@@ -166,7 +169,7 @@ export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong
       source: shop.source,
       url: shop.url,
       checked_at: shop.checked_at,
-      summary: shop.summary,
+      summary: shop.summary, profile:shop.profile,
     };
   });
   for (const shop of lifePlaces) {
@@ -176,22 +179,11 @@ export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong
   }
   places.sort((a, b) => (a.dist_m ?? 999999) - (b.dist_m ?? 999999));
 
-  let nearestDistance = Infinity;
-  let nearest: NearbyStop | null = null;
+  const candidates: Array<{ stop: (typeof relayStops.stops)[number]; dist: number }> = [];
   const routeHits = new Map<string, { id: string; route_no: string; is_village: boolean; dist: number }>();
   for (const stop of relayStops.stops) {
     const dist = haversineM(lat, lon, stop.lat, stop.lon);
-    if (dist < nearestDistance) {
-      nearestDistance = dist;
-      nearest = {
-        station_id: stop.station_id,
-        name: stop.name,
-        lat: stop.lat,
-        lon: stop.lon,
-        dist_m: Math.round(dist),
-        routes: stop.routes,
-      };
-    }
+    candidates.push({ stop, dist });
     if (dist <= radius) {
       for (const route of stop.routes) {
         const prev = routeHits.get(route.id);
@@ -199,6 +191,24 @@ export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong
       }
     }
   }
+  // Preserve the nearest stop even outside the local radius. Reserve room
+  // for its opposite platform in busy areas; station IDs identify direction.
+  candidates.sort((a, b) => a.dist - b.dist);
+  const local = candidates.filter((s, i) => i === 0 || s.dist <= radiusM);
+  const selected = local.slice(0, 6);
+  const opposite = local.find(({ stop }, i) => i > 0 && stop.name === local[0].stop.name &&
+    haversineM(stop.lat, stop.lon, local[0].stop.lat, local[0].stop.lon) <= 120);
+  if (opposite && !selected.includes(opposite)) selected[5] = opposite;
+  const stops: NearbyStop[] = await Promise.all(selected.map(async ({ stop, dist }) => {
+    // Local shapes only. Do not spend a real-time arrival call on each choice.
+    const timetable = await stationTimetable(stop.station_id);
+    const next = new Map<string, number>();
+    for (const { next_stop } of timetable?.routes ?? []) {
+      if (next_stop) next.set(next_stop, (next.get(next_stop) ?? 0) + 1);
+    }
+    const direction = [...next].sort((a, b) => b[1] - a[1])[0]?.[0];
+    return { ...stop, dist_m: Math.round(dist), direction };
+  }));
   // 같은 정류장에서는 마을버스부터 보여 주고 위치 조회는 기존 3개 노선으로 제한한다.
   const nearbyRoutes = [...routeHits.values()]
     .sort((a, b) => a.dist - b.dist || Number(b.is_village) - Number(a.is_village))
@@ -241,7 +251,8 @@ export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong
     places: listed,
     life_places: lifePlacesOut,
     open_places: highlights,
-    stop: nearest,
+    stop: stops[0] ?? null,
+    stops,
     routes: nearbyRoutes,
     events: cityEvents,
     local_events: localEvents,

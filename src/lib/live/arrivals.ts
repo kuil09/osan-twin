@@ -2,7 +2,7 @@ import { cached, peekCache } from "@/lib/live/cache";
 import { dataProxyBase, proxyUrl } from "@/lib/live/proxy";
 import { fetchGatewayText } from "@/lib/live/sanitize";
 import { gatewayCode } from "@/lib/live/service-key";
-import { isRelayOsanStop } from "@/lib/osan-stops";
+import { stationTimetable } from "@/lib/live/bus-schedule";
 
 export type ArrivalItem = {
   route_name: string | null;
@@ -41,13 +41,13 @@ const limitReasons = new Set(["daily-budget", "paced", "quota-backoff", "upstrea
 type ArrivalStatus = "limited" | "stale" | "unavailable" | "ok";
 
 export function emptyArrivals(stationId: string, status: Exclude<ArrivalStatus, "ok"> = "unavailable") {
-  return { station_id: stationId, status, arrivals: [] as ArrivalItem[], checked_at: null, live: false };
+  return { station_id: stationId, status, arrivals: [] as ArrivalItem[], checked_at: null, live: false, refresh_at: null as string | null };
 }
 
 function isLimited(headers: Headers, status: number, code: string, text: string) {
   const limit = Number(headers.get("X-GBIS-Budget-Limit"));
   const used = Number(headers.get("X-GBIS-Budget-Used"));
-  if (status === 429 || code === "22" || (limit > 0 && used >= limit)) return true;
+  if (status === 429 || code === "22" || (limit > 0 && used >= limit && (status !== 200 || headers.get("X-Stale") === "1"))) return true;
   if (limitReasons.has(headers.get("X-Stale-Reason") ?? "")) return true;
   // Without a cached entry the relay sends the reason only in the 503 body.
   if (status !== 503) return false;
@@ -76,7 +76,7 @@ async function loadArrivals(url: string) {
   const ttl = Number.isFinite(refresh) && refresh > 0 ? refresh * 1000 : ARRIVAL_TTL_MS;
   const expiresAt = fetchedAt + ttl;
   if (headers.get("X-Stale") === "1" || headers.get("X-Cache") === "STALE" || now >= expiresAt) {
-    return { status: "stale" as const, expiresAt: now };
+    return { status: "stale" as const, expiresAt: now + 15_000 };
   }
   if (!["0", "00", "4", "04"].includes(code)) throw new Error("Invalid arrival response");
   const payload = JSON.parse(text) as {
@@ -85,7 +85,7 @@ async function loadArrivals(url: string) {
   const empty = code === "4" || code === "04" || headers.get("X-Empty") === "1";
   const raw = empty ? [] : payload.response?.msgBody?.busArrivalList ?? [];
   const items = Array.isArray(raw) ? raw : [raw];
-  return { status: "ok" as const, items, fetchedAt, expiresAt };
+  return { status: "ok" as const, items, fetchedAt, expiresAt, recheckAt: now + 30_000 };
 }
 
 // Recompute on every read, including local cache hits. If the first bus has
@@ -114,24 +114,27 @@ function predictions(items: Record<string, unknown>[], elapsedMs: number): Arriv
   return arrivals.sort((a, b) => Number(a.predict_min) - Number(b.predict_min)).slice(0, 8);
 }
 
-export async function getStationArrivals(stationId: string, host: string) {
-  if (!/^\d{6,12}$/.test(stationId)) return emptyArrivals(stationId);
+async function liveArrivals(stationId: string, host: string) {
   const url = arrivalUrl(stationId, host);
-  if (!url || !(await isRelayOsanStop(stationId))) return emptyArrivals(stationId);
+  if (!url) return emptyArrivals(stationId);
   // The relay's age and adaptive interval determine freshness. Use cached
   // with zero TTL solely to coalesce concurrent refreshes on expiry.
   const key = `arrival:${url}`;
   const hit = peekCache<Awaited<ReturnType<typeof loadArrivals>>>(key);
-  const result = hit && hit.expiresAt > Date.now()
+  // The active stop set can shrink during a long relay TTL. Check the
+  // shared cache again after two minutes without bypassing its quota policy.
+  const result = hit && hit.expiresAt > Date.now() && (hit.status !== "ok" ||
+    Date.now() - hit.fetchedAt < ARRIVAL_TTL_MS || Date.now() < hit.recheckAt)
     ? hit
     : await cached(key, 0, () => loadArrivals(url)).catch(() => null);
   if (!result) return emptyArrivals(stationId);
-  if (result.status !== "ok") return emptyArrivals(stationId, result.status);
+  const refresh_at = new Date(result.expiresAt).toISOString();
+  if (result.status !== "ok") return { ...emptyArrivals(stationId, result.status), refresh_at };
   const now = Date.now();
   // The relay may extend its polling interval to protect the GBIS quota.
-  // Keep that cache TTL, but stop advertising old samples as live.
+  // Never present an old sample as a live prediction.
   if (now >= result.expiresAt || now - result.fetchedAt >= ARRIVAL_TTL_MS) {
-    return { ...emptyArrivals(stationId, "stale"), checked_at: new Date(result.fetchedAt).toISOString() };
+    return { ...emptyArrivals(stationId, "stale"), refresh_at, checked_at: new Date(result.fetchedAt).toISOString() };
   }
   return {
     station_id: stationId,
@@ -139,6 +142,15 @@ export async function getStationArrivals(stationId: string, host: string) {
     arrivals: predictions(result.items, now - result.fetchedAt),
     checked_at: new Date(result.fetchedAt).toISOString(),
     live: true,
+    refresh_at,
     source: "경기도 버스정보",
   };
+}
+
+export async function getStationArrivals(stationId: string, host: string) {
+  if (!/^\d{6,12}$/.test(stationId)) return emptyArrivals(stationId);
+  const timetable = await stationTimetable(stationId);
+  if (!timetable) return emptyArrivals(stationId);
+  const live = await liveArrivals(stationId, host).catch(() => emptyArrivals(stationId));
+  return { ...live, ...timetable };
 }

@@ -1,0 +1,123 @@
+import * as THREE from "three";
+import { FullScreenQuad } from "three/addons/postprocessing/Pass.js";
+
+type LensFrame = {
+  radius: number;
+  moving?: boolean;
+  /** Screen-space height of the selected point, measured from the top (0–1). */
+  focusY?: number | null;
+};
+
+const fragmentShader = /* glsl */ `
+  varying vec2 vUv;
+  uniform sampler2D sceneColor;
+  uniform vec2 texel, sharp;
+  uniform float spread, grain;
+  uniform bool moving;
+
+  vec3 lens(float radius) {
+    // A single mip lookup during navigation. At rest, soften the square
+    // footprint of the mip filter with a hexagonal aperture in linear light.
+    float lod = log2(1.0 + radius);
+    if (moving || radius < 0.2) return textureLod(sceneColor, vUv, lod).rgb;
+    vec2 stepUV = texel * radius * 0.58;
+    lod *= 0.83;
+    vec2 a = stepUV * vec2(1.0, 0.0);
+    vec2 b = stepUV * vec2(0.5, 0.8660254);
+    vec2 c = stepUV * vec2(-0.5, 0.8660254);
+    vec3 sum = textureLod(sceneColor, vUv, lod).rgb * 2.0;
+    sum += textureLod(sceneColor, vUv + a, lod).rgb + textureLod(sceneColor, vUv - a, lod).rgb;
+    sum += textureLod(sceneColor, vUv + b, lod).rgb + textureLod(sceneColor, vUv - b, lod).rgb;
+    sum += textureLod(sceneColor, vUv + c, lod).rgb + textureLod(sceneColor, vUv - c, lod).rgb;
+    return sum * 0.125;
+  }
+
+  void main() {
+    float y = 1.0 - vUv.y;
+    float farBlur = smoothstep(0.0, 0.32, sharp.x - y);
+    float nearBlur = smoothstep(0.0, 0.33, y - sharp.y);
+    vec3 color = lens(spread * (0.91 * farBlur + nearBlur));
+    gl_FragColor = vec4(color, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    vec2 p = (vUv - 0.5) * 2.0;
+    gl_FragColor.rgb *= 1.0 - 0.105 * smoothstep(0.45, 1.95, dot(p,p));
+    // Fixed to the canvas, so intermittent repaints never animate the grain.
+    float noise = fract(52.982 * fract(dot(gl_FragCoord.xy, vec2(0.06711, 0.005837))));
+    gl_FragColor.rgb += (noise - 0.5) * grain;
+  }
+`;
+
+/** One scene target and one display pass. Labels are rendered separately. */
+export function createTiltShift(
+  renderer: THREE.WebGLRenderer,
+  scene: THREE.Scene,
+  camera: THREE.Camera,
+  { mobile, reduced }: { mobile: boolean; reduced: boolean },
+) {
+  const hdr = renderer.extensions.has("EXT_color_buffer_float") || renderer.extensions.has("EXT_color_buffer_half_float");
+  const compact = mobile || !hdr || (typeof navigator !== "undefined" && navigator.hardwareConcurrency <= 4);
+  const target = new THREE.WebGLRenderTarget(1, 1, {
+    type: hdr ? THREE.HalfFloatType : THREE.UnsignedByteType,
+    samples: compact ? 0 : Math.min(2, renderer.capabilities.maxSamples),
+    resolveDepthBuffer: false,
+    generateMipmaps: true,
+    minFilter: THREE.LinearMipmapLinearFilter,
+  });
+  const size = new THREE.Vector2();
+  const uniforms = {
+    sceneColor: { value: target.texture },
+    sharp: { value: new THREE.Vector2() },
+    texel: { value: new THREE.Vector2() },
+    spread: { value: 0 },
+    grain: { value: reduced ? 0 : 0.012 },
+    moving: { value: false },
+  };
+  const material = new THREE.ShaderMaterial({
+    uniforms,
+    depthTest: false,
+    depthWrite: false,
+    vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+    fragmentShader,
+  });
+  const quad = new FullScreenQuad(material);
+
+  function setSize() {
+    renderer.getDrawingBufferSize(size);
+    // Keep the aspect ratio and bound allocation on high-DPI displays.
+    const limit = renderer.capabilities.maxTextureSize / Math.max(1, size.x, size.y);
+    const scale = Math.min(1, limit, Math.sqrt((compact ? 1_600_000 : 4_000_000) / Math.max(1, size.x * size.y)));
+    target.setSize(Math.max(1, Math.round(size.x * scale)), Math.max(1, Math.round(size.y * scale)));
+    uniforms.texel.value.set(1 / target.width, 1 / target.height);
+  }
+  setSize();
+
+  function render({ radius, moving = false, focusY }: LensFrame) {
+    // Give a close-up building a wider sharp band. At city scale let the
+    // street grid recede, without blurring the center when the selection moves.
+    const zoomOut = THREE.MathUtils.smoothstep(Math.log(Math.max(radius, 1)), Math.log(300), Math.log(9000));
+    const band = (mobile ? 0.216 : 0.205) - 0.064 * zoomOut;
+    const y = focusY != null && focusY >= 0 && focusY <= 1 ? focusY : 0.5;
+    uniforms.sharp.value.set(Math.min(0.5 - band, y - 0.07), Math.max(0.5 + band, y + 0.07));
+    uniforms.spread.value = Math.min(compact ? 7 : 13, target.height * (mobile ? 0.0064 : 0.008) * (0.8 + 0.2 * zoomOut));
+    uniforms.moving.value = moving;
+    const previous = renderer.getRenderTarget();
+    renderer.setRenderTarget(target);
+    try {
+      renderer.render(scene, camera);
+    } finally {
+      renderer.setRenderTarget(previous);
+    }
+    quad.render(renderer);
+  }
+
+  return {
+    setSize,
+    render,
+    dispose() {
+      quad.dispose();
+      material.dispose();
+      target.dispose();
+    },
+  };
+}

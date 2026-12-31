@@ -10,7 +10,7 @@ export async function GET(request: Request) {
     const host = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
     const dong = new URL(request.url).searchParams.get("dong");
     const [traffic, events] = await Promise.all([
-      getItsTraffic(host).catch(() => null),
+      new URL(request.url).searchParams.get("only") === "events" ? null : getItsTraffic(host).catch(() => null),
       getItsEvents(host).catch(() => null),
     ]);
     const roads = dong && traffic ? await cached("road-names-by-dong", 3600000, async () => {

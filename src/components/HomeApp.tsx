@@ -1,5 +1,6 @@
 "use client";
 
+import { homeCandidate, type Apartment } from "@/lib/home-candidate";
 import { isDining } from "@/lib/public-exposure";
 
 import { useEffect, useMemo, useState } from "react";
@@ -11,8 +12,11 @@ import { OsanCatalog } from "./OsanCatalog";
 import { Neighborhood } from "./Neighborhood";
 import { CivicFeed } from "./CivicFeed";
 import { CityNotices } from "./CityNotices";
+import trafficCameras from "@/lib/map/traffic-cameras.json";
+import { BusPanel, type BusStop } from "./BusPanel";
+import { useArrivals } from "@/lib/live/use-arrivals";
 import { DailyBrief } from "./DailyBrief";
-import { Traffic, useTraffic } from "./Traffic";
+import { Traffic, TrafficBar, useTraffic } from "./Traffic";
 import { LifeContent } from "./LifeContent";
 import type { Activity, HoursMap } from "@/lib/live/hours";
 import type { WeatherView } from "@/lib/live/openmeteo";
@@ -31,18 +35,8 @@ export type HomePlace = {
   lon: number;
 };
 
-type Apartment = {
-  name: string;
-  address: string;
-  dong: string;
-  lat: number | null;
-  lon: number | null;
-  school?: number;
-  clinic?: number;
-  library?: number;
-};
-
 type NearbyPlace = {
+  profile?: import("@/lib/place-format").PlaceProfile;
   id: string;
   kind: "pharmacy" | "clinic" | "library" | "shop";
   name: string;
@@ -98,7 +92,8 @@ type NearbyPayload = {
   places: NearbyPlace[];
   life_places: NearbyPlace[];
   open_places: NearbyPlace[];
-  stop: { station_id: string; name: string; lat: number; lon: number; dist_m: number; routes: Array<{ id: string; route_no: string }> } | null;
+  stop: BusStop | null;
+  stops?: BusStop[];
   routes: Array<{ id: string; route_no: string }>;
   events: Array<{ title: string; category: string; published_at: string | null; source: string; url: string }>;
   local_events: LifeItem[];
@@ -279,7 +274,7 @@ function SitePanel({ site, onBack }: { site: Site; onBack: () => void }) {
     <section className={`home-sheet site-panel ${site.model==="station"?"station-panel":site.model==="camping"?"camping-panel":""}`} aria-label={site.name}>
       <div className="home-title">
         <h2>{site.name}</h2>
-        <button type="button" onClick={onBack}>우리집으로</button>
+        <button type="button" onClick={onBack}>닫기</button>
       </div>
       <p className="small muted">{site.category} · {site.address}</p>
       <OpeningHours site={site} />
@@ -305,25 +300,29 @@ export function HomeApp({
   fallback: { lat: number; lon: number; name: string; dong: string };
 }) {
   const [site, setSite] = useState<Site | undefined>();
+  const [editing, setEditing] = useState(false);
+  const [nearHome, setNearHome] = useState(true);
+  const [recenter, setRecenter] = useState(0);
   const [ready, setReady] = useState(false);
   const [home, setHome] = useState<HomePlace | null>(null);
   const [pin, setPin] = useState({ lat: fallback.lat, lon: fallback.lon });
   const [weather, setWeather] = useState(initialWeather);
   const [air, setAir] = useState("");
   const [nearby, setNearby] = useState<NearbyPayload | null>(null);
-  const [registerNearby, setRegisterNearby] = useState<NearbyPayload | null>(null);
-  const [arrivals, setArrivals] = useState<Array<{ route_name: string | null; destination?: string | null; predict_min: string | null; remain_stops: string | null }>>([]);
-  const [arrivalStatus, setArrivalStatus] = useState("");
-  const [arrivalAt, setArrivalAt] = useState<string | null>(null);
-  const roadFeed = useTraffic(Boolean(home));
-  const [traffic, setTraffic] = useState<Array<{ road: string; speed: number }>>([]);
-  const [trafficAt, setTrafficAt] = useState("");
+  const [previewNearby, setPreviewNearby] = useState<{lat:number;lon:number;data:NearbyPayload} | null>(null);
+  const registerNearby = previewNearby?.lat === pin.lat && previewNearby?.lon === pin.lon ? previewNearby.data : null;
+  const [stopId, setStopId] = useState("");
+  const busStop = nearby?.stops?.find(s => s.station_id === stopId) ?? nearby?.stop;
+  const bus = useArrivals(busStop?.station_id);
+  const { arrivals, arrivalAt, arrivalStatus } = bus;
+  const [camera, setCamera] = useState<typeof trafficCameras.items[number]>();
+  const roadFeed = useTraffic(ready);
   const [incidents, setIncidents] = useState<{ road: string; message: string; distance: number }[]>([]);
   const [incidentAt, setIncidentAt] = useState("");
   const [water, setWater] = useState<{ stale: boolean; level: string; name: string; observedAt: string; source: string } | null>(null);
   const [reports, setReports] = useState<Report[]>([]);
   const [posts, setPosts] = useState<OwnerPost[]>([]);
-  const [sheet, setSheet] = useState<Section | "civic" | "traffic" | "place" | "bus" | "life" | "venue" | "venueItem" | null>(null);
+  const [sheet, setSheet] = useState<Section | "civic" | "traffic" | "cameras" | "health" | "place" | "bus" | "life" | "venue" | "venueItem" | null>(null);
   const [civic, setCivic] = useState<HomeMarker | null>(null);
   const [venueNews, setVenueNews] = useState<VenueNews | null>(null);
   const [place, setPlace] = useState<NearbyPlace | null>(null);
@@ -335,40 +334,44 @@ export function HomeApp({
     const readSite = () => setSite(sites.find(item => window.location.hash === `#site-${item.id}`));
     readSite();
     window.addEventListener("hashchange", readSite);
-    setHome(readHome());
-    setReady(true);
-    return () => window.removeEventListener("hashchange", readSite);
-  }, []);
-
-  const candidate = useMemo(() => {
-    const named = apartments
-      .filter((item) => item.lat != null && item.lon != null)
-      .map((item) => ({ item, dist: haversineM(pin.lat, pin.lon, item.lat!, item.lon!) }))
-      .sort((a, b) => a.dist - b.dist)[0];
-    if (named && named.dist < 180) {
-      return {
-        name: named.item.name,
-        address: named.item.address,
-        dong: named.item.dong,
-        lat: pin.lat,
-        lon: pin.lon,
-        school: named.item.school,
-        clinic: named.item.clinic,
-        library: named.item.library,
-      };
+    const saved = readHome();
+    if (saved) {
+      const current = homeCandidate(saved, apartments);
+      if (current.inside) {
+        // Keep the local name chosen on older versions. Discard the pilot
+        // address when it was previously substituted for an unrelated pin.
+        const pilot = saved.name === fallback.name && current.name !== saved.name;
+        setHome({...saved, dong:current.dong, ...(pilot ? {name:current.name,address:current.address} : {})});
+      }
     }
-    return { name: fallback.name, address: "오산시", dong: fallback.dong, lat: pin.lat, lon: pin.lon };
-  }, [apartments, fallback, pin]);
+    const goHome = () => {
+      if (location.hash) history.replaceState(history.state, "", location.pathname + location.search);
+      setSite(undefined);
+      setSheet(null);
+      setEditing(false);
+      setNearHome(true);
+      setRecenter(n => n + 1);
+      if (!readHome()) setPin({lat: fallback.lat, lon: fallback.lon});
+    };
+    window.addEventListener("osan:home", goHome);
+    setReady(true);
+    return () => {
+      window.removeEventListener("hashchange", readSite);
+      window.removeEventListener("osan:home", goHome);
+    };
+  }, [apartments, fallback.lat, fallback.lon, fallback.name]);
+
+  const candidate = useMemo(() => homeCandidate(pin, apartments), [apartments,pin]);
 
   useEffect(() => {
-    if (home) return;
+    if ((home && !editing) || !candidate.inside) return;
     let stop = false;
     const refresh = () => {
       if (document.hidden) return;
       void fetch(`/api/nearby?lat=${pin.lat}&lon=${pin.lon}`).then(async (response) => {
         if (!response.ok || stop) return;
         const next = await response.json() as NearbyPayload;
-        if (!stop) setRegisterNearby(next);
+        if (!stop) setPreviewNearby({lat:pin.lat,lon:pin.lon,data:next});
       }).catch(() => {});
     };
     const timer = window.setTimeout(refresh, 280);
@@ -380,7 +383,7 @@ export function HomeApp({
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [home, pin.lat, pin.lon]);
+  }, [home, editing, candidate.inside, pin.lat, pin.lon]);
 
   const refreshReports = async () => {
     const response = await fetch("/api/reports");
@@ -424,80 +427,18 @@ export function HomeApp({
     };
   }, [home, communityEnabled, localReview]);
 
-  const stationId = nearby?.stop?.station_id;
-  useEffect(() => {
-    if (!arrivalAt || arrivalStatus !== "ok") return;
-    const expiry = window.setTimeout(() => {
-      setArrivals([]);
-      setArrivalStatus("stale");
-    }, Math.max(0, Date.parse(arrivalAt) + 120000 - Date.now()));
-    return () => window.clearTimeout(expiry);
-  }, [arrivalAt, arrivalStatus]);
-  useEffect(() => {
-    if (!home || !stationId) return;
-    let stop = false;
-    setArrivalAt(null);
-    setArrivals([]);
-    setArrivalStatus("loading");
-    const loadArrivals = async () => {
-      if (document.visibilityState !== "visible") return;
-      const response = await fetch(`/api/arrivals?stationId=${encodeURIComponent(stationId)}`).catch(() => null);
-      if (stop) return;
-      if (!response?.ok) {
-        setArrivals([]);
-        setArrivalAt(null);
-        setArrivalStatus("unavailable");
-        return;
-      }
-      const payload = await response.json() as { status?: string; arrivals: typeof arrivals; checked_at: string | null };
-      if (stop) return;
-      setArrivalStatus(payload.status ?? "");
-      setArrivals(payload.arrivals ?? []);
-      setArrivalAt(payload.checked_at);
-    };
-    let timer = 0;
-    const startPolling = () => {
-      window.clearInterval(timer);
-      timer = window.setInterval(() => void loadArrivals(), 30_000);
-    };
-    const onVisibility = () => {
-      if (document.visibilityState === "visible") {
-        void loadArrivals();
-        startPolling();
-      } else {
-        window.clearInterval(timer);
-      }
-    };
-    if (document.visibilityState === "visible") {
-      void loadArrivals();
-      startPolling();
-    }
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      stop = true;
-      window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", onVisibility);
-    };
-  }, [home, stationId]);
-
   useEffect(() => {
     if (!home) return;
     let stop = false;
-    setTraffic([]);
     setIncidents([]);
     const stamp = (feed: { stale?: boolean; fetched_at: string | null }) =>
       (feed.stale ? "이전 자료 · " : "") + formatDateTime(feed.fetched_at);
-    void fetch(`/api/its?dong=${encodeURIComponent(home.dong)}`).then(async (response) => {
+    void fetch("/api/its?only=events").then(async (response) => {
       if (!response.ok || stop) return;
       const payload = await response.json() as {
-        traffic: { slow: Array<{ road: string; speed: number }>; fetched_at: string | null } | null;
         events: { items: Array<{ road: string; message: string; lat: number; lon: number }>; fetched_at: string | null } | null;
       };
       if (stop) return;
-      if (payload.traffic) {
-        setTraffic(payload.traffic.slow);
-        setTrafficAt(stamp(payload.traffic));
-      }
       if (payload.events) {
         setIncidents(payload.events.items.map(item => ({
           ...item, distance: Math.round(haversineM(home.lat, home.lon, item.lat, item.lon)),
@@ -542,9 +483,15 @@ export function HomeApp({
   }, [place, communityEnabled]);
 
   const saveHome = () => {
+    if (!candidate.inside) return;
     const next = { name: candidate.name, address: candidate.address, dong: candidate.dong, lat: candidate.lat, lon: candidate.lon };
     localStorage.setItem(HOME_KEY, JSON.stringify(next));
     setHome(next);
+    setStopId("");
+    setEditing(false);
+    setNearHome(true);
+    setNearby(null);
+    setRecenter(n => n + 1);
   };
 
   const sendReport = async (kind: string, targetId?: string) => {
@@ -583,7 +530,7 @@ export function HomeApp({
   if (site) {
     return (
       <main className="map-page home-page">
-        <CityMap variant="home" focus={site} busMode="off" weather={weatherKind(weather)} />
+        <CityMap variant="home" activeId={site.name} roadFeed={roadFeed} focus={site} busMode="off" weather={weatherKind(weather)} />
         <SitePanel key={site.id} site={site} onBack={() => {
           window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
           setSite(undefined);
@@ -592,7 +539,7 @@ export function HomeApp({
     );
   }
 
-  if (!home) {
+  if (!home || editing) {
     const stopDist = registerNearby?.stop?.dist_m;
     const clinicDist = registerNearby?.places.find((item) => item.kind === "clinic")?.dist_m ?? candidate.clinic;
     const libraryDist = registerNearby?.places.find((item) => item.kind === "library")?.dist_m ?? candidate.library;
@@ -618,11 +565,17 @@ export function HomeApp({
     ];
     return (
       <main className="map-page home-page register-page">
+        <TrafficBar feed={roadFeed} onOpen={setSheet} />
         <div className="register-bar">
-          <button className="icon-btn" type="button" aria-label="처음 위치" onClick={() => setPin({ lat: fallback.lat, lon: fallback.lon })}>‹</button>
+          {editing && <button className="edit-house" type="button" onClick={() => { setEditing(false); setNearHome(true); setRecenter(n => n + 1); }}>취소</button>}
           <span className="pin-help">지도를 움직여 집을 가운데에 맞춰 주세요</span>
         </div>
-        <CityMap variant="register" focus={pin} busMode="off" weather={weatherKind(weather)} markers={registerMarkers} onCenterChange={setPin} />
+        <CityMap roadFeed={roadFeed} variant="register" recenter={recenter} focus={pin} busMode="off" weather={weatherKind(weather)} markers={registerMarkers} onCenterChange={setPin} />
+        {sheet === "traffic" || sheet === "cameras" ?
+          <section className="home-sheet detail-sheet">
+            <button className="sheet-close" type="button" onClick={() => setSheet(null)}>닫기</button>
+            <Traffic feed={roadFeed} cameras={sheet === "cameras"} onOpen={setSheet} camera={camera} onCamera={setCamera} />
+          </section> :
         <section className="home-sheet register-sheet">
           <div className="sheet-handle" />
           <div className="home-title">
@@ -636,8 +589,8 @@ export function HomeApp({
             {libraryDist != null ? <span>도서관 {libraryDist}m</span> : null}
           </div>
           <p className="small">아침엔 집 앞 버스와 날씨를, 잠들기 전엔 내일 일정과 신청 마감을 확인하세요.</p>
-          <button className="home-save" type="button" onClick={saveHome}>집 등록</button>
-        </section>
+          <button className="home-save" type="button" onClick={saveHome} disabled={!candidate.inside}>{!candidate.inside ? "오산시 안으로 지도를 옮겨 주세요" : editing ? "이 위치로 변경" : "집 등록"}</button>
+        </section>}
       </main>
     );
   }
@@ -656,12 +609,12 @@ export function HomeApp({
       open: Boolean(item.open),
       closingSoon: item.closing_soon,
     }]),
-    ...(nearby?.stop ? [{
+    ...(busStop ? [{
       id: "stop",
       kind: "stop" as const,
-      lat: nearby.stop.lat,
-      lon: nearby.stop.lon,
-      label: nearby.stop.name,
+      lat: busStop.lat,
+      lon: busStop.lon,
+      label: busStop.name,
       image: clayIcon("bus_stop"),
     }] : []),
   ];
@@ -692,6 +645,11 @@ export function HomeApp({
     });
   }
   const onMarker = (marker: HomeMarker) => {
+    if (marker.id.startsWith("camera:")) {
+      setCamera(trafficCameras.items.find(item => "camera:" + item.id === marker.id));
+      setSheet("cameras");
+      return;
+    }
     if (marker.kind === "home") {
       setSheet("today");
       return;
@@ -740,33 +698,46 @@ export function HomeApp({
   const siblings = place ? (nearby?.places ?? []).filter((item) => item.kind === place.kind && item.id !== place.id).slice(0, 4) : [];
   return (
     <main className="map-page home-page">
-      <div className="home-top">
-        <button className="home-chip" type="button" onClick={() => setSheet("today")}>
+      {nearHome && <div className="home-top">
+        <div className="home-chip">
           <img src={clayIcon("home")} alt="" />
           <span>
             <strong>{home.name}</strong>
             <em>{home.dong}</em>
           </span>
-        </button>
-        <button className="icon-btn" type="button" aria-label="집 위치" onClick={() => { localStorage.removeItem(HOME_KEY); setHome(null); setNearby(null); setSheet(null); }}>⌖</button>
-      </div>
-      <DailyBrief
-        weather={weather} air={air} loaded={Boolean(nearby)} stop={nearby?.stop?.name}
+          <button className="edit-house" type="button" onClick={() => {
+            setPin({lat:home.lat, lon:home.lon});
+            setPreviewNearby(nearby && {lat:home.lat,lon:home.lon,data:nearby});
+            setSheet(null);
+            setEditing(true);
+            setRecenter(n => n + 1);
+          }}>집 위치 변경</button>
+        </div>
+      </div>}
+      {nearHome && <DailyBrief
+        weather={weather} air={air} loaded={Boolean(nearby)} stop={busStop?.name}
+        routeNumbers={busStop?.routes.map(route => route.route_no)} stopDistance={busStop?.dist_m}
         arrival={arrivals[0]} arrivalAt={arrivalAt} arrivalStatus={arrivalStatus}
-        places={openPlaces} events={lifeItems} onSheet={setSheet}
+        places={nearby?.places ?? []} events={lifeItems} onSheet={setSheet}
         onEvent={item => { setLife(item); setSheet("life"); }} onPharmacy={openPlace}
-      />
+      />}
       <CityMap
         variant="home"
+        recenter={recenter}
+        onHomeFocus={setNearHome}
+        preview={sheet === "cameras" ? camera : undefined}
         roadFeed={roadFeed}
         focus={home}
         weather={weatherKind(weather)}
         busMode="nearby"
         nearbyRoutes={(nearby?.routes ?? []).map((route) => route.id)}
-        markers={markers}
-        activeId={sheet === 'place' ? place?.id : undefined}
+        markers={sheet === "cameras" ? trafficCameras.items.map(item => ({
+          id:"camera:" + item.id, label:item.name + " CCTV", lat:item.lat, lon:item.lon, image:"", kind:"life" as const
+        })) : markers}
+        activeId={sheet === "place" ? place?.id : sheet === "civic" ? civic?.label : sheet === "venue" ? venueNews?.name : undefined}
         onMarker={onMarker}
       />
+      {!sheet && <TrafficBar feed={roadFeed} onOpen={setSheet} />}
       <nav className="home-dock" aria-label="동네 정보">
         {sections.map(({ id, label, icon }) => (
           <button key={id} type="button" aria-pressed={sheet === id} onClick={() => setSheet(sheet === id ? null : id)}>
@@ -780,25 +751,22 @@ export function HomeApp({
           <div className="sheet-handle" />
           <button className="sheet-close" type="button" onClick={() => setSheet(null)}>닫기</button>
           {sheet === "civic" && civic && <CivicPlacePanel marker={civic} home={home} />}
-          {sheet === "traffic" && <Traffic feed={roadFeed} />}
-          {sheet === "bus" && nearby?.stop ? (
-            <>
-              <h2><SheetIcon name="bus_stop" />집 앞 버스</h2>
-              <p className="small muted">{nearby.stop.name} · {nearby.stop.dist_m}m</p>
-              {arrivals.length ? arrivals.map((item, index) => (
-                <p key={`${item.route_name}-${index}`} className="arrival-row">
-                  <b>{item.route_name}</b>
-                  <span className="arrival-dest">{item.destination ? `${item.destination} 방면` : ""}</span>
-                  <span>{Number(item.predict_min) <= 1 ? "곧 도착" : `${item.predict_min}분`}</span>
-                  <em>{Number(item.remain_stops) > 0 ? `${item.remain_stops}정류장 전` : ""}</em>
-                </p>
-              )) : <p className="small muted">{arrivalStatus === "loading" ? "도착 예정 시간을 조회하고 있습니다." : arrivalStatus === "limited" ? "버스정보 조회 한도로 실시간 예측이 일시 중단됐습니다." :
-                arrivalStatus === "stale" ? "도착 정보 갱신이 늦어지고 있어요. 새 예측이 들어올 때까지 경유 노선을 보여드릴게요." :
-                arrivalStatus === "unavailable" ? "현재 도착정보를 받을 수 없습니다." : "지금은 도착 예정인 버스가 없습니다."}</p>}
-              {!arrivals.length && nearby.stop.routes.length > 0 && <p className="small">경유 노선 · {Array.from(new Set(nearby.stop.routes.map(route => route.route_no))).join(", ")}</p>}
-              {arrivalAt ? <p className="small muted">{formatClock(arrivalAt)} 기준 · 도로 상황에 따라 달라질 수 있습니다.</p> : null}
-            </>
-          ) : null}
+          {(sheet === "traffic" || sheet === "cameras") && <Traffic feed={roadFeed} cameras={sheet === "cameras"} onOpen={setSheet} camera={camera} onCamera={setCamera} />}
+          {sheet === "health" && <>
+            <h2>집 근처 병의원·약국</h2>
+            {(["clinic", "pharmacy"] as const).map(kind => {
+              const items = (nearby?.places ?? []).filter(item => item.kind === kind);
+              return <section key={kind}>
+                <h3>{kind === "clinic" ? "병의원" : "약국"}</h3>
+                {!nearby ? <p>가까운 곳을 찾고 있어요.</p> : items.length === 0 && <p>집 근처에 등록된 곳이 없어요.</p>}
+                {items.map(item => <button key={item.id} type="button" className="health-row" onClick={() => openPlace(item)}>
+                  <span><b>{item.name}</b>{item.dist_m != null && <small>집에서 {item.dist_m}m</small>}</span>
+                  <strong data-open={item.open}>{item.activity?.text}</strong>
+                </button>)}
+              </section>;
+            })}
+          </>}
+          {sheet === "bus" && <BusPanel data={bus} stop={busStop} stops={nearby?.stops} onSelect={s => setStopId(s.station_id)} />}
           {sheet === "place" && place ? (
             <>
               <div className="place-head">
@@ -915,15 +883,10 @@ export function HomeApp({
               <p className="small muted">{weather.label} · {formatClock(weather.observed_at)}{weather.source === "kma" ? "" : " · 추정"}</p>
               {nearby?.stop ? <button className="today-row" type="button" onClick={() => setSheet("bus")}>{nearby.stop.name} · {nearby.stop.dist_m}m</button> : null}
               {raining && water ? <p className="today-row">{water.name} · {water.level}m<span className="small muted"> · {water.stale ? "오래된 값 · " : ""}{formatDateTime(water.observedAt)} 관측</span></p> : null}
-              <button type="button" className="today-row" onClick={()=>setSheet("traffic")}>도로별 평균속도 보기</button>
               {incidents.map((item, index) => (
                 <p key={index} className="today-row">돌발 · {item.distance}m · {joinBits([item.road, item.message])}</p>
               ))}
               {incidents.length ? <p className="small muted">{incidentAt}</p> : null}
-              {traffic.length ? traffic.map((item) => (
-                <p key={item.road} className="today-row">{item.road} · {item.speed}km/h</p>
-              )) : null}
-              {trafficAt && traffic.length ? <p className="small muted">{home.dong || "오산시"} 경유 도로 평균 · {trafficAt}</p> : null}
               {openPlaces.slice(0, 6).map((item) => (
                 <button key={item.id} className="today-row" type="button" onClick={() => openPlace(item)}>
                   {joinBits([item.name, item.dist_m != null ? `${item.dist_m}m` : "", item.activity?.text])}

@@ -12,7 +12,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <header className="topbar">
         <Link href="/" className="brand"><strong>오산 트윈</strong></Link>
         <nav className="desktop-nav" aria-label="주요 메뉴">
-          <Link href="/" onClick={event => { if (home && location.hash.startsWith("#site-")) { event.preventDefault(); location.hash = ""; } }} aria-current={home ? "page" : undefined} className={home ? "active" : ""}>우리집</Link>
+          <Link href="/" onClick={event => {
+            if (!home || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+            event.preventDefault();
+            window.dispatchEvent(new Event("osan:home"));
+          }} className={home ? "active" : ""}>집으로</Link>
           <Link href="/sources" prefetch={false} aria-current={pathname === "/sources" ? "page" : undefined}>출처</Link>
         </nav>
       </header>

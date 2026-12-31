@@ -1,3 +1,4 @@
+import { placeProfile, roadAddress, type PlaceProfile } from "./place-format";
 import {
   articleTime,
   publicHref,
@@ -17,6 +18,7 @@ export type LifePosition = {
 };
 
 export type LifeRecord = {
+  profile?: PlaceProfile;
   audience?: string;
   benefit?: string;
   contact?: string;
@@ -236,8 +238,10 @@ export async function loadNeighborhood(today = seoulToday()) {
     blankRecord({
       id: text(item.id),
       kind: "waste",
-      title: text(item.rule_type) || text(item.area) || "쓰레기 배출",
-      summary: [text(item.area), text(item.disposal_time), bagPriceText(item.bag_prices_krw)].filter(Boolean).join(" "),
+      title: item.collector ? text(item.area) + " 수거 문의" : "쓰레기 배출 시간과 봉투 가격",
+      phone: text(item.contact),
+      summary: item.collector ? [text(item.collector),text(item.contact)].filter(Boolean).join(" · ") :
+        [text(item.disposal_time),bagPriceText(item.bag_prices_krw)].filter(Boolean).join("\n"),
       lat: coord(item.lat),
       lon: coord(item.lon),
       dong: text(item.dong),
@@ -290,9 +294,10 @@ export async function loadNeighborhood(today = seoulToday()) {
       kind: "place",
       category: item.category ?? undefined,
       title: item.name,
-      summary: [item.category, item.specialty, item.context_note, ...(item.official_designations ?? [])].filter(Boolean).join(" "),
+      profile: placeProfile(item),
+      summary: [item.specialty, item.context_note].filter(Boolean).join("\n"),
       place: item.name,
-      address: item.address ?? "",
+      address: roadAddress(item.address ?? ""),
       phone: item.phone ?? "",
       lat: coord(item.lat),
       lon: coord(item.lon),
