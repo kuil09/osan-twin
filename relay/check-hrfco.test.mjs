@@ -96,11 +96,17 @@ test("하류 8초 시간 초과 후에도 관측값을 보존하고 보조 정�
   const abandoned=f.read();
   await flush();
   assert.ok(f.waiting.length>0);
-  t.mock.timers.tick(8100);
+  t.mock.timers.tick(5000);
+  const early=await abandoned;
+  assert.equal(early.status,503);
+  assert.equal(early.headers.get("Retry-After"),"595");
+  assert.equal((await early.json()).diagnostic.reason,"pending");
+  t.mock.timers.tick(3100);
   levels(reply(point));
   await flush();
-  const first=await (await abandoned).json();
+  const first=await (await f.read()).json();
   assert.equal(first.currentLevel,1.25);
+  assert.equal(first.diagnostic,undefined);
   assert.equal(first.thresholds,null);
   f.restore();
   const cached=await f.read("https://iad.invalid");
@@ -154,11 +160,94 @@ test("장애 시 관측 후 1시간 미만만 stale로 제공하고 응답·저�
   const old=await f.read();
   const raw=await old.text();
   assert.equal(JSON.parse(raw).stale,true);
+  assert.equal(JSON.parse(raw).diagnostic.reason,"http-403");
   assert.equal(old.headers.get("X-Cache"),"STALE");
   t.mock.timers.tick(1);
   const expired=await f.read();
   assert.equal(expired.status,503);
+  assert.equal((await expired.clone().json()).diagnostic.reason,"http-403");
   assert.equal(f.source.reads,2);
   const all=JSON.stringify([raw,await expired.text(),[...f.db],f.logs,f.targets]);
   for(const secret of [key,encodeURIComponent(key)])assert.equal(all.includes(secret),false);
+});
+
+test("새 조회에서 더 과거 자료만 오면 이전 정상값과 확인 시각을 보존한다",async t=>{
+  const f=fixture(t);
+  await f.read();
+  t.mock.timers.tick(10*minute);
+  f.source.levels=()=>reply({...point,ymdhm:"202702282350",wl:"9.99"});
+  const prior=await (await f.read()).json();
+  assert.equal(prior.currentLevel,1.25);
+  assert.equal(prior.stale,true);
+  assert.equal(prior.fetchedAt,new Date(start).toISOString());
+  f.restore();
+  t.mock.timers.tick(10*minute-1);
+  assert.equal((await f.read()).headers.get("X-Cache"),"STALE");
+  assert.equal(f.source.reads,2);
+});
+
+test("응답 원문과 키 없이 실패 이유와 다음 시도까지의 시간만 저장한다",async t=>{
+  const f=fixture(t);
+  const failures=[
+    ["timeout",()=>{throw new DOMException(key,"TimeoutError")}],
+    ["network",()=>{throw new Error(key)}],
+    ["http-401",()=>new Response(key,{status:401})],
+    ["http-429",()=>new Response(key,{status:429})],
+    ["http-5xx",()=>new Response(key,{status:503})],
+    ["invalid-response",()=>new Response(key)],
+    ["no-recent-observation",()=>reply({...point,ymdhm:"202702280000"})],
+  ];
+  for(const [reason,read] of failures){
+    const at=new Date().toISOString();
+    const initial=f.source.reads;
+    f.source.levels=read;
+    const result=await f.read();
+    assert.equal(result.status,503);
+    assert.equal(result.headers.get("Retry-After"),"600");
+    assert.deepEqual(await result.json(),{
+      error:"Water level unavailable",
+      diagnostic:{reason,attemptedAt:at,retryAfterSeconds:600},
+    });
+    await f.finish();
+    f.restore();
+    t.mock.timers.tick(10*minute-1);
+    const replay=await f.read();
+    assert.equal(replay.headers.get("Retry-After"),"1");
+    assert.deepEqual((await replay.json()).diagnostic,{reason,attemptedAt:at,retryAfterSeconds:1});
+    assert.equal(f.source.reads,initial+1);
+    assert.equal(JSON.stringify([[...f.db],f.logs]).includes(key),false);
+    t.mock.timers.tick(1);
+  }
+  f.source.levels=()=>reply({...point,ymdhm:"202703010110"});
+  const recovered=await f.read();
+  assert.equal(recovered.status,200);
+  assert.equal((await recovered.json()).diagnostic,undefined);
+});
+
+test("진행 중 표시 뒤 실제 시간 초과 진단으로 바뀌고 중복 호출하지 않는다",async t=>{
+  const f=fixture(t);
+  let fail;
+  f.source.levels=()=>new Promise((_,reject)=>{fail=reject});
+  const read=f.read();
+  await flush();
+  t.mock.timers.tick(5000);
+  assert.equal((await (await read).json()).diagnostic.reason,"pending");
+  t.mock.timers.tick(7000);
+  fail(new DOMException(key,"TimeoutError"));
+  await f.finish();
+  f.restore();
+  assert.deepEqual((await (await f.read()).json()).diagnostic,{
+    reason:"timeout",attemptedAt:new Date(start).toISOString(),retryAfterSeconds:588,
+  });
+  assert.equal(f.source.reads,1);
+});
+
+test("기존 숫자 형태의 시도 기록도 배포 뒤 남은 제한시간을 보존한다",async t=>{
+  const f=fixture(t);
+  f.db.set("attempt",start-minute);
+  const response=await f.read();
+  assert.equal(response.status,503);
+  assert.equal(response.headers.get("Retry-After"),"540");
+  assert.equal((await response.json()).diagnostic.reason,"unavailable");
+  assert.equal(f.source.reads,0);
 });
