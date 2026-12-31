@@ -30,7 +30,9 @@ import { platformRoutes, type BusStop } from "./BusPanel";
 import { StopDetails, useStopDirectory } from "./BusStops";
 import { HomePins, type PinView } from "./HomePins";
 import { LocalPost, useLocalPosts } from "./LocalPosts";
-import type { MapPost } from "@/lib/map/post-label";
+import { municipalEntries } from "@/lib/map/municipal";
+import type { MapPost, PlaceVideo } from "@/lib/map/post-label";
+import { VenueVideos, VideoIndex, type VideoSection } from "./PlaceVideos";
 import { PinButton } from "./PinButton";
 import { placeKey, useHomePins } from "@/lib/home-pins";
 import { homePlatform, otherPlatform, stopKey } from "@/lib/stop-directory";
@@ -228,9 +230,9 @@ function VenueArticles({items,open}:{items:LifeItem[];open:(item:LifeItem)=>void
   ));
 }
 
-function SitePanel({ site, pins, onClose, onBack, previous, articles, openArticle, retrySchedule }: {
+function SitePanel({ site, videos, pins, onClose, onBack, previous, articles, openArticle, retrySchedule }: {
   pins:string[];
-  site: Site; onClose: () => void; onBack?: () => void; previous?: string|null;
+  site: Site; videos?:PlaceVideo[]|null; onClose: () => void; onBack?: () => void; previous?: string|null;
   articles?: LifeItem[]; openArticle?:(item:LifeItem)=>void; retrySchedule?:()=>void;
 }) {
   const municipal = hasFacilityDetails(site.name);
@@ -255,6 +257,7 @@ function SitePanel({ site, pins, onClose, onBack, previous, articles, openArticl
         {site.phone && !municipal && <a href={"tel:" + site.phone}>{site.phoneLabel || "전화"} {site.phone}</a>}
         <VisitLink name={site.name} lat={site.lat} lon={site.lon}/>
       </div>}
+      <VenueVideos videos={videos} site={site.id} name={site.name}/>
       {retrySchedule && <div className="nearby-outage" role="status">
         시설 일정을 불러오지 못했어요.
         <button className="nearby-retry" type="button" onClick={retrySchedule}>다시 시도</button>
@@ -344,7 +347,8 @@ export function HomeApp({
   const [choice,setChoice]=useState("");
   const [pinView,setPinView]=useState<PinView>("saved");
   const pins=useHomePins();
-  const posts=useLocalPosts();
+  const {posts,videos,retryVideos}=useLocalPosts();
+  const [videoSection,setVideoSection]=useState<VideoSection>("guide");
   const [post,selectPost]=useState<MapPost>();
   const registered=!!home && !editing;
   const origin=registered ? home : pin;
@@ -365,7 +369,7 @@ export function HomeApp({
   const currentVehicle = selectedVehicle(vehicles,vehicle);
   const [camera, setCamera] = useState<typeof trafficCameras.items[number]>();
   const roadFeed = useTraffic(ready);
-  type Sheet = Section | "post" | "pins" | "site" | "weather" | "civic" | "vehicle" | "traffic" | "cameras" | "health" | "place" | "bus" | "life" | "venue" | "venueItem";
+  type Sheet = Section | "videos" | "post" | "pins" | "site" | "weather" | "civic" | "vehicle" | "traffic" | "cameras" | "health" | "place" | "bus" | "life" | "venue" | "venueItem";
   const [civic, setCivic] = useState<HomeMarker | null>(null);
   const [savedVenue, setVenueNews] = useState<(VenueNews & {markerId:string}) | null>(null);
   const [place, setPlace] = useState<NearbyPlace | null>(null);
@@ -422,7 +426,7 @@ export function HomeApp({
     if (next!=="news" || !hash) setLinkedEntry(undefined);
     if (isUsageEvent(next)) recordUsage(next);
     if (next === "site" && adopt && hash?.startsWith("#site-osan-station")) recordUsage("station");
-    const route = next==="officials" ? "#civic" : next==="pins" ? "#pins" : next==="news" ? calendarHash("month") : next==="cameras" ? cameraHash() : undefined;
+    const route = next==="videos" ? "#videos" : next==="officials" ? "#civic" : next==="pins" ? "#pins" : next==="news" ? calendarHash("month") : next==="cameras" ? cameraHash() : undefined;
     if (next==="cameras" && !hash) setCamera(undefined);
     openPanel(next,hash ?? route,adopt);
   }, [openPanel]);
@@ -431,10 +435,10 @@ export function HomeApp({
   useEffect(() => {
     const readSite = (event?:HashChangeEvent) => {
       const route = location.hash;
-      if ((route==="#civic" || route==="#pins") && !ownsEntry()) {
+      if ((route==="#videos" || route==="#civic" || route==="#pins") && !ownsEntry()) {
         if (!event) history.replaceState(history.state,"",location.pathname+location.search);
         if (route==="#pins") setPinView("saved");
-        setSheet(route==="#civic" ? "officials" : "pins",route,Boolean(event));
+        setSheet(route==="#videos" ? "videos" : route==="#civic" ? "officials" : "pins",route,Boolean(event));
         return;
       }
       const cameras=cameraRoute(route);
@@ -501,7 +505,7 @@ export function HomeApp({
   // Deep links to a facility and its articles keep the same map centre.
   // The station timetable and campsite booking do not need a calendar fetch.
   const openPost=useCallback((item:MapPost)=>{ selectPost(item);setSheet("post") },[setSheet]);
-  const independent=sheet==="post" || sheet==="pins" || sheet==="bus" || sheet==="place" || sheet==="civic" || sheet==="officials";
+  const independent=sheet==="videos" || sheet==="post" || sheet==="pins" || sheet==="bus" || sheet==="place" || sheet==="civic" || sheet==="officials";
   const trafficOpen=sheet==="cameras" || sheet==="traffic";
   const publicSite=(!home || editing) && (sheet==="site" || sheet==="venueItem") ? selectedSite : undefined;
   const publicOpen=(!home || editing) && (sheet==="news" || sheet==="life" || !!publicSite);
@@ -711,16 +715,31 @@ export function HomeApp({
       setStopId(s.station_id);
       if (registered && s.dist_m<=HOME_RADIUS_M) setChoice(s.station_id);
     }}/>;
-  const placePanel=sheet==="place" && place && <PlaceDetails place={place} icon={markerImage(place)} initialDate={placeDate}
+  const placePanel=sheet==="place" && place && <PlaceDetails videos={videos} place={place} icon={markerImage(place)} initialDate={placeDate}
     pinControl={place.kind!=="shop" && <PinButton key={place.id} id={placeKey(place)} name={place.name} pins={pins}/>}/>;
   const civicPin=(marker:HomeMarker)=><PinButton key={marker.id} id={marker.id} name={marker.label} pins={pins}/>;
   const civicPanel=sheet==="civic" && civic && <CivicPlacePanel marker={civic} home={registered?home:null} pinControl={civicPin(civic)}/>;
-  const officials=sheet==="officials" ? <CivicFeed/> : sheet==="post" && post ? <LocalPost post={post} posts={posts}/> : null;
+  const openVideoPlace=(item:PlaceVideo)=>{
+    const site=sites.find(s=>s.id===item.video.site);
+    if(site){setSite(site);setSheet("site","#site-"+site.id);return}
+    // A library can be outside the saved home's radius. Use its public
+    // record in that case. OpeningHours reads the same branch calendar.
+    const {name,lat,lon}=item;
+    const branch=municipalEntries(name).main;
+    const distance=homeDistance(origin,item);
+    openPlace(pinPlaces.find(p=>p.kind==="library" && p.name===name) ?? {
+      id:name,name,lat,lon,kind:"library",addr:item.video.libraryAddress ?? "",tel:branch?.phone,
+      open:null,closing_soon:false,closes_at:null,dist_m:Number.isFinite(distance)?Math.round(distance):null,
+      source:"오산시 도서관 자료실 운영시간",checked_at:branch?.checkedAt ?? "",
+    });
+  };
+  const publications=sheet==="videos" ? <VideoIndex videos={videos} section={videoSection} select={setVideoSection} open={openVideoPlace} retry={retryVideos}/> :
+    sheet==="officials" ? <CivicFeed/> : sheet==="post" && post ? <LocalPost post={post} posts={posts} videos={videos} retry={retryVideos} open={openVideoPlace} onVideos={()=>setSheet("videos")}/> : null;
   const sheetClass=sheet==="bus"?" bus-sheet":sheet==="pins"?" pin-sheet":sheet==="officials"?" civic-sheet":"";
   const previousLabel = previous && ({
     today:"지금 주변", site:"시설 안내", weather:"날씨", apply:"모집·지원", news:"행사·공지", changes:"동네 변화",
     vehicle:"버스 위치", health:"병의원·약국", bus:"버스", traffic:"도로 상황", venue:"소식 목록", place:"이전 장소",
-    cameras:"CCTV", civic:"시설 안내", life:"이전 소식", venueItem:"소식", pins:"우리집 고정 장소", officials:"시장·의원", post:"동네 글",
+    cameras:"CCTV", civic:"시설 안내", life:"이전 소식", venueItem:"소식", pins:"우리집 고정 장소", officials:"시장·의원", videos:"오산 영상", post:post?.video?"동네 영상":"동네 글",
   })[previous];
   const stopActive=sheet==="bus" && busStop ? stopKey(busStop) : undefined;
   const selectPlatform=(marker:HomeMarker)=>{
@@ -733,7 +752,7 @@ export function HomeApp({
     return <main className="map-page home-page">
       <CityMap variant="home" activeId={publicSite.name} markers={stops.markers} onMarker={selectPlatform} roadFeed={roadFeed} focus={publicSite} busMode="off" weather={weatherKind(weather)} />
       {sheet==="site" ?
-        <SitePanel pins={pins} onBack={back} previous={previousLabel} key={publicSite.id} site={publicSite} onClose={closeSite} articles={articles} openArticle={openArticle}
+        <SitePanel videos={videos} pins={pins} onBack={back} previous={previousLabel} key={publicSite.id} site={publicSite} onClose={closeSite} articles={articles} openArticle={openArticle}
           retrySchedule={wantsSchedule && !registerNearby && publicSchedule===null ? retrySchedule : undefined}/>
         : <section className="home-sheet detail-sheet" aria-label="시설 일정 상세">
           <div className="panel-actions">
@@ -775,7 +794,7 @@ export function HomeApp({
           {registerMap!=="failed" && <span className="pin-help">{registerMap==="loading" ? "지도를 불러오고 있어요." : "지도를 움직여 집을 가운데에 맞춰 주세요"}</span>}
         </div>}
         <CityMap key={mapAttempt} onMapState={setRegisterMap} onMedical={setMedical} roadFeed={roadFeed} variant="register" recenter={recenter} focus={pin} busMode="off" weather={weatherKind(weather)}
-          localPosts={sheet ? undefined : posts} onPost={openPost}
+          localPosts={sheet ? undefined : posts} placeVideos={videos} onPost={openPost}
           markers={browsingCameras ? [...cameraMarkers,...stops.markers] : registerMarkers}
           onCenterChange={independent || trafficOpen || publicOpen ? undefined : setPin}
           preview={registerPreview ?? (trafficOpen ? (browsingCameras && camera) || pin : publicOpen ? eventPoint ?? pin : undefined)}
@@ -789,7 +808,7 @@ export function HomeApp({
             {previousLabel && <button className="sheet-back" type="button" onClick={back}>‹ {previousLabel}</button>}
             <button type="button" className="sheet-close" onClick={closeSite}>닫기</button>
           </div>
-          {busPanel}{pinPanel}{placePanel}{civicPanel}{officials}
+          {busPanel}{pinPanel}{placePanel}{civicPanel}{publications}
         </section> : publicOpen ?
           <section className={sheet==="news" ? "home-sheet detail-sheet calendar-sheet dock-sheet public-schedule" : "home-sheet detail-sheet"}
             key={sheet+String(depth)} aria-label={sheet==="news"?"행사·공지":"상세 안내"}>
@@ -837,6 +856,7 @@ export function HomeApp({
             {!editing && <button className="civic-open" type="button" onClick={()=>setSheet("officials")}>
               <SheetIcon name="community_center"/>시장·의원
             </button>}
+            {!editing && <button className="video-open" type="button" onClick={()=>setSheet("videos")}>오산 영상</button>}
             {registerMap==="failed"
               ? <button className="home-save" type="button" onClick={()=>{
                   setRegisterMap("loading");
@@ -984,7 +1004,7 @@ export function HomeApp({
           }}>집 위치 변경</button>
         </div>
       </div>}
-      <div hidden={!nearHome || !!preview || sheet==="pins" || sheet==="officials"}><DailyBrief
+      <div hidden={!nearHome || !!preview || sheet==="pins" || sheet==="officials" || sheet==="videos"}><DailyBrief
         stopNo={mainStop?.station_no} example={mainStop?.directionExamples?.[0]}
         other={otherPlatform(stops.all,mainStop,pins)} onOther={openBus}
         stopAlternatives={stops.all.filter(s=>!s.boarding && s.dist_m<=HOME_RADIUS_M).length}
@@ -998,7 +1018,7 @@ export function HomeApp({
       /></div>
       <CityMap
         onMedical={setMedical}
-        localPosts={sheet ? undefined : posts} onPost={openPost}
+        localPosts={sheet ? undefined : posts} placeVideos={videos} onPost={openPost}
         variant="home"
         recenter={recenter}
         onHomeFocus={setNearHome}
@@ -1012,7 +1032,7 @@ export function HomeApp({
         activeId={stopActive ?? (site ? site.name : sheet === "cameras" && camera ? "camera:" + camera.id : sheet === "place" ? place?.id : sheet === "civic" ? civic?.label : sheet === "venue" ? venueNews?.name : undefined)}
         onMarker={onMarker}
       />
-      {site && <SitePanel pins={pins} key={site.id} site={site} onClose={closeSite} onBack={back} previous={previousLabel} articles={siteArticles} openArticle={openArticle} />}
+      {site && <SitePanel videos={videos} pins={pins} key={site.id} site={site} onClose={closeSite} onBack={back} previous={previousLabel} articles={siteArticles} openArticle={openArticle} />}
       {!sheet && !site && <TrafficBar feed={roadFeed} onOpen={setSheet} />}
       {!site && (!sheet || sections.some(section => section.id === sheet)) && <nav className="home-dock" aria-label="동네 정보">
         {sections.map(({ id, label, icon }) => (
@@ -1041,7 +1061,7 @@ export function HomeApp({
               </button>
             </div>
           )}
-          {civicPanel}{pinPanel}{officials}
+          {civicPanel}{pinPanel}{publications}
           {(sheet === "traffic" || sheet === "cameras") && <Traffic feed={roadFeed} cameras={sheet === "cameras"} onOpen={setSheet} camera={camera} onCamera={chooseCamera} />}
           {sheet === "weather" && <WeatherPanel weather={weather} air={air} tomorrow={weatherDate===seoulDay(new Date(Date.now()+DAY_MS)).date} />}
           {sheet === "health" && <>
@@ -1085,6 +1105,7 @@ export function HomeApp({
               {venueNews.items.some(item=>changeIsCurrent(item,now))
                 ? <VenueArticles items={venueNews.items.filter(item=>changeIsCurrent(item,now))} open={openArticle} />
                 : <p role="status">이곳에 현재 표시할 소식이 없어요.</p>}
+              <VenueVideos videos={videos} name={venueNews.name}/>
               {venueCivic ?
                 <CivicPlacePanel marker={venueCivic} pinControl={civicPin(venueCivic)} home={home} compact excludeNotices={venueNews.items}/> :
                 <FacilityDetails name={venueNews.name} excludeNotices={venueNews.items}/>}
@@ -1125,6 +1146,9 @@ export function HomeApp({
           {sheet === "today" ? (
             <>
               <h2><SheetIcon name="today" />지금 주변</h2>
+              <button className="today-row video-entry" type="button" onClick={()=>setSheet("videos")}>
+                <span><SheetIcon name="event"/>영상으로 보는 오산 ›</span>
+              </button>
               <Neighborhood lat={home.lat} lon={home.lon} />
               <OsanCatalog home={home} />
               <SafetyResources enabled={safetyEnabled}/>

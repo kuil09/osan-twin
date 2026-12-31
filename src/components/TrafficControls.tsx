@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useMediaDialog, useMediaViewer } from "@/components/useMediaDialog";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { formatClock, formatDateTime } from "@/lib/format";
 import { isTrafficFresh, trafficLevels, trafficSource, trafficStyle } from "@/lib/map/traffic-lines";
 import type { RoadFeed } from "./Traffic";
@@ -147,29 +148,7 @@ function cameraSearch(camera?: LocalCamera, direct?: Camera) {
 
 function OfficialViewer({search,onClose}:{search:ReturnType<typeof cameraSearch>;onClose:()=>void}) {
   const {keyword,detail,action} = search;
-  const modal = useRef<HTMLDialogElement>(null);
-  useLayoutEffect(()=>{
-    const dialog = modal.current!;
-    dialog.showModal();
-    const escape = (event:KeyboardEvent)=>{
-      if (event.key !== "Escape") return;
-      event.preventDefault();
-      event.stopPropagation();
-      onClose();
-    };
-    const hide = ()=>{ if (document.hidden) onClose(); };
-    window.addEventListener("keydown",escape,true);
-    window.addEventListener("popstate",onClose);
-    window.addEventListener("pagehide",onClose);
-    document.addEventListener("visibilitychange",hide);
-    return ()=>{
-      window.removeEventListener("keydown",escape,true);
-      window.removeEventListener("popstate",onClose);
-      window.removeEventListener("pagehide",onClose);
-      document.removeEventListener("visibilitychange",hide);
-      dialog.close();
-    };
-  },[onClose]);
+  const modal=useMediaDialog(onClose);
   return <dialog className="camera-dialog" ref={modal} aria-label="경기도교통정보센터 CCTV"
     onCancel={e=>{e.preventDefault();onClose();}}>
     <header>
@@ -197,30 +176,7 @@ function Cameras({camera, onCamera}:CameraProps) {
 
   const search = cameraSearch(camera, active);
   const {keyword, key, detail, action} = search;
-  const [viewer,setViewer] = useState<string>();
-  const openButton = useRef<HTMLButtonElement>(null);
-  const viewing = useRef(false);
-  const closeViewer = useCallback(()=>{
-    if (!viewing.current) return;
-    viewing.current=false;
-    setViewer(undefined);
-    if (history.state?.osanCameraViewer) history.back();
-    openButton.current?.focus({preventScroll:true});
-  },[]);
-  function openViewer() {
-    if (viewing.current) return;
-    viewing.current=true;
-    // Keep the ITS label for manual search but release the player. Closing
-    // the official map must not start another stream.
-    setPlaying(false);
-    // Preserve the sheet's level. A back gesture closes only the viewer.
-    const {osanStack,level}=history.state ?? {};
-    if (!history.state?.osanCameraViewer) history.pushState({osanStack,level,osanCameraViewer:true},"");
-    setViewer(key);
-  }
-  useLayoutEffect(()=>{
-    if (viewer && viewer!==key) closeViewer();
-  },[viewer,key,closeViewer]);
+  const {viewer,openButton,openViewer,closeViewer}=useMediaViewer(key,"osanCameraViewer");
   const choice = useRef<HTMLDivElement>(null);
   function revealSelection() {
     const result = choice.current;
@@ -260,7 +216,7 @@ function Cameras({camera, onCamera}:CameraProps) {
       <span><b>{keyword}</b><small>{detail}</small></span>
       <CopyKeyword key={key} keyword={keyword}/>
     </div>
-    <button type="button" ref={openButton} className="camera-open" aria-haspopup="dialog" onClick={openViewer}>이 화면에서 CCTV 보기</button>
+    <button type="button" ref={openButton} className="camera-open" aria-haspopup="dialog" onClick={()=>{setPlaying(false);openViewer()}}>이 화면에서 CCTV 보기</button>
     <a className="traffic-external" href={official} target="_blank" rel="noopener noreferrer">경기도 CCTV 새 창에서 열기 ↗</a>
     {viewer && <OfficialViewer search={search} onClose={closeViewer}/>}
     <p>경기도 지도에서 ‘{keyword}’ {action}</p>

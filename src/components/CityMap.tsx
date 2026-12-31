@@ -20,7 +20,8 @@ import { siteActivity } from "@/lib/map/site-status";
 import { createDistrictFloor } from "@/lib/map/district-floor";
 import { buildInSlices, yieldMapTask } from "@/lib/map/build-tasks";
 import { platformNumber, stopLabelLimit, stopRadius, stopView } from "@/lib/map/stop-view";
-import { compactHeadline, focusedPost, postIdle, postRadius, postSlot, type MapPost } from "@/lib/map/post-label";
+import { VenueVideos } from "./PlaceVideos";
+import { compactHeadline, focusedPost, postIdle, postRadius, postSlot, type MapPost, type PlaceVideo } from "@/lib/map/post-label";
 export type { MapPost } from "@/lib/map/post-label";
 import "./map-post.css";
 import { hostBuildingMask } from "@/lib/map/host-buildings";
@@ -360,7 +361,7 @@ export function CityMap({
   roadFeed,
   onCenterChange,
   onHomeFocus, recenter, preview,
-  onMarker, onMedical, onVehicles, localPosts, onPost,
+  onMarker, onMedical, onVehicles, localPosts, placeVideos, onPost,
 }: {
   baseRequest?: BaseRequest;
   onMapState?: (status:"loading"|"ready"|"failed")=>void;
@@ -371,6 +372,7 @@ export function CityMap({
   nearbyRoutes?: string[];
   markers?: HomeMarker[];
   localPosts?: MapPost[];
+  placeVideos?: PlaceVideo[]|null;
   onPost?: (post:MapPost)=>void;
   activeId?: string;
   roadFeed?: RoadFeed|null;
@@ -1165,11 +1167,11 @@ export function CityMap({
         const button=document.createElement("button");
         button.type="button";
         button.dataset.post=post.id;
-        button.setAttribute("aria-label",[post.name,post.title,post.date,post.time,post.source].filter(Boolean).join(" · "));
+        button.setAttribute("aria-label",[post.name,post.video && "YouTube 영상",post.title,post.date,post.time,post.source].filter(Boolean).join(" · "));
         const meta=document.createElement("small");
-        meta.textContent=post.date.slice(5).replace("-",".")+" · "+post.name+" ›";
+        meta.textContent=post.video ? "YouTube · "+post.name+" ›" : post.date.slice(5).replace("-",".")+" · "+post.name+" ›";
         const title=document.createElement("strong");
-        title.textContent=slot.compact ? compactHeadline(post) : post.title;
+        title.textContent=post.video ? post.video.caption ?? "이곳의 영상 소식" : slot.compact ? compactHeadline(post) : post.title;
         button.append(meta,title);
         button.onclick=event=>{
           event.stopPropagation();
@@ -1183,13 +1185,13 @@ export function CityMap({
         postButton=button;
       }
       const resized=postButton.style.width!==slot.width+"px";
-      postButton.className="map-post"+(slot.below?" below":"")+(slot.compact?" compact":"");
+      postButton.className="map-post"+(post.video?" video-post":"")+(slot.below?" below":"")+(slot.compact?" compact":"");
       Object.assign(postButton.style,{left:slot.left+"px",top:slot.top+"px",width:slot.width+"px"});
       postButton.style.setProperty("--tip",slot.tail+"px");
       textLabels.append(postButton);
       // Preserve a cancellation if the title actually overflows. Measure it
       // only when this card is first shown or the available width changes.
-      if (resized) {
+      if (resized && !post.video) {
         const status=post.title.match(/취소|연기|중단|정정/)?.[0];
         const headline=postButton.querySelector("strong");
         const meta=postButton.querySelector("small");
@@ -1426,7 +1428,7 @@ export function CityMap({
                 else {
                   setDetail({
                     ...markerDetail(marker),
-                    layer: marker.kind === "shop" && variantRef.current === "city" ? "stores" : undefined,
+                    layer: marker.kind === "library" ? "libraries" : marker.kind === "shop" && variantRef.current === "city" ? "stores" : undefined,
                   });
                 }
               });
@@ -2996,6 +2998,7 @@ export function CityMap({
             const key = detail.retryLayer;
             if (key) setLayers(current => ({...current,[key]:true}));
           }}>다시 시도</button>}
+          {detail.layer==="libraries" && <VenueVideos videos={placeVideos} name={detail.title}/>}
           {detail.title === "오산천 수위" && <WaterLinks/>}
           {detail.tel && <p><a href={"tel:" + detail.tel}>전화 {detail.tel}</a></p>}
           {detail.href && officialMapUrl(detail.href) &&

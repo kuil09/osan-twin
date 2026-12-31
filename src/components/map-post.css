@@ -23,3 +23,10 @@
 .local-post h2 {line-height:1.36;margin:10px 0 6px;text-wrap:pretty}
 .local-post p {font-size:.87rem;color:var(--muted);margin:6px 0 12px}
 .local-post a {display:inline-flex;padding:10px 16px;border-radius:15px;align-items:center;min-height:44px;background:var(--primary);color: var(--on-primary);font-weight:700}
+
+.map-labels .map-post.video-post {
+  background:var(--primary-soft);
+  box-shadow:inset 0 -3px 0 var(--line),var(--shadow-float);
+}
+.map-labels .map-post.video-post::after { border-top-color:var(--primary-soft); }
+.map-post.video-post small { color:var(--primary-strong); }

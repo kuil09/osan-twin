@@ -1,18 +1,14 @@
-import { readDataJson } from "@/lib/data";
-import { cached } from "@/lib/live/cache";
+import { mapLibraries } from "@/lib/live/map-libraries";
 import { cityFeed, mayorFeed } from "@/lib/live/civic-posts";
 import { mapPosts, safeDuringOutage } from "@/lib/live/map-posts";
 
 export const dynamic="force-dynamic";
 
-type Events={verified_services?:{libraries?:{name:string;lat?:number|null;lon?:number|null}[]}};
-
 export async function GET() {
   const [city,mayor,libraries]=await Promise.all([
     cityFeed().catch(()=>null),
     mayorFeed().catch(()=>null),
-    cached("civic:map:libraries",86_400_000,async()=>
-      (await readDataJson<Events>("events.json")).verified_services?.libraries ?? []).catch(()=>[]),
+    mapLibraries().catch(()=>[]),
   ]);
   // A partial source outage can hide the cancellation of a scheduled event.
   // Suppress promotional event headlines until both lists are current.

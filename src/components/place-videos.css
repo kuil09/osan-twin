@@ -1,0 +1,73 @@
+.video-index, .local-video, .venue-videos {
+  width:100%; max-width:48rem; color:var(--ink);
+  word-break:keep-all; overflow-wrap:anywhere;
+}
+.video-tabs {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px;
+  margin:12px 0 16px; padding:4px; border-radius:17px; background:var(--surface-inset);
+}
+.video-tabs button {
+  font-size:.88rem; border:0; padding:6px 2px; min-height:44px;
+  font-weight:700; color:var(--muted); background:transparent; border-radius:13px;
+}
+.video-tabs button[aria-pressed="true"] {
+  background:var(--primary); color:var(--on-primary); box-shadow:var(--pressed);
+}
+.home-page .register-actions .video-open {
+  border-radius:16px;border:1px solid var(--control-edge);background:var(--surface-soft);
+  font-weight:700;color:var(--ink);font-size:.9rem;white-space:nowrap;
+}
+.home-page .register-actions:has(.video-open) button {min-width:0;padding-inline:2px}
+@media(max-width:470px) {
+  .home-page .register-actions:has(.video-open) .sheet-icon {display:none}
+  .home-page .register-actions:has(.video-open) button {font-size:.81rem}
+}
+.video-entry span {display:flex;align-items:center;gap:8px;min-height:32px;color:var(--primary-strong);font-weight:700}
+.video-card {
+  display:grid; grid-template-columns:minmax(0,1fr); justify-items:start;
+  background:var(--surface-soft); border:1px solid var(--line); border-radius:18px;
+  margin:12px 0; padding:14px 16px; text-align:left;
+}
+.video-venue {font-size:1.05rem;font-weight:800;line-height:1.4}
+button.video-venue {display:flex;text-align:left;border:0;background:none;padding:0;align-items:center;min-height:44px;margin:-10px 0 -4px;color:var(--primary-strong)}
+.video-byline {display:flex;flex-wrap:wrap;align-items:center;gap:4px 9px;font-size:.8rem;color:var(--muted)}
+.video-byline b {padding:2px 7px;border-radius:7px;color:var(--primary-strong);background:var(--primary-soft)}
+.video-venue + .video-byline {margin-top:4px}
+.map-detail .video-card .video-title, .home-page .home-sheet .video-card .video-title {
+  margin:9px 0 12px;font-size:.98rem;line-height:1.55;font-weight:600;color:var(--ink);text-wrap:pretty
+}
+.video-actions {display:flex;align-items:baseline;gap:2px 10px;flex-wrap:wrap;width:100%}
+.video-actions .youtube-watch, .youtube-embed summary, .youtube-embed button, .more-videos {
+  display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;
+  color:var(--primary-strong);font-size:.88rem;font-weight:700;line-height:1.35;
+}
+.more-videos + .more-videos {margin-left:16px}
+button.more-videos {border:0;background:none;padding:0}
+.video-actions .youtube-watch {
+  padding:9px 14px;background:var(--surface);color:var(--ink);
+  border-radius:14px;border:1px solid var(--line);box-shadow:var(--inset);
+}
+.youtube-watch img {height:16px;width:auto}
+.video-actions .youtube-watch:hover {background:var(--primary-hover)}
+.youtube-embed summary {list-style:none}
+.youtube-embed summary::-webkit-details-marker {display:none}
+.youtube-embed summary::after {content:"⌄"}
+.youtube-embed[open] summary::after {transform:rotate(180deg)}
+.youtube-embed p {font-size:.85rem;line-height:1.55;margin:4px 0 10px}
+.youtube-embed p a {text-decoration:underline;text-underline-offset:3px}
+.youtube-embed button {border-radius:14px;border:0;background:var(--primary);color:var(--on-primary);padding:10px 14px}
+.youtube-dialog {
+  width:min(95vw,800px,calc((100dvh - 80px) * 16 / 9));min-width:200px;
+  max-width:none;max-height:none;overflow:visible;padding:0;border:0;background:var(--surface);
+  color:var(--ink);border-radius:18px 18px 0 0;box-shadow:var(--shadow-sheet);margin:auto;
+}
+.youtube-dialog::backdrop {background:#102433cb}
+.youtube-dialog header {display:flex;gap:6px;align-items:center;justify-content:space-between;padding:4px 10px;font-size:.85rem}
+.youtube-dialog header a {display:flex;min-height:44px;align-items:center;font-weight:700;color:var(--primary-strong)}
+.youtube-dialog header button {flex-shrink:0;color:var(--ink);background:var(--surface-inset);border-radius:12px;padding:6px 10px}
+.youtube-dialog iframe {display:block;width:100%;aspect-ratio:16/9;min-height:200px;border:0}
+@media(max-width:239px),(max-height:279px) {.youtube-embed {display:none}}
+@media(max-width:360px) {
+  .video-card {padding:12px}
+  .video-tabs button {font-size:.82rem}
+}

@@ -27,7 +27,7 @@ export function CityMapLoader() {
   const [id,setId]=useState("");
   const pins=useHomePins();
   const {all,markers:platforms}=useStopDirectory();
-  const posts=useLocalPosts();
+  const {posts,videos,retryVideos}=useLocalPosts();
   const [post,selectPost]=useState<MapPost>();
   const {sheet,setSheet}=usePanelStack<"bus"|"post",{id:string;post?:MapPost}>({id,post},value=>{
     setId(value.id);
@@ -51,18 +51,18 @@ export function CityMapLoader() {
 
   return <>
     <CityMap markers={[...markers,...platforms]} baseRequest={baseRequest} preview={stop}
-      localPosts={sheet ? undefined : posts} onPost={p=>{selectPost(p);setSheet("post")}}
+      localPosts={sheet ? undefined : posts} placeVideos={videos} onPost={p=>{selectPost(p);setSheet("post")}}
       activeId={stop ? stopKey(stop) : undefined}
       onMarker={item=>{
         if(item.kind!=="stop" || !item.id.startsWith("stop:")) return;
         setId(item.id.slice(5));setSheet("bus");
       }}/>
     {sheet && <div className="home-page city-stop-container">
-      <section className="home-sheet detail-sheet bus-sheet" aria-label={stop?"버스 정류장":"동네 글"}>
+      <section className="home-sheet detail-sheet bus-sheet" aria-label={stop?"버스 정류장":post?.video?"동네 영상":"동네 글"}>
         <div className="panel-actions">
           <button type="button" className="sheet-close" onClick={()=>setSheet(null)}>닫기</button>
         </div>
-        {stop ? <StopDetails stop={stop} data={data} all={all} home={false} pins={pins} select={s=>setId(s.station_id)}/> : post && <LocalPost post={post} posts={posts}/>}
+        {stop ? <StopDetails stop={stop} data={data} all={all} home={false} pins={pins} select={s=>setId(s.station_id)}/> : post && <LocalPost post={post} posts={posts} videos={videos} retry={retryVideos}/>}
       </section>
     </div>}
   </>;

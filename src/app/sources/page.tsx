@@ -63,6 +63,12 @@ export default async function SourcesPage() {
       {title:"오산시의회 의원 명단과 개인 SNS",url:"https://www.osancouncil.go.kr/council/kr/member/name.do"},
       {title:"오산시의회 언론보도",url:"https://www.osancouncil.go.kr/council/kr/pressBBS.do"},
     ]],
+    ["장소별 YouTube 영상", [
+      {title:"오산시",url:"https://www.youtube.com/@osan_si",checked_at:"2027-01-01"},
+      {title:"오산문화재단",url:"https://www.youtube.com/@osancf",checked_at:"2027-01-01"},
+      {title:"오산시립미술관",url:"https://www.youtube.com/@osanmuseumofart",checked_at:"2027-01-01"},
+      {title:"YouTube 아이콘 사용 지침",url:"https://developers.google.com/youtube/terms/branding-guidelines"},
+    ]],
     ["오산역 시간표와 공휴일", [
       ...[metro,rail].map(t => ({title:t.source + " · " + t.asOf + " 기준", url:t.url})),
       {title:"우주항공청 2026년 월력요항",url:"https://www.kasa.go.kr/prog/plcyBrf/brief/kor/sub01_01_04/view.do?plcyBrfNo=202"},
@@ -226,6 +232,17 @@ export default async function SourcesPage() {
         ))}
       </section>
       <PrivacyChoices />
+      <section id="youtube" className="card" style={{scrollMarginTop:84}}>
+        <h2>영상 이용 및 개인정보 처리방침</h2>
+        <p><Link href="/#videos" prefetch={false}>영상으로 보는 오산</Link>은 오산시·오산문화재단·오산시립미술관의 공개 영상과 YouTube API 서비스를 이용합니다.
+          영상 이용 시 <a href="https://www.youtube.com/t/terms">YouTube 이용약관</a>이 적용됩니다.</p>
+        <p>서버가 모든 이용자에게 같은 영상 목록을 제공합니다. 집 위치와 보고 있는 지도 범위, 개인별 시청 내역을 YouTube 조회에 사용하지 않습니다.
+          오산 트윈은 Google 계정에 접근하거나 개인별 재생 기록을 저장하지 않습니다.</p>
+        <p>원문으로 이동하거나 동의 후 이 화면에서 재생기를 열면 Google에 연결됩니다.
+          Google은 IP 주소와 브라우저·기기 정보, 이용 내역 등을 처리하고 기기의 쿠키나 저장소를 사용할 수 있습니다.
+          개인정보 보호 강화 모드에서도 광고가 표시될 수 있습니다. 재생기를 닫으면 이 페이지의 연결이 종료됩니다.
+          자세한 내용은 <a href="https://policies.google.com/privacy?hl=ko">Google 개인정보처리방침</a>을 확인하세요.</p>
+      </section>
       <DataLicenses />
       <section className="card source-groups" id="apartments" style={{scrollMarginTop:84}}>
         <h2>아파트 단지와 주변 거리</h2>
@@ -262,7 +279,8 @@ export default async function SourcesPage() {
           <li>오산천 수위는 <a href="https://www.hrfco.go.kr/sumun/waterlevelList.do">한강홍수통제소 오산시(탑동대교)</a> 관측값입니다. 앱에서는 갱신 실패 시 또는 관측 후 20분부터 오래된 값으로 표시하고, 60분부터 수치를 숨깁니다. <a href="https://www.hrfco.go.kr/flood/fldfctCurrentList.do">홍수특보</a>는 별도로 확인하세요.</li>
           <li>시설 좌표에는 확인된 위치, 도로명 보간, 대략 위치가 있습니다. 대략 위치는 실제와 수백 m 차이가 날 수 있습니다.</li>
           <li>정류장은 같은 이름이어도 번호와 운행 방향별로 나눕니다. 종점이나 승차 노선을 연결할 수 없는 곳은 도착 예측을 표시하지 않습니다.</li>
-          <li>지도의 말풍선은 오산시와 시장의 최근 14일 공개 블로그 글에서 언급한 공공장소를 기준으로 표시합니다. 해당 장소는 글쓴이가 게시한 위치를 의미하지 않습니다.</li>
+          <li>지도를 확대한 곳에서는 오산시와 시장의 최근 14일 공개 블로그 글을 먼저 표시합니다. 장소는 글이나 영상에서 다룬 시설을 가리킵니다.</li>
+          <li>영상 소식은 공식 채널의 공개 목록에서 장소를 특정할 수 있는 게시물을 최대 30일간 보여 줍니다. 일정과 연결한 전시 영상은 전시 종료일까지, 장소 소개와 기록 영상은 별도로 표시합니다. 영상의 게시일과 실제 방문 가능일은 다를 수 있습니다.</li>
           <li>아파트 가까운 시설 거리는 직선거리이며 보행 경로가 아닙니다.</li>
           <li>2024년 이전 대원동·신장동 인구 시계열은 분동 전 자료입니다.</li>
           <li>침수 참고 레이어는 지형과 수계로 만든 스크리닝이며 공식 홍수위험지도나 침수흔적도가 아닙니다. 제방, 관거, 펌프장, 공식 침수흔적은 반영하지 않습니다.</li>

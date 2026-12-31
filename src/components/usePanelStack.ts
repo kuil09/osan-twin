@@ -57,6 +57,7 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
     delete state.osanStack;
     delete state.level;
     delete state.osanCameraViewer;
+    delete state.osanVideoViewer;
     history.replaceState(state,"",location.pathname+location.search);
     visit(0);
     session.current="";
@@ -92,6 +93,7 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
     // metadata so Back restores the panel without a document reload.
     const state = {...history.state,osanStack:session.current,level:index};
     delete state.osanCameraViewer;
+    delete state.osanVideoViewer;
     const url = location.pathname + location.search + hash;
     if (replace || adopt) history.replaceState(state, "", url);
     else history.pushState(state, "", url);
@@ -105,12 +107,12 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
 
   useEffect(() => {
     const pop = (event: PopStateEvent) => {
-      if ((location.hash==="#civic" || location.hash==="#pins" || location.hash.startsWith("#site-") || calendarView(location.hash) || cameraRoute(location.hash)) && event.state?.osanStack !== session.current) return;
+      if ((location.hash==="#videos" || location.hash==="#civic" || location.hash==="#pins" || location.hash.startsWith("#site-") || calendarView(location.hash) || cameraRoute(location.hash)) && event.state?.osanStack !== session.current) return;
       const index = event.state?.osanStack === session.current ? event.state.level : 0;
       // Forward can revisit a viewer history entry after its iframe has
-      // been destroyed. Return to the still-open camera sheet. Never create
+      // been destroyed. Return to the still-open sheet. Never create
       // another viewer or retain an extra step that swallows Back.
-      if (event.state?.osanCameraViewer && event.state.osanStack===session.current) {
+      if ((event.state?.osanCameraViewer || event.state?.osanVideoViewer) && event.state.osanStack===session.current) {
         history.back();
         return;
       }

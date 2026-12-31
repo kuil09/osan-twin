@@ -1,3 +1,5 @@
+import type { PlaceVideo } from "@/lib/map/post-label";
+import { VenueVideos } from "./PlaceVideos";
 import { destinationHref } from "@/lib/format";
 import Image from "next/image";
 import { distanceText, paragraphs, priceRows, roadAddress, type Price } from "@/lib/place-format";
@@ -51,7 +53,7 @@ export function MarketDays() {
   </section>;
 }
 
-export function PlaceDetails({place,icon,initialDate,pinControl}:{pinControl?:React.ReactNode;place:NearbyPlace;icon:string;initialDate?:string}) {
+export function PlaceDetails({place,icon,initialDate,pinControl,videos}:{videos?:PlaceVideo[]|null;pinControl?:React.ReactNode;place:NearbyPlace;icon:string;initialDate?:string}) {
   const {profile} = place;
   const city = hasFacilityDetails(place.name);
   const bits = [profile?.category, profile?.designation, place.child_ok && "아이 동반 가능"].filter(Boolean);
@@ -74,6 +76,7 @@ export function PlaceDetails({place,icon,initialDate,pinControl}:{pinControl?:Re
       {place.tel && !city && <a href={"tel:"+place.tel}>전화 {place.tel}</a>}
       <VisitLink name={place.name} lat={place.lat} lon={place.lon}/>
     </div>
+    {place.kind==="library" && <VenueVideos name={place.name} videos={videos}/>}
     {city && <FacilityDetails name={place.name}/>}
   </section>;
 }

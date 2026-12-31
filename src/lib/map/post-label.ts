@@ -1,7 +1,18 @@
+type Video = {
+  id:string;
+  site?:string;
+  alsoAt?:string;
+  caption?:string;
+  category:"guide"|"report"|"archive";
+  libraryAddress?:string;
+  checkPlayer:boolean;
+};
+
 export type MapPost = {
   id:string; name:string; lat:number; lon:number; title:string;
-  date:string; time?:string; through?:string; source:string; url:string;
+  date:string; time?:string; through?:string; source:string; url:string; video?:Video;
 };
+export type PlaceVideo = MapPost & {video:Video};
 type Point = {x:number;z:number};
 type Box = {left:number;right:number;top:number;bottom:number};
 
@@ -31,20 +42,27 @@ export function postIdle(draw:()=>void) {
   }};
 }
 
-// The caller supplies reviewed recent posts. Distance is to the camera
-// target, never the saved home or a previously selected neighbourhood.
+// Prefer local announcements to videos. Measure distance from the camera
+// target, never from the saved home or a previously selected neighbourhood.
 export function focusedPost(posts:MapPost[], target:Point, radius:number,
   xz:(lon:number,lat:number)=>Point, today:string) {
   if (!(radius>0 && radius<=postRadius)) return;
   let best:MapPost|undefined;
-  let nearest=radius*.155;
+  const range=radius*.155;
+  let nearest=range;
   for(const post of posts) {
     if(!post.title.trim() || !post.name.trim() || !/^\d{4}-\d\d-\d\d$/.test(post.date) ||
        post.date>today || (post.through && post.through<today) || !Number.isFinite(post.lat) || !Number.isFinite(post.lon))continue;
     const {x,z}=xz(post.lon,post.lat);
     const distance=Math.hypot(x-target.x,z-target.z);
-    if(distance>nearest || !Number.isFinite(distance))continue;
-    if(best && distance===nearest && post.date+(post.time??"")<=best.date+(best.time??""))continue;
+    if(distance>range || !Number.isFinite(distance))continue;
+    if(best) {
+      if(!best.video && post.video)continue;
+      if(Boolean(best.video)===Boolean(post.video)) {
+        if(distance>nearest)continue;
+        if(distance===nearest && post.date+(post.time??"")<=best.date+(best.time??""))continue;
+      }
+    }
     best=post;
     nearest=distance;
   }
