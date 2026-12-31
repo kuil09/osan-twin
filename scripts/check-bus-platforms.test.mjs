@@ -71,7 +71,9 @@ test("같은 대우푸르지오 두 승강장을 첫 화면에서 구분하고 �
     assert.match(picker,/집에서 직선 37m/);
     assert.match(picker,/집에서 직선 54m/);
     assert.ok(picker.includes(target) && picker.includes(wrong));
-    assert.ok(result.includes(target) && !result.includes(wrong));
+    const next=result.match(/<li class="journey-next">.*?<\/li>/g)?.join("") ?? "";
+    assert.ok(next.includes(target) && !next.includes(wrong),next);
+    assert.ok(result.includes("타는 곳 · "+item.stop.station_no));
     assert.ok(result.includes(","+item.stop.lat+","+item.stop.lon));
     assert.doesNotMatch(visible(html),/22300026[78]/);
   }

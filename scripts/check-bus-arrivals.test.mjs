@@ -176,6 +176,8 @@ test("#59 같은 승강장에 도착하는 8302·8번은 경기도 노선 ID에 
       {headers:{"X-Age":"0"}});
   });
   const data = await getStationArrivals("223000013","localhost");
+  assert.ok(data.routes.every(r => !r.journey), "live polls must not transfer full route shapes");
+  assert.deepEqual(data.arrivals.map(a=>a.route_id),["GGB234001745","GGB223000099",undefined,undefined]);
   assert.deepEqual(data.arrivals.map(a=>[a.route_name,a.next_stop]),[
     ["8302","오산시청옆"],["8","희망아파트앞"],["C2",null],["8302",null],
   ]);
@@ -277,7 +279,7 @@ test("#76 날짜별 차이만 적용해도 신정 전후·주말의 실제 저�
     // Check all platforms across the public holiday boundary and a sample for other day types.
     for(const {station_id:id} of ymd==="2026-12-31" ? stops : stops.slice(0,12)){
       const {routes,next_schedule:next}=await stationTimetable(id,at,true);
-      const tomorrow=await stationTimetable(id,new Date(+at+86400000));
+      const tomorrow=await stationTimetable(id,new Date(+at+86400000),false,true);
       assert.equal(next.date,tomorrow.schedule_date);
       assert.equal(next.day,tomorrow.schedule_day);
       assert.equal(next.collected,tomorrow.schedule_at);

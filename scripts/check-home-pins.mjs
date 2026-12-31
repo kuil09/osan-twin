@@ -37,8 +37,10 @@ try {
     await page.route("**/api/arrivals?*",r=>{
       const url=new URL(r.request().url());
       const id=url.searchParams.get("stationId");
-      live.push(id);
       assert.ok(byId.has(id) && !byId.get(id).boarding);
+      // Static route lists are separately cacheable. They never call GBIS.
+      if(url.searchParams.get("only")==="timetable") return r.continue();
+      live.push(id);
       return r.fulfill({json:{station_id:id,checked_at:new Date().toISOString(),status:"ok",
         arrivals:[{route_name:"7",predict_min:id===ids[0]?"8":"4",next_stop:byId.get(id).direction}],routes:[]}});
     });

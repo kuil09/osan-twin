@@ -6,6 +6,7 @@ import { gatewayCode } from "@/lib/live/service-key";
 import { stationTimetable, type StationRoute } from "@/lib/live/bus-schedule";
 
 export type ArrivalItem = {
+  route_id?: string;
   route_name: string | null;
   vehicle_type?: string;
   next_stop: string | null;
@@ -123,6 +124,7 @@ function predictions(items: Record<string, unknown>[], elapsedMs: number, statio
       const vehicle = vehicleTypes.get(String(item[`lowPlate${index}`]));
       arrivals.push({
         ...(vehicle && {vehicle_type:vehicle}),
+        ...(line && { route_id: line.id }),
         route_name: route,
         next_stop: line ? line.next_stop : null,
         predict_min: String(eta),
@@ -171,7 +173,7 @@ async function liveArrivals(stationId: string, host: string, routes: StationRout
 
 export async function getStationArrivals(stationId: string, host: string, timetableOnly = false) {
   if (!/^\d{6,12}$/.test(stationId)) return emptyArrivals(stationId);
-  const timetable = await stationTimetable(stationId, new Date(Date.now()), true);
+  const timetable = await stationTimetable(stationId, new Date(Date.now()), true, timetableOnly);
   if (!timetable) return emptyArrivals(stationId);
   if (timetableOnly) return { ...emptyArrivals(stationId), ...timetable };
   const live = await liveArrivals(stationId, host, timetable.routes).catch(() => emptyArrivals(stationId));

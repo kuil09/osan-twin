@@ -34,7 +34,7 @@ export function CityMapLoader() {
     selectPost(value.post);
   });
   const stop=sheet==="bus" ? all.find(s=>s.station_id===id) : undefined;
-  const data=useArrivals(stop?.boarding ? undefined : stop?.station_id);
+  const data=useArrivals(stop?.boarding ? undefined : stop?.station_id, true);
   const [markers, setMarkers] = useState<HomeMarker[]>([]);
 
   useEffect(() => {

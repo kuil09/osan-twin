@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { cachedJson } from "./client-cache";
 import { seoulDay } from "../service-day";
 import type { ArrivalItem } from "./arrivals";
 import type { NextSchedule, StationRoute } from "./bus-schedule";
@@ -21,8 +22,25 @@ type Feed = {
 
 const validity = 120_000;
 
-export function useArrivals(stationId?: string) {
+// One static, day-specific request when opening a stop. Navigating back or
+// the slow-live fallback joins the same request, independent of GBIS polls.
+function timetable(id: string, date: string) {
+  return cachedJson<Feed>("/api/arrivals?stationId=" + encodeURIComponent(id) +
+    "&only=timetable&day=" + date, 3600_000);
+}
+
+export function useArrivals(stationId?: string, showJourney = false) {
   const [feed, setFeed] = useState<Feed>();
+  const [details, setDetails] = useState<Feed>();
+  const day = seoulDay(new Date()).date;
+  useEffect(() => {
+    if (!stationId || !showJourney) return;
+    let active = true;
+    void timetable(stationId, day).then(data => {
+      if (active && data.station_id === stationId && data.schedule_date === day && data.routes?.length) setDetails(data);
+    }).catch(() => { /* The live response also carries the direction and times. */ });
+    return () => { active = false; };
+  }, [stationId, showJourney, day]);
 
   useEffect(() => {
     if (!stationId) {
@@ -46,9 +64,7 @@ export function useArrivals(stationId?: string) {
       local = controller;
       const deadline = window.setTimeout(() => controller.abort(), 5000);
       try {
-        const response = await fetch(url + "&only=timetable", { signal: controller.signal, cache: "no-store" });
-        if (!response.ok) return;
-        const data: Feed = await response.json();
+        const data = await timetable(id, seoulDay(new Date()).date);
         if (!active || controller.signal.aborted || data.station_id !== id ||
             data.schedule_date !== seoulDay(new Date()).date || !data.routes?.length) return;
         timetableDay = data.schedule_date;
@@ -142,15 +158,17 @@ export function useArrivals(stationId?: string) {
 
   // During a platform switch React renders before effect cleanup.
   const current = feed?.station_id === stationId ? feed : undefined;
+  const full = showJourney && details?.station_id === stationId && details?.schedule_date === day ? details : undefined;
+  const schedule = full ?? current;
   return {
     arrivals: current?.arrivals ?? [],
     arrivalStatus: current?.status ?? (stationId ? "loading" : ""),
     arrivalAt: current?.checked_at ?? null,
-    routes: current?.routes ?? [],
-    scheduleDate: current?.schedule_date,
-    tomorrow: current?.next_schedule,
-    scheduleDay: current?.schedule_day,
-    scheduleAt: current?.schedule_at,
-    timetableUrl: current?.timetable_url ?? "https://gbis.go.kr/gbis2014/schBus.action",
+    routes: schedule?.routes ?? [],
+    scheduleDate: schedule?.schedule_date,
+    tomorrow: schedule?.next_schedule,
+    scheduleDay: schedule?.schedule_day,
+    scheduleAt: schedule?.schedule_at,
+    timetableUrl: schedule?.timetable_url ?? "https://gbis.go.kr/gbis2014/schBus.action",
   };
 }

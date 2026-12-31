@@ -27,6 +27,7 @@ type Shape = {
 export type StationRoute = Line & {
   timetable_url: string | null;
   next_stop: string | null;
+  journey?: { before: string[]; after: string[] };
   origin: string | null;
   destination: string | null;
   first: string | null;
@@ -59,7 +60,7 @@ async function shape(id: string) {
   }).catch(() => null);
 }
 
-async function atStop(line: Line, station: string, prefix: string): Promise<StationRoute> {
+async function atStop(line: Line, station: string, prefix: string, includeJourney: boolean): Promise<StationRoute> {
   const listing = official[line.id];
   const page = line.is_village ? "townBus.action?cmd=townBus" : "metroBus.action?cmd=metroBusList";
   const info: StationRoute = {
@@ -107,6 +108,15 @@ async function atStop(line: Line, station: string, prefix: string): Promise<Stat
   }
   info.origin = outbound ? start : end;
   info.destination = outbound ? end : stops[stops.length - 1].name;
+  if (includeJourney) {
+    // Never mix the other side of the road into this direction. GBIS can
+    // publish different arrival and boarding platforms at the same turn.
+    const first = outbound ? 0 : turn + Number(stops[turn+1]?.name === end);
+    const last = outbound ? turn : stops.length - 1;
+    const boarding = (from: number, until: number) =>
+      stops.slice(from, until).filter(isBoardingStop).map(s => s.name);
+    info.journey = { before: boarding(first, index), after: boarding(index + 1, last + 1) };
+  }
   // These are departure times at the route origin/turn, never stop ETAs.
   if (holiday) {
     info.first = (outbound ? listing?.up_first : listing?.down_first) ?? null;
@@ -133,14 +143,14 @@ export type NextSchedule = {
   changes:Pick<StationRoute,"id"|"first"|"last"|"interval_min"|"interval_max">[];
 };
 
-export async function stationTimetable(stationId: string, at = new Date(), includeTomorrow = false) {
+export async function stationTimetable(stationId: string, at = new Date(), includeTomorrow = false, includeJourney = includeTomorrow) {
   const file = await loadRelayStops();
   const stop = file.stops.find(item => item.station_id === stationId);
   if (!stop) return null;
   const {date, prefix, day} = scheduleClass(at);
   const collected = (key:string) => key === "holiday" ? holidayFile.checked_at : file.collected_at;
-  const rows = (key:string) => Promise.all(stop.routes.map(line => atStop(line, stationId, key)));
-  const routes = await rows(prefix);
+  const rows = (key:string, journey = false) => Promise.all(stop.routes.map(line => atStop(line, stationId, key, journey)));
+  const routes = await rows(prefix, includeJourney);
   // The nearby map only needs directions. Send date overrides with the
   // selected stop's arrival response, never another live request for tomorrow.
   let next_schedule:NextSchedule | undefined;

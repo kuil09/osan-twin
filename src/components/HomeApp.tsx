@@ -420,7 +420,7 @@ export function HomeApp({
   });
   const selectedStop=sheet==="bus" && stopId ? stops.all.find(s=>s.station_id===stopId) : undefined;
   const busStop=sheet==="bus" && stopId ? selectedStop : mainStop;
-  const bus=useArrivals(busStop?.boarding ? undefined : busStop?.station_id);
+  const bus=useArrivals(busStop?.boarding ? undefined : busStop?.station_id, sheet === "bus");
   const { arrivals, arrivalAt, arrivalStatus } = bus;
   const setSheet = useCallback((next:Sheet|null,hash?:string,adopt?:boolean) => {
     if (next!=="news" || !hash) setLinkedEntry(undefined);

@@ -27,6 +27,7 @@ await page.route("**/*",async route=>{
   if(url.origin!==base)return route.abort();
   if(req.method()==="GET"&&(!p.startsWith("/api/")||p.startsWith("/api/data/")))return route.continue();
   const json=value=>route.fulfill({json:value});
+  if(p==="/api/bus-stops")return route.continue();
   if(p==="/api/nearby")return json({stop:stops[0],stops,routes:stops[0].routes.slice(0,3),places:[],open_places:[],life_places:[],events:[],local_events:[],changes:[],life:null,checked_at:now.toISOString()});
   if(p==="/api/arrivals"){
     const id=url.searchParams.get("stationId");
@@ -36,7 +37,7 @@ await page.route("**/*",async route=>{
     }
     queries.push(id);
     if(hold) return;
-    return json({station_id:id,status:id==="223000268"?"ok":"limited",checked_at:now.toISOString(),arrivals:id==="223000268"?[{route_name:"7",predict_min:"3",next_stop:"오산마을.한국마트"}]:[],...await stationTimetable(id,now,true)});
+    return json({station_id:id,status:id==="223000268"?"ok":"limited",checked_at:now.toISOString(),arrivals:id==="223000268"?[{route_id:"GGB223000008",route_name:"7",predict_min:"3",remain_stops:"2",next_stop:"오산마을.한국마트",destination:"오산역"}]:[],...await stationTimetable(id,now,true,false)});
   }
   if(p==="/api/buses")return json({mode:"snapshot",buses:[],routes:[],stale:true,hide_positions:true});
   if(p==="/api/places")return json({});
@@ -52,6 +53,26 @@ assert.ok(await page.locator('.brief-links').evaluate(el=>el.scrollWidth<=el.cli
 await button("아침 출발").click();
 await page.locator(".brief-main").filter({hasText:"3분 후"}).click();
 assert.match(await panel.innerText(),/3분 후[\s\S]*평일[\s\S]*22:15/);
+const shot=async name=>{
+  if(process.env.SHOT_DIR)await page.screenshot({path:process.env.SHOT_DIR+"/bus-"+name+".png"});
+};
+assert.match(await panel.locator(".bus-switch").first().innerText(),/7번[\s\S]*3분 후/);
+await shot("start");
+await panel.locator(".bus-eta button.bus-line").click();
+const path=panel.locator(".bus-journey").filter({hasText:"오산마을.한국마트"});
+await path.locator(".journey-via").first().waitFor();
+assert.match(await path.locator(".journey-board").innerText(),/24380[\s\S]*3분/);
+assert.match(await path.locator(".journey-next").innerText(),/오산마을.한국마트/);
+assert.match(await path.locator(".journey-before").innerText(),/원동푸르지오후문/);
+await page.waitForFunction(()=>document.activeElement.classList.contains("bus-route-toggle"));
+await shot("next");
+await path.getByRole("button",{name:/경유/}).click();
+assert.equal(await path.locator(".journey-via ol li").count(),2);
+await shot("more");
+await panel.locator(".bus-return").click();
+await panel.locator(".bus-shortcuts button").filter({hasText:/^53$/}).click();
+await panel.locator('.bus-journey[aria-label="53번 진행 방향"]').waitFor();
+assert.equal(await panel.locator(".journey-board").getByText("3분 후").count(),0);
 await page.locator('.sheet-close').click();
 await button("내일 준비").click();
 await button("내일 버스 시간표").click();
@@ -92,7 +113,8 @@ await button("오늘 도착·운행표").click();
 await panel.getByText(/도착 시간을 불러오지 못했어요/).waitFor({timeout:14000});
 assert.match(await panel.innerText(),/경기버스에서 도착 시간 보기[\s\S]*신정 공휴일/);
 assert.deepEqual(queries,["223000268","223000267","223000268"]);
-assert.deepEqual(fallback,["223000268"]);
+assert.equal(fallback.filter(id=>id==="223000268").length,2); // once per service day
+assert.ok(fallback.includes("223000267"));
 assert.deepEqual(errors,[]);
 console.log("PASS slow arrival deadline, stored timetable, no duplicate live requests");
 console.log("PASS tomorrow, today, limited, platform switch, midnight",queries);
