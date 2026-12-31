@@ -1,9 +1,11 @@
 import courses from "@/lib/community-courses.json";
+import lessonDates from "@/lib/community-lessons.json";
 import { civicPlaces } from "@/lib/map/civic-places";
 import { checkedDay, seoulDay } from "@/lib/service-day";
 
 export type CenterTerm = {
   start?:string|null; end?:string|null;
+  period_parts?:Array<{start:string;end:string}>;
   place?:string; lat?:number|null; lon?:number|null;
 };
 
@@ -31,7 +33,8 @@ export function centerVisit(term:CenterTerm, date?:string) {
   return {
     date, weekday:day.name, holiday:day.holiday,
     label:day.month+"월 "+day.dayOfMonth+"일("+day.name+")",
-    inTerm:!!term.start && !!term.end && term.start<=date && date<=term.end,
+    inTerm:!!term.start && !!term.end && term.start<=date && date<=term.end &&
+      (!term.period_parts?.length || term.period_parts.some(p=>p.start<=date && date<=p.end)),
   };
 }
 
@@ -43,10 +46,16 @@ export function centerRows(table:Timetable, choice:string, visit?:ReturnType<typ
   return table.rows.flatMap(row=>{
     if (selected && (!selected.inTerm || (row.first && row.first>selected.date) ||
         (row.last && row.last<selected.date))) return [];
+    // A complete numbered plan takes priority over the recurring weekday.
+    // Never apply a plan to a reused code in a different term.
+    const plan=row.code && (lessonDates as Record<string,string[]>)[row.code];
+    const lessons=plan && plan[0]===row.first && plan.at(-1)===row.last ? plan : undefined;
+    const session=selected && lessons ? lessons.indexOf(selected.date)+1 : undefined;
+    if (session===0) return [];
     const slots=row.when.split(" / ").filter(slot=>weekday==="전체" ||
       slot.match(/^[월화수목금토일·]+/)?.[0].includes(weekday))
       .map(slot=>/\d\d?:\d\d/.test(slot) ? slot : [slot,"시간은 센터에 문의하세요."].filter(Boolean).join(" · "));
-    return slots.length ? [{...row,slots}] : [];
+    return slots.length ? [{...row,slots,lessons,session}] : [];
   });
 }
 
@@ -64,7 +73,7 @@ export function centerOverview<T extends CenterTerm & {id:string;dong?:string}>(
     const table=timetables[item.id];
     if (!table) continue;
     if (table.samples && item.dong) samples.push(item.dong);
-    const count=centerRows(table,"선택일",day).length;
+    const count=centerRows(table,"선택일",centerVisit(item,date)).length;
     counts.set(item.id,count);
     total+=count;
   }
@@ -78,3 +87,6 @@ export function centerOverview<T extends CenterTerm & {id:string;dong?:string}>(
     samples:samples.length ? "대표 강좌만 수록 · "+samples.join("·") : null,
   };
 }
+
+export const coursePortal = (code:string) =>
+  "https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode="+code+"&edcTy=LFT";

@@ -67,9 +67,13 @@ node --experimental-strip-types --test scripts/check-municipal-calendar.test.mjs
 
 [중앙동](https://www.osan.go.kr/csc/bbs/view.do?bIdx=278828&ptIdx=111&mId=0101020100) · [대원1동](https://www.osan.go.kr/portal/saeol/gosi/view.do?notAncmtMgtNo=53369&mId=0302010000) · [대원2동](https://www.osan.go.kr/portal/saeol/gosi/view.do?notAncmtMgtNo=53541&mId=0302010000) · [남촌동](https://www.osan.go.kr/portal/saeol/gosi/view.do?notAncmtMgtNo=53440&mId=0302010000) · [신장1동](https://www.osan.go.kr/portal/saeol/gosi/view.do?notAncmtMgtNo=53371&mId=0302010000) · [세마동](https://www.osan.go.kr/portal/saeol/gosi/view.do?notAncmtMgtNo=53540&mId=0302010000) · [초평동](https://www.osan.go.kr/portal/saeol/gosi/view.do?notAncmtMgtNo=53357&mId=0302010000)
 
-- 2026년 12월 31일에 [동별 공고](../data/local_events.json)와 [강좌별 시간표](../src/lib/community-courses.json)를 대조했다. 1월 4일~4월 23일은 동별 운영 기간이다. 첫날에 모든 반이 열리지는 않는다. 신장1동은 [1월 4일 시작](https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode=LFT0029947&edcTy=LFT)과 [4월 23일 종료](https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode=LFT0029945&edcTy=LFT)인 과목을 교육포털에서 교차 확인했다.
-- 대원1동 25반, 대원2동 8반, 남촌동 17반, 세마동 18반, 초평동 18반은 모집공고 첨부 시간표 기준이다. 중앙동 1반, 신장1동 2반은 교육포털에서 요일·장소를 대조한 예시만 싣는다. 세마동은 12월 10일에 정정된 공고(53540)를 적용했다. 남촌동은 첨부 파일명과 본문 연도가 달라 공고 본문과 교육포털을 대조했다.
+- 2026년 12월 31일에 [동별 공고](../data/local_events.json)와 [강좌별 시간표](../src/lib/community-courses.json)를 대조했다. 1월 4일~4월 23일은 공통 운영 기간이다. 첫날에 모든 반이 열리지는 않는다. 신장1동은 [1월 4일 시작](https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode=LFT0029947&edcTy=LFT)과 [4월 23일 종료](https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode=LFT0029945&edcTy=LFT)인 과목을 교육포털에서 교차 확인했다.
+- [14개 반의 413회 수업 계획](../src/lib/community-lessons.json)은 교육포털 상세와 해당 상세의 검색 색인에서 첫 회부터 마지막 회까지 번호가 이어지고 기간·요일·횟수를 대조한 경우에만 쓴다. 예를 들어 [중앙동 댄스스포츠](https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode=LFT0030015&edcTy=LFT)는 2월 15일과 17일 계획이 없다. [신장1동 통기타 입문](https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode=LFT0029961&edcTy=LFT)은 2월 8일, 3월 1일 수업 계획이 있다. 공휴일에도 계획이 있는 경우 실제 수업 여부는 별도 문의를 안내한다. 나머지 반은 공고의 기간과 요일표를 사용한다.
+- 대원1동 25반, 대원2동 8반, 남촌동 17반, 세마동 18반, 초평동 18반은 모집공고 첨부 시간표 기준이다. 중앙동 12반, 신장1동 5반은 오산시 교육포털의 개별 상세 또는 해당 상세의 검색 색인 본문을 대조했다. 7개 동 합계는 103반이다. 중앙동과 신장1동은 첨부파일의 전체 목록을 검증할 수 없어 대표 강좌로 표시한다. 오기가 의심되는 강의실명은 쓰지 않고 확인한 층까지만 표시한다. 세마동은 12월 10일에 정정된 공고(53540)를 적용했다. 남촌동은 첨부 파일명과 본문 연도가 달라 공고 본문과 교육포털을 대조했다.
 - 각 동 청사의 대표점에 주관 센터를 연결했다. 대원2동 하모니카와 노래교실은 각각 복된우리교회, 벧엘교회에서 수업한다. 초평동 야간 우쿨렐레는 공고의 주 2회와 수요일 표기가 모순되며 [교육포털](https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode=LFT0029902&edcTy=LFT)은 월·수요일로 안내한다. 충돌하는 월요일 수업은 확정 일정으로 등록하지 않았다.
+
+- [중앙동 경기민요 강의계획](https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode=LFT0030041&edcTy=LFT)은 1월 5일~4월 29일이다. 32·33회차에 적힌 4월 27일과 29일만 공통 기간 뒤의 예외 날짜로 남겼다. 4월 24~26일, 28일에는 이 강좌가 날짜 목록에 나오지 않는다.
+- 신장2동은 [10월 15일 시의회](https://www.osancouncil.go.kr/council/viewer/minutes/4104.do)에서 신청사 입주 계획과 개청에 맞춘 개강 준비를 답변했다. [12월 4일 임시회의록](https://www.osancouncil.go.kr/council/viewer/minutes/4119.do)은 당시 강좌 미운영을 언급한다. 개강을 확정할 자료가 없어 동 공지와 대표 전화만 별도 안내한다.
 
 ## 대원2동 별도 교육장
 

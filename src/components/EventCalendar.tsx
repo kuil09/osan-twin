@@ -7,6 +7,7 @@ import { agendaFor, includesPeriodDay, applicationCaption, periodOrder, periodGr
 import { clayIcon, lifeIcon } from "@/lib/clay-icons";
 import { exhibitionToday, courseTitle, isCourse } from "@/lib/life-timing";
 import { centerOverview } from "@/lib/center-visit";
+import offices from "@/lib/map/municipal-offices.json";
 import { seoulDay } from "@/lib/service-day";
 import type { LifeItem, NearbyPayload } from "./HomeApp";
 import { SafetyResources } from "./SafetyResources";
@@ -24,6 +25,21 @@ type Props = {
   location:(item:LifeItem)=>string;
   regional?:NearbyPayload["events"];
 };
+
+// The council recorded a plan, not a start date. Keep this guidance
+// separate from courses, registration, map badges and calendar counts.
+function PreparingCenter() {
+  const office=offices.find(o=>o.name==="신장2동 행정복지센터");
+  if(!office) return null;
+  return <details className="cal-preparing">
+    <summary>신장2동 문화강좌 개강 준비 안내</summary>
+    <p>신장2동은 신청사 개청에 맞춰 강좌를 준비한다고 밝혔어요. 모집 일정은 동 공지에서 확인하세요.</p>
+    <div>
+      <a href={office.noticeUrl} target="_blank" rel="noreferrer">신장2동 공지 ↗</a>
+      <a href={"tel:"+office.phone}>시청 대표 {office.phone}</a>
+    </div>
+  </details>;
+}
 
 function caption(day:string) {
   const d=seoulDay(new Date(day));
@@ -184,7 +200,7 @@ export default function EventCalendar({safetyEnabled,state,items,select,linkedEn
     const terms = new Map<string,LifeItem[]>();
     const rows:LifeItem[][]=[];
     for(const item of list) {
-      const key=item.community_term && [item.community_term,item.start,item.end].join("/");
+      const key=item.community_term && [item.community_term,item.start,item.period_parts?.[0]?.end ?? item.end].join("/");
       const group=key && terms.get(key);
       if(group) { group.push(item); continue; }
       const entries=[item];
@@ -196,9 +212,31 @@ export default function EventCalendar({safetyEnabled,state,items,select,linkedEn
       if(entries.length===1) return row(firstEntry,[]);
       const title="주민자치센터 문화강좌 · "+firstEntry.community_term;
       const visit=oneDay ? centerOverview(entries,date) : undefined;
+      const common=entries.find(entry=>!entry.period_parts?.length) ?? firstEntry;
+      const extras=new Map<string,{label:string;id:string;days:string[]}>();
+      if (!visit) for (const item of entries) for (const part of item.period_parts??[]) {
+        if (part.start!==part.end || part.start<=(common.end??"") || part.start<first || part.start<today || part.start>=after) continue;
+        const key=item.id+"/"+part.label;
+        const extra=extras.get(key) ?? {label:item.dong+" "+part.label,id:item.id,days:[]};
+        extra.days.push(part.start);
+        extras.set(key,extra);
+      }
+      const showOffice=firstEntry.community_term==="2027년 1기" && !entries.some(item=>item.dong==="신장2동");
       return <div className="cal-term" role="group" tabIndex={-1} key={firstEntry.id} aria-label={title}>
-        <span className="cal-line">{formatRange(firstEntry,first.slice(0,4),today)}</span>
+        <span className="cal-line">{formatRange(common,first.slice(0,4),today)}</span>
         <strong>{title}</strong>
+        {Array.from(extras,([key,{label,id,days}])=><div className="cal-extra-days" key={key}>
+          <span>{label} 추가 수업</span>
+          {days.map(day=><button type="button" key={day} aria-label={label+" · "+caption(day)+" 추가 수업"}
+            onClick={()=>{
+              select({...state,date:day,periodDay:true,group});
+              requestAnimationFrame(()=>{
+                const entry=panel.current?.querySelector<HTMLButtonElement>('[data-entry="'+id+'"]');
+                entry?.scrollIntoView({block:"center"});
+                entry?.focus({preventScroll:true});
+              });
+            }}>{caption(day)} ›</button>)}
+        </div>)}
         {visit && <div className="cal-term-day">
           {visit.holiday && <span className="cal-special">{visit.holiday}</span>}
           <span>{visit.caption}</span>
@@ -216,6 +254,7 @@ export default function EventCalendar({safetyEnabled,state,items,select,linkedEn
             </button>;
           })}
         </div>
+        {showOffice && <PreparingCenter/>}
       </div>;
     });
   }

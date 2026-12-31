@@ -33,8 +33,8 @@ const find=dong=>centers.find(x=>x.dong===dong);
 const show=(item,visit)=>renderToStaticMarkup(createElement(LifeContent,{item,visit}));
 const count=html=>html.match(/<li>/g)?.length??0;
 
-test("날짜 링크로 연 7개 동에서 선택한 요일을 먼저 표시하고 월별 상세는 전체 89개 반을 유지한다",()=>{
-  const monday={"중앙동":1,"대원1동":12,"대원2동":4,"남촌동":8,"신장1동":0,"세마동":6,"초평동":9};
+test("날짜 링크로 연 7개 동에서 선택한 요일을 먼저 표시하고 월별 상세는 전체 103개 반을 유지한다",()=>{
+  const monday={"중앙동":6,"대원1동":12,"대원2동":4,"남촌동":8,"신장1동":3,"세마동":6,"초평동":9};
   assert.equal(centers.length,7);
   for(const item of centers){
     const path=calendarPath({view:"periods",date:"2027-01-04",group:"class",periodDay:true},today,item.id);
@@ -52,12 +52,16 @@ test("날짜 링크로 연 7개 동에서 선택한 요일을 먼저 표시하�
     assert.equal(count(sunday),0);
     assert.match(sunday,table.samples?/대표 강좌 중 일요일 수업이 없어요/:/공고 시간표에 일요일 수업이 없어요/);
   }
-  assert.equal(centers.reduce((sum,item)=>sum+count(show(item)),0),89);
+  assert.equal(centers.reduce((sum,item)=>sum+count(show(item)),0),103);
 });
 
 test("대표 강좌 첫 수업과 공휴일, 앞뒤 기간을 구분하고 정규 수업 확정을 단정하지 않는다",()=>{
   const item=find("신장1동");
-  assert.match(show(item,"2027-01-04"),/대표 강좌는 1월 5일부터 시작/);
+  const firstDay=show(item,"2027-01-04");
+  assert.match(firstDay,/라인댄스/);
+  assert.match(firstDay,/통기타\(입문\)/);
+  assert.doesNotMatch(firstDay,/<b>요가<\/b>/);
+  assert.match(firstDay,/재료비 123,500원 별도/);
   assert.match(show(item,"2027-01-05"),/<b>요가<\/b>/);
   assert.doesNotMatch(show(item,"2027-01-05"),/<b>노래교실<\/b>/);
   assert.match(show(item,"2027-01-06"),/<b>노래교실<\/b>/);
@@ -109,13 +113,59 @@ test("7개 동 목록은 월간 운영과 날짜별 요일 시간표·공휴일�
   assert.equal(centerOverview(centers),undefined);
   assert.equal(centerOverview(centers,"2027-01-03"),undefined);
   const monday=centerOverview(centers,"2027-01-04");
-  assert.equal(monday.total,40);
+  assert.equal(monday.total,48);
   assert.equal(monday.counts.get("center-2027-daewon1"),12);
-  assert.equal(monday.counts.get("center-2027-sinjang1"),0);
+  assert.equal(monday.counts.get("center-2027-sinjang1"),3);
   assert.match(monday.samples,/중앙동/);
   assert.match(monday.samples,/신장1동/);
   const sunday=centerOverview(centers,"2027-01-31");
   assert.equal(sunday.total,0);
   assert.match(sunday.caption,/일요일 수업이 없어요/);
   assert.match(centerOverview(centers,"2027-02-09").holiday,/설날 대체공휴일/);
+});
+
+test("중앙동 경기민요는 공통 운영 기간을 넘긴 4월 27일과 29일에만 수업으로 집계한다",()=>{
+  const jung=find("중앙동");
+  for(const date of ["2027-04-27","2027-04-29"]){
+    const html=show(jung,date);
+    assert.equal(count(html),1);
+    assert.match(html,/<b>경기민요<\/b>/);
+    assert.match(html,/LFT0030041/);
+  }
+  for (const date of ["2027-04-24","2027-04-25","2027-04-26","2027-04-28"]) {
+    assert.equal(centerVisit(jung,date).inTerm,false);
+    assert.equal(count(show(jung,date)),0);
+  }
+  assert.equal((show(jung).match(/교육포털 시간표 ↗/g)??[]).length,12);
+});
+
+test("전체 회차를 대조한 14개 반은 요일표보다 413개 수업일을 우선한다",()=>{
+  const plans=JSON.parse(readFileSync("src/lib/community-lessons.json","utf8"));
+  const rows=Object.values(tables).flatMap(t=>t.rows);
+  assert.equal(Object.keys(plans).length,14);
+  assert.equal(Object.values(plans).flat().length,413);
+  for(const [code,days] of Object.entries(plans)){
+    const row=rows.find(r=>r.code===code);
+    assert.equal(days[0],row.first);
+    assert.equal(days.at(-1),row.last);
+    assert.deepEqual(days,[...new Set(days)].sort());
+    for (const [index,date] of days.entries()) {
+      const visit=centerVisit({start:row.first,end:row.last},date);
+      assert.equal(centerRows({rows:[row]},"선택일",visit)[0]?.session,index+1,code+" "+date);
+    }
+  }
+  const jung=find("중앙동"), sinjang=find("신장1동");
+  for(const d of ["15","17"]) {
+    assert.doesNotMatch(show(jung,"2027-02-"+d),/<b>댄스스포츠<\/b>/);
+    assert.match(show(jung,"2027-02-"+d),/<b>라인댄스<\/b>/);
+  }
+  const substitute=show(jung,"2027-02-09");
+  assert.match(substitute,/캘리그라피/);
+  assert.match(substitute,/대체공휴일/);
+  assert.doesNotMatch(substitute,/<b>단요가<\/b>|<b>경기민요<\/b>/);
+  assert.match(show(sinjang,"2027-02-09"),/이날 예정된 수업이 없어요/);
+  assert.match(show(sinjang,"2027-02-08"),/강의계획 6회차/);
+  assert.match(show(sinjang,"2027-03-01"),/강의계획 9회차/);
+  assert.match(show(jung,"2027-04-29"),/강의계획 33회차/);
+  assert.doesNotMatch(show(jung,"2027-04-29"),/요일표 기준/);
 });

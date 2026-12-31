@@ -252,11 +252,19 @@
       "what": "신장2동 신청사 2027년 2월 준공 목표",
       "category": "청사 건립",
       "status": "오산시는 2025년 7월에 시작한 신장2동 행정복지센터 신축 공사를 2027년 2월까지 마칠 계획이에요.",
-      "impact": "새 청사에서 민원 업무를 시작하는 날은 준공일과 다를 수 있어요. 방문 전 신장2동의 이전 안내를 확인하세요.",
+      "impact": "건물 준공일과 민원 창구 이전일은 다를 수 있어요. 방문하거나 강좌를 신청하기 전에 신장2동 공지를 확인하세요.",
       "affected_groups": [
         "신장2동 행정복지센터 이용 주민"
       ],
-      "positions": [],
+      "positions": [
+        {
+          "who": "신장2동장",
+          "stance": "입주와 문화강좌 개강 계획",
+          "reason": "2026년 10월 시의회에서 2027년 4월까지 입주하고 개청에 맞춰 문화강좌를 시작하도록 준비한다고 밝혔어요.",
+          "url": "https://www.osancouncil.go.kr/council/viewer/minutes/4104.do",
+          "url_kind": "permalink"
+        }
+      ],
       "public_comment_deadline": null,
       "how_to_comment": null,
       "place": "신장2동 행정복지센터 공사 현장",

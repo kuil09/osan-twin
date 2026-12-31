@@ -52,8 +52,8 @@ try {
       assert.equal(await centers.locator(".cal-line").count(),1);
       await centers.scrollIntoViewIfNeeded();
       await shots("centers");
-      for(const [dong,rows,number] of [["대원1동",25,"6248"],["대원2동",8,"6871"],["신장1동",2,"6308"],
-        ["남촌동",17,"6555"],["세마동",18,"6338"],["초평동",18,"6368"],["중앙동",1,"6218"]]){
+      for(const [dong,rows,number] of [["대원1동",25,"6248"],["대원2동",8,"6871"],["신장1동",5,"6308"],
+        ["남촌동",17,"6555"],["세마동",18,"6338"],["초평동",18,"6368"],["중앙동",12,"6218"]]){
         const entry=centers.getByRole("button",{name:dong+" 문화강좌 시간표"});
         await entry.click();
         const list=panel.getByRole("region",{name:"강좌 시간표"});
@@ -75,6 +75,15 @@ try {
           assert.match(await list.innerText(),/복된우리교회/);
           assert.match(await list.innerText(),/벧엘교회/);
           await shots("daewon2");
+        }
+        if(dong==="중앙동"){
+          await list.getByRole("button",{name:"목",exact:true}).click();
+          assert.equal(await list.locator("li").count(),6);
+          const tai=list.locator("li").filter({hasText:"태극권"});
+          assert.match(await tai.innerText(),/목 11:00–13:00/);
+          assert.doesNotMatch(await tai.innerText(),/금 13:00/);
+          const folk=list.locator("li").filter({hasText:"경기민요"});
+          assert.match(await folk.innerText(),/4월 29일/);
         }
         if(dong==="신장1동"){
           assert.match(await list.innerText(),/1월 6일 – 4월 23일/);

@@ -131,7 +131,7 @@ try {
       await control("장기 행사").click();
       await row("ev-001").click();
       await page.locator(".life-content").waitFor();
-      await page.clock.setFixedTime(new Date("2027-04-24T09:00:00+09:00"));
+      await page.clock.setFixedTime(new Date("2027-04-30T09:00:00+09:00"));
       await page.locator(".sheet-back").click();
       await panel.waitFor();
       assert.equal(await row("ev-001").count(),0);

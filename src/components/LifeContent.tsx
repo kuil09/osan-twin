@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { centerOffice, centerRows, centerVisit, timetables, type Timetable } from "@/lib/center-visit";
+import { centerOffice, centerRows, centerVisit, coursePortal, timetables, type Timetable } from "@/lib/center-visit";
 import { addSchedule } from "@/lib/schedule-file";
 import { exhibitionToday, isCourse, applicationTiming, currentApplication, eventSessions, milestoneLabel, milestoneTime, isApplication, referenceLabel, type DatedNotice, type ApplicationDates } from "@/lib/life-timing";
 import { safeHttpUrl, destinationHref } from "@/lib/format";
@@ -36,6 +36,26 @@ function shortDay(date: string) {
 }
 
 
+function LessonDates({days,session}:{days:string[];session?:number}) {
+  const months=new Map<string,string[]>();
+  for (const day of days) {
+    const month=day.slice(0,7);
+    if (!months.has(month)) months.set(month,[]);
+    months.get(month)!.push(day);
+  }
+  return <details className="course-dates">
+    <summary>{session ? "강의계획 "+session+"회차 · 전체 일정" : "회차별 수업 계획 · "+days.length+"회"}</summary>
+    <div>
+      {Array.from(months,([month,dates])=><div key={month}>
+        <b>{Number(month.slice(-2))}월</b>
+        <span>{dates.map(day=><time key={day} dateTime={day} aria-current={session && days[session-1]===day ? "date" : undefined}>
+          {Number(day.slice(-2))}일
+        </time>)}</span>
+      </div>)}
+    </div>
+  </details>;
+}
+
 function CenterCourses({ table, item, visit }:{table:Timetable;item:Content;visit?:string}) {
   const day=centerVisit(item,visit);
   const office=centerOffice(item);
@@ -48,8 +68,10 @@ function CenterCourses({ table, item, visit }:{table:Timetable;item:Content;visi
     ? !selected.inTerm ? "운영 기간에 포함되지 않는 날이에요."
       : first && selected.date<first ? "대표 강좌는 "+shortDay(first)+"부터 시작해요."
       : rows.length ? (table.samples ? "대표 강좌 중 " : "")+selected.weekday+"요일 시간표 · "+rows.length+"개 반"
+      : centerRows(table,selected.weekday).length ? "수록한 강좌 중 이날 예정된 수업이 없어요."
       : (table.samples ? "대표 강좌 중 " : "공고 시간표에 ")+selected.weekday+"요일 수업이 없어요."
-    : (choice==="전체" ? "전체" : choice+"요일")+" "+rows.length+"개 반";
+    : (table.samples ? "대표 강좌 · " : "")+(choice==="전체" ? "전체" : choice+"요일")+" "+rows.length+"개 반";
+  const filters=!table.samples || table.rows.length>3;
   const allFees=table.rows.every(r=>r.price===table.rows[0].price) && table.rows[0].price;
   return <section className="center-timetable" aria-label="강좌 시간표" style={{overflowWrap:"anywhere"}}>
     <div className="course-head">
@@ -64,14 +86,14 @@ function CenterCourses({ table, item, visit }:{table:Timetable;item:Content;visi
     {offsite && <p className="small muted">하모니카와 노래교실은 외부 교육장에서 열려요. 각 반의 길찾기를 확인하세요.</p>}
     {day && <button type="button" aria-pressed={!!selected} onClick={()=>setChoice("선택일")}
       style={{width:"100%"}}>{day.label} 기준</button>}
-    {(!table.samples || day) && <>
-      <div role="group" aria-label="수업 요일" style={table.samples ? {gridTemplateColumns:"1fr"} : undefined}>
-        {(table.samples ? ["전체"] : ["전체","월","화","수","목","금"]).map(filter=>
+    {(filters || day) && <>
+      <div role="group" aria-label="수업 요일" style={!filters ? {gridTemplateColumns:"1fr"} : undefined}>
+        {(!filters ? ["전체"] : ["전체","월","화","수","목","금"]).map(filter=>
           <button type="button" key={filter} aria-pressed={choice===filter} onClick={()=>setChoice(filter)}>{filter}</button>)}
       </div>
       <div role="status" className="small muted">{status}
         {selected && selected.inTerm && selected.holiday && <strong> · {selected.holiday} · 공휴일 수업 여부는 센터에 확인하세요.</strong>}
-        {selected && selected.inTerm && !selected.holiday && rows.length>0 && <small> · 실제 수업일은 센터에 확인하세요.</small>}
+        {selected && selected.inTerm && !selected.holiday && rows.some(row=>!row.lessons) && <small> · 회차가 표시되지 않은 반은 요일표 기준이에요.</small>}
       </div>
     </>}
     {!!rows.length && <ul>
@@ -85,8 +107,9 @@ function CenterCourses({ table, item, visit }:{table:Timetable;item:Content;visi
             href={destinationHref(row.room,row.venue.lat,row.venue.lon)}>{row.room} 길찾기 ↗</a>
         </>}
         {row.tip && <small>{row.tip}</small>}
+        {row.lessons && <LessonDates days={row.lessons} session={row.session}/>}
         {row.code && <a target="_blank" rel="noreferrer" aria-label={row.name+" 교육포털 시간표"}
-          href={"https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode="+row.code+"&edcTy=LFT"}>교육포털 시간표 ↗</a>}
+          href={coursePortal(row.code)}>교육포털 시간표 ↗</a>}
       </li>)}
     </ul>}
     {!selected && <p className="small muted">공휴일 휴강이나 보강 일정은 센터에 문의하세요.</p>}

@@ -7,13 +7,13 @@ const out=process.env.SHOT_DIR;
 if(out)await mkdir(out,{recursive:true});
 const browser=await chromium.launch({channel:"chrome",args:["--enable-unsafe-swiftshader"]});
 const cases=[
-  ["ev-001","중앙동",1,1],
+  ["ev-001","중앙동",6,12],
   ["center-2027-daewon1","대원1동",12,25],
   ["center-2027-daewon2","대원2동",4,8],
   ["center-2027-namchon","남촌동",8,17],
   ["center-2027-chopyeong","초평동",9,18],
   ["center-2027-sema","세마동",6,18],
-  ["center-2027-sinjang1","신장1동",0,2],
+  ["center-2027-sinjang1","신장1동",3,5],
 ];
 try {
   const ctx=await browser.newContext();
@@ -50,7 +50,7 @@ try {
           assert.equal(await page.locator(".calendar-sheet .sheet-back").count(),0);
           const roster=page.locator(".cal-term-day");
           if(day==="04") {
-            assert.match(await roster.innerText(),/월요일 시간표 · 40개 반/);
+            assert.match(await roster.innerText(),/월요일 시간표 · 48개 반/);
             assert.match(await roster.innerText(),/대표 강좌만 수록/);
             assert.ok((await entry.innerText()).includes(count ? count+"개 반" : "해당 반 없음"));
           }else{
@@ -60,6 +60,17 @@ try {
           if(dong==="중앙동"){
             await roster.evaluate(el=>el.parentElement.scrollIntoView({block:"center"}));
             await snap(day+"-roster");
+            if(day==="04"){
+              const info=page.locator(".cal-preparing");
+              assert.equal(await info.count(),1);
+              await info.locator("summary").click();
+              await info.getByRole("link",{name:"신장2동 공지 ↗"}).waitFor();
+              assert.equal(await info.locator('a[href="tel:031-8036-8036"]').count(),1);
+              assert.equal(await info.locator("[data-entry]").count(),0);
+              await info.evaluate(el=>el.scrollIntoView({block:"center"}));
+              await snap("preparing");
+              await info.locator("summary").click();
+            }
           }
           await entry.click();
           await table.waitFor();
@@ -72,7 +83,7 @@ try {
           assert.equal(await rows.count(),day==="04"?count:0);
           await table.getByRole("link",{name:dong+" 행정복지센터 길찾기",exact:true}).waitFor();
           if(day==="31")assert.match(await table.innerText(),/일요일 수업이 없어요/);
-          if(day==="04"&&dong==="신장1동")assert.match(await table.innerText(),/대표 강좌는 1월 5일/);
+          if(day==="04"&&dong==="신장1동")assert.match(await table.innerText(),/라인댄스/);
           await fit();
           if(["대원1동","신장1동","남촌동"].includes(dong)) {
             await button(label).evaluate(el=>el.scrollIntoView({block:"center"}));
@@ -90,9 +101,43 @@ try {
           await page.waitForFunction(id=>document.activeElement?.dataset.entry===id,id);
         }
       }
+      for (const day of ["27","29"]) {
+        const path=base+"/#calendar/periods/2027-04-"+day+"/class";
+        await page.goto(base+"/#calendar/periods/2027-04/class",{waitUntil:"domcontentloaded"});
+        const extra=page.getByRole("button",{name:new RegExp("중앙동 경기민요 · 4월 "+day+"일")});
+        await extra.waitFor();
+        if(day==="27") {
+          await extra.evaluate(el=>el.scrollIntoView({block:"center"}));
+          await snap("april");
+        }
+        await extra.click();
+        await page.waitForURL(path);
+        const jung=page.locator('[data-entry="ev-001"]');
+        await jung.waitFor();
+        assert.match(await jung.innerText(),new RegExp("경기민요 4."+day));
+        await jung.click();
+        await table.waitFor();
+        assert.equal(await rows.count(),1);
+        assert.match(await rows.innerText(),/경기민요/);
+        assert.match(await page.locator(".date-lines").innerText(),/경기민요 2027\.04\.27 · 2027\.04\.29/);
+        assert.doesNotMatch(await rows.innerText(),/4월 27일과 29일/);
+        assert.match(await rows.locator("a").getAttribute("href"),/LFT0030041/);
+        await fit();
+        await snap("extra-"+day);
+        const plan=rows.locator(".course-dates");
+        assert.match(await plan.locator("summary").innerText(),day==="27" ? /32회차/ : /33회차/);
+        await plan.locator("summary").click();
+        assert.equal(await plan.locator("time").count(),33);
+        assert.equal(await plan.locator('time[aria-current="date"]').getAttribute("datetime"),"2027-04-"+day);
+        await plan.evaluate(el=>el.scrollIntoView({block:"center"}));
+        await fit();
+        await snap("plan-"+day);
+        await page.goBack();
+        await jung.waitFor();
+      }
       assert.ok(!requests.includes("/api/nearby"));
       assert.deepEqual(errors,[]);
-      console.log(width,"7개 동 월요일·일요일 14개 경로, 89개 반 전체·요일, 주관 센터·외부 교실, 복귀 확인");
+      console.log(width,"7개 동 월요일·일요일 14개 경로, 103개 반 전체·요일, 주관 센터·외부 교실, 복귀 확인");
     } catch(e) {
       await snap("failed");
       throw e;

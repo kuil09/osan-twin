@@ -41,7 +41,7 @@ test("장기 강좌와 겨울방학은 겹치는 월에 한 번씩만 보이고 
   assert.deepEqual(agenda.periods.map(i=>i.id), ["ev-016","ev-001","ev-007"]);
   assert.deepEqual(agenda.days, ["2027-01-04"]);
   assert.deepEqual(summary(agenda,"ev-007"), [["2027-01-04","신청 시작 10:00"]]);
-  assert.equal(agenda.last,"2027-04-23");
+  assert.equal(agenda.last,"2027-04-29");
   assert.deepEqual(agendaFor(items,"2026-12-31",now).periods, [vacation]);
   assert.deepEqual(agendaFor(items,"2027-04-30",now).periods, [term]);
   assert.deepEqual(agendaFor(items,"2027-05-01",now).periods, []);
@@ -297,7 +297,7 @@ test("주민자치센터 강좌는 동별 한 건, 운영 기간과 실제 수�
   assert.equal(new Set(centers.map(e=>e.dong)).size,7);
   assert.equal(new Set(centers.map(e=>e.url)).size,7);
   assert.deepEqual(Object.keys(courses).sort(),centers.map(e=>e.id).sort());
-  assert.equal(Object.values(courses).flatMap(t=>t.rows).length,89);
+  assert.equal(Object.values(courses).flatMap(t=>t.rows).length,103);
   for(const entry of centers) {
     assert.equal(entry.place,entry.dong+" 주민자치센터");
     assert.ok(entry.lat && entry.lon && entry.source && entry.checked_at);
@@ -320,7 +320,9 @@ test("주민자치센터 강좌는 동별 한 건, 운영 기간과 실제 수�
     assert.deepEqual(agenda.inquiries,[]);
     assert.deepEqual(agenda.notices,[]);
   }
-  assert.equal(agendaFor(centers,january,new Date("2027-04-24T00:00:00+09:00")).periods.length,0);
+  assert.equal(agendaFor(centers,january,new Date("2027-04-30T00:00:00+09:00")).periods.length,0);
+  const extra=agendaFor(centers,"2027-04-27",new Date("2027-04-24T00:00:00+09:00"));
+  assert.deepEqual(extra.periods.map(e=>e.id),["ev-001"]);
 });
 
 test("#118 선택일과 겹치는 실제 기간만 남기고 강좌 종료일과 중간 공백을 채우지 않는다",async()=>{
@@ -334,7 +336,8 @@ test("#118 선택일과 겹치는 실제 기간만 남기고 강좌 종료일과
   assert.ok(matches("2027-03-02").includes("ev-002"));
   assert.ok(!matches("2027-03-03").includes("ev-002"));
   assert.ok(matches("2027-04-23").includes("ev-001"));
-  assert.ok(!matches("2027-04-24").includes("ev-001"));
+  for (const [day,expected] of [[24,false],[25,false],[26,false],[27,true],[28,false],[29,true],[30,false]])
+    assert.equal(matches("2027-04-"+day).includes("ev-001"),expected);
   assert.ok(!includesPeriodDay({start:"2027-01-01",end:"2027-01-18",
     period_parts:[{start:"2027-01-01",end:"2027-01-03"},{start:"2027-01-10",end:"2027-01-18"}]},"2027-01-04"));
   const gallery=event("art-5926");

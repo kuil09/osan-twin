@@ -158,9 +158,21 @@ export function courseTitle(item:{title:string;category?:string;start?:string|nu
   return isCourse(item) ? item.title.replace(/\s+(?:수강생|교육생)\s*모집(?:\s*공고)?\s*$/, "") : item.title;
 }
 
-export function periodLines(item:DatedNotice, today:string, format:(date:string)=>string) {
-  return (item.period_parts??[]).map(({label,start,end})=>
-    label+(end<today ? " 종료" : "")+" "+format(start)+" – "+format(end));
+export function periodLines(item:DatedNotice, today:string, format:(date:string)=>string, compact=false) {
+  // The list uses one line per part to apply date and closure filters. The
+  // detail may group consecutive one-off dates, never spanning the gaps.
+  const lines:string[]=[];
+  const parts=item.period_parts??[];
+  for (const [i,{label,start,end}] of parts.entries()) {
+    const prev=parts[i-1];
+    if (compact && start===end && prev?.label===label && prev.start===prev.end &&
+        (prev.end<today)===(end<today) && !!prev.restricted===!!parts[i].restricted) {
+      lines[lines.length-1]+=" · "+format(start);
+    } else {
+      lines.push(label+(end<today ? " 종료" : "")+" "+format(start)+(start===end ? "" : " – "+format(end)));
+    }
+  }
+  return lines;
 }
 
 // Indoor gallery and outdoor installation have different access rules.
@@ -210,7 +222,7 @@ export function eventDates(source:EventInfo & {kind?:string}, now = new Date()) 
     const slot=applicationTiming(waiting,now);
     labels.push("대기 신청 "+day(waiting.apply_from)+" "+slot.opening+" ~ "+slot.time);
   }
-  const schedule=item.period_parts?.length ? periodLines(item,seoulDay(now).date,day)
+  const schedule=item.period_parts?.length ? periodLines(item,seoulDay(now).date,day,true)
     : period ? [item.event_label ? period+" · "+milestoneLabel(item) : when+period] : [];
   if (expired && (isCourse(item) || item.period_parts?.length)) labels.unshift(...schedule);
   else labels.push(...schedule);

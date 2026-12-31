@@ -1,4 +1,5 @@
 import Link from "next/link";
+import {coursePortal,timetables} from "@/lib/center-visit";
 import { shopReferences } from "@/lib/nearby-shops";
 import { checkedDay } from "@/lib/service-day";
 import { formatDateTime } from "@/lib/format";
@@ -154,6 +155,16 @@ export default async function SourcesPage() {
       {title:"경기도 공공생리대 비치 위치와 문의처",url:"https://www.gg.go.kr/contents/contents.do?ciIdx=1358&menuId=3162"},
     ]],
     ["행사·공지와 모집", references(local.events)],
+    ["주민자치센터 강좌별 시간표와 개청 계획", [
+      ...local.events.flatMap(event=>event.community_term ? (timetables[event.id]?.rows ?? []).flatMap(row=>row.code ? [{
+        title:event.dong+" · "+row.name, source:"오산시 교육포털 · "+event.community_term,
+        url:coursePortal(row.code), checked_at:event.checked_at,
+      }] : []) : []),
+      {title:"신장2동 신청사 입주와 강좌 개강 준비", source:"오산시의회 행정사무감사 제2일차",
+        url:"https://www.osancouncil.go.kr/council/viewer/minutes/4104.do",checked_at:"2026-12-31"},
+      {title:"신장2동 문화강좌 운영 현황과 예산", source:"오산시의회 예산결산특별위원회 제4차 임시회의록",
+        url:"https://www.osancouncil.go.kr/council/viewer/minutes/4119.do",checked_at:"2026-12-31"},
+    ]],
     ["지원 사업과 생활 안내", references([...local.programs, ...local.waste])],
     ["동네 시설과 가게", references([...local.places, ...businesses])
       .filter(ref => !schedules.some(schedule => schedule.url === ref.url))],
