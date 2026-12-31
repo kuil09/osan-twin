@@ -1,4 +1,6 @@
 import catalog from "@/lib/osan-catalog.json";
+import metro from "@/lib/map/osan-metro.json";
+import rail from "@/lib/map/osan-rail.json";
 import civic from "@/lib/civic.json";
 import { sites } from "@/lib/map/sites";
 import schedules from "@/lib/live/restaurant-hours.json";
@@ -22,6 +24,12 @@ function references(records: LifeRecord[]): Reference[] {
 export default async function SourcesPage() {
   const local = await loadNeighborhood();
   const groups: Array<[string, Reference[]]> = [
+    ["오산역 시간표와 공휴일", [
+      ...[metro,rail].map(t => ({title:t.source + " · " + t.asOf + " 기준", url:t.url})),
+      {title:"우주항공청 2026년 월력요항",url:"https://www.kasa.go.kr/prog/plcyBrf/brief/kor/sub01_01_04/view.do?plcyBrfNo=202"},
+      {title:"우주항공청 2027년 월력요항",url:"https://www.kasa.go.kr/prog/plcyBrf/brief/kor/sub01_01_04/view.do?plcyBrfNo=431"},
+      {title:"관공서의 공휴일에 관한 규정",url:"https://www.law.go.kr/lsInfoP.do?chrClsCd=010102&lsiSeq=285779&viewCls=lsRvsDocInfoR"},
+    ]],
     ["오산시 생활정보", catalog.items.map(i=>({title:i.name,url:i.url,checked_at:catalog.asOf}))],
     ["시청 공지와 공개 활동", [{title:"오산시청 공지사항",url:"https://www.osan.go.kr/portal/bbs/list.do?ptIdx=111&mId=0301010000"}, ...civic.map(i=>({title:i.role+" · "+i.title,url:i.url}))]],
     ["지도에서 찾을 수 있는 장소", sites.flatMap(site => [
