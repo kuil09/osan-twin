@@ -1,6 +1,7 @@
 "use client";
 
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { createBaseRequest, loadJson, type BaseRequest } from "@/lib/map/initial-files";
 import type { FloodData } from "./FloodGuide";
 import type { FeatureCollection } from "geojson";
 import { markerCaption, markerDetail, officialMapUrl } from "@/lib/map/city-markers";
@@ -210,17 +211,6 @@ const LAYER_LABELS: Array<[LayerKey, string]> = [
   ["flood", "침수 취약 지형 추정"],
 ];
 
-async function loadJson<T>(file: string) {
-  // Keep archive decoding independent of the hosting layer's HTTP compression.
-  const archive = typeof DecompressionStream !== "undefined";
-  const response = await fetch(`/api/data/${file}?view=map${archive ? "&format=gzip" : ""}`);
-  if (!response.ok) throw new Error(`${file} 불러오기 실패`);
-  if (archive && response.body) {
-    return new Response(response.body.pipeThrough(new DecompressionStream("gzip"))).json() as Promise<T>;
-  }
-  return response.json() as Promise<T>;
-}
-
 function clayMat(
   color: number,
   opts: { shine?: number; detail?: number; scale?: number; mobile?: boolean } = {},
@@ -359,6 +349,7 @@ function disposeMapMeshes(branch: THREE.Object3D) {
 }
 
 export function CityMap({
+  baseRequest, onMapState,
   variant = "city",
   focus = null,
   weather = "clear",
@@ -371,6 +362,8 @@ export function CityMap({
   onHomeFocus, recenter, preview,
   onMarker, onMedical,
 }: {
+  baseRequest?: BaseRequest;
+  onMapState?: (status:"loading"|"ready"|"failed")=>void;
   variant?: "city" | "home" | "register";
   focus?: { lat: number; lon: number } | null;
   weather?: "clear" | "cloud" | "rain" | "snow";
@@ -426,7 +419,12 @@ export function CityMap({
   const sceneMarkers = markersRef.current;
   const onMarkerRef = useRef(onMarker);
   onMarkerRef.current = onMarker;
+  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
   const [status, setStatus] = useState("지도를 불러오는 중");
+  useEffect(()=>{
+    onMapState?.(failed ? "failed" : status ? "loading" : "ready");
+  },[status,failed,onMapState]);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [floodData, setFloodData] = useState<FloodData | null>(null);
   const [toolsOpen, setToolsOpen] = useState(() => (typeof window === "undefined" ? true : window.innerWidth >= 860));
@@ -2298,16 +2296,10 @@ export function CityMap({
       },
     };
 
+    const initialFiles=baseRequest ?? createBaseRequest();
     (async () => {
       try {
-        const [terrain, buildingsJson, roads, water, landuse, dongs] = await Promise.all([
-          loadJson<TerrainGrid>("terrain.json"),
-          loadJson<FeatureCollection>("buildings.geojson"),
-          loadJson<FeatureCollection>("roads.geojson"),
-          loadJson<FeatureCollection>("water.geojson"),
-          loadJson<FeatureCollection>("landuse.geojson"),
-          loadJson<FeatureCollection>("dong_stats.json"),
-        ]);
+        const [terrain, buildingsJson, roads, water, landuse, dongs] = await initialFiles.take();
         if (disposed) return;
         terrainGrid = terrain;
         projector = createProjector(terrain);
@@ -2444,13 +2436,17 @@ export function CityMap({
         setStatus("");
         resize();
         requestPresent();
-      } catch (error) {
-        if (!disposed) setStatus(error instanceof Error ? error.message : "지도를 불러오지 못했습니다");
+      } catch {
+        if (!disposed) {
+          setStatus("지도를 불러오지 못했어요.");
+          setFailed(true);
+        }
       }
     })();
 
     return () => {
       disposed = true;
+      initialFiles.cancel();
       clearRoute();
       cancelAnimationFrame(frame);
       observer.disconnect();
@@ -2485,7 +2481,7 @@ export function CityMap({
       renderer.domElement.remove();
       apiRef.current = null;
     };
-  }, [clearBusSelection]);
+  }, [clearBusSelection,baseRequest,attempt]);
 
   useEffect(() => {
     apiRef.current?.setLayers(layers);
@@ -2614,7 +2610,14 @@ export function CityMap({
     <div className={`map-wrap weather-${weather} ${variant !== "city" ? "home-scene" : ""} ${villageOpen ? "village-open" : ""} ${toolsOpen ? "tools-open" : ""} ${detail ? "detail-open" : ""}`}>
       <div ref={containerRef} className="map-canvas" />
       <div ref={labelRef} className="map-labels" />
-      {status ? <p className="map-status">{status}</p> : null}
+      {failed && !onMapState ? <div className="map-status map-load-error">
+        <span role="alert">{status}</span>
+        <button type="button" className="chip-btn" onClick={()=>{
+          setFailed(false);
+          setStatus("지도를 불러오는 중");
+          setAttempt(n=>n+1);
+        }}>지도 다시 불러오기</button>
+      </div> : status && !failed ? <p className="map-status">{status}</p> : null}
       <button
         className={`chip-btn map-layer-toggle ${toolsOpen ? "on" : ""}`} aria-expanded={toolsOpen}
         type="button"
@@ -2630,7 +2633,7 @@ export function CityMap({
               {toolsOpen ? "접기" : "펼치기"}
             </button>
           </div>
-          {status ? <p className="muted small">{status}</p> : null}
+          {status && !failed ? <p className="muted small">{status}</p> : null}
           {toolsOpen ? (
             <>
               {LAYER_LABELS.map(([key, label]) => (

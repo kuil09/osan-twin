@@ -1,5 +1,9 @@
+import { DAY_MS, holidayDates, seoulDay } from "./service-day";
+
 // Compact projection of data/osan_life.json.waste_rules. Tests check the full snapshot.
 export const wasteSources = {
+  standard: "https://www.data.go.kr/data/15025450/standard.do",
+  regionalFile: "https://file.localdata.go.kr/file/household_waste_info/info",
   disposal: "https://www.osan.go.kr/depart/contents.do?mId=0602010000",
   food: "https://www.osan.go.kr/depart/contents.do?mId=0602020000",
   sorting: "https://www.osan.go.kr/depart/contents.do?mId=0602030000",
@@ -17,10 +21,38 @@ export const wasteSources = {
 export const wasteCheckedAt = "2026-12-31";
 
 export const wastePhones = {
+  schedule: "031-8036-6715",
   food: "031-8036-6711",
   cancel: "031-8036-6736",
   appliances: "1599-0903",
 };
+
+export const wasteReferenceDate = "2026-11-27";
+export const regularWindows = "일~금요일 20:00부터 다음 날 05:00까지";
+
+// Day of week identifies the evening that starts a doorstep disposal window.
+// A holiday affects collection, not necessarily either adjacent evening.
+export function wasteSchedule(at: Date) {
+  const now = seoulDay(at);
+  const midnight = Date.parse(now.date + "T00:00:00+09:00");
+  const hour = 3_600_000;
+  const refreshAt = midnight + (now.minute < 300 ? 5 : now.minute < 1200 ? 20 : 24) * hour;
+  const early = now.minute < 300 && now.weekday !== 7;
+  const offset = early ? -1 : now.weekday === 6 ? 1 : 0;
+  const start = seoulDay(new Date(midnight + offset * DAY_MS));
+  const end = seoulDay(new Date(midnight + (offset + 1) * DAY_MS));
+  const active = early || (offset === 0 && now.minute >= 1200);
+  const holiday = [now, start, end].find(day => day.holiday === "설날" || day.holiday === "추석");
+  const notice = holiday
+    ? holiday.month + "월 " + holiday.dayOfMonth + "일 " + holiday.holiday + "은 수거하지 않아요. 배출 전 연휴 안내를 확인하세요."
+    : "";
+  const label = early ? "오늘 새벽 05:00까지"
+    : offset === 1 ? "내일 일요일 20:00 ~ 월요일 05:00"
+    : "오늘 20:00 ~ 내일 05:00";
+  const covered = start.date >= wasteReferenceDate && holidayDates.has(end.date.slice(0, 4) + "-01-01");
+  const prefix = notice || !covered ? "평소 배출 시간" : active ? "지금은 문전 배출 시간" : "다음 문전 배출";
+  return { label, prefix, notice, refreshAt };
+}
 
 export const bagPrices: Record<string, Record<string, number>> = {
   일반용_분홍색: { "3L": 100, "5L": 140, "10L": 260, "20L": 480, "30L": 720, "50L": 1200, "75L": 2000 },

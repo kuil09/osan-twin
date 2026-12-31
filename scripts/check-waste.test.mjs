@@ -9,6 +9,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 registerHooks({
   resolve(id, context, next) {
+    if (id === "./service-day") return next("./service-day.ts",context);
+    if (id === "./korean-holidays.json") return { ...next(id,context), importAttributes: { type: "json" } };
     if (id === "@/lib/waste") return next(new URL("../src/lib/waste.ts", import.meta.url).href, context);
     return next(id, context);
   },
@@ -16,14 +18,14 @@ registerHooks({
     if (url.endsWith("/WasteGuide.module.css")) {
       return { format: "module", shortCircuit: true, source: "export default {};" };
     }
-    if (!url.endsWith("/WasteGuide.tsx") && !url.endsWith("/waste.ts")) return next(url, context);
+    if (!url.endsWith("/WasteGuide.tsx") && !url.endsWith("/waste.ts") && !url.endsWith("/service-day.ts")) return next(url, context);
     const { outputText } = ts.transpileModule(read(url), {
       fileName: url, compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
     });
     return { format: "module", shortCircuit: true, source: outputText };
   },
 });
-const { bagPrices, stickerValues, collectors, wasteContacts, wasteCheckedAt, wastePhones, wasteSources } =
+const { bagPrices, stickerValues, collectors, wasteContacts, wasteCheckedAt, wastePhones, wasteSources, wasteSchedule, wasteReferenceDate, regularWindows } =
   await import("../src/lib/waste.ts");
 const [common, ...routes] = JSON.parse(read("../data/osan_life.json")).waste_rules;
 
@@ -89,11 +91,13 @@ const guide = address => renderToStaticMarkup(createElement(WasteGuide, { addres
 
 test("동별 배출 시각을 임의로 만들지 않고 주택 유형과 품목별 처리 방법을 구분한다", () => {
   const html = guide("경기도 오산시 지곶동 1");
-  assert.match(html, /일몰 후.*수거일.*가로수·전신주.*공동주택/s);
+  assert.match(html, /공동주택.*단지별.*일몰 후.*가로수·전신주.*수거일/s);
   assert.match(html, /단독주택.*음식물 전용봉투.*아파트 RFID.*봉투 없이 음식물만/s);
   assert.match(html, /종류별로 투명봉투.*끈.*종이팩.*페트병/s);
   assert.match(html, /스티커.*예약번호.*신청 장소.*중소형 폐가전 5개 이상/s);
-  assert.doesNotMatch(html + common.disposal_time, /[월화수목금토일]요일|\d{1,2}:\d{2}|매일/);
+  assert.ok(html.includes(regularWindows) && common.disposal_time.includes(regularWindows));
+  assert.doesNotMatch(html + common.disposal_time, /매일|배출 금지/);
+  assert.ok(html.includes(wasteReferenceDate) && html.includes(wasteSources.standard));
   for (const phone of Object.values(wastePhones)) assert.ok(html.includes('href="tel:' + phone.replaceAll("-", "") + '"'));
   for (const key of ["food", "sorting", "bulkyGuide", "collectors", "disposal", "bulky", "appliances"]) {
     assert.ok(html.includes('href="' + wasteSources[key] + '"'), key);
@@ -111,5 +115,57 @@ test("법정동이면 담당 전화가 먼저 나오고 행정동만으로는 �
     const html = guide(dong);
     assert.match(html, /주소로 수거업체 찾기/);
     assert.ok(!html.includes(dong + " 수거 문의"));
+  }
+});
+
+test("오산시 전역 문전 배출 표준 행과 배출 시간 출처를 보존한다", () => {
+  const row = common.doorstep;
+  assert.equal(row.record_id,"202040000000400001");
+  assert.equal(row.url,wasteSources.standard);
+  assert.equal(row.file_url,wasteSources.regionalFile);
+  assert.equal(row.reference_date,wasteReferenceDate);
+  assert.equal(row.checked_at,wasteCheckedAt);
+  assert.deepEqual(row.types,["생활쓰레기","음식물쓰레기","재활용품"]);
+  assert.equal(row.start_days.join("+"), "일+월+화+수+목+금");
+  assert.equal(row.start, "20:00");
+  assert.equal(row.end_next_day, "05:00");
+  assert.deepEqual(row.no_collection,["설날","추석"]);
+  assert.equal(wastePhones.schedule,"031-8036-6715");
+});
+
+const kst = clock => new Date(clock + "+09:00");
+test("금요일 밤부터 토요일 새벽은 유효하며 토요일 밤과 일요일 새벽은 일요일 저녁으로 안내한다", () => {
+  for (const [clock, next, active, label] of [
+    ["2027-01-01T19:59:59", "2027-01-01T20:00", false, "오늘 20:00"],
+    ["2027-01-01T20:00", "2027-01-02T00:00", true, "오늘 20:00"],
+    ["2027-01-02T00:00", "2027-01-02T05:00", true, "오늘 새벽 05:00"],
+    ["2027-01-02T04:59:59", "2027-01-02T05:00", true, "오늘 새벽 05:00"],
+    ["2027-01-02T05:00", "2027-01-02T20:00", false, "일요일 20:00"],
+    ["2027-01-02T20:00", "2027-01-03T00:00", false, "일요일 20:00"],
+    ["2027-01-03T01:00", "2027-01-03T05:00", false, "오늘 20:00"],
+    ["2027-01-03T20:00", "2027-01-04T00:00", true, "오늘 20:00"],
+  ]) {
+    const result = wasteSchedule(kst(clock));
+    assert.equal(result.refreshAt, kst(next).getTime(), clock);
+    assert.equal(result.prefix.includes("지금"),active,clock);
+    assert.ok(result.label.includes(label), clock);
+    assert.equal(result.notice,"",clock);
+  }
+});
+
+test("설·추석 당일 미수거는 전날 밤부터 알리되 배출 금지나 임시 변경을 추정하지 않는다", () => {
+  for (const clock of ["2027-02-06T21:00","2027-02-07T20:00","2027-09-14T21:00","2027-09-15T03:00","2027-09-15T20:00","2027-09-16T03:00"]) {
+    const result = wasteSchedule(kst(clock));
+    assert.match(result.notice, /(설날|추석)은 수거하지 않아요/);
+    assert.doesNotMatch(result.notice,/금지/);
+    assert.equal(result.prefix,"평소 배출 시간");
+  }
+  assert.equal(wasteSchedule(kst("2027-02-09T21:00")).notice,"");
+  assert.equal(wasteSchedule(kst("2027-09-16T05:00")).notice,"");
+});
+
+test("자료 기준일 전과 명절 달력 범위 밖은 평소 시간만 안내한다", () => {
+  for (const t of ["2026-11-26T20:00","2099-07-01T21:00"]) {
+    assert.equal(wasteSchedule(kst(t)).prefix, "평소 배출 시간");
   }
 });

@@ -1,4 +1,7 @@
-import { bagPrices, stickerValues, wasteCheckedAt, wasteContacts, wastePhones, wasteSources as links } from "@/lib/waste";
+"use client";
+
+import { useEffect, useState } from "react";
+import { regularWindows, wasteReferenceDate, wasteSchedule, bagPrices, stickerValues, wasteCheckedAt, wasteContacts, wastePhones, wasteSources as links } from "@/lib/waste";
 import styles from "./WasteGuide.module.css";
 
 const bags = [
@@ -18,6 +21,38 @@ function Phone({ label, number }: { label: string; number: string }) {
   return <a href={"tel:" + number.replaceAll("-", "")}>{label} {number}</a>;
 }
 
+function DoorstepHours() {
+  const [schedule, setSchedule] = useState<ReturnType<typeof wasteSchedule> | null>(null);
+  useEffect(() => {
+    let timer: number;
+    function update() {
+      window.clearTimeout(timer);
+      const next = wasteSchedule(new Date());
+      setSchedule(next);
+      timer = window.setTimeout(update, Math.max(1, next.refreshAt - Date.now()));
+    }
+    timer = window.setTimeout(update, 0);
+    window.addEventListener("pageshow", update);
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pageshow", update);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
+  return (
+    <div className={styles.hours}>
+      <b>오산시 문전 배출 · 일반·음식물·재활용</b>
+      <p>{regularWindows}</p>
+      <div role="status">
+        {schedule && <strong>{schedule.prefix}<br />{schedule.label}</strong>}
+        <p>{schedule?.notice || "설날·추석 당일은 수거하지 않아요."}</p>
+      </div>
+      <small>공동주택은 단지별 배출 시간과 장소가 우선이에요.</small>
+    </div>
+  );
+}
+
 export function WasteGuide({ address, expanded = false }: { address?: string; expanded?: boolean }) {
   const { dong, companies } = wasteContacts(address);
   return (
@@ -28,8 +63,8 @@ export function WasteGuide({ address, expanded = false }: { address?: string; ex
       </summary>
       <div className={styles.body}>
         <section>
-          <h4>일몰 후 내 집이나 건물 앞에 내놓으세요</h4>
-          <p>정해진 수거일에 맞춰 가로수·전신주 아래를 피해 주세요. 공동주택은 단지 내 배출 장소와 일정을 따르세요.</p>
+          <DoorstepHours />
+          <p>일몰 후 집이나 점포 앞에 내놓으세요. 가로수·전신주 아래는 피하세요.</p>
           {dong && <div className={styles.near}>
             <strong>{dong} 수거 문의</strong>
             <Phone label={companies[0].name} number={companies[0].phone} />
@@ -49,6 +84,7 @@ export function WasteGuide({ address, expanded = false }: { address?: string; ex
             <div className={styles.links}>
               <LinkOut href={links.collectors}>오산시 수거 권역</LinkOut>
               <LinkOut href={links.disposal}>오산시 배출 방법</LinkOut>
+              <Phone label="배출 일정 · 자원순환과" number={wastePhones.schedule} />
             </div>
           </details>
         </section>
@@ -108,7 +144,8 @@ export function WasteGuide({ address, expanded = false }: { address?: string; ex
             <LinkOut href={links.sellers}>봉투 판매소</LinkOut>
           </div>
         </details>
-        <small>오산시·오산도시공사 자료를 요약했어요. {wasteCheckedAt} 확인</small>
+        <small>문전 배출 시간은 <LinkOut href={links.standard}>행정안전부 생활쓰레기배출정보</LinkOut> 오산시 자료({wasteReferenceDate}) 기준이에요.</small>
+        <small>오산시·오산도시공사 안내와 함께 {wasteCheckedAt} 확인</small>
       </div>
     </details>
   );

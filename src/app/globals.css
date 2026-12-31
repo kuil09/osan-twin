@@ -674,3 +674,10 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 .visit-actions a:first-child { color: white; background: #215f56; }
 
 .map-labels button.selected-place { outline: 2px solid #ffba38; outline-offset: 2px; }
+
+.map-wrap .map-status.map-load-error {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;
+  pointer-events: auto; text-align: center; width: min(280px,calc(100% - 32px));
+  padding: 15px; box-shadow: 0 4px 12px #51372424;
+}
+.map-load-error .chip-btn { min-height: 44px; }

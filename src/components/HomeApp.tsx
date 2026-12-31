@@ -264,6 +264,8 @@ export function HomeApp({
   const [saveError, setSaveError] = useState(false);
   const [ready, setReady] = useState(false);
   const [home, setHome] = useState<HomePlace | null>(null);
+  const [registerMap,setRegisterMap]=useState<"loading"|"ready"|"failed">("loading");
+  const [mapAttempt,setMapAttempt]=useState(0);
   const [pin, setPin] = useState({ lat: fallback.lat, lon: fallback.lon });
   const [weather, setWeather] = useState(initialWeather);
   const [air, setAir] = useState<Dust>();
@@ -459,7 +461,7 @@ export function HomeApp({
   }, [home]);
 
   const saveHome = () => {
-    if (!candidate.inside) return;
+    if (!candidate.inside || registerMap!=="ready") return;
     const next = { name: candidate.name, address: candidate.address, dong: candidate.dong, lat: candidate.lat, lon: candidate.lon };
     try {
       localStorage.setItem(HOME_KEY, JSON.stringify(next));
@@ -618,9 +620,9 @@ export function HomeApp({
         {!trafficOpen && !publicOpen && <TrafficBar feed={roadFeed} onOpen={setSheet} />}
         {!trafficOpen && !publicOpen && <div className="register-bar">
           {editing && <button className="edit-house" type="button" onClick={() => { setEditing(false); setNearHome(true); setRecenter(n => n + 1); }}>취소</button>}
-          <span className="pin-help">지도를 움직여 집을 가운데에 맞춰 주세요</span>
+          {registerMap!=="failed" && <span className="pin-help">{registerMap==="loading" ? "지도를 불러오고 있어요." : "지도를 움직여 집을 가운데에 맞춰 주세요"}</span>}
         </div>}
-        <CityMap roadFeed={roadFeed} variant="register" recenter={recenter} focus={pin} busMode="off" weather={weatherKind(weather)}
+        <CityMap key={mapAttempt} onMapState={setRegisterMap} roadFeed={roadFeed} variant="register" recenter={recenter} focus={pin} busMode="off" weather={weatherKind(weather)}
           markers={browsingCameras ? cameraMarkers : registerMarkers}
           onCenterChange={trafficOpen || publicOpen ? undefined : setPin}
           preview={trafficOpen ? (browsingCameras && camera) || pin : publicOpen ? pin : undefined}
@@ -646,29 +648,36 @@ export function HomeApp({
           </section> :
         <section className="home-sheet register-sheet">
           <div className="sheet-handle" />
-          <div className="home-title">
-            <strong>{candidate.name}</strong>
-            <span>{candidate.dong}</span>
-          </div>
-          <p className="small muted">{candidate.address}</p>
-          {pinFailure && pinFailure.lat === pin.lat && pinFailure.lon === pin.lon && candidate.inside &&
-            <button className="nearby-retry" type="button" disabled={pinFailure.pending}
-              onClick={()=>{ setPinFailure({...pinFailure,pending:true});pinFailure.retry(); }}>
-              {pinFailure.pending ? "주변 시설을 다시 불러오는 중…" : "주변 시설을 불러오지 못했어요. 다시 시도"}
-            </button>}
-          <div className="dist-row">
-            {stopDist != null ? <span>버스 {stopDist}m</span> : null}
-            {clinicDist != null ? <span>병원 {clinicDist}m</span> : null}
-            {libraryDist != null ? <span>도서관 {libraryDist}m</span> : null}
-          </div>
-          <p className="small">아침엔 집 앞 버스와 날씨를, 잠들기 전엔 내일 일정과 신청 마감을 확인하세요.</p>
-          <p className="small muted">이 기기에 집을 저장해요. 주변을 안내할 때 좌표를 앱 서버로 보내요.</p>
-          {saveError && <p role="alert">저장할 수 없어요. 브라우저에서 사이트 데이터 저장을 허용해 주세요.</p>}
+          {registerMap==="failed" ? <p role="alert">지도를 불러오지 못했어요. 지도가 열리면 집 위치를 다시 확인해 주세요.</p> : <>
+            <div className="home-title">
+              <strong>{candidate.name}</strong>
+              <span>{candidate.dong}</span>
+            </div>
+            <p className="small muted">{candidate.address}</p>
+            {pinFailure && pinFailure.lat === pin.lat && pinFailure.lon === pin.lon && candidate.inside &&
+              <button className="nearby-retry" type="button" disabled={pinFailure.pending}
+                onClick={()=>{ setPinFailure({...pinFailure,pending:true});pinFailure.retry(); }}>
+                {pinFailure.pending ? "주변 시설을 다시 불러오는 중…" : "주변 시설을 불러오지 못했어요. 다시 시도"}
+              </button>}
+            <div className="dist-row">
+              {stopDist != null ? <span>버스 {stopDist}m</span> : null}
+              {clinicDist != null ? <span>병원 {clinicDist}m</span> : null}
+              {libraryDist != null ? <span>도서관 {libraryDist}m</span> : null}
+            </div>
+            <p className="small">아침엔 집 앞 버스와 날씨를, 잠들기 전엔 내일 일정과 신청 마감을 확인하세요.</p>
+            <p className="small muted">이 기기에 집을 저장해요. 주변을 안내할 때 좌표를 앱 서버로 보내요.</p>
+            {saveError && <p role="alert">저장할 수 없어요. 브라우저에서 사이트 데이터 저장을 허용해 주세요.</p>}
+          </>}
           <div className="register-actions">
             {!editing && <button className="calendar-open" type="button" onClick={()=>{setCalendar({view:"month"});setSheet("news")}}>
               <SheetIcon name="news"/>행사·공지
             </button>}
-            <button className="home-save" type="button" onClick={saveHome} disabled={!candidate.inside}>{!candidate.inside ? "오산시 안으로 지도를 옮겨 주세요" : editing ? "이 위치로 변경" : "집 등록"}</button>
+            {registerMap==="failed"
+              ? <button className="home-save" type="button" onClick={()=>{
+                  setRegisterMap("loading");
+                  setMapAttempt(n=>n+1);
+                }}>지도 다시 불러오기</button>
+              : <button className="home-save" type="button" onClick={saveHome} disabled={!candidate.inside || registerMap!=="ready"}>{!candidate.inside ? "오산시 안으로 지도를 옮겨 주세요" : editing ? "이 위치로 변경" : "집 등록"}</button>}
           </div>
         </section>}
       </main>

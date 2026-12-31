@@ -1,5 +1,6 @@
 "use client";
 
+import { createBaseRequest } from "@/lib/map/initial-files";
 import { cityMarkers, type CityLife } from "@/lib/map/city-markers";
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
@@ -11,6 +12,11 @@ const CityMap = dynamic(() => import("@/components/CityMap").then((mod) => mod.C
 });
 
 export function CityMapLoader() {
+  const [baseRequest] = useState(createBaseRequest);
+  useEffect(()=>{
+    baseRequest.prepare();
+    return baseRequest.cancel;
+  },[baseRequest]);
   const [markers, setMarkers] = useState<HomeMarker[]>([]);
 
   useEffect(() => {
@@ -25,5 +31,5 @@ export function CityMapLoader() {
     };
   }, []);
 
-  return <CityMap markers={markers} />;
+  return <CityMap markers={markers} baseRequest={baseRequest} />;
 }

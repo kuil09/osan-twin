@@ -1,11 +1,16 @@
 // node scripts/bench-map-ready.mjs 3364 2
 // Compare two previews with alternating order, startup only:
 // node scripts/bench-map-ready.mjs 3364 2 3366
-// Local Chrome only. The following cold/warm pair shares the browser cache,
-// not the JS heap. No route mocking, production traffic or personal addresses.
+// Defaults to local Chrome with cold/warm visits in one context.
+// MAP_PROFILE=mobile (10 Mbps, 100 ms) or local runs /map only in a cold
+// 390px context, with outside domains blocked and public feeds stubbed.
+// MAP_PROFILE=mobile node scripts/bench-map-ready.mjs 3364 6 3366
+import {createHash} from "node:crypto";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 
+const profile=process.env.MAP_PROFILE;
+if(profile) assert(["local","mobile"].includes(profile));
 const ports=[Number(process.argv[2] ?? 3000)];
 if(process.argv[4]) ports.push(Number(process.argv[4]));
 const runs=Number(process.argv[3] ?? 1);
@@ -13,11 +18,26 @@ for(const port of ports) assert(Number.isInteger(port) && port>0 && port<65536);
 assert(Number.isInteger(runs) && runs>0);
 const browser=await chromium.launch({channel:"chrome"});
 try {
-  for(let run=1;run<=runs;run++) for(const width of [390,1280]) for(const path of ["/","/map"])
+  for(let run=1;run<=runs;run++) for(const width of profile?[390]:[390,1280]) for(const path of profile?["/map"]:["/","/map"])
   for(const port of run%2 ? ports : ports.toReversed()){
     const page=await browser.newPage({
       viewport:{width,height:width===390?844:800},deviceScaleFactor:width===390?2:1,timezoneId:"Asia/Seoul",
     });
+    if(profile){
+      const cdp=await page.context().newCDPSession(page);
+      await cdp.send("Network.enable");
+      await cdp.send("Network.setCacheDisabled",{cacheDisabled:true});
+      if(profile==="mobile")await cdp.send("Network.emulateNetworkConditions",{offline:false,latency:100,downloadThroughput:1250000,uploadThroughput:500000,connectionType:"cellular4g"});
+      await page.route("**/*",r=>{
+        const url=new URL(r.request().url());
+        if(url.origin!=="http://localhost:"+port)return r.abort();
+        if (!url.pathname.startsWith("/api/")||url.pathname.startsWith("/api/data/"))return r.continue();
+        if(url.pathname==="/api/places")return r.fulfill({json:{clinics:[],pharmacies:[],libraries:[],others:[]}});
+        if(url.pathname==="/api/buses")return r.fulfill({json:{buses:[],routes:[]}});
+        if(url.pathname==="/api/feeds")return r.fulfill({json:{feeds:[]}});
+        return r.fulfill({status:503,json:{}});
+      });
+    }
     const errors=[];
     page.on("pageerror",e=>errors.push(e.message));
     await page.addInitScript(()=>{
@@ -58,7 +78,7 @@ try {
       const mounted=()=>{if(document.querySelector(".map-wrap canvas.map-canvas"))m.canvas=round(performance.now());else requestAnimationFrame(mounted)};
       requestAnimationFrame(mounted);
     });
-    for (const cache of ["cold","warm"]){
+    for (const cache of profile?["cold"]:["cold","warm"]){
       await page.goto("http://localhost:"+port+path,{waitUntil:"domcontentloaded"});
       await page.waitForFunction(()=>window.mapMetrics.paint>0,undefined,{timeout:15000});
       await page.waitForTimeout(750);
@@ -96,6 +116,16 @@ try {
         }
         next=await sample();
         output.fourToggles=diff(prev,next);
+      }
+      if (profile) {
+        assert.equal(startup.files,6);
+        assert.ok(startup.buttons);
+        output.profile=profile;
+        output.view=await page.evaluate(()=>[
+          document.querySelectorAll(".map-labels button:not([hidden])").length,
+          document.querySelector("canvas.map-canvas")?.getAttribute("aria-label")
+        ]);
+        output.screenHash=createHash("sha256").update(await page.screenshot({animations:"disabled"})).digest("hex").slice(0,14);
       }
       console.log(JSON.stringify(output));
       assert.deepEqual(errors,[]);
