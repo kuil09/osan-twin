@@ -12,6 +12,7 @@ registerHooks({
   },
 });
 const { agendaFor, includesPeriodDay, monthStart, monthDays, offsetDate, formatRange } = await import("../src/lib/event-calendar.ts");
+const { periodVisit }=await import("../src/lib/life-timing.ts");
 const { loadNeighborhood } = await import("../src/lib/local-data.ts");
 const { events } = await loadNeighborhood("2026-12-31");
 const now = new Date("2026-12-31T12:00:00+09:00");
@@ -346,4 +347,35 @@ test("#118 선택일과 겹치는 실제 기간만 남기고 강좌 종료일과
   assert.equal(exhibitionToday(gallery,viewed,"2027-01-04"),"1월 4일 휴관");
   assert.equal(exhibitionToday(gallery,viewed,"2027-01-05"),"1월 5일 10:00–18:00 관람");
   assert.equal(exhibitionToday(gallery,viewed,"2027-03-01"),"");
+});
+
+test("학교도서관 방문일은 임시 휴관·이용 제한·공휴일·요일을 구분한다",()=>{
+  const maru=event("letter-maru-h-1354460");
+  const unam=event("letter-unam-e-1352493");
+  const sedam=event("school-sedam-e-1336933");
+  const care=event("letter-unam-e-1353113");
+  const januaryAgenda=agendaFor(events,january,now);
+  for(const day of ["2027-01-27","2027-01-28"]) {
+    const alert=periodVisit(maru,day);
+    const daily=januaryAgenda.byDay.get(day).find(e=>e.item.id===maru.id);
+    assert.equal(alert.text,"도서관 휴관");
+    assert.ok(alert.closed);
+    assert.ok(daily.labels.includes(alert.text));
+    assert.equal(daily.item.visit_hours,undefined);
+  }
+  assert.equal(periodVisit(maru,"2027-01-26").text,"화요일 · 도서관 휴관");
+  assert.equal(periodVisit(maru,"2027-01-25").text,"도서관 08:50–16:50");
+  for (const row of [unam,sedam,maru,care]) {
+    for(const day of ["2027-01-30","2027-02-08","2027-02-09"]) assert.ok(periodVisit(row,day).closed);
+    assert.match(periodVisit(row,"2027-02-09").text,/대체공휴일/);
+  }
+  assert.equal(periodVisit(unam,"2027-02-18").text,"도서관 09:00–12:00");
+  assert.equal(periodVisit(sedam,"2027-02-17").text,"도서관 09:00–12:00 · 13:00–16:00");
+  assert.equal(periodVisit(sedam,"2027-02-18").text,"휴관");
+  assert.equal(periodVisit(unam,"2027-02-19").text,"이용 제한");
+  assert.match(periodVisit(care,"2027-02-10").text,/14:30.*16:30/);
+  assert.equal(periodVisit(sedam,"2027-02-27"),undefined);
+  assert.equal(periodVisit(maru,undefined),undefined);
+  assert.equal(periodVisit(event("ev-001"),"2027-01-04"),undefined);
+  assert.equal(periodVisit(event("ev-005"),"2027-01-01").text,"도서관 휴관");
 });

@@ -1,6 +1,7 @@
 [
   {
     "id": "letter-unam-e-1352493",
+    "visit_hours": {"weekdays": [1, 2, 3, 4, 5], "open": "도서관 09:00–12:00", "closed": "도서관 휴관"},
     "dong": "대원1동",
     "category": "가정통신문",
     "title": "운암초 겨울방학 학교도서관 이용 안내",
@@ -72,6 +73,7 @@
   },
   {
     "id": "letter-unam-e-1353113",
+    "visit_hours": {"weekdays": [1, 2, 3, 4, 5], "open": "돌봄교실 1부 14:30까지 · 2부 16:30까지", "closed": "돌봄교실 미운영"},
     "dong": "대원1동",
     "category": "가정통신문",
     "title": "운암초 겨울방학 돌봄교실 운영과 등하교 안내",
@@ -204,6 +206,7 @@
   },
   {
     "id": "school-sedam-e-1336933",
+    "visit_hours": {"weekdays": [1, 2, 3, 4, 5], "open": "도서관 09:00–12:00 · 13:00–16:00", "closed": "도서관 휴관"},
     "dong": "남촌동",
     "category": "학교 공지",
     "title": "세담초 겨울방학 학교도서관 이용 시간",
@@ -343,6 +346,7 @@
   },
   {
     "id": "letter-maru-h-1354460",
+    "visit_hours": {"weekdays": [1, 3, 4], "open": "도서관 08:50–16:50", "closed": "도서관 휴관"},
     "dong": "초평동",
     "category": "가정통신문",
     "title": "마루고 방학 중 도서관 개방과 스탬프 행사",

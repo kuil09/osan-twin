@@ -169,3 +169,14 @@ test("전체 회차를 대조한 14개 반은 요일표보다 413개 수업일�
   assert.match(show(jung,"2027-04-29"),/강의계획 33회차/);
   assert.doesNotMatch(show(jung,"2027-04-29"),/요일표 기준/);
 });
+
+test("남촌동 통기타 수업과 공고 문의를 구분하고 다른 강좌에 번호를 붙이지 않는다",()=>{
+  const item=find("남촌동");
+  const tue=show(item,"2027-01-05");
+  assert.match(tue,/모집공고 문의 031-8036-6555/);
+  assert.match(tue,/통기타 수업 문의 031-8036-6278/);
+  assert.equal((tue.match(/tel:031-8036-6278/g)??[]).length,1);
+  assert.doesNotMatch(show(item,"2027-01-04"),/6278/);
+  const table=tables[item.id];
+  assert.deepEqual(table.rows.filter(r=>r.name.startsWith("통기타")).map(r=>r.code),table.courseContact.codes);
+});

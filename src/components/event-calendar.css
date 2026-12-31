@@ -207,6 +207,7 @@
 }
 .home-page:has(.center-timetable) :is(.home-top,.daily-brief) {visibility:hidden}
 .home-page .home-sheet .center-timetable h3 {margin:0}
+.life-content .center-timetable .course-phone {display:inline-flex;align-items:center;min-height:44px;font-size:.88rem}
 .center-actions {display:flex;gap:6px;flex-wrap:wrap}
 .life-content .center-actions a {margin:0;font-size:.85rem;min-height:44px;display:flex;align-items:center;padding:6px 9px}
 

@@ -6,6 +6,8 @@ export type Waitlist = { day:string; opens:string; closes:string };
 export type DatedNotice = {
   enrollment?:string;
   community_term?:string;
+  // Only for notices explicitly excluding public holidays.
+  visit_hours?:{weekdays:number[]; open:string; closed:string};
   // Some operators publish a month count without confirming a last session.
   course_months?:number;
   event_booking?:boolean;
@@ -44,7 +46,7 @@ function localTime(stamp:number|null) {
 export function onMilestone<T extends DatedNotice>(item:T, point:Milestone) {
   return {
     ...item, title:point.title, summary:point.summary, start:point.day, end:point.day,
-    event_label:point.label, event_at:point.at, event_booking:point.booking, highlights:undefined, period_parts:undefined,
+    event_label:point.label, event_at:point.at, event_booking:point.booking, highlights:undefined, period_parts:undefined, visit_hours:undefined,
     sessions:undefined,session_day:undefined,highlight_day:undefined,waitlist:undefined,waiting:undefined,
     milestones:item.milestones?.filter(other=>other.day>point.day),
     apply_from:undefined,apply_at:undefined,deadline:undefined,deadline_at:undefined,
@@ -173,6 +175,34 @@ export function periodLines(item:DatedNotice, today:string, format:(date:string)
     }
   }
   return lines;
+}
+
+// Never infer opening from the endpoints of a term. Date-specific
+// announcements override the weekly access policy for that same notice.
+export function periodVisit(item:DatedNotice & {
+  start?:string|null;end?:string|null;highlights?:{day:string;label:string}[];
+},date?:string) {
+  if (!date || !item.start || !item.end || date<item.start || date>item.end) return;
+  const time=Date.parse(date);
+  if (!Number.isFinite(time) || new Date(time).toISOString().slice(0,10)!==date) return;
+  const part=item.period_parts?.find(p=>p.start<=date && date<=p.end);
+  if (item.period_parts?.length && !part) return;
+  const day=seoulDay(new Date(time));
+  const when=day.month+"월 "+day.dayOfMonth+"일("+day.name+")";
+  const labels=[...new Set([...validMilestones(item),...(item.highlights??[])]
+    .filter(p=>p.day===date).map(p=>p.label))];
+  if (labels.length) {
+    const text=labels.join(" · ");
+    return {when,text,closed:/휴관|휴무|이용 제한|미운영|이용 불가/.test(text)};
+  }
+  const schedule=item.visit_hours;
+  if (!schedule) return;
+  if (part?.restricted) return {when,text:part.label,closed:true};
+  if (day.holiday || !schedule.weekdays.includes(day.weekday)) {
+    const reason=day.holiday || (day.weekday>=6 ? "주말" : day.name+"요일");
+    return {when,text:reason+" · "+schedule.closed,closed:true};
+  }
+  return {when,text:schedule.open,closed:false};
 }
 
 // Indoor gallery and outdoor installation have different access rules.

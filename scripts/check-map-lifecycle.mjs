@@ -1,4 +1,5 @@
 // node scripts/check-map-lifecycle.mjs http://localhost:3416
+// MAP_NATURAL_LOOPS=60 adds a continuous interaction phase without forcing GC.
 // One tab and one JS heap. WebGL create/delete deltas are explicit API
 // ownership counts, not driver memory. Frame times measure CPU submission.
 import assert from "node:assert/strict";
@@ -13,6 +14,9 @@ const read = file => readFileSync(new URL("../data/" + file, import.meta.url));
 const shape = JSON.parse(read("bus_shapes/GGB241318001.json"));
 const files = ["terrain.json","buildings.geojson","roads.geojson","water.geojson","landuse.geojson","dong_stats.json","scenario_flood.json"];
 const initialTime = Date.parse("2026-12-31T13:00:00+09:00");
+const naturalLoops=Number(process.env.MAP_NATURAL_LOOPS??0);
+assert.ok(Number.isSafeInteger(naturalLoops) && naturalLoops>=0);
+const started=performance.now();
 const browser = await chromium.launch({channel:"chrome"});
 try {
   const page = await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,
@@ -83,9 +87,9 @@ try {
   const select = page.locator(".map-route-select");
   const close = page.locator(".map-detail-head button");
   await center.waitFor();
-  const snapshot = async phase => {
+  const snapshot = async (phase,collect=true) => {
     await page.waitForTimeout(250);
-    await cdp.send("HeapProfiler.collectGarbage");
+    if (collect) await cdp.send("HeapProfiler.collectGarbage");
     const {nodes,jsEventListeners} = await cdp.send("Memory.getDOMCounters");
     const {usedSize,backingStorageSize} = await cdp.send("Runtime.getHeapUsage");
     const state = await page.evaluate(() => {
@@ -102,18 +106,19 @@ try {
         retainedCanvas:refs.filter(ref => ref.canvas.deref()).length,
         retainedGL:refs.filter(ref => ref.gl.deref()).length};
     });
-    const metrics = {phase,nodes,jsEventListeners,heapKiB:Math.round(usedSize/1024),
+    const metrics = {phase,elapsedMs:Math.round(performance.now()-started),nodes,jsEventListeners,heapKiB:Math.round(usedSize/1024),
       backingKiB:Math.round(backingStorageSize/1024),...state};
     console.log(JSON.stringify(metrics));
     assert.equal(state.lost,0);
     return metrics;
   };
-  const first = await snapshot("ready");
+  const first = await snapshot("ready",!naturalLoops);
   assert.equal(first.canvases,1);
   assert.ok(first.live.Buffer>0);
   assert.ok(!counts.has("/api/data/scenario_flood.json"));
   const frames = [], cycles = [];
-  for (let i=1; i<=7; i++) {
+  const natural=[];
+  for (let i=1; i<=naturalLoops+7; i++) {
     await center.tap();
     await close.click();
     const layers = ["학교·주민센터","침수 취약 지형 추정"];
@@ -141,7 +146,14 @@ try {
     frames.push(...gaps);
     await page.locator(".map-reset").tap();
     await center.waitFor();
-    cycles.push(await snapshot("loop-"+i));
+    if (i<=naturalLoops) {
+      const sample=await snapshot("natural-"+i,false);
+      assert.equal(sample.canvases,1);
+      if(natural.length) assert.deepEqual(sample.live,natural[0].live,sample.phase);
+      natural.push(sample);
+    } else {
+      cycles.push(await snapshot("loop-"+(i-naturalLoops)));
+    }
   }
   frames.sort((a,b)=>a-b);
   console.log("Drag intervals (ms)",{n:frames.length,p50:Math.round(frames[Math.floor(.5*frames.length)]),

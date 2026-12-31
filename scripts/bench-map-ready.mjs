@@ -9,7 +9,9 @@ import {createHash} from "node:crypto";
 import assert from "node:assert/strict";
 import { chromium } from "playwright-core";
 
+// Set MAP_ENTRIES=all to include the first visit and saved home alongside /map.
 const profile=process.env.MAP_PROFILE;
+const entries=process.env.MAP_ENTRIES==="all" ? ["register","home","map"] : profile ? ["map"] : ["home","map"];
 if(profile) assert(["local","mobile"].includes(profile));
 const ports=[Number(process.argv[2] ?? 3000)];
 if(process.argv[4]) ports.push(Number(process.argv[4]));
@@ -18,8 +20,9 @@ for(const port of ports) assert(Number.isInteger(port) && port>0 && port<65536);
 assert(Number.isInteger(runs) && runs>0);
 const browser=await chromium.launch({channel:"chrome"});
 try {
-  for(let run=1;run<=runs;run++) for(const width of profile?[390]:[390,1280]) for(const path of profile?["/map"]:["/","/map"])
+  for(let run=1;run<=runs;run++) for(const width of profile?[390]:[390,1280]) for(const entry of entries)
   for(const port of run%2 ? ports : ports.toReversed()){
+    const path=entry==="map"?"/map":"/";
     const page=await browser.newPage({
       viewport:{width,height:width===390?844:800},deviceScaleFactor:width===390?2:1,timezoneId:"Asia/Seoul",
     });
@@ -40,8 +43,8 @@ try {
     }
     const errors=[];
     page.on("pageerror",e=>errors.push(e.message));
-    await page.addInitScript(()=>{
-      localStorage.setItem("osan-home",JSON.stringify({lat:37.15168,lon:127.07106,name:"오색시장 인근",dong:"중앙동"}));
+    await page.addInitScript(entry=>{
+      if(entry!=="register") localStorage.setItem("osan-home",JSON.stringify({lat:37.15168,lon:127.07106,name:"오색시장 인근",dong:"중앙동"}));
       const m=window.mapMetrics={frames:[],tasks:[],canvas:0,paint:0,buttons:0,buffers:0,uploads:0,bytes:0,replaced:0};
       const round=Math.round;
       new PerformanceObserver(l=>{for(const e of l.getEntries())m.tasks.push([round(e.startTime),round(e.duration)])})
@@ -75,9 +78,15 @@ try {
         frame.draws++;
         frame.vertices+=count*(key.endsWith("Instanced")?args.at(-1):1);
       });
-      const mounted=()=>{if(document.querySelector(".map-wrap canvas.map-canvas"))m.canvas=round(performance.now());else requestAnimationFrame(mounted)};
+      const target=entry==="register" ? ".home-save:not([disabled])" :
+        entry==="home" ? ".home-dock button:not([disabled])" : ".map-labels button";
+      const mounted=()=>{
+        if (!m.canvas && document.querySelector(".map-wrap canvas.map-canvas"))m.canvas=round(performance.now());
+        if (!m.control && document.querySelector(target))m.control=round(performance.now());
+        if(!m.canvas || !m.control) requestAnimationFrame(mounted);
+      };
       requestAnimationFrame(mounted);
-    });
+    },entry);
     for (const cache of profile?["cold"]:["cold","warm"]){
       await page.goto("http://localhost:"+port+path,{waitUntil:"domcontentloaded"});
       await page.waitForFunction(()=>window.mapMetrics.paint>0,undefined,{timeout:15000});
@@ -88,7 +97,7 @@ try {
         const files=resources.filter(f=>f.name.includes("/api/data/"));
         const largest=m.tasks.toSorted((a,b)=>b[1]-a[1])[0]??[];
         return {
-          canvas:m.canvas,files:files.length,transfer:files.reduce((a,b)=>a+b.transferSize,0),
+          canvas:m.canvas,control:m.control,files:files.length,transfer:files.reduce((a,b)=>a+b.transferSize,0),
           firstFile:Math.round(Math.min(...files.map(f=>f.startTime))),
           lastFile:Math.round(Math.max(...files.map(f=>f.responseEnd))),
           firstSubmit:m.frames[0]?.ms,firstPaint:m.paint,largestTask:largest,
@@ -96,7 +105,7 @@ try {
           jsBytes:resources.filter(f=>f.name.includes(".js")).reduce((a,b)=>a+b.transferSize,0)
         };
       });
-      const output={port,run,width,path,cache,startup};
+      const output={port,run,width,path,entry,cache,startup};
       if(cache==="warm" && ports.length===1){
         const sample=async()=>page.evaluate(()=>{
           const m=window.mapMetrics;

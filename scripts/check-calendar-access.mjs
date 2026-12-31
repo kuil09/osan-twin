@@ -63,6 +63,17 @@ try {
         assert.equal(await panel.getByRole("link",{name:/전체 강좌 공고/}).count(),1);
         assert.equal(await panel.evaluate(el=>el.scrollWidth>el.clientWidth+1),false);
         assert.doesNotMatch(await panel.innerText(),/신청 시작 저장|마감일 저장|미확인/);
+        if(dong==="남촌동"){
+          const hotline=list.getByRole("link",{name:"통기타 수업 문의 031-8036-6278"});
+          assert.equal(await hotline.getAttribute("href"),"tel:031-8036-6278");
+          assert.equal(await panel.getByRole("link",{name:"모집공고 문의 031-8036-6555"}).count(),1);
+          await list.getByRole("button",{name:"월",exact:true}).click();
+          assert.equal(await hotline.count(),0);
+          await list.getByRole("button",{name:"화",exact:true}).click();
+          await hotline.waitFor();
+          await hotline.evaluate(a=>a.scrollIntoView({block:"center"}));
+          await shots("namchon");
+        }
         if(dong==="대원1동"){
           await list.getByRole("button",{name:"목",exact:true}).click();
           const music=list.locator("li").filter({hasText:"하모니카"});

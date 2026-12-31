@@ -11,6 +11,7 @@ export type CenterTerm = {
 
 export type Timetable = {
   samples?:boolean;
+  courseContact?:{label:string;phone:string;codes:string[]};
   rows:{
     name:string; when:string; room:string; price?:number;
     venue?:{address:string;lat:number;lon:number};

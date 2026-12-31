@@ -73,6 +73,7 @@ node --experimental-strip-types --test scripts/check-municipal-calendar.test.mjs
 - 각 동 청사의 대표점에 주관 센터를 연결했다. 대원2동 하모니카와 노래교실은 각각 복된우리교회, 벧엘교회에서 수업한다. 초평동 야간 우쿨렐레는 공고의 주 2회와 수요일 표기가 모순되며 [교육포털](https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode=LFT0029902&edcTy=LFT)은 월·수요일로 안내한다. 충돌하는 월요일 수업은 확정 일정으로 등록하지 않았다.
 
 - [중앙동 경기민요 강의계획](https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode=LFT0030041&edcTy=LFT)은 1월 5일~4월 29일이다. 32·33회차에 적힌 4월 27일과 29일만 공통 기간 뒤의 예외 날짜로 남겼다. 4월 24~26일, 28일에는 이 강좌가 날짜 목록에 나오지 않는다.
+- 남촌동의 모집공고 연락처와 [통기타 오전반](https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode=LFT0029996&edcTy=LFT)·[오후반](https://www.osanedu.go.kr/app/app0101/selectEdcDtls.do?edcCode=LFT0029997&edcTy=LFT)의 문의처가 다르다. 공고의 031-8036-6555와 해당 두 반의 031-8036-6278을 나눠 표시한다.
 - 신장2동은 [10월 15일 시의회](https://www.osancouncil.go.kr/council/viewer/minutes/4104.do)에서 신청사 입주 계획과 개청에 맞춘 개강 준비를 답변했다. [12월 4일 임시회의록](https://www.osancouncil.go.kr/council/viewer/minutes/4119.do)은 당시 강좌 미운영을 언급한다. 개강을 확정할 자료가 없어 동 공지와 대표 전화만 별도 안내한다.
 
 ## 대원2동 별도 교육장

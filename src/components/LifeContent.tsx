@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { centerOffice, centerRows, centerVisit, coursePortal, timetables, type Timetable } from "@/lib/center-visit";
 import { addSchedule } from "@/lib/schedule-file";
-import { exhibitionToday, isCourse, applicationTiming, currentApplication, eventSessions, milestoneLabel, milestoneTime, isApplication, referenceLabel, type DatedNotice, type ApplicationDates } from "@/lib/life-timing";
+import { exhibitionToday, periodVisit, isCourse, applicationTiming, currentApplication, eventSessions, milestoneLabel, milestoneTime, isApplication, referenceLabel, type DatedNotice, type ApplicationDates } from "@/lib/life-timing";
 import { safeHttpUrl, destinationHref } from "@/lib/format";
 import { checkedDay, seoulDay } from "@/lib/service-day";
 import { paragraphs } from "@/lib/place-format";
@@ -62,6 +62,8 @@ function CenterCourses({ table, item, visit }:{table:Timetable;item:Content;visi
   const [choice,setChoice]=useState(day ? "선택일" : "전체");
   const rows=centerRows(table,choice,day);
   const selected=choice==="선택일" && day;
+  const contact=table.courseContact;
+  const showContact=contact && rows.some(row=>row.code && contact.codes.includes(row.code));
   const offsite=table.rows.some(row=>row.venue);
   const first=table.samples && table.rows.every(row=>row.first) ? table.rows.map(row=>row.first!).sort()[0] : null;
   const status=selected
@@ -96,6 +98,7 @@ function CenterCourses({ table, item, visit }:{table:Timetable;item:Content;visi
         {selected && selected.inTerm && !selected.holiday && rows.some(row=>!row.lessons) && <small> · 회차가 표시되지 않은 반은 요일표 기준이에요.</small>}
       </div>
     </>}
+    {showContact && <a href={"tel:"+contact.phone} className="course-phone">{contact.label} {contact.phone}</a>}
     {!!rows.length && <ul>
       {rows.map(row=><li key={row.name}>
         <div className="course-head"><b>{row.name}</b>{!allFees && row.price && <span>{row.price/10000}만 원</span>}</div>
@@ -122,6 +125,7 @@ export function LifeContent({ item:source, visit }: { item: Content; visit?:stri
   const basis=checkedDay(source.reference_date);
   const published=source.kind==="event" && (source.start || source.end || source.deadline || source.highlights?.length)
     ? checkedDay(source.published_at) : "";
+  const availability=periodVisit(source,visit);
   const gallery=source.id==="art-5926" && exhibitionToday(source,now,visit);
   const item=currentApplication(source,now);
   const sessions=eventSessions(item);
@@ -160,10 +164,13 @@ export function LifeContent({ item:source, visit }: { item: Content; visit?:stri
   const structured = program && (item.audience || item.benefit || item.how_to_apply);
   return (
     <div className="life-content">
+      {availability && <strong className="exhibit-today" data-closed={availability.closed}>
+        {availability.when} · {availability.text}
+      </strong>}
       {gallery && <strong className="exhibit-today" data-closed={/휴관|종료/.test(gallery)}>{gallery}</strong>}
       {table && <>
         <div className="center-actions">
-          {centerPhone && <a href={"tel:"+centerPhone} aria-label={centerPhone+" 전화 문의"}>문의 {centerPhone}</a>}
+          {centerPhone && <a href={"tel:"+centerPhone}>{table.courseContact ? "모집공고 문의" : "문의"} {centerPhone}</a>}
           {url && <a href={url} target="_blank" rel="noreferrer">{label} ↗</a>}
         </div>
         <CenterCourses key={item.id+":"+visit} table={table} item={item} visit={visit}/>

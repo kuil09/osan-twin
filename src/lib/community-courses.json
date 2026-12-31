@@ -29,6 +29,7 @@
     ]
   },
   "center-2027-namchon": {
+    "courseContact":{"label":"통기타 수업 문의","phone":"031-8036-6278","codes":["LFT0029996","LFT0029997"]},
     "rows": [
       {"name":"노래교실","when":"월·수 14:00–16:00","room":"","price":60000},
       {"name":"수채화(초급)인물화","when":"월 09:00–13:00","room":"","price":60000},

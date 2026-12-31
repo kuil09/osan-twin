@@ -7,6 +7,19 @@ import { getSnapshotWeather } from "@/lib/live/openmeteo";
 
 export const dynamic = "force-dynamic";
 
+// The home map is a dynamic chunk. Give its largest layer a head start
+// without making the smaller files compete with the controls. A static
+// script avoids requesting a gzip archive in a browser that needs JSON.
+// Share URLs should prioritise their panel, and other pages need no map.
+const preloadBuildingLayer = [
+  'if (location.pathname === "/" && !location.hash && typeof DecompressionStream !== "undefined") {',
+  'const layer = document.createElement("link");',
+  'layer.rel="preload";layer.as="fetch";layer.crossOrigin="anonymous";layer.fetchPriority="low";',
+  'layer.href="/api/data/buildings.geojson?view=map&format=gzip";',
+  'document.head.appendChild(layer);',
+  '}',
+].join("");
+
 export default async function HomePage() {
   const [live, apts, pilot] = await Promise.all([
     getSnapshotWeather(),
@@ -28,7 +41,8 @@ export default async function HomePage() {
     ? point
     : { lat: liveFile.osan_center.lat, lon: liveFile.osan_center.lon, name: "오산", dong: "" };
 
-  return (
+  return <>
+    <script dangerouslySetInnerHTML={{__html:preloadBuildingLayer}} />
     <HomeApp
       communityEnabled={communityEnabled}
       localReview={localReview}
@@ -46,5 +60,5 @@ export default async function HomePage() {
         library: item.accessibility_straight_line_m?.nearest_library?.dist_m,
       }))}
     />
-  );
+  </>;
 }

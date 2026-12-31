@@ -5,7 +5,7 @@ import Image from "next/image";
 import { agendaFor, includesPeriodDay, applicationCaption, periodOrder, periodGroup, type PeriodGroup, formatRange, monthDays, monthStart, offsetDate, week,
   type AgendaEntry, type CalendarState } from "@/lib/event-calendar";
 import { clayIcon, lifeIcon } from "@/lib/clay-icons";
-import { exhibitionToday, courseTitle, isCourse } from "@/lib/life-timing";
+import { exhibitionToday, periodVisit, courseTitle, isCourse } from "@/lib/life-timing";
 import { centerOverview } from "@/lib/center-visit";
 import offices from "@/lib/map/municipal-offices.json";
 import { seoulDay } from "@/lib/service-day";
@@ -92,6 +92,14 @@ export default function EventCalendar({safetyEnabled,state,items,select,linkedEn
       if (view==="periods" && state.periodDay && state.date!==date) {
         setFeedback({view,date,text:"선택한 날이 지났거나 일정이 없어 이달 전체를 보여드려요."});
         select({...state,date,periodDay:false});
+      } else if (view==="month" && state.date && state.date<today) {
+        setFeedback({view,date,text:"선택한 날짜가 지나 오늘 일정을 보여드려요."});
+        select({...state,date,periodDay:true});
+      } else if (view==="periods" && state.date && monthStart(state.date)<monthStart(today)) {
+        // A whole-month URL is parsed as its first day. Keep the current
+        // month valid even when that particular day has already passed.
+        setFeedback({view,date,text:"선택한 달이 지나 이번 달의 장기 행사를 보여드려요."});
+        select({...state,date,periodDay:false});
       } else if (wanted!==date && view!=="notices") {
         setFeedback({view,date,text:"아직 그달의 일정이 없어 이번 달을 보여드려요."});
         select({...state,date});
@@ -111,7 +119,7 @@ export default function EventCalendar({safetyEnabled,state,items,select,linkedEn
       open(linked,view==="month" ? date : undefined);
     });
     return ()=>cancelAnimationFrame(frame);
-  },[linkedEntry,linked,open,view,date,wanted,select,state,oneDay]);
+  },[linkedEntry,linked,open,view,date,wanted,today,select,state,oneDay]);
   const feedbackLine=feedback?.view===view && feedback.date===date &&
     <p role="status" className="cal-hint">{feedback.text}</p>;
   const upcomingCenters=view==="periods" && !oneDay && (group==="all" || group==="class") ?
@@ -173,7 +181,7 @@ export default function EventCalendar({safetyEnabled,state,items,select,linkedEn
     const where=location(item).replace(/ \(경기도? 오산시 [^)]*\)/g,"");
     const period=view==="periods";
     const gallery=period && (oneDay || thisMonth) && exhibitionToday(item,now,oneDay ? date : undefined);
-    const special=oneDay && item.highlights?.filter(p=>p.day===date).map(p=>p.label).join(" · ");
+    const special=oneDay ? periodVisit(item,date) : undefined;
     const [venue,...distance]=where.split(" · ");
     const redundant=venue && (item.title.includes(venue) ||
       venue.split(/,\s*/).every(place=>{
@@ -185,9 +193,9 @@ export default function EventCalendar({safetyEnabled,state,items,select,linkedEn
       onClick={event=>{event.currentTarget.focus({preventScroll:true});open(item,occurrence)}}>
       <Image unoptimized alt="" width={32} height={32} src={clayIcon(lifeIcon(item))} />
       <span className="cal-content">
-        {period ? periodSummary(item) : !!labels.length && <span className="cal-line" data-action={action}>{labels.join(" · ")}</span>}
+        {period ? (!special?.closed && periodSummary(item)) : !!labels.length && <span className="cal-line" data-action={action}>{labels.join(" · ")}</span>}
         <strong>{item.event_booking && item.place ? item.place : period || view==="notices" ? courseTitle(item) : item.title}</strong>
-        {special && <span className="cal-special">{special}</span>}
+        {special && <span className="cal-special" data-closed={special.closed}>{special.text}</span>}
         {gallery && <span className="cal-special" data-closed={/휴관|종료/.test(gallery)}>{gallery}</span>}
         {subtitle && <small>{subtitle}</small>}
       </span>
