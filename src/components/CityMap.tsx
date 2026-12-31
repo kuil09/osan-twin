@@ -763,6 +763,9 @@ export function CityMap({
         lastMarkers = current;
         const batches = new Map<string,HomeMarker[]>();
         for (const marker of current) {
+          // The saved home has a single anchored icon. Keep the 3D preview
+          // only while choosing a home in registration mode.
+          if (marker.kind === "home") continue;
           if (marker.venue || marker.id.startsWith("civic:") || ["pharmacy","clinic","library","bus","restaurant"].includes(marker.kind)) continue;
           if (/\/(school|community_center|library|market|pharmacy|clinic)\.png$/.test(marker.image)) continue;
           if (marker.open && marker.kind === "shop") continue;
@@ -849,8 +852,8 @@ export function CityMap({
           }
         } else {
           const rank = (marker: HomeMarker) => {
+            if (marker.kind === "home") return -2;
             if (marker.newsCount) return -1;
-            if (marker.kind === "home") return 0;
             if (marker.kind === "stop" || marker.kind === "bus") return 1;
             if (marker.open || marker.kind === "pharmacy" || marker.kind === "clinic") return 2;
             return 3;
@@ -860,7 +863,8 @@ export function CityMap({
             const ground = sampleTerrain(terrainGrid, marker.lon, marker.lat);
             if (ground == null) continue;
             const xz = projector.xz(marker.lon, marker.lat);
-            const point = new THREE.Vector3(xz.x, ground + (marker.newsCount || marker.kind === "life" ? 78 : 42), xz.z).project(camera);
+            const lift = marker.kind === "home" ? 1 : marker.newsCount || marker.kind === "life" ? 78 : 42;
+            const point = new THREE.Vector3(xz.x, ground + lift, xz.z).project(camera);
             if (point.z < -1 || point.z > 1) continue;
             const rawX = (point.x * 0.5 + 0.5) * width;
             const rawY = (-point.y * 0.5 + 0.5) * height;
@@ -872,9 +876,10 @@ export function CityMap({
           const bottom = height - (variantRef.current === "home" ? 92 : variantRef.current === "register" ? 230 : 18);
           const offsets = [[0, 0], [0, -36], [0, 36], [-44, 0], [44, 0], [0, -68], [0, 68]];
           for (const { marker, rawX, rawY } of projected) {
+            const isHome = marker.kind === "home";
             const inset = marker.newsCount ? 74 : marker.label ? 52 : 22;
             const clampX = (x: number) => THREE.MathUtils.clamp(x, inset, Math.max(inset, width - inset));
-            const placement = offsets.find(([dx, dy]) => {
+            const placement = isHome ? offsets[0] : offsets.find(([dx, dy]) => {
               const x = clampX(rawX + dx);
               const y = rawY + dy;
               if (y < top || y > bottom || Math.abs(x - rawX) > 52) return false;
@@ -882,7 +887,7 @@ export function CityMap({
               return !occupied.some(other => Math.abs(other.x - x) < 128 && Math.abs(other.y - (y - 28)) < 67);
             });
             if (!placement) continue;
-            const drawX = clampX(rawX + placement[0]);
+            const drawX = isHome ? rawX : clampX(rawX + placement[0]);
             const drawY = rawY + placement[1];
             occupied.push({ x: drawX, y: drawY - 28 });
             let button = markerButtons.get(marker);
@@ -893,6 +898,15 @@ export function CityMap({
               button.setAttribute("aria-label", marker.label || "우리 집");
               button.style.zIndex = marker.open || marker.kind === "stop" || marker.kind === "bus" ? "3" : "2";
               if (marker.newsCount) button.classList.add("news-count");
+              if (isHome) {
+                const icon = new Image(46, 46);
+                icon.alt = "";
+                icon.draggable = false;
+                icon.src = marker.image;
+                button.style.zIndex = "4";
+                button.setAttribute("aria-label", "우리집 주변 정보");
+                button.append(icon);
+              }
               if (marker.label || marker.kind === "home") {
                 const caption = document.createElement("span");
                 caption.textContent = marker.label || "우리집";

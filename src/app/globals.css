@@ -527,6 +527,12 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 .home-clay-marker.stop span {
   background: #fff; color: #8d2f24;
 }
+.home-clay-marker.home { width: 54px; padding-bottom: 5px; filter: drop-shadow(0 2px 3px #44230e55); }
+.home-clay-marker.home img { pointer-events: none; object-fit: contain; filter: drop-shadow(0 -1px 1px #fffaf0); }
+.home-clay-marker.home span { margin-top: -4px; z-index: 1; background: #fffbf4; color: #81391e; border-radius: 10px; box-shadow: none; }
+.home-clay-marker.home::after {
+  content: ""; position: absolute; bottom: 0; border: 6px solid transparent; border-top-color: #fffbf4; border-bottom: 0;
+}
 .place-head { display: flex; gap: 10px; align-items: center; }
 .place-head img { width: 42px; height: 42px; }
 .place-head h2 { margin: 0; font-size: 1.15rem; }

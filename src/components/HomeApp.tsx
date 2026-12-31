@@ -734,6 +734,10 @@ export function HomeApp({
     });
   }
   const onMarker = (marker: HomeMarker) => {
+    if (marker.kind === "home") {
+      setSheet("today");
+      return;
+    }
     const news = venueGroups.get(marker.id);
     if (news) {
       setVenueNews(news);
