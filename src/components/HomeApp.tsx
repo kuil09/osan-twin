@@ -3,7 +3,14 @@
 import { homeCandidate, type Apartment } from "@/lib/home-candidate";
 import { isDining } from "@/lib/public-exposure";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Image from "next/image";
+import { FacilityDetails, hasFacilityDetails, facilityCount } from "./FacilityDetails";
+import { PlaceDetails, ShopList, VisitLink, MarketDays } from "./PlaceDetails";
+import { WasteGuide } from "./WasteGuide";
+import { paragraphs, distanceText, roadAddress } from "@/lib/place-format";
+import { seoulDay } from "@/lib/service-day";
+import { usePanelStack } from "./usePanelStack";
 import { clayIcon, lifeIcon, placeIcon, type ClayIcon } from "@/lib/clay-icons";
 import dynamic from "next/dynamic";
 import { formatClock, formatDateTime, haversineM } from "@/lib/format";
@@ -15,6 +22,7 @@ import { CityNotices } from "./CityNotices";
 import trafficCameras from "@/lib/map/traffic-cameras.json";
 import { BusPanel, type BusStop } from "./BusPanel";
 import { useArrivals } from "@/lib/live/use-arrivals";
+import { WeatherPanel, airSummary, type Dust } from "./WeatherPanel";
 import { DailyBrief } from "./DailyBrief";
 import { Traffic, TrafficBar, useTraffic } from "./Traffic";
 import { LifeContent } from "./LifeContent";
@@ -35,7 +43,7 @@ export type HomePlace = {
   lon: number;
 };
 
-type NearbyPlace = {
+export type NearbyPlace = {
   profile?: import("@/lib/place-format").PlaceProfile;
   id: string;
   kind: "pharmacy" | "clinic" | "library" | "shop";
@@ -164,7 +172,7 @@ function markerImage(place: NearbyPlace) {
 }
 
 function SheetIcon({ name }: { name: ClayIcon }) {
-  return <img className="sheet-icon" src={clayIcon(name)} alt="" width={30} height={30} />;
+  return <Image unoptimized className="sheet-icon" src={clayIcon(name)} alt="" width={30} height={30} />;
 }
 
 function joinBits(parts: Array<string | null | undefined | false>) {
@@ -256,32 +264,31 @@ function mapPlaces(payload: NearbyPayload | null) {
   return picked;
 }
 
-function airLabel(pm10: unknown) {
-  const value = Number(pm10);
-  if (!Number.isFinite(value)) return "";
-  if (value <= 30) return "공기 좋음";
-  if (value <= 80) return "공기 보통";
-  if (value <= 150) return "공기 나쁨";
-  return "공기 매우 나쁨";
-}
-
 const CivicPlacePanel = dynamic(() => import("./CivicPlacePanel").then(m => m.CivicPlacePanel), {loading:()=> <p>시설 안내를 열고 있어요.</p>});
 const Camping = dynamic(() => import("./Camping").then(m => m.Camping), {ssr:false,loading:()=> <p>캠핑장 이용 안내를 열고 있어요.</p>});
 const StationTimes = dynamic(() => import("./StationTimes").then(m=>m.StationTimes),{ssr:false,loading:()=> <p>시간표를 불러오고 있습니다.</p>});
 
-function SitePanel({ site, onBack }: { site: Site; onBack: () => void }) {
+function SitePanel({ site, onClose, onBack, previous }: { site: Site; onClose: () => void; onBack?: () => void; previous?: string|null }) {
+  const municipal = hasFacilityDetails(site.name);
+  const market = site.model === "market";
   return (
-    <section className={`home-sheet site-panel ${site.model==="station"?"station-panel":site.model==="camping"?"camping-panel":""}`} aria-label={site.name}>
-      <div className="home-title">
-        <h2>{site.name}</h2>
-        <button type="button" onClick={onBack}>닫기</button>
+    <section className={`home-sheet site-panel ${site.model==="station"?"station-panel":site.model==="camping"?"camping-panel":""}`} aria-label={site.name} tabIndex={-1}>
+      <div className="panel-actions">
+        {previous && <button type="button" className="sheet-back" onClick={onBack}>‹ {previous}</button>}
+        <button className="sheet-close" type="button" onClick={onClose}>닫기</button>
       </div>
-      <p className="small muted">{site.category} · {site.address}</p>
+      <h2>{site.name}</h2>
+      <p className="small muted">{site.category} · {roadAddress(site.address)}</p>
       <OpeningHours site={site} />
-      {site.note && <p className="small">{site.note}</p>}
-      {site.id === "osan-station" && <StationTimes />}
+      {market && <MarketDays />}
+      {!municipal && !market && paragraphs(site.note).map((paragraph,i) => <p className="small" key={i}>{paragraph}</p>)}
+      {site.id === "osan-station" && <StationTimes key={location.hash} />}
       {site.model === "camping" && <Camping />}
-      {site.phone && <a href={`tel:${site.phone}`}>{site.phone}</a>}
+      {!market && <div className="visit-actions">
+        {site.phone && !municipal && <a href={"tel:" + site.phone}>전화 {site.phone}</a>}
+        <VisitLink name={site.name} lat={site.lat} lon={site.lon}/>
+      </div>}
+      {municipal && <FacilityDetails name={site.name} />}
     </section>
   );
 }
@@ -299,7 +306,7 @@ export function HomeApp({
   apartments: Apartment[];
   fallback: { lat: number; lon: number; name: string; dong: string };
 }) {
-  const [site, setSite] = useState<Site | undefined>();
+  const [selectedSite, setSite] = useState<Site | undefined>();
   const [editing, setEditing] = useState(false);
   const [nearHome, setNearHome] = useState(true);
   const [recenter, setRecenter] = useState(0);
@@ -307,7 +314,7 @@ export function HomeApp({
   const [home, setHome] = useState<HomePlace | null>(null);
   const [pin, setPin] = useState({ lat: fallback.lat, lon: fallback.lon });
   const [weather, setWeather] = useState(initialWeather);
-  const [air, setAir] = useState("");
+  const [air, setAir] = useState<Dust>();
   const [nearby, setNearby] = useState<NearbyPayload | null>(null);
   const [previewNearby, setPreviewNearby] = useState<{lat:number;lon:number;data:NearbyPayload} | null>(null);
   const registerNearby = previewNearby?.lat === pin.lat && previewNearby?.lon === pin.lon ? previewNearby.data : null;
@@ -322,16 +329,36 @@ export function HomeApp({
   const [water, setWater] = useState<{ stale: boolean; level: string; name: string; observedAt: string; source: string } | null>(null);
   const [reports, setReports] = useState<Report[]>([]);
   const [posts, setPosts] = useState<OwnerPost[]>([]);
-  const [sheet, setSheet] = useState<Section | "civic" | "traffic" | "cameras" | "health" | "place" | "bus" | "life" | "venue" | "venueItem" | null>(null);
+  type Sheet = Section | "site" | "weather" | "civic" | "traffic" | "cameras" | "health" | "place" | "bus" | "life" | "venue" | "venueItem";
   const [civic, setCivic] = useState<HomeMarker | null>(null);
   const [venueNews, setVenueNews] = useState<VenueNews | null>(null);
   const [place, setPlace] = useState<NearbyPlace | null>(null);
   const [life, setLife] = useState<LifeItem | null>(null);
   const [pendingPosts, setPendingPosts] = useState<OwnerPost[]>([]);
   const [postText, setPostText] = useState("");
-
+  const selection = {selectedSite, life, place, civic, venueNews, camera};
+  const {sheet, setSheet, previous, back, depth, ownsEntry} = usePanelStack<Sheet, typeof selection>(selection, value => {
+    setSite(value.selectedSite);
+    setLife(value.life);
+    setPlace(value.place);
+    setCivic(value.civic);
+    setVenueNews(value.venueNews);
+    setCamera(value.camera);
+  });
+  const site = sheet === "site" ? selectedSite : undefined;
+  const closeSite = useCallback(() => setSheet(null),[setSheet]);
   useEffect(() => {
-    const readSite = () => setSite(sites.find(item => window.location.hash === `#site-${item.id}`));
+    const readSite = (event?:HashChangeEvent) => {
+      const route = location.hash;
+      const hash = route === "#site-osan-station/tomorrow" ? "#site-osan-station" : route;
+      const found = sites.find(item => hash === "#site-" + item.id);
+      if (!found || ownsEntry()) return;
+      // A #site link from the map already created a history entry. A direct
+      // link starts on the facility and adds one in-page route back to the map.
+      if (!event) history.replaceState(history.state, "", location.pathname+location.search);
+      setSite(found);
+      setSheet("site", route, Boolean(event));
+    };
     readSite();
     window.addEventListener("hashchange", readSite);
     const saved = readHome();
@@ -345,8 +372,6 @@ export function HomeApp({
       }
     }
     const goHome = () => {
-      if (location.hash) history.replaceState(history.state, "", location.pathname + location.search);
-      setSite(undefined);
       setSheet(null);
       setEditing(false);
       setNearHome(true);
@@ -359,7 +384,7 @@ export function HomeApp({
       window.removeEventListener("hashchange", readSite);
       window.removeEventListener("osan:home", goHome);
     };
-  }, [apartments, fallback.lat, fallback.lon, fallback.name]);
+  }, [apartments, fallback.lat, fallback.lon, fallback.name, setSheet, ownsEntry]);
 
   const candidate = useMemo(() => homeCandidate(pin, apartments), [apartments,pin]);
 
@@ -412,16 +437,17 @@ export function HomeApp({
     refresh();
     const refreshTimer = window.setInterval(refresh, 60_000);
     document.addEventListener("visibilitychange", refresh);
-    void read("/api/live").then(payload => {
-      if (!payload) return;
+    const stopWeather = pollJson<{weather: WeatherView; openmeteo?:{air_current?: Dust}}>("/api/live", 900_000, payload => {
+      if (!payload || stop) return;
       setWeather(payload.weather);
-      setAir(airLabel(payload.openmeteo?.air_current?.pm10));
-    }).catch(() => {});
+      setAir(payload.openmeteo?.air_current);
+    });
     if (communityEnabled) void read("/api/reports").then(payload => { if (payload) setReports(payload.reports); }).catch(() => {});
     if (localReview) void read("/api/posts?review=1").then(payload => { if (payload) setPendingPosts(payload.posts); }).catch(() => {});
     return () => {
       stop = true;
       window.clearInterval(refreshTimer);
+      stopWeather();
       document.removeEventListener("visibilitychange", refresh);
       controller.abort();
     };
@@ -527,16 +553,11 @@ export function HomeApp({
   ];
   if (!ready) return <main className="map-page home-page" />;
 
-  if (site) {
-    return (
-      <main className="map-page home-page">
-        <CityMap variant="home" activeId={site.name} roadFeed={roadFeed} focus={site} busMode="off" weather={weatherKind(weather)} />
-        <SitePanel key={site.id} site={site} onBack={() => {
-          window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
-          setSite(undefined);
-        }} />
-      </main>
-    );
+  if (site && (!home || editing)) {
+    return <main className="map-page home-page">
+      <CityMap variant="home" activeId={site.name} roadFeed={roadFeed} focus={site} busMode="off" weather={weatherKind(weather)} />
+      <SitePanel key={site.id} site={site} onClose={closeSite} />
+    </main>;
   }
 
   if (!home || editing) {
@@ -634,13 +655,19 @@ export function HomeApp({
       open: Boolean(place.open), closingSoon: place.closing_soon,
     });
   }
+  const today = seoulDay(new Date()).date;
   const venueGroups = groupVenueNews(lifeItems.filter(item => item.kind !== 'business' || !isDining(item)), markers, [
     ...openPlaces, ...(nearby?.places ?? []), ...(nearby?.life_places ?? []),
   ]);
+  for (const marker of markers) {
+    if (marker.kind !== "life" && marker.kind !== "library") continue;
+    const count = facilityCount(marker.label, today);
+    if (count) marker.newsCount = count;
+  }
   for (const [id, group] of venueGroups) {
     markers.push({
       id, kind: "event", lat: group.lat, lon: group.lon,
-      newsCount: group.items.length, venue: group.venue,
+      newsCount: group.items.length + facilityCount(group.name, today), venue: group.venue,
       label: group.name, image: clayIcon("news"),
     });
   }
@@ -695,12 +722,25 @@ export function HomeApp({
     },
   } as const;
   const feed = sheet === "news" || sheet === "apply" || sheet === "changes" ? feeds[sheet] : null;
-  const siblings = place ? (nearby?.places ?? []).filter((item) => item.kind === place.kind && item.id !== place.id).slice(0, 4) : [];
+  const preview = site ?? (sheet === "cameras" ? camera :
+    sheet === "place" && place?.lat != null && place.lon != null && !(place.kind === "shop" && isDining(place)) ? {lat:place.lat,lon:place.lon} :
+    sheet === "civic" ? civic ?? undefined : sheet === "venue" ? venueNews ?? undefined : undefined);
+  const previousLabel = previous && ({
+    today:"지금 주변", site:"시설 안내", weather:"날씨", apply:"모집·지원", news:"행사·공지", changes:"동네 변화",
+    health:"병의원·약국", bus:"버스", traffic:"도로 상황", venue:"소식 목록", place:"이전 장소",
+    cameras:"CCTV", civic:"시설 안내", life:"이전 소식", venueItem:"소식",
+  })[previous];
+  const siblings = !place || place.lat == null || place.lon == null ? [] :
+    (place.kind === "shop" ? nearby?.life_places : nearby?.places)?.flatMap(item =>
+      item.kind !== place.kind || item.id === place.id || item.lat == null || item.lon == null ||
+      (place.kind === "shop" && isDining(place) !== isDining(item)) ? [] :
+        [{item, distance:haversineM(place.lat!,place.lon!,item.lat,item.lon)}])
+      .filter(({distance})=>distance <= 2000).sort((a,b)=>a.distance-b.distance).slice(0,4) ?? [];
   return (
     <main className="map-page home-page">
-      {nearHome && <div className="home-top">
+      {nearHome && !preview && <div className="home-top">
         <div className="home-chip">
-          <img src={clayIcon("home")} alt="" />
+          <Image unoptimized width={38} height={38} src={clayIcon("home")} alt="" />
           <span>
             <strong>{home.name}</strong>
             <em>{home.dong}</em>
@@ -714,18 +754,18 @@ export function HomeApp({
           }}>집 위치 변경</button>
         </div>
       </div>}
-      {nearHome && <DailyBrief
-        weather={weather} air={air} loaded={Boolean(nearby)} stop={busStop?.name}
+      <div hidden={!nearHome || !!preview}><DailyBrief
+        weather={weather} air={airSummary(air)} loaded={Boolean(nearby)} stop={busStop?.name} stopDirection={busStop?.direction}
         routeNumbers={busStop?.routes.map(route => route.route_no)} stopDistance={busStop?.dist_m}
         arrival={arrivals[0]} arrivalAt={arrivalAt} arrivalStatus={arrivalStatus}
         places={nearby?.places ?? []} events={lifeItems} onSheet={setSheet}
         onEvent={item => { setLife(item); setSheet("life"); }} onPharmacy={openPlace}
-      />}
+      /></div>
       <CityMap
         variant="home"
         recenter={recenter}
         onHomeFocus={setNearHome}
-        preview={sheet === "cameras" ? camera : undefined}
+        preview={preview}
         roadFeed={roadFeed}
         focus={home}
         weather={weatherKind(weather)}
@@ -734,24 +774,28 @@ export function HomeApp({
         markers={sheet === "cameras" ? trafficCameras.items.map(item => ({
           id:"camera:" + item.id, label:item.name + " CCTV", lat:item.lat, lon:item.lon, image:"", kind:"life" as const
         })) : markers}
-        activeId={sheet === "place" ? place?.id : sheet === "civic" ? civic?.label : sheet === "venue" ? venueNews?.name : undefined}
+        activeId={site ? site.name : sheet === "cameras" && camera ? "camera:" + camera.id : sheet === "place" ? place?.id : sheet === "civic" ? civic?.label : sheet === "venue" ? venueNews?.name : undefined}
         onMarker={onMarker}
       />
-      {!sheet && <TrafficBar feed={roadFeed} onOpen={setSheet} />}
-      <nav className="home-dock" aria-label="동네 정보">
+      {site && <SitePanel key={site.id} site={site} onClose={closeSite} onBack={back} previous={previousLabel} />}
+      {!sheet && !site && <TrafficBar feed={roadFeed} onOpen={setSheet} />}
+      {!site && (!sheet || sections.some(section => section.id === sheet)) && <nav className="home-dock" aria-label="동네 정보">
         {sections.map(({ id, label, icon }) => (
           <button key={id} type="button" aria-pressed={sheet === id} onClick={() => setSheet(sheet === id ? null : id)}>
-            <img src={clayIcon(icon)} alt="" width={36} height={36} draggable={false} />{label}
+            <Image unoptimized src={clayIcon(icon)} alt="" width={36} height={36} draggable={false} />{label}
           </button>
         ))}
-      </nav>
+      </nav>}
 
-      {sheet ? (
-        <section key={sheet} className={`home-sheet detail-sheet${sections.some(({ id }) => id === sheet) ? " dock-sheet" : ""}`}>
-          <div className="sheet-handle" />
-          <button className="sheet-close" type="button" onClick={() => setSheet(null)}>닫기</button>
+      {!site && sheet ? (
+        <section key={sheet+depth} aria-label="상세 안내" className={`home-sheet detail-sheet${sections.some(({ id }) => id === sheet) ? " dock-sheet" : ""}`}>
+          <div className="panel-actions">
+            {previousLabel && <button type="button" className="sheet-back" onClick={back}>‹ {previousLabel}</button>}
+            <button className="sheet-close" type="button" onClick={() => setSheet(null)}>닫기</button>
+          </div>
           {sheet === "civic" && civic && <CivicPlacePanel marker={civic} home={home} />}
           {(sheet === "traffic" || sheet === "cameras") && <Traffic feed={roadFeed} cameras={sheet === "cameras"} onOpen={setSheet} camera={camera} onCamera={setCamera} />}
+          {sheet === "weather" && <WeatherPanel weather={weather} air={air} />}
           {sheet === "health" && <>
             <h2>집 근처 병의원·약국</h2>
             {(["clinic", "pharmacy"] as const).map(kind => {
@@ -769,27 +813,16 @@ export function HomeApp({
           {sheet === "bus" && <BusPanel data={bus} stop={busStop} stops={nearby?.stops} onSelect={s => setStopId(s.station_id)} />}
           {sheet === "place" && place ? (
             <>
-              <div className="place-head">
-                <img src={markerImage(place)} alt="" />
-                <div>
-                  <h2>{place.name}</h2>
-                  {place.dist_m != null && <p>{place.dist_m}m</p>}
-                </div>
-              </div>
-              <OpeningHours key={place.id} place={place} />
-              {place.summary ? <p className="small">{place.summary}</p> : null}
-              {place.traits?.length ? <p className="small">{place.traits.join(" · ")}</p> : null}
-              {place.child_ok ? <p className="small">아이 동반</p> : null}
-              <p className="small muted">{place.addr || "주소 없음"}</p>
-              {place.tel && <a className="small" href={`tel:${place.tel}`}>{place.tel}</a>}
-              {communityEnabled && <div className="report-row">
+              <PlaceDetails place={place} icon={markerImage(place)}/>
+              {communityEnabled && place.kind==="shop" && <div className="report-row">
                 <button type="button" onClick={() => void sendReport("closed", place.id)}>오늘 문 닫음</button>
                 <button type="button" onClick={() => void sendReport("construction", place.id)}>공사 중</button>
               </div>}
-              {siblings.length ? <p className="small muted">근처 {place.kind === "pharmacy" ? "약국" : place.kind === "clinic" ? "병원" : "장소"}</p> : null}
-              {siblings.map((item) => (
-                <button key={item.id} className="today-row" type="button" onClick={() => openPlace(item)}>
-                  {joinBits([item.name, item.activity?.text, item.dist_m != null ? `${item.dist_m}m` : ""])}
+              {siblings.length > 0 && <h3>{place.name}에서 가까운 {place.kind === "pharmacy" ? "약국" : place.kind === "clinic" ? "병의원" : place.kind === "library" ? "도서관" : isDining(place) ? "음식점" : "가게"}</h3>}
+              {siblings.map(({item,distance}) => (
+                <button key={item.id} className="health-row" type="button" onClick={() => openPlace(item)}>
+                  <span><b>{item.name}</b>{item.activity?.text && <small>{item.activity.text}</small>}</span>
+                  <span>{distanceText(distance)}</span>
                 </button>
               ))}
               {reports.filter((report) => report.target_id === place.id).map((report) => (
@@ -829,18 +862,21 @@ export function HomeApp({
           ) : null}
           {sheet === "venue" && venueNews ? (
             <>
-              <h2><SheetIcon name="news" />{venueNews.name} <b className="news-badge" aria-label={`소식 ${venueNews.items.length}건`}>{venueNews.items.length}</b></h2>
+              <h2><SheetIcon name="news" />{venueNews.name}</h2>
               {venueNews.items.map(item => (
                 <button key={item.id} className="today-row" type="button" onClick={() => { setLife(item); setSheet("venueItem"); }}>
                   <span><SheetIcon name={lifeIcon(item)} />{item.title}</span>
                   <span className="small muted">{joinBits([lifeWhen(item), item.category])}</span>
                 </button>
               ))}
+              {markers.some(m=>m.label===venueNews.name && m.id.startsWith("civic:school:")) ?
+                <CivicPlacePanel marker={markers.find(m=>m.label===venueNews.name && m.id.startsWith("civic:school:"))!} home={home} compact /> :
+                <FacilityDetails name={venueNews.name}/>}
             </>
           ) : null}
           {(sheet === "life" || sheet === "venueItem") && life ? (
             <>
-              {sheet === "venueItem" && <button type="button" className="chip-btn" onClick={() => setSheet("venue")}>‹ 소식 목록</button>}
+
               <h2><SheetIcon name={lifeIcon(life)} />{life.title}</h2>
               <p className="small muted">{joinBits([lifeWhen(life), life.place, !life.place && life.dong])}</p>
               <LifeContent item={life} />
@@ -880,28 +916,16 @@ export function HomeApp({
               <Neighborhood lat={home.lat} lon={home.lon} />
               <OsanCatalog dong={home.dong} />
               <a href="#site-malgeumteo-camping" className="today-row">맑음터공원 캠핑장 예약·요금</a>
-              <p className="small muted">{weather.label} · {formatClock(weather.observed_at)}{weather.source === "kma" ? "" : " · 추정"}</p>
-              {nearby?.stop ? <button className="today-row" type="button" onClick={() => setSheet("bus")}>{nearby.stop.name} · {nearby.stop.dist_m}m</button> : null}
+              <button type="button" className="today-row" onClick={() => setSheet("weather")}>오늘과 내일 날씨 · {weather.label}</button>
+              {busStop && <button className="today-row" type="button" onClick={() => setSheet("bus")}>버스 · {busStop.name} {busStop.direction && busStop.direction + " 방향"} · {distanceText(busStop.dist_m)}</button>}
               {raining && water ? <p className="today-row">{water.name} · {water.level}m<span className="small muted"> · {water.stale ? "오래된 값 · " : ""}{formatDateTime(water.observedAt)} 관측</span></p> : null}
               {incidents.map((item, index) => (
                 <p key={index} className="today-row">돌발 · {item.distance}m · {joinBits([item.road, item.message])}</p>
               ))}
               {incidents.length ? <p className="small muted">{incidentAt}</p> : null}
-              {openPlaces.slice(0, 6).map((item) => (
-                <button key={item.id} className="today-row" type="button" onClick={() => openPlace(item)}>
-                  {joinBits([item.name, item.dist_m != null ? `${item.dist_m}m` : "", item.activity?.text])}
-                </button>
-              ))}
-              {[...(nearby?.life_places ?? []).filter((item) => item.lat == null), ...(nearby?.life_places ?? []).filter((item) => item.lat != null)].slice(0, 8).map((item) => (
-                <button key={item.id} className="today-row" type="button" onClick={() => openPlace(item)}>
-                  {joinBits([item.name, item.dist_m != null ? `${item.dist_m}m` : "", item.hours_text])}
-                </button>
-              ))}
-              {(nearby?.life?.waste ?? []).slice(0, 3).map((item) => (
-                <button key={item.id} className="today-row" type="button" onClick={() => { setLife(item); setSheet("life"); }}>
-                  <span><SheetIcon name={lifeIcon(item)} />{item.title}</span>
-                </button>
-              ))}
+              <button className="today-row" type="button" onClick={() => setSheet("health")}>집 근처 병의원·약국 운영시간</button>
+              <WasteGuide address={home.address}/>
+              {!!nearby && <ShopList items={nearby.life_places} onOpen={openPlace} />}
               {pendingPosts.length ? <p className="small muted">검토할 사장님 소식</p> : null}
               {pendingPosts.map((post) => (
                 <div key={post.id} className="report-card">
@@ -921,14 +945,6 @@ export function HomeApp({
                   </div>
                 </div>
               ))}
-              {reports.filter((report) => !report.target_id).map((report) => (
-                <p key={report.id} className="today-row"><SheetIcon name="report" />{kindLabel(report.kind)} · {formatClock(report.created_at)}</p>
-              ))}
-              {communityEnabled && <div className="report-row">
-                <button type="button" onClick={() => void sendReport("closed")}>오늘 문 닫음</button>
-                <button type="button" onClick={() => void sendReport("construction")}>공사 중</button>
-              </div>}
-              {nearby ? <p className="small muted">영업 여부는 현재 한국 시간 기준</p> : null}
             </>
           ) : null}
         </section>

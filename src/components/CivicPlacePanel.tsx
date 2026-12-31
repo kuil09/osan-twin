@@ -1,26 +1,32 @@
+import Image from "next/image";
+import { FacilityDetails, hasFacilityDetails } from "./FacilityDetails";
+import { VisitLink } from "./PlaceDetails";
+import { roadAddress } from "@/lib/place-format";
 import type { HomeMarker } from "./CityMap";
 import civicLinks from "@/lib/map/civic-links.json";
 import { haversineM } from "@/lib/format";
 
-export function CivicPlacePanel({ marker, home }: { marker: HomeMarker; home: {lat:number;lon:number} }) {
+export function CivicPlacePanel({ marker, home, compact }: { compact?:boolean; marker: HomeMarker; home: {lat:number;lon:number} }) {
   const [name, address, note] = marker.lines ?? [marker.label, "", ""];
   const school = marker.id.startsWith("civic:school:");
-  const links = civicLinks.filter(entry => name.split(" · ").includes(entry.name));
+  const city = hasFacilityDetails(name);
+  const links = !school && city ? [] : civicLinks.filter(entry => name.split(" · ").includes(entry.name));
   const metres = Math.round(haversineM(home.lat, home.lon, marker.lat, marker.lon));
   const distance = metres >= 1000 ? (metres / 1000).toFixed(1) + "km" : metres + "m";
   return <section className="civic-place" aria-label={school ? "학교 안내" : "행정복지센터 안내"}>
-    <div className="place-head">
-      <img src={marker.image} width={42} height={42} alt="" />
+    {!compact && <div className="place-head">
+      <Image unoptimized src={marker.image} width={42} height={42} alt="" />
       <div><h2>{name}</h2><span className="small muted">우리집에서 직선 {distance}</span></div>
-    </div>
-    <p>{address}</p>
-    {note && <p className="small">{note}</p>}
+    </div>}
+    <p>{roadAddress(address)}</p>
+    {note && (school || !city) && <p className="small">{note}</p>}
     <div className="visit-actions">
-      <a target="_blank" rel="noopener noreferrer" href={`https://map.kakao.com/link/to/${encodeURIComponent(name)},${marker.lat},${marker.lon}`}>길 안내 ↗</a>
+      <VisitLink name={name} lat={marker.lat} lon={marker.lon}/>
       {links.map(entry=><a key={entry.name} target="_blank" rel="noopener noreferrer" href={entry.url}>
         {links.length>1 ? entry.name : school ? "학교 홈페이지" : "센터 안내"} ↗
       </a>)}
       {links.length===1 && links[0].menu && <a target="_blank" rel="noopener noreferrer" href={links[0].menu}>{links[0].label} ↗</a>}
     </div>
+    {city && <FacilityDetails name={name}/>}
   </section>;
 }

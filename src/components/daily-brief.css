@@ -7,30 +7,38 @@
 }
 .daily-brief[data-night=true] { --accent: #345474; background: #f6f9fefa; }
 .daily-brief :is(button,a) {
-  color: inherit; font: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  border: 0; padding: 0 7px; height: 32px; background: transparent; text-decoration: none; border-radius: 12px;
+  min-width: 0; color: inherit; font: inherit; white-space: nowrap; cursor: pointer;
+  border: 0; padding: 0 6px; background: transparent; text-decoration: none; border-radius: 11px;
 }
-.daily-brief :is(button,a):hover { background: #7845260c; }
-.daily-brief .brief-top, .brief-links, .daily-brief .brief-main { display: flex; align-items: center; gap: 3px; }
-.daily-brief [aria-pressed] { flex-shrink: 0; font-weight: 700; }
-.daily-brief [aria-pressed=true] { background: var(--accent); color: white; }
-.daily-brief .brief-sky { margin-left: auto; font-size: .76rem; }
-.daily-brief .brief-main { width: 100%; gap: 9px; text-align: left; }
-.brief-main b { color: var(--accent); font-size: .9rem; }
-.brief-main span { overflow: hidden; text-overflow: ellipsis; }
-.brief-main b {max-width:53%; overflow:hidden; text-overflow:ellipsis;}
-.brief-main span {flex-shrink:0;}
-.brief-main strong {margin-left:auto; overflow:hidden; text-overflow:ellipsis; font-size:.81rem; min-width:0;}
-.daily-brief .brief-links .brief-health {display:flex; flex:1; gap:4px; padding-inline:1px; justify-content:space-evenly; align-items:center; min-height:46px;}
-.brief-health span {min-width:0; flex:1; line-height:1.35;}
-.brief-health b,.brief-health small {display:block; font-size:.77rem;}
-.brief-health small {white-space:nowrap; text-overflow:ellipsis; overflow:hidden; color:var(--ink);}
-.daily-brief .brief-links a {height:44px;}
-.daily-brief .brief-main {height:36px;}
+.daily-brief :is(button,a):not([aria-pressed=true]):hover { background: #7845260c; }
+.daily-brief :is(button,a):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.daily-brief .brief-top, .daily-brief .brief-links { display: flex; align-items: center; gap: 2px; }
+.daily-brief .brief-top [aria-pressed] { flex-shrink: 0; font-weight: 700; height: 36px; }
+.daily-brief .brief-top [aria-pressed=true] { background: var(--accent); color: #fff; }
+.daily-brief .brief-sky {
+  display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; line-height: 1.3;
+  margin-left: auto; height: 40px; font-size: .76rem; text-align: right;
+}
+.brief-sky > *, .brief-main > *, .brief-stop b, .brief-health > * {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.daily-brief small { font-size: .72rem; color: var(--ink); }
+.daily-brief .brief-main {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 6px;
+  width: 100%; min-height: 48px; align-content: center; align-items: center; line-height: 1.4; text-align: left;
+}
+.brief-main b { color: var(--accent); font-size: .88rem; }
+.brief-stop { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.brief-main > strong { text-align: right; }
+.brief-main .brief-full { grid-column: 1 / -1; }
 .brief-links { border-top: 1px solid #78522a26; }
-.brief-links a { display: inline-flex; align-items: center; }
-.brief-links > :not(:last-child) { flex-shrink: 0; }
-.daily-brief .brief-links > :last-child { margin-left: auto; color: #216256; font-weight: 650; }
+.brief-links > :is(button,a) { display: inline-flex; align-items: center; flex-shrink: 0; min-height: 44px; }
+.daily-brief .brief-links .brief-health {
+  flex: 1; flex-direction: column; justify-content: center; color: #216256; line-height: 1.35; padding-inline: 0;
+}
+.brief-health > * { max-width: 100%; }
 @media (max-width: 360px) {
-  .daily-brief :is(button,a) { padding-inline: 4px; font-size: .73rem; }
+  .daily-brief :is(button,a) { padding-inline: 3px; font-size: .74rem; }
+  .daily-brief small { font-size: .7rem; }
+  .brief-main b { font-size: .8rem; }
 }

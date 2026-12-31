@@ -1,0 +1,143 @@
+// node scripts/check-home-journey.mjs https://osan-twin.vercel.app
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { chromium } from "playwright-core";
+
+const base = process.argv[2] || "http://localhost:3000";
+const out = process.env.SHOT_DIR || "/tmp/osan-home-flow";
+await mkdir(out, {recursive:true});
+const browser = await chromium.launch({channel:"chrome",args:["--enable-unsafe-swiftshader"]});
+const address = {name:"대우푸르지오",lat:37.137443,lon:127.082288,dong:"대원2동",address:"남부대로 411-15 (원동)"};
+const errors = [];
+try {
+  for (const width of (process.env.WIDTHS || "390,1280").split(",").map(Number)) {
+    const page = await browser.newPage({viewport:{width,height:844},timezoneId:"Asia/Seoul",reducedMotion:"reduce"});
+    page.setDefaultTimeout(18000);
+    page.on("pageerror",error=>errors.push(error.message));
+    await page.addInitScript(value=>localStorage.setItem("osan-home",JSON.stringify(value)), address);
+    const click = name => page.getByRole("button",{name,exact:true}).first().click();
+    const save = async name => {
+      await page.screenshot({path:out+"/"+width+"-"+name+".png",animations:"disabled"});
+      assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll(".home-sheet,.daily-brief,.home-dock,.traffic-controls")].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.className)),[]);
+    };
+    const home = page.getByRole("link",{name:"집으로",exact:true});
+    const brief = page.getByRole("region",{name:"우리집 생활 안내"});
+    const close = () => page.locator(".sheet-close").first().click();
+    const goHome = async () => {
+      await home.click();
+      await brief.waitFor();
+      await page.locator(".home-clay-marker.home").waitFor();
+      await page.locator(".detail-sheet").waitFor({state:"hidden"});
+    };
+    await page.goto(base,{waitUntil:"domcontentloaded"});
+    await page.locator(".home-clay-marker.home").waitFor();
+    await click("아침 출발");
+    await brief.locator(".brief-main").filter({hasText:/푸르지오/}).waitFor();
+    await save("01-home");
+    await brief.locator(".brief-main").click();
+    await page.locator(".bus-picker").waitFor();
+    await page.getByText(/첫차|운행표/).first().waitFor();
+    await save("02-bus");
+    const station = page.locator(".bus-picker button").first();
+    const original = await station.innerText();
+    await station.click();
+    const choices = page.locator(".bus-picker button");
+    assert.ok(await choices.count()>1);
+    await save("03-platform");
+    await page.locator('.bus-picker button[aria-pressed="false"]').first().click();
+    assert.notEqual(await station.innerText(),original);
+    await close();
+    await brief.locator(".brief-health").click();
+    await page.locator(".health-row").first().waitFor();
+    await save("04-health");
+    await page.locator(".health-row").first().click();
+    await page.locator(".place-head").waitFor();
+    await save("05-place");
+    await page.goBack();
+    await page.getByText("집 근처 병의원·약국",{exact:true}).waitFor();
+    await page.goForward();
+    await page.locator(".place-head").waitFor();
+    await page.keyboard.press("Escape");
+    await page.getByText("집 근처 병의원·약국",{exact:true}).waitFor();
+    await close();
+    await page.locator(".traffic-controls button").first().click();
+    await page.locator(".traffic-view").waitFor();
+    await save("06-traffic");
+    await page.locator(".traffic-view").getByRole("button",{name:"교통 CCTV",exact:true}).click();
+    await page.locator(".camera-list button").first().click();
+    await page.locator(".camera-choice").waitFor();
+    assert.match(await page.locator(".traffic-external").getAttribute("href"),/^https:\/\/gits\.gg\.go\.kr\//);
+    await page.locator(".home-clay-marker.selected-place").filter({hasText:"CCTV"}).waitFor();
+    await page.waitForFunction(() => {
+      const selected = document.querySelector(".home-clay-marker.selected-place")?.getBoundingClientRect();
+      const overlay = document.querySelector(".detail-sheet")?.getBoundingClientRect();
+      return selected?.width && overlay?.width && (selected.bottom<=overlay.top || selected.right<=overlay.left);
+    });
+    await save("07-camera");
+    await goHome();
+    await page.mouse.move(width*.57,490);
+    for(let n=0;n<12;n++) await page.mouse.wheel(0,240);
+    await brief.waitFor({state:"hidden"});
+    assert.equal(await page.locator(".map-labels .clinic,.map-labels .pharmacy").count(),0);
+    await save("08-wide");
+    await goHome();
+    await click("집 위치 변경");
+    await page.locator(".register-sheet").waitFor();
+    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("osan-home"))),address);
+    await save("09-edit");
+    await click("취소");
+    await brief.waitFor();
+    assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem("osan-home"))),address);
+    await page.locator(".home-clay-marker.home").waitFor();
+    await click("내일 준비");
+    await save("10-night");
+    await brief.locator(".brief-sky").click();
+    await page.locator(".weather-panel").waitFor();
+    await save("11-weather");
+    await close();
+    await click("지금 주변");
+    const panel = page.locator(".detail-sheet");
+    await panel.getByText("동네 가게와 음식점").click();
+    const food = panel.getByRole("button",{name:/정옥숯불갈비/});
+    await food.scrollIntoViewIfNeeded();
+    await food.click();
+    await page.locator(".price-table").first().waitFor();
+    assert.match(await panel.innerText(), /14,000원/);
+    assert.doesNotMatch(await panel.innerText(),/수수료|확인됨|조아미용실/);
+    await save("12-food");
+    await panel.locator(".sheet-back").click();
+    await food.waitFor();
+    assert.ok(await panel.evaluate(e=>e.scrollTop>0));
+    await panel.getByRole("button",{name:/조아미용실/}).click();
+    await panel.locator(".price-table").first().waitFor();
+    assert.match(await panel.innerText(),/일반 펌[\s\S]*20,000원/);
+    await save("13-hair");
+    await page.keyboard.press("Escape");
+    await panel.getByText("생활쓰레기와 재활용").click();
+    await panel.getByText("종량제봉투와 스티커 가격").click();
+    await save("14-waste");
+    await panel.getByRole("link",{name:/맑음터공원 캠핑장/}).click();
+    await page.locator(".camping-actions").waitFor();
+    await page.goBack();
+    await panel.locator("details[open] table").first().waitFor();
+    await close();
+    await brief.getByRole("link",{name:/오산역/}).first().click();
+    await page.locator(".station-week").waitFor();
+    assert.match(await page.locator(".site-panel").innerText(),/내일 운행/);
+    await save("15-tomorrow");
+    await goHome();
+    await page.locator(".site-panel").waitFor({state:"hidden"});
+    console.log("Home journey OK", width, "px");
+    await page.close();
+  }
+  assert.deepEqual(errors,[]);
+} catch(error) {
+  const page = browser.contexts().at(-1)?.pages().at(-1);
+  if(page) {
+    console.log(await page.locator("body").innerText().then(s=>s.slice(0,900)),errors);
+    await page.screenshot({path:out+"/failed.png",animations:"disabled"});
+  }
+  throw error;
+} finally {
+  await browser.close();
+}

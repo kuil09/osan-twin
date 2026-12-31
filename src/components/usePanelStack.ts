@@ -1,0 +1,120 @@
+"use client";
+
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+
+type Entry<T extends string, D> = {
+  panel:T | null;
+  selected?: D;
+  trigger?: HTMLElement;
+  y?:number;
+  expanded?:number[];
+};
+
+// Keep details and home coordinates in memory. Browser history only receives a
+// local index, so a shared URL never contains a user's facility or saved home.
+export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>void) {
+  const entries = useRef<Entry<T,D>[]>([{ panel:null }]);
+  const session = useRef("");
+  const at = useRef(0);
+  const [step, setStep] = useState({index:0});
+  const currentRef = useRef(current);
+  const restoreRef = useRef(restore);
+  const focusReturn = useRef<HTMLElement | undefined>(undefined);
+  const restoring = useRef(false);
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    currentRef.current = current;
+    restoreRef.current = restore;
+    entries.current[at.current].selected = current;
+  });
+  const visit = useCallback((index:number) => {
+    const from = entries.current[at.current];
+    const to = entries.current[index];
+    if (!to) return;
+    if (index < at.current) focusReturn.current = entries.current[index + 1]?.trigger;
+    else focusReturn.current = undefined;
+    if (from.panel) from.selected = currentRef.current;
+    if (to.panel && to.selected) restoreRef.current(to.selected);
+    at.current = index;
+    restoring.current = true;
+    setStep({index});
+  },[]);
+  const ownsEntry = useCallback(() => Boolean(session.current && history.state?.osanStack === session.current),[]);
+  const closeAll = useCallback(() => {
+    const n = at.current;
+    if (!n) return;
+    if (history.state?.osanStack === session.current) history.go(-n);
+    else visit(0);
+  },[visit]);
+  const back = useCallback(() => {
+    if (at.current < 1) return;
+    if (history.state?.osanStack === session.current) history.back();
+    else visit(at.current - 1);
+  },[visit]);
+  const open = useCallback((panel:T|null, hash = "", adopt = false) => {
+    if (!panel) { closeAll(); return; }
+    if (!session.current) session.current = String(performance.timeOrigin) + "-" + performance.now();
+    const curr = entries.current[at.current];
+    const dock = ["today","apply","changes","news"];
+    const replace = !adopt && !!curr.panel && ((dock.includes(curr.panel) && dock.includes(panel)) ||
+      (curr.panel === panel && panel !== "place") || at.current >= 10);
+    const node = document.querySelector<HTMLElement>(".detail-sheet, .site-panel");
+    if (node) {
+      curr.y = node.scrollTop;
+      curr.expanded = Array.from(node.querySelectorAll("details")).flatMap((d,i) => d.open ? [i] : []);
+    }
+    curr.selected = currentRef.current;
+    const index = replace ? at.current : at.current + 1;
+    const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+    entries.current.splice(index,Infinity,{ panel,trigger:replace ? curr.trigger : trigger });
+    const state = {osanStack:session.current,level:index};
+    const url = location.pathname + location.search + hash;
+    if (replace || adopt) history.replaceState(state, "", url);
+    else history.pushState(state, "", url);
+    at.current = index;
+    focusReturn.current = undefined;
+    restoring.current = false;
+    setStep({index});
+  },[closeAll]);
+
+  useEffect(() => {
+    const pop = (event: PopStateEvent) => {
+      if (location.hash.startsWith("#site-") && event.state?.osanStack !== session.current) return;
+      const index = event.state?.osanStack === session.current ? event.state.level : 0;
+      if (at.current !== index) visit(index);
+    };
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && at.current && !event.defaultPrevented) {
+        event.preventDefault();
+        back();
+      }
+    };
+    window.addEventListener("popstate",pop);
+    window.addEventListener("keydown",key);
+    return () => {
+      window.removeEventListener("popstate",pop);
+      window.removeEventListener("keydown",key);
+    };
+  },[visit,back]);
+
+  useLayoutEffect(() => {
+    if (!mounted.current) { mounted.current = true; return; }
+    const pane = document.querySelector<HTMLElement>(".detail-sheet, .site-panel");
+    const item = entries.current[step.index];
+    if (pane) {
+      if (restoring.current) {
+        const expanded = item?.expanded ?? [];
+        pane.querySelectorAll("details").forEach((d,i) => { if (expanded.includes(i)) d.open = true; });
+      }
+      pane.scrollTop = item?.y ?? 0;
+      pane.tabIndex = -1;
+    }
+    const previous = focusReturn.current;
+    if (previous?.isConnected) previous.focus({preventScroll:true});
+    else (pane ?? document.querySelector<HTMLElement>(".map-canvas canvas"))?.focus({preventScroll:true});
+    restoring.current = false;
+  },[step]);
+
+  return {ownsEntry, sheet:entries.current[step.index]?.panel ?? null, setSheet:open, closeAll, back,
+    previous:entries.current[step.index - 1]?.panel ?? null, depth:step.index};
+}

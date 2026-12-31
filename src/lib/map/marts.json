@@ -52,6 +52,28 @@
     }
   },
   {
+    "id": "homeplus-osan",
+    "name": "홈플러스 오산점",
+    "address": "경기도 오산시 청학로 238 (수청동)",
+    "lat": 37.17006,
+    "lon": 127.0618,
+    "model": "mart",
+    "category": "대형마트",
+    "phone": "031-8077-8800",
+    "hours": "1000-2200",
+    "closedWednesdays": [2, 4],
+    "closureCalendar": { "2026-12": [9, 23] },
+    "note": "오산대역 2번 출구 옆에 있어요. 매월 둘째·넷째 수요일은 정기휴무 예정입니다. 공휴일 운영과 임시 휴점은 방문 전 매장에 확인해 주세요.",
+    "url": "https://my.homeplus.co.kr/store/store_detail?storId=648",
+    "hoursSource": "https://my.homeplus.co.kr/store/store_detail?storId=648",
+    "coordSource": "https://www.data.go.kr/data/15083033/fileData.do",
+    "permitSource": "https://db114.kr/place/life/view/L05_4000000_2012400012507500002",
+    "closureSource": "https://homeplus.kinfo.co.kr/지점/오산점/",
+    "regularClosureSource": "https://ismartopen.com/homeplus/osan-homeplus",
+    "checkedAt": "2026-12-31",
+    "referenceDate": "2026-12-08"
+  },
+  {
     "id": "world-food-mart-osan",
     "name": "월드식자재마트 오산점",
     "address": "경기도 오산시 가장로 603 (가장동)",

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { readDataJson } from "@/lib/data";
 import { haversineM } from "@/lib/format";
+import { neighborhoodPoints, type Feature, type Events } from "@/lib/map/neighborhood-points";
 import parking from "@/lib/map/parking.json";
 
 export const dynamic = "force-dynamic";
@@ -11,20 +12,15 @@ const categories = [
   ["indoor_playground", "실내 놀이시설"], ["sports_facility", "체육시설"], ["heat_shelter", "무더위쉼터"],
 ] as const;
 
-type Feature = {
-  geometry: { type: string; coordinates: number[] };
-  properties: { n: string; t: string; addr?: string; hd?: string; prec: string; reference_date?: string };
-};
-
 async function loadFacilities() {
-  const { features } = await readDataJson<{ features: Feature[] }>("facilities.geojson");
+  const [{ features }, events] = await Promise.all([
+    readDataJson<{ features: Feature[] }>("facilities.geojson"),
+    readDataJson<Events>("events.json"),
+  ]);
+  const selected = features.filter(({ properties: p }) =>
+    p.t !== "parking_lot" && categories.some(([key]) => key === p.t));
   const grouped = new Map<string, Feature[]>();
-  for (const { geometry, properties } of features) {
-    if (geometry.type !== "Point" || !properties.n || properties.prec !== "exact") continue;
-    const [lon, lat] = geometry.coordinates;
-    if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
-    if (properties.t === "parking_lot") continue; // Newer operator inventory below.
-    if (!categories.some(([key]) => key === properties.t)) continue;
+  for (const { geometry, properties } of neighborhoodPoints(selected, events)) {
     const entries = grouped.get(properties.t) ?? [];
     entries.push({ geometry, properties });
     grouped.set(properties.t, entries);
@@ -57,6 +53,7 @@ export async function GET(request: Request) {
         lat: destLat, lon: destLon,
         distance: Math.round(haversineM(lat, lon, destLat, destLon)),
         reference_date: properties.reference_date || null,
+        representative: properties.representative, note: properties.note,
       };
     });
     return { key, label, items: items.sort((a, b) => a.distance - b.distance).slice(0, 5) };

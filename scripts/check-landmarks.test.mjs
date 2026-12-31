@@ -18,7 +18,8 @@ registerHooks({
   },
 });
 
-const { miniatureScene } = await import("../src/lib/map/landmarks.ts");
+const { drapeFacilities, miniatureScene } = await import("../src/lib/map/landmarks.ts");
+const { sampleTerrain } = await import("../src/lib/map/project.ts");
 const { layoutFacilities } = await import("../src/lib/map/facility-layout.ts");
 const { createProjector, markersFromPoints } = await import("../src/lib/map/meshes.ts");
 const { facilityGeometry } = await import("../src/lib/map/miniatures.ts");
@@ -70,7 +71,7 @@ function markerMeshes(records, mobile) {
     mesh.userData.siteIds = batch.map(r => r.props.id);
     const dummy = new THREE.Object3D();
     batch.forEach(({ y, props }, index) => {
-      dummy.position.set(props.drawX, y, props.drawZ);
+      dummy.position.set(props.drawX, props.drawY ?? y, props.drawZ);
       dummy.rotation.y = Number(props.heading ?? 0);
       dummy.scale.setScalar(props.layoutScale);
       dummy.updateMatrix();
@@ -119,6 +120,12 @@ for (const mobile of [false, true]) {
     const expected = [...sites.map(s => s.id), ...points.map(p => p.props.id)];
     const actual = records.map(r => r.props.id);
     layoutFacilities(records);
+    drapeFacilities(records, terrain, projector);
+    for (const { x, y, z, props } of records) {
+      const from = sampleTerrain(terrain, ...projector.lonLat(x, z));
+      const to = sampleTerrain(terrain, ...projector.lonLat(props.drawX, props.drawZ));
+      assert.ok(Math.abs(((props.drawY ?? y) - to) - (y - from)) < 1e-6, props.name);
+    }
     scene.syncSites(new Date("2026-12-31T12:00:00+09:00"));
     const { boxes, parts } = measure([...scene.models, ...markerMeshes(markers, mobile)]);
     const duplicates = ids => ids.filter((id, i) => ids.indexOf(id) !== i);
@@ -169,5 +176,10 @@ for (const mobile of [false, true]) {
     assert.equal(civic.filter(p => p.props.kind === "community_center").length, 8);
     const pins = scene.pins.filter(p => p.kind === "civic" || p.kind === "station");
     assert.deepEqual(pins.map(p => p.name).sort(), sites.map(s => s.name).sort());
+    const moved = records.filter(r => r.props.drawY != null && r.y !== r.props.drawY);
+    assert.ok(moved.length);
+    for (const r of moved) Object.assign(r.props, { drawX: r.x, drawZ: r.z });
+    drapeFacilities(moved, terrain, projector);
+    for (const r of moved) assert.equal(r.props.drawY, r.y);
   });
 }

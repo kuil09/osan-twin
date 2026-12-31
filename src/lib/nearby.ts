@@ -244,7 +244,7 @@ export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong
     if (closest && !highlights.includes(closest)) highlights.push(closest);
   }
   const localEvents = withRefresh(neighborhood.events);
-  const lifePlacesOut = lifePlaces.filter((place) => place.lat == null || place.lon == null || (place.dist_m ?? Infinity) <= Math.max(radius, 1500) || nearPilot);
+  const lifePlacesOut = lifePlaces.slice().sort((a,b) => (a.dist_m ?? Infinity) - (b.dist_m ?? Infinity));
 
   return {
     pilot,

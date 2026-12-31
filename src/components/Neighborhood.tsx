@@ -6,6 +6,7 @@ type Group = {
   key: string; label: string;
   items: Array<{
     name: string; address: string; distance: number; lat: number; lon: number; reference_date: string | null;
+    representative?: string; note?: string;
     hours?: string; spaces?: number; free?: string; fee?: string;
   }>;
 };
@@ -49,21 +50,30 @@ function NearbyList({ lat, lon }: { lat: number; lon: number }) {
         ))}
       </div>
       <p className="small muted">우리집에서 직선거리로 가까운 5곳까지 보여드려요.
+        {category === "indoor_playground" && " 등록 시설 목록입니다. 방문 전 이용 대상과 예약 여부를 확인하세요."}
         {category === "parking_lot" && " 주차면수는 전체 규모예요. 빈자리는 현장에서 확인해 주세요."}
       </p>
       {selected?.items.map(item => (
-        <a key={`${item.name}-${item.lat}-${item.lon}`} className="today-row"
-          href={`https://map.kakao.com/link/to/${encodeURIComponent(item.name)},${item.lat},${item.lon}`}
-          target="_blank" rel="noopener noreferrer">
-          <strong>{item.name} · {item.distance < 1000 ? `${item.distance}m` : `${(item.distance / 1000).toFixed(1)}km`}</strong>
-          {item.free && <b className="parking-free">{item.free}</b>}
-          {item.fee && <span className="small">{item.fee}</span>}
-          {item.hours && <span className="small">운영 {item.hours} · 총 {item.spaces}면</span>}
-          {item.address && <span className="small">{item.address}</span>}
-          <small>{item.reference_date && `${item.spaces ? "위치 " : ""}기준일 ${item.reference_date} · `}길찾기 ↗</small>
-        </a>
+        <NeighborhoodRow key={`${item.name}-${item.address}-${item.lat}-${item.lon}`} item={item} />
       ))}
       {!selected?.items.length && <p>위치가 확인된 시설이 없어요.</p>}
     </>
+  );
+}
+
+export function NeighborhoodRow({item}: {item: Group["items"][number]}) {
+  return (
+    <a className="today-row"
+      href={`https://map.kakao.com/link/to/${encodeURIComponent(item.name)},${item.lat},${item.lon}`}
+      target="_blank" rel="noopener noreferrer">
+      <strong>{item.name} · {item.distance < 1000 ? `${item.distance}m` : `${(item.distance / 1000).toFixed(1)}km`}</strong>
+      {item.free && <b className="parking-free">{item.free}</b>}
+      {item.fee && <span className="small">{item.fee}</span>}
+      {item.hours && <span className="small">운영 {item.hours} · 총 {item.spaces}면</span>}
+      {item.address && <span className="small">{item.address}</span>}
+      {item.representative && <span className="small">{item.representative} 기준 · 출입구와 다를 수 있어요.</span>}
+      {item.note && <span className="small">{item.note}</span>}
+      <small>{item.reference_date && `${item.spaces ? "위치 " : ""}기준일 ${item.reference_date} · `}길찾기 ↗</small>
+    </a>
   );
 }

@@ -1,0 +1,52 @@
+.home-page .home-sheet:focus {outline:none}
+.home-page .panel-actions {
+  display:flex; justify-content:space-between; align-items:center; gap:8px;
+  position:sticky; top:-10px; margin:-8px -4px 4px; z-index:4; background:#fffaf4;
+  border-bottom:1px solid #e9d8c7;
+}
+.home-page .panel-actions button {
+  border:0; background:transparent; color:#763c28; min-height:44px; padding:8px;
+  font-weight:700; font-size:.91rem; border-radius:12px;
+}
+.home-page .panel-actions .sheet-close {position:static; margin-left:auto}
+.home-page .panel-actions button:hover, .home-page .panel-actions button:focus-visible {background:#f3e5d5}
+.home-page .detail-sheet > h2:first-of-type, .home-page .home-sheet .place-head,
+.home-page .detail-sheet .traffic-view h2 {padding-right:0}
+.home-page .home-sheet:not(.register-sheet) h2 {
+  line-height:1.35; font-size:1.24rem; margin:12px 0 8px; letter-spacing:-.025em;
+}
+.home-page .home-sheet h3 {font-size:1rem; line-height:1.45; margin:20px 0 6px}
+.home-page .home-sheet .place-head h2 {margin:0 0 3px;}
+.home-page .home-sheet .place-head {margin:14px 0}
+.home-page .home-sheet .place-head small,.price-table small,.shop-list small {font-size:.82rem;color:var(--muted)}
+.home-page .home-sheet :is(.place-details,.life-content,.market-days,.weather-panel,.civic-place) p,
+.home-page .site-panel p {font-size:.94rem;line-height:1.6;margin:9px 0;text-wrap:pretty}
+.home-page .place-details address,.home-page .place-bits {font-style:normal;color:var(--muted);font-size:.91rem;line-height:1.6;margin:14px 0 6px}
+.home-page .visit-actions {margin-block:14px}
+.home-page .visit-actions:empty {display:none}
+.home-page .visit-actions a {display:inline-flex;align-items:center;min-height:44px}
+.home-page .detail-facts {margin:0 0 5px}
+.detail-facts > div,.forecast {
+  display:flex; justify-content:space-between; gap:8px; align-items:baseline;
+  padding-block:11px; border-bottom:1px solid #e6d3be; font-variant-numeric:tabular-nums; font-size:.94rem;
+}
+.detail-facts dd {margin:0;font-weight:750;white-space:nowrap;color:#245d51}
+.price-table {width:100%; margin-block:8px 12px}
+.weather-primary {font-weight:750;font-size:1.55rem}
+.forecast > span:last-child {color:#215e58;font-size:.86rem;}
+.weather-panel {font-variant-numeric:tabular-nums}
+.home-page .shop-list {margin-top:8px}
+.home-page .shop-list summary {font-weight:700; padding-block:14px; cursor:pointer}
+.home-page .shop-list h3 small {font-weight:400}
+.home-page .shop-list .health-row > span:last-child {flex:none}
+.home-page .home-save:disabled {background:#dfd5ca;color:#604d40;cursor:default}
+.map-sign .news-badge,.facility-tenant .news-badge{margin-left:5px;vertical-align:middle;}
+.map-sign .news-badge{background:#fff9eb;color:#90351e;}
+.home-page .home-sheet button.today-row,.home-page .home-sheet a.today-row {justify-content:center;min-height:46px;line-height:1.46}
+.home-page .home-sheet :is(button,a).today-row:hover {background:#f7ecdc}
+.home-page .home-sheet .today-row .price-table {margin-block:2px 6px}
+.home-page .site-panel {max-height:min(60%,630px)}
+@media(min-width:820px){
+  .home-shell .home-page .home-sheet.site-panel {max-height:calc(100% - 52px);height:auto}
+  .home-shell .home-page .home-sheet.station-panel {height:min(800px,calc(100% - 52px))}
+}

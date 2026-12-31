@@ -1,5 +1,21 @@
 [
   {
+    "id": "homemart-cheongho",
+    "model": "grocery",
+    "name": "홈마트",
+    "category": "식품판매업(기타)",
+    "address": "경기도 오산시 남부대로 464-31, 1층 (청호동)",
+    "phone": "031-611-1137",
+    "hours": null,
+    "note": "청호동에 있는 홈마트예요. 영업시간과 쉬는 날은 매장에 전화로 확인해 주세요.",
+    "checkedAt": "2026-12-31",
+    "referenceDate": "2026-12-08",
+    "url": "https://db114.kr/place/food/view/F14_4000000_4000000-114-2021-00003",
+    "lat": 37.1314819,
+    "lon": 127.0832169,
+    "coordSource": "https://findby.co.kr/details/18151-413702012003-st-652c0f7ef27008be2c5f7e48"
+  },
+  {
     "id": "callmart",
     "model": "grocery",
     "name": "콜마트",
@@ -39,6 +55,8 @@
     "category": "슈퍼마켓",
     "address": "경기도 오산시 수청로 188",
     "phone": "031-377-5602",
+    "closedWednesdays": [2, 4],
+    "regularClosureSource": "https://dongnemart.com/lotte-super/세교점",
     "hours": "1000-2300",
     "hoursSource": "https://locallife.asamaru.net/mart/",
     "closureCalendar": {
@@ -62,6 +80,8 @@
     "category": "슈퍼마켓",
     "address": "경기도 오산시 대원로15번길 17",
     "phone": "031-375-5602",
+    "closedWednesdays": [2, 4],
+    "regularClosureSource": "https://dongnemart.com/lotte-super/오산점",
     "hours": "1000-2200",
     "hoursSource": "https://locallife.asamaru.net/mart/",
     "closureCalendar": {
@@ -103,6 +123,7 @@
     "phone": "031-373-8026",
     "hours": "1000-2300",
     "hoursSource": "https://dealmoa.co/region/gyeonggi/osan/gs-fresh",
+    "reportedClosures": ["2026-12-23"],
     "note": "",
     "checkedAt": "2026-12-31",
     "referenceDate": "2026-12-08",
@@ -118,6 +139,8 @@
     "category": "슈퍼마켓",
     "address": "경기도 오산시 문헌공로 9",
     "phone": "031-378-2436",
+    "closedWednesdays": [2, 4],
+    "regularClosureSource": "https://dongnemart.com/nobrand/오산금암점",
     "hours": "1000-2200",
     "hoursSource": "https://eapp.emart.com/branch/view.do?id=3874&mallGbn=",
     "closureCalendar": {

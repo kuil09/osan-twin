@@ -6,6 +6,7 @@ import { isTrafficFresh, trafficLevels, trafficSource, trafficStyle } from "@/li
 import type { RoadFeed } from "./Traffic";
 import type { Camera } from "@/lib/live/cameras";
 import trafficCameras from "@/lib/map/traffic-cameras.json";
+import { MobilityGuide } from "./MobilityGuide";
 import "./traffic-controls.css";
 
 type ControlProps = { feed: RoadFeed | null; onOpen: (panel: "traffic" | "cameras") => void };
@@ -20,8 +21,7 @@ export function TrafficBar({feed,onOpen}: ControlProps) {
   const fresh = isTrafficFresh(feed);
   return <nav className="traffic-controls" aria-label="지도 교통 정보">
     <button type="button" onClick={() => onOpen("traffic")}>
-      <b>교통</b>
-      {fresh ? <Legend /> : <span>도로 상황</span>}
+      {fresh ? <><b>교통</b><Legend /></> : <b>도로 상황</b>}
     </button>
     <button type="button" onClick={() => onOpen("cameras")}>교통 CCTV</button>
   </nav>;
@@ -105,6 +105,7 @@ export function Traffic({feed, cameras, onOpen, camera, onCamera}: ControlProps 
       <button type="button" onClick={() => onOpen("cameras")}>교통 CCTV</button>
       <a target="_blank" rel="noopener noreferrer" href={trafficSource}>경기도 교통지도 열기</a>
     </div>
+    <MobilityGuide />
     {!feed ? <p>도로 상황을 불러오고 있어요.</p> : !fresh ?
       <><p>현재 상황은 경기도 교통지도나 CCTV에서 확인하세요.</p>
         {!!main.length && <details><summary>{formatClock(feed.fetchedAt)} 관측 기록 보기</summary>{main.map(render)}</details>}</> :

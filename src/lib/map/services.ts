@@ -29,7 +29,6 @@ export function services(kind: string, box: Piece, bead: Piece, cone: Piece) {
     return;
   }
 
-  const paint = red;
   box(0, 12, 0, 215, 30, 164, navy);
   box(0, 29, 0, 208, 14, 158, 0xb0becb);
     // Engine bays, striped shutters and a lookout tower.

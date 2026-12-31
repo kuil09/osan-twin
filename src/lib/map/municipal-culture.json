@@ -1,0 +1,515 @@
+[
+  {
+    "name": "오산스포츠센터",
+    "homepage": "https://www.osansports.or.kr/fmcs/7",
+    "phone": "031-371-1717",
+    "phoneLabel": "시설 문의",
+    "noticeUrl": "https://www.osansports.or.kr/fmcs/34",
+    "manager": "오산도시공사",
+    "hours": "평일 06:00~21:30, 토요일 08:00~19:00, 일요일·공휴일 10:00~17:00. 매월 첫째·셋째 일요일과 신정, 설·추석 연휴, 노동절, 부처님오신날, 성탄절, 창립기념일, 임시·대체공휴일 등은 휴관합니다.",
+    "actions": [
+      {
+        "label": "운영 시간표",
+        "url": "https://www.osansports.or.kr/fmcs/21"
+      },
+      {
+        "label": "수강 신청",
+        "url": "https://www.osansports.or.kr/fmcs/29"
+      },
+      {
+        "label": "일일 매표",
+        "url": "https://www.osansports.or.kr/fmcs/30"
+      }
+    ],
+    "notices": [
+      {
+        "title": "[오산스포츠센터] 1월 휴관 안내",
+        "date": "2026-12-29",
+        "url": "https://www.osansports.or.kr/fmcs/34?action=read&action-value=6b857ac3e2fdf1280a0f2b0020870bc1"
+      },
+      {
+        "title": "[오산스포츠센터] 겨울방학 특강 안내",
+        "date": "2026-12-22",
+        "url": "https://www.osansports.or.kr/fmcs/34?action=read&action-value=0cea29ae49c0f0e0af3a5d80571d3487"
+      },
+      {
+        "title": "[오산스포츠센터] 1월 강습진도표(수정)",
+        "date": "2026-12-15",
+        "url": "https://www.osansports.or.kr/fmcs/34?action=read&action-value=f31e90c7e8dbffc8df6555c843be3a3e"
+      }
+    ],
+    "sources": [
+      "https://www.osansports.or.kr/fmcs/7",
+      "https://www.osansports.or.kr/fmcs/21",
+      "https://www.osansports.or.kr/fmcs/34",
+      "https://www.osuc.or.kr/cms/content/view/281"
+    ],
+    "checkedAt": "2026-12-31"
+  },
+  {
+    "name": "오산종합운동장",
+    "homepage": "https://www.osuc.or.kr/cms/content/view/229",
+    "phone": "031-371-1880",
+    "phoneLabel": "시설 문의",
+    "noticeUrl": "https://www.osansports.or.kr/fmcs/34",
+    "manager": "오산도시공사",
+    "hours": "종합운동장과 보조축구장은 대관 일정에 따라 이용할 수 있습니다. 토요일·공휴일은 별도 요금이 적용됩니다.",
+    "actions": [
+      {
+        "label": "대관 현황",
+        "url": "https://www.osuc.or.kr/calendar/2/menu/232"
+      },
+      {
+        "label": "신청 방법·사용료",
+        "url": "https://www.osuc.or.kr/cms/content/view/230"
+      }
+    ],
+    "notices": [
+      {
+        "title": "[오색] 오산 종합운동장 공사 안내",
+        "date": "2026-03-27",
+        "url": "https://www.osansports.or.kr/fmcs/34?action=read&action-value=0f9448e403a2147e321f78b9a7022dbc"
+      }
+    ],
+    "sources": [
+      "https://www.osuc.or.kr/cms/content/view/229",
+      "https://www.osuc.or.kr/cms/content/view/230",
+      "https://www.osansports.or.kr/fmcs/34",
+      "https://www.osuc.or.kr/cms/content/view/281"
+    ],
+    "checkedAt": "2026-12-31"
+  },
+  {
+    "name": "오산오색문화체육센터",
+    "homepage": "https://www.osansports.or.kr/fmcs/104",
+    "phone": "031-371-1900",
+    "phoneLabel": "시설 문의",
+    "noticeUrl": "https://www.osansports.or.kr/fmcs/34",
+    "manager": "오산도시공사",
+    "hours": "평일 06:00~21:30, 토요일 08:00~18:00, 일요일 10:00~17:00. 매월 둘째·넷째 일요일과 공휴일, 임시공휴일, 노동절 등은 휴관합니다.",
+    "actions": [
+      {
+        "label": "운영 시간표",
+        "url": "https://www.osansports.or.kr/fmcs/108"
+      },
+      {
+        "label": "수강 신청",
+        "url": "https://www.osansports.or.kr/fmcs/29"
+      },
+      {
+        "label": "일일 매표",
+        "url": "https://www.osansports.or.kr/fmcs/30"
+      }
+    ],
+    "notices": [
+      {
+        "title": "오색문화체육센터 신년맞이 신규강좌 개설",
+        "date": "2026-12-17",
+        "url": "https://www.osansports.or.kr/fmcs/34?action=read&action-value=5287d0cdeb153919cff3926a71207a98"
+      },
+      {
+        "title": "[오색] 대체육관, 소체육관 시설환경 개선 공사로 인한 대관 중단 안내(2027. 1. 18.부터 대관 불가)",
+        "date": "2026-11-29",
+        "url": "https://www.osansports.or.kr/fmcs/34?action=read&action-value=412f53b1cbb15dbeaf869e4f30bee829"
+      }
+    ],
+    "sources": [
+      "https://www.osansports.or.kr/fmcs/104",
+      "https://www.osansports.or.kr/fmcs/108",
+      "https://www.osansports.or.kr/fmcs/34",
+      "https://www.osuc.or.kr/cms/content/view/281",
+      "https://www.data.go.kr/data/15013117/standard.do",
+      "https://www.osansports.or.kr/fmcs/106"
+    ],
+    "checkedAt": "2026-12-31",
+    "lat": 37.15604347,
+    "lon": 127.071489,
+    "address": "경기도 오산시 오산천로 271",
+    "coordSource": "https://www.data.go.kr/data/15013117/standard.do",
+    "referenceDate": "2026-11-03",
+    "referenceBasis": "전국공공시설개방정보표준데이터 대체육관 기준일",
+    "placement": "오산종합운동장 서쪽의 별도 체육센터 건물입니다.",
+    "parent": "오산종합운동장"
+  },
+  {
+    "name": "세교복지타운 수영장",
+    "homepage": "https://www.osansports.or.kr/fmcs/15",
+    "phone": "031-371-1801",
+    "phoneLabel": "시설 문의",
+    "noticeUrl": "https://www.osansports.or.kr/fmcs/34",
+    "manager": "오산도시공사",
+    "hours": "평일 06:00~21:00, 토요일 08:00~19:00, 일요일·공휴일 10:00~17:00. 매월 둘째·넷째 일요일과 신정, 설·추석 연휴, 노동절, 부처님오신날, 성탄절, 창립기념일, 임시·대체공휴일 등은 휴관합니다.",
+    "actions": [
+      {
+        "label": "운영 시간표",
+        "url": "https://www.osansports.or.kr/fmcs/23"
+      },
+      {
+        "label": "수강 신청",
+        "url": "https://www.osansports.or.kr/fmcs/29"
+      },
+      {
+        "label": "일일 매표",
+        "url": "https://www.osansports.or.kr/fmcs/30"
+      }
+    ],
+    "notices": [
+      {
+        "title": "[세교] 2027년 1월 휴관일 안내",
+        "date": "2026-12-28",
+        "url": "https://www.osansports.or.kr/fmcs/34?action=read&action-value=62f40065773adfdb40b09e2321367700"
+      }
+    ],
+    "sources": [
+      "https://www.osansports.or.kr/fmcs/15",
+      "https://www.osansports.or.kr/fmcs/23",
+      "https://www.osansports.or.kr/fmcs/34",
+      "https://www.osuc.or.kr/cms/content/view/281",
+      "https://www.osansports.or.kr/fmcs/14",
+      "https://www.kkgin.com/find/gym/%EC%84%B8%EA%B5%90%EB%B3%B5%EC%A7%80%ED%83%80%EC%9A%B4-%EC%88%98%EC%98%81%EC%9E%A5_25bea6b47f/"
+    ],
+    "checkedAt": "2026-12-31",
+    "lat": 37.1777518091414,
+    "lon": 127.044835007329,
+    "address": "경기도 오산시 수청로 192",
+    "coordSource": "https://www.osansports.or.kr/fmcs/14",
+    "referenceDate": "2026-11-05",
+    "referenceBasis": "체육시설 수영장 등록 정보 수정일. 오산도시공사 오시는 길과 같은 좌표입니다.",
+    "placement": "오산세교복지타운 건물 지하 1층에 있습니다."
+  },
+  {
+    "name": "원동초 스포츠센터",
+    "homepage": "https://www.osansports.or.kr/fmcs/11",
+    "phone": "031-371-1850",
+    "phoneLabel": "시설 문의",
+    "noticeUrl": "https://www.osansports.or.kr/fmcs/34",
+    "manager": "오산도시공사",
+    "hours": "평일 06:00~21:30, 토요일 08:00~19:00, 일요일·공휴일 10:00~17:00. 매월 둘째·넷째 일요일과 신정, 설·추석 연휴, 노동절, 부처님오신날, 성탄절, 창립기념일, 임시공휴일 등은 휴관합니다.",
+    "actions": [
+      {
+        "label": "운영 시간표",
+        "url": "https://www.osansports.or.kr/fmcs/22"
+      },
+      {
+        "label": "수강 신청",
+        "url": "https://www.osansports.or.kr/fmcs/29"
+      },
+      {
+        "label": "일일 매표",
+        "url": "https://www.osansports.or.kr/fmcs/30"
+      }
+    ],
+    "notices": [
+      {
+        "title": "[원동] 2026년 12월 일정표(27년 1월 기타강좌 접수기간 안내)",
+        "date": "2026-12-16",
+        "url": "https://www.osansports.or.kr/fmcs/34?action=read&action-value=078914f200beae8b88d7f0a26fa3381c"
+      },
+      {
+        "title": "[원동] 원동초스포츠센터 2026.12월~2027.1월 휴관안내",
+        "date": "2026-11-23",
+        "url": "https://www.osansports.or.kr/fmcs/34?action=read&action-value=15758e768c31751517d6ac9fd74ed5d4"
+      }
+    ],
+    "sources": [
+      "https://www.osansports.or.kr/fmcs/11",
+      "https://www.osansports.or.kr/fmcs/22",
+      "https://www.osansports.or.kr/fmcs/34",
+      "https://www.osuc.or.kr/cms/content/view/281",
+      "https://www.osansports.or.kr/fmcs/62",
+      "https://www.kkgin.com/find/gym/%EC%9B%90%EB%8F%99%EC%B4%88%EC%8A%A4%ED%8F%AC%EC%B8%A0%EC%84%BC%ED%84%B0-%EC%88%98%EC%98%81%EC%9E%A5_a75dbed835/"
+    ],
+    "checkedAt": "2026-12-31",
+    "lat": 37.135126,
+    "lon": 127.069361,
+    "address": "경기도 오산시 오산로 92",
+    "coordSource": "https://www.osansports.or.kr/fmcs/62",
+    "referenceDate": "2026-11-05",
+    "referenceBasis": "체육시설 수영장 등록 정보 수정일. 좌표는 오산도시공사 오시는 길에 표시된 센터 위치입니다.",
+    "placement": "원동초등학교 부지의 스포츠센터 증축동입니다. 수영장은 지하 1층에 있습니다.",
+    "parent": "원동초등학교"
+  },
+  {
+    "name": "죽미체육공원",
+    "homepage": "https://www.osansports.or.kr/fmcs/120",
+    "phone": "031-378-9833",
+    "phoneLabel": "시설 문의",
+    "noticeUrl": "https://www.osansports.or.kr/fmcs/34",
+    "manager": "오산도시공사",
+    "hours": "다목적체육관과 운동장 등 시설별로 대관 시간을 확인하세요. 토요일·공휴일은 별도 요금이 적용됩니다.",
+    "actions": [
+      {
+        "label": "대관·사용료 안내",
+        "url": "https://www.osuc.or.kr/cms/content/view/240"
+      },
+      {
+        "label": "대관 신청",
+        "url": "https://www.osansports.or.kr/fmcs/31"
+      }
+    ],
+    "notices": [
+      {
+        "title": "[죽미체육공원] 1월 재개관 안내",
+        "date": "2026-11-27",
+        "url": "https://www.osansports.or.kr/fmcs/34?action=read&action-value=70de32094ed31a14dd69b46282ffbcb1"
+      },
+      {
+        "title": "죽미체육공원 단체대관 안내",
+        "date": "2026-08-03",
+        "url": "https://www.osansports.or.kr/fmcs/34?action=read&action-value=f19d04dfee9b0e153dbf4d6daea2e0ca"
+      }
+    ],
+    "sources": [
+      "https://www.osansports.or.kr/fmcs/120",
+      "https://www.osuc.or.kr/cms/content/view/240",
+      "https://www.osansports.or.kr/fmcs/34",
+      "https://www.osuc.or.kr/cms/content/view/281"
+    ],
+    "checkedAt": "2026-12-31"
+  },
+  {
+    "name": "오산시립미술관",
+    "homepage": "https://www.osan.go.kr/arts/main.do",
+    "manager": "오산문화재단",
+    "noticeUrl": "https://www.osan.go.kr/arts/bbs/list.do?mId=0601010000&ptIdx=248",
+    "sources": [
+      "https://www.osan.go.kr/arts/main.do",
+      "https://www.osan.go.kr/arts/bbs/list.do?mId=0601010000&ptIdx=248"
+    ],
+    "phone": "031-379-9990",
+    "phoneLabel": "미술관 문의",
+    "hours": "화~일 10:00~18:00. 월요일과 1월 1일, 설·추석 당일은 휴관합니다.",
+    "actions": [
+      {
+        "label": "현재 전시",
+        "url": "https://www.osan.go.kr/arts/program/list.do?cCategory=1&mId=0201010000"
+      },
+      {
+        "label": "예정 전시",
+        "url": "https://www.osan.go.kr/arts/contents.do?mId=0201020000"
+      }
+    ],
+    "notices": [
+      {
+        "title": "오산시립미술관 2026년도 소장품 구매사업 최종 선정 결과 공고",
+        "date": "2026-10-26",
+        "url": "https://www.osan.go.kr/arts/bbs/list.do?mId=0601010000&ptIdx=248#:~:text=%EC%98%A4%EC%82%B0%EC%8B%9C%EB%A6%BD%EB%AF%B8%EC%88%A0%EA%B4%80%202026%EB%85%84%EB%8F%84%20%EC%86%8C%EC%9E%A5%ED%92%88%20%EA%B5%AC%EB%A7%A4%EC%82%AC%EC%97%85%20%EC%B5%9C%EC%A2%85%20%EC%84%A0%EC%A0%95%20%EA%B2%B0%EA%B3%BC%20%EA%B3%B5%EA%B3%A0"
+      },
+      {
+        "title": "오산시립미술관 2027년도 상반기 정기대관 공고",
+        "date": "2026-10-19",
+        "url": "https://www.osan.go.kr/arts/bbs/list.do?mId=0601010000&ptIdx=248#:~:text=%EC%98%A4%EC%82%B0%EC%8B%9C%EB%A6%BD%EB%AF%B8%EC%88%A0%EA%B4%80%202027%EB%85%84%EB%8F%84%20%EC%83%81%EB%B0%98%EA%B8%B0%20%EC%A0%95%EA%B8%B0%EB%8C%80%EA%B4%80%20%EA%B3%B5%EA%B3%A0"
+      }
+    ],
+    "checkedAt": "2026-12-31"
+  },
+  {
+    "name": "오산문화예술회관",
+    "homepage": "https://www.osan.go.kr/arts/main.do",
+    "manager": "오산문화재단",
+    "noticeUrl": "https://www.osan.go.kr/arts/bbs/list.do?mId=0601010000&ptIdx=248",
+    "sources": [
+      "https://www.osan.go.kr/arts/main.do",
+      "https://www.osan.go.kr/arts/bbs/list.do?mId=0601010000&ptIdx=248",
+      "https://access.visitkorea.or.kr/ms/detail.do?cotId=4268003e-2295-4936-a82c-3f30d6178d8b"
+    ],
+    "phone": "031-379-9999",
+    "phoneLabel": "공연·예매 문의",
+    "hours": "공연별로 관람 시간이 다릅니다. 문의는 평일 09:00~18:00, 티켓 예매는 09:00~17:00입니다. 점심시간 12:00~13:00, 주말·공휴일은 창구가 쉽니다.",
+    "actions": [
+      {
+        "label": "현재 공연",
+        "url": "https://www.osan.go.kr/arts/contents.do?mId=0101010000"
+      },
+      {
+        "label": "티켓 예매 방법",
+        "url": "https://www.osan.go.kr/arts/contents.do?mId=0102000000"
+      }
+    ],
+    "notices": [
+      {
+        "title": "오산문화예술회관 2027년도 상반기 수시 대관 공고",
+        "date": "2026-12-15",
+        "url": "https://www.osan.go.kr/arts/bbs/list.do?mId=0601010000&ptIdx=248#:~:text=%EC%98%A4%EC%82%B0%EB%AC%B8%ED%99%94%EC%98%88%EC%88%A0%ED%9A%8C%EA%B4%80%202027%EB%85%84%EB%8F%84%20%EC%83%81%EB%B0%98%EA%B8%B0%20%EC%88%98%EC%8B%9C%20%EB%8C%80%EA%B4%80%20%EA%B3%B5%EA%B3%A0"
+      },
+      {
+        "title": "오산문화예술회관 2027년도 1분기 연습실 대관공고",
+        "date": "2026-12-11",
+        "url": "https://www.osan.go.kr/arts/bbs/list.do?mId=0601010000&ptIdx=248#:~:text=%EC%98%A4%EC%82%B0%EB%AC%B8%ED%99%94%EC%98%88%EC%88%A0%ED%9A%8C%EA%B4%80%202027%EB%85%84%EB%8F%84%201%EB%B6%84%EA%B8%B0%20%EC%97%B0%EC%8A%B5%EC%8B%A4%20%EB%8C%80%EA%B4%80%EA%B3%B5%EA%B3%A0"
+      }
+    ],
+    "checkedAt": "2026-12-31",
+    "lat": 37.1595489822871,
+    "lon": 127.076856999532,
+    "address": "경기도 오산시 현충로 100",
+    "coordSource": "https://access.visitkorea.or.kr/ms/detail.do?cotId=4268003e-2295-4936-a82c-3f30d6178d8b",
+    "referenceDate": "2026-12-18",
+    "referenceBasis": "한국관광공사 열린관광 시설 정보 수정일",
+    "placement": "오산시립미술관과 같은 주소에 위치한 별도 공연장 건물입니다.",
+    "parent": "오산시립미술관"
+  },
+  {
+    "name": "죽미령평화공원",
+    "manager": "오산시 문화예술과",
+    "homepage": "https://www.osan.go.kr/osanunm",
+    "phone": "031-8036-7598",
+    "phoneLabel": "기념관 문의",
+    "hours": "공원은 상시 개방합니다. 유엔군 초전기념관과 스미스평화관은 화~일 09:00~18:00, 17:00 입장 마감. 매주 월요일과 1월 1일, 설·추석 당일 휴관합니다. 관람은 무료이며 VR 체험은 유료입니다.",
+    "noticeUrl": "https://www.osan.go.kr/osanunm/contents.do?mId=0601000000",
+    "notices": [
+      {
+        "title": "[안내] 유엔군 초전기념관 2027년 1월 휴관일 및 관람 안내",
+        "date": "2026-12-29",
+        "url": "https://www.osan.go.kr/osanunm/contents.do?mId=0601000000#:~:text=%5B%EC%95%88%EB%82%B4%5D%20%EC%9C%A0%EC%97%94%EA%B5%B0%20%EC%B4%88%EC%A0%84%EA%B8%B0%EB%85%90%EA%B4%80%202027%EB%85%84%201%EC%9B%94%20%ED%9C%B4%EA%B4%80%EC%9D%BC%20%EB%B0%8F%20%EA%B4%80%EB%9E%8C%20%EC%95%88%EB%82%B4"
+      },
+      {
+        "title": "[안내] 카페평화 연말연시 휴무",
+        "date": "2026-12-23",
+        "url": "https://www.osan.go.kr/osanunm/contents.do?mId=0601000000#:~:text=%5B%EC%95%88%EB%82%B4%5D%20%EC%B9%B4%ED%8E%98%ED%8F%89%ED%99%94%20%EC%97%B0%EB%A7%90%EC%97%B0%EC%8B%9C%20%ED%9C%B4%EB%AC%B4"
+      }
+    ],
+    "actions": [
+      {
+        "label": "관람 예약",
+        "url": "https://www.osan.go.kr/osanunm/specialEducation/list.do?mId=0401000000"
+      }
+    ],
+    "sources": [
+      "https://www.osan.go.kr/osanunm",
+      "https://www.osan.go.kr/osanunm/contents.do?mId=0601000000",
+      "https://ggtour.or.kr/travel-info/tourism-info/726985e4-746a-11ee-b910-0242ac120002"
+    ],
+    "checkedAt": "2026-12-31"
+  },
+  {
+    "name": "유엔군 초전기념관",
+    "manager": "오산시 문화예술과",
+    "homepage": "https://www.osan.go.kr/osanunm",
+    "phone": "031-8036-7598",
+    "phoneLabel": "기념관 문의",
+    "hours": "화~일 09:00~18:00, 17:00 입장 마감. 매주 월요일과 1월 1일, 설·추석 당일 휴관합니다. 관람은 무료이며 VR 체험은 유료입니다.",
+    "noticeUrl": "https://www.osan.go.kr/osanunm/contents.do?mId=0601000000",
+    "notices": [
+      {
+        "title": "[안내] 유엔군 초전기념관 2027년 1월 휴관일 및 관람 안내",
+        "date": "2026-12-29",
+        "url": "https://www.osan.go.kr/osanunm/contents.do?mId=0601000000#:~:text=%5B%EC%95%88%EB%82%B4%5D%20%EC%9C%A0%EC%97%94%EA%B5%B0%20%EC%B4%88%EC%A0%84%EA%B8%B0%EB%85%90%EA%B4%80%202027%EB%85%84%201%EC%9B%94%20%ED%9C%B4%EA%B4%80%EC%9D%BC%20%EB%B0%8F%20%EA%B4%80%EB%9E%8C%20%EC%95%88%EB%82%B4"
+      },
+      {
+        "title": "[안내] 카페평화 연말연시 휴무",
+        "date": "2026-12-23",
+        "url": "https://www.osan.go.kr/osanunm/contents.do?mId=0601000000#:~:text=%5B%EC%95%88%EB%82%B4%5D%20%EC%B9%B4%ED%8E%98%ED%8F%89%ED%99%94%20%EC%97%B0%EB%A7%90%EC%97%B0%EC%8B%9C%20%ED%9C%B4%EB%AC%B4"
+      }
+    ],
+    "actions": [
+      {
+        "label": "관람 예약",
+        "url": "https://www.osan.go.kr/osanunm/specialEducation/list.do?mId=0401000000"
+      }
+    ],
+    "sources": [
+      "https://www.osan.go.kr/osanunm",
+      "https://www.osan.go.kr/osanunm/contents.do?mId=0601000000",
+      "https://ggtour.or.kr/travel-info/tourism-info/726985e4-746a-11ee-b910-0242ac120002",
+      "https://www.data.go.kr/data/15178010/fileData.do"
+    ],
+    "checkedAt": "2026-12-31",
+    "lat": 37.18461,
+    "lon": 127.04924,
+    "address": "경기도 오산시 경기대로 742",
+    "coordSource": "https://www.data.go.kr/data/15178010/fileData.do",
+    "referenceDate": "2026-10-29",
+    "referenceBasis": "오산시 사물인터넷 중계기 설치 시설 좌표 기준일",
+    "placement": "죽미령평화공원 안의 별도 기념관입니다.",
+    "parent": "죽미령평화공원"
+  },
+  {
+    "name": "스미스평화관",
+    "manager": "오산시 문화예술과",
+    "homepage": "https://www.osan.go.kr/osanunm",
+    "phone": "031-8036-7598",
+    "phoneLabel": "기념관 통합 문의",
+    "hours": "화~일 09:00~18:00, 17:00 입장 마감. 매주 월요일과 1월 1일, 설·추석 당일 휴관합니다. 관람은 무료이며 VR 체험은 유료입니다.",
+    "noticeUrl": "https://www.osan.go.kr/osanunm/contents.do?mId=0601000000",
+    "actions": [
+      {
+        "label": "관람 예약",
+        "url": "https://www.osan.go.kr/osanunm/specialEducation/list.do?mId=0401000000"
+      }
+    ],
+    "sources": [
+      "https://www.osan.go.kr/osanunm",
+      "https://www.osan.go.kr/osanunm/contents.do?mId=0601000000",
+      "https://ggtour.or.kr/travel-info/tourism-info/726985e4-746a-11ee-b910-0242ac120002",
+      "https://osan-twin.vercel.app/api/data/buildings.geojson?view=map",
+      "https://www.data.go.kr/data/15152164/fileData.do",
+      "https://www.openstreetmap.org/?mlat=37.18499&mlon=127.04942#map=19/37.18499/127.04942"
+    ],
+    "checkedAt": "2026-12-31",
+    "lat": 37.18499,
+    "lon": 127.04942,
+    "address": "경기도 오산시 경기대로 742",
+    "coordSource": "https://osan-twin.vercel.app/api/data/buildings.geojson?view=map",
+    "referenceDate": "2026-10-26",
+    "referenceBasis": "오산시 실내공기질 관리시설 명부 기준일. 좌표는 공개 지도 스미스 평화관 건물 중심점입니다.",
+    "placement": "죽미령평화공원 안에서 유엔군 초전기념관 북쪽에 있는 별도 전시관입니다.",
+    "parent": "죽미령평화공원"
+  },
+  {
+    "name": "오산에코리움",
+    "homepage": "https://www.osan.go.kr/ecopark/main.do",
+    "phone": "031-8036-6477",
+    "phoneLabel": "견학 문의",
+    "manager": "오산시",
+    "hours": "10:00~17:00, 매주 월요일 휴관합니다.",
+    "noticeUrl": "https://www.osan.go.kr/ecopark/bbs/list.do?mId=0105000000&ptIdx=216",
+    "actions": [
+      {
+        "label": "견학 신청",
+        "url": "https://www.osan.go.kr/osaneum/edu/index"
+      },
+      {
+        "label": "물속 전시",
+        "url": "https://www.osan.go.kr/ecopark/contents.do?mId=0200000000"
+      }
+    ],
+    "sources": [
+      "https://www.osan.go.kr/ecopark/",
+      "https://www.osan.go.kr/ecopark/bbs/list.do?mId=0105000000&ptIdx=216",
+      "https://www.data.go.kr/data/15178010/fileData.do"
+    ],
+    "checkedAt": "2026-12-31",
+    "lat": 37.13832,
+    "lon": 127.06372,
+    "address": "경기도 오산시 오산천로 52",
+    "coordSource": "https://www.data.go.kr/data/15178010/fileData.do",
+    "referenceDate": "2026-10-29",
+    "referenceBasis": "오산시 사물인터넷 중계기 설치 시설 좌표 기준일",
+    "placement": "맑음터공원 안의 독립 생태 전시관입니다.",
+    "parent": "맑음터공원"
+  },
+  {
+    "name": "맑음터공원 캠핑장",
+    "homepage": "https://www.osan.go.kr/camping/main.do",
+    "phone": "031-8036-6891",
+    "phoneLabel": "캠핑장 문의",
+    "manager": "오산시",
+    "hours": "입실 14:00, 퇴실 11:00. 추첨 신청은 통상 매월 1~4일이며 예약처에서 변경 일정을 확인하세요.",
+    "actions": [
+      {
+        "label": "예약 신청·조회",
+        "url": "https://forest.maketicket.co.kr/ticket/GD82"
+      },
+      {
+        "label": "취소·환불 규정",
+        "url": "https://www.osan.go.kr/camping/contents.do?mId=0303000000"
+      }
+    ],
+    "sources": [
+      "https://www.osan.go.kr/camping/contents.do?mId=0302000000",
+      "https://www.osan.go.kr/camping/contents.do?mId=0203000000",
+      "https://www.gocamping.or.kr/bsite/camp/info/read.do?c_no=1038"
+    ],
+    "checkedAt": "2026-12-31"
+  }
+]

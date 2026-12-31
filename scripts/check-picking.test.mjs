@@ -18,7 +18,7 @@ registerHooks({
   },
 });
 
-const { miniatureScene } = await import("../src/lib/map/landmarks.ts");
+const { drapeFacilities, miniatureScene } = await import("../src/lib/map/landmarks.ts");
 const { layoutFacilities } = await import("../src/lib/map/facility-layout.ts");
 const { createProjector, markersFromPoints } = await import("../src/lib/map/meshes.ts");
 const { facilityGeometry } = await import("../src/lib/map/miniatures.ts");
@@ -50,7 +50,9 @@ const placeRecords = Object.fromEntries(placeLayers.map(kind => {
       radius: kind === "libraries" ? 19 : 13 },
   })), terrain, projector, 1)];
 }));
-layoutFacilities([...civic, ...scene.siteRecords, ...Object.values(placeRecords).flat()]);
+const allRecords = [...civic, ...scene.siteRecords, ...Object.values(placeRecords).flat()];
+layoutFacilities(allRecords);
+drapeFacilities(allRecords, terrain, projector);
 scene.syncSites(new Date("2026-12-31T12:00:00+09:00"));
 for (const mesh of scene.models) mesh.updateMatrixWorld();
 
@@ -61,7 +63,7 @@ function markers(records, model) {
   const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshBasicMaterial(), records.length);
   records.forEach(({ y, props: p }, i) => {
     mesh.setMatrixAt(i, new THREE.Matrix4().makeScale(p.layoutScale, p.layoutScale, p.layoutScale)
-      .setPosition(p.drawX, y, p.drawZ));
+      .setPosition(p.drawX, p.drawY ?? y, p.drawZ));
   });
   mesh.userData.records = records;
   return mesh;
@@ -81,6 +83,23 @@ function click(camera, pointer, groups, overrides = {}) {
   runInNewContext(js, context)({});
   return location.href ?? result;
 }
+
+test("작은도서관 두 곳은 건물 레이어와 독립적으로 도서관을 켤 때만 선택", () => {
+  const camera = new THREE.PerspectiveCamera(38, 1, 2, 40000);
+  const pointer = new THREE.Vector2();
+  const groups = { buildings: new THREE.Group(), libraries: new THREE.Group() };
+  assert.deepEqual(scene.libraryMesh.userData.siteIds.toSorted(), ["rainbow-library", "yega-library"]);
+  for (const id of scene.libraryMesh.userData.siteIds) {
+    const p = scene.siteRecords.find(r => r.props.id === id).props;
+    camera.position.set(p.drawX, 350, p.drawZ);
+    camera.lookAt(p.drawX, 0, p.drawZ);
+    camera.updateMatrixWorld();
+    for (const buildings of [false, true]) for (const libraries of [false, true]) {
+      const result = click(camera, pointer, groups, { layersRef: { current: { buildings, libraries } } });
+      assert.equal(result, libraries ? "/#site-" + id : undefined);
+    }
+  }
+});
 
 for (const [id, kind, model, rear] of [
   ["오산원일중학교", "civic", "school", "이마트 오산점"],

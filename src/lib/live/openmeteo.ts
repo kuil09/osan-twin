@@ -8,6 +8,7 @@ const OSAN_LAT = 37.1498;
 const OSAN_LON = 127.0772;
 
 type WeatherResponse = {
+  daily?: {time?:string[];temperature_2m_min?:Array<number|null>;temperature_2m_max?:Array<number|null>;precipitation_probability_max?:Array<number|null>};
   current?: Record<string, number | string>;
   hourly?: {
     time?: string[];
@@ -98,12 +99,12 @@ function fromOpenMeteo(
     source,
     estimated: true,
     observed_at: typeof current.time === "string" ? current.time : null,
-    temp_c: Number.isFinite(Number(current.temperature_2m)) ? Number(current.temperature_2m) : null,
-    apparent_c: Number.isFinite(Number(current.apparent_temperature)) ? Number(current.apparent_temperature) : null,
-    humidity: Number.isFinite(Number(current.relative_humidity_2m)) ? Number(current.relative_humidity_2m) : null,
+    temp_c: current.temperature_2m != null && Number.isFinite(Number(current.temperature_2m)) ? Number(current.temperature_2m) : null,
+    apparent_c: current.apparent_temperature != null && Number.isFinite(Number(current.apparent_temperature)) ? Number(current.apparent_temperature) : null,
+    humidity: current.relative_humidity_2m != null && Number.isFinite(Number(current.relative_humidity_2m)) ? Number(current.relative_humidity_2m) : null,
     wind_ms: null,
-    wind_kmh: Number.isFinite(Number(current.wind_speed_10m)) ? Number(current.wind_speed_10m) : null,
-    rain_text: Number.isFinite(Number(current.precipitation)) ? `${Number(current.precipitation)} mm` : "—",
+    wind_kmh: current.wind_speed_10m != null && Number.isFinite(Number(current.wind_speed_10m)) ? Number(current.wind_speed_10m) : null,
+    rain_text: current.precipitation != null && Number.isFinite(Number(current.precipitation)) ? `${Number(current.precipitation)} mm` : "—",
     label: weatherLabel(Number.isFinite(code) ? code : null),
     sky_code: Number.isFinite(code) ? code : 0,
     hourly: hourly.slice(0, 6).map((hour) => ({
@@ -116,11 +117,12 @@ function fromOpenMeteo(
   };
 }
 
-async function fetchWeather(): Promise<Pick<LivePayload["openmeteo"], "weather_current" | "weather_next_12h">> {
+async function fetchWeather(): Promise<Pick<LivePayload["openmeteo"], "weather_current" | "weather_next_12h"> & {days: WeatherDay[]}> {
   const weatherUrl =
     `https://api.open-meteo.com/v1/forecast?latitude=${OSAN_LAT}&longitude=${OSAN_LON}` +
     "&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m,wind_direction_10m" +
     "&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m" +
+    "&daily=temperature_2m_min,temperature_2m_max,precipitation_probability_max" +
     "&timezone=Asia%2FSeoul&forecast_days=2";
   const weather = await fetchJson<WeatherResponse>(weatherUrl, 15000);
 
@@ -142,8 +144,15 @@ async function fetchWeather(): Promise<Pick<LivePayload["openmeteo"], "weather_c
   }
 
   const current = { ...(weather.current ?? {}) };
+  if (typeof current.time !== "string" || !Number.isFinite(current.temperature_2m)) throw new Error("Missing weather observation");
   if (typeof current.time === "string") current.time = withKst(current.time) ?? current.time;
-  return { weather_current: current, weather_next_12h: next };
+  const days = (weather.daily?.time ?? []).slice(0,2).map((_,i) => ({
+    name:i===0?"오늘":"내일",
+    tmn:weather.daily?.temperature_2m_min?.[i] ?? null,
+    tmx:weather.daily?.temperature_2m_max?.[i] ?? null,
+    pop:weather.daily?.precipitation_probability_max?.[i] ?? null,
+  }));
+  return { weather_current: current, weather_next_12h: next, days };
 }
 
 async function fetchAir(): Promise<LivePayload["openmeteo"]["air_current"]> {
@@ -152,6 +161,7 @@ async function fetchAir(): Promise<LivePayload["openmeteo"]["air_current"]> {
     "&current=pm10,pm2_5,ozone,nitrogen_dioxide,us_aqi&timezone=Asia%2FSeoul";
   const air = await fetchJson<AirResponse>(airUrl, 15000);
   const airCurrent = { ...(air.current ?? {}) };
+  if (typeof airCurrent.time !== "string" || ![airCurrent.pm10,airCurrent.pm2_5].some(Number.isFinite)) throw new Error("Missing air observation");
   if (typeof airCurrent.time === "string") airCurrent.time = withKst(airCurrent.time) ?? airCurrent.time;
   return airCurrent;
 }
@@ -175,14 +185,14 @@ export async function getLiveWeather(): Promise<LivePayload> {
   let next = base.weather_next_12h;
   let airCurrent = base.air_current;
   let weatherLive = false;
-  let airLive = false;
+  const airRequest = cached("openmeteo-air", 60 * 60 * 1000, fetchAir).catch(() => null);
   let weatherView: WeatherView | null = null;
 
   try {
     weatherView = fromKma(await getKmaWeather());
     weatherLive = true;
-  } catch (error) {
-    notes.push(error instanceof Error ? `날씨: ${error.message}` : "날씨 갱신 실패");
+  } catch {
+    notes.push("기상 자료 없음");
   }
 
   if (!weatherView) {
@@ -190,25 +200,23 @@ export async function getLiveWeather(): Promise<LivePayload> {
       const weather = await cached("openmeteo-weather", 15 * 60 * 1000, fetchWeather);
       weatherCurrent = weather.weather_current;
       next = weather.weather_next_12h;
-      weatherView = fromOpenMeteo(weatherCurrent, next, "openmeteo");
+      weatherView = { ...fromOpenMeteo(weatherCurrent, next, "openmeteo"), days:weather.days };
       weatherLive = true;
-    } catch (error) {
-      notes.push(error instanceof Error ? `날씨: ${error.message}` : "날씨 갱신 실패");
+    } catch {
+      notes.push("기상 자료 없음");
     }
   }
 
-  try {
-    airCurrent = await cached("openmeteo-air", 60 * 60 * 1000, fetchAir);
-    airLive = true;
-  } catch (error) {
-    notes.push(error instanceof Error ? `대기질: ${error.message}` : "대기질 갱신 실패");
-  }
+  const air = await airRequest;
+  const airLive = !!air;
+  if (air) airCurrent = air;
+  else notes.push("대기 값 없음");
 
   const source_mode = weatherLive && airLive ? "live" : weatherLive || airLive ? "mixed" : "snapshot";
   return {
     generated_at_kst: source_mode === "snapshot" ? snapshot.generated_at_kst : new Date().toISOString(),
     source_mode,
-    fallback_reason: notes.length ? notes.join(" · ") : undefined,
+    fallback_reason: notes.length ? [...new Set(notes)].join(" · ") : undefined,
     weather: weatherView ?? fromOpenMeteo(weatherCurrent, next, "snapshot"),
     openmeteo: {
       ...base,

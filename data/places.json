@@ -9,7 +9,7 @@
       "category": "전통시장",
       "address": "경기도 오산시 오산로272번길 22 (오산동)",
       "phone": null,
-      "hours": "상설시장 (정기 5일장: 매월 3일·8일)",
+      "hours": "상설시장 · 오일장은 매월 3·8·13·18·23·28일",
       "specialty": "350개 점포가 모인 상설시장으로 야맥축제와 야시장도 열립니다.",
       "official_designations": [
         "1914년에 자연스럽게 형성돼 2005년 12월 전통시장으로 등록됐습니다."
@@ -48,19 +48,20 @@
       "name": "오산문화예술회관",
       "category": "문화예술시설",
       "address": "경기도 오산시 현충로 100 (오산동)",
-      "phone": null,
+      "phone": "031-379-9999",
       "hours": null,
       "specialty": "대공연장과 소공연장, 전시실을 갖추고 있습니다. 오산문화재단 기획 공연과 대관 공연이 열립니다.",
       "official_designations": [],
       "kid_friendly": null,
       "kid_friendly_basis": null,
       "context_note": null,
-      "lat": 37.158817,
-      "lon": 127.07775,
+      "lat": 37.1595489822871,
+      "lon": 127.076856999532,
       "dong": "중앙동(오산동)",
       "source": "오산문화재단 누리집",
-      "url": "https://www.osan.go.kr/arts/contents.do?mId=0101010000",
-      "checked_at": "2026-12-31"
+      "url": "https://www.osan.go.kr/arts/main.do",
+      "checked_at": "2026-12-31",
+      "coord_source": "https://access.visitkorea.or.kr/ms/detail.do?cotId=4268003e-2295-4936-a82c-3f30d6178d8b"
     },
     {
       "id": "pl-004",
@@ -167,7 +168,7 @@
       "id": "pl-010",
       "name": "뽀뽀헤어샵",
       "category": "이미용업",
-      "address": "경기도오산시원동로7번동길12",
+      "address": "경기도 오산시 원동로7번동길 12",
       "phone": "031-373-5560",
       "hours": null,
       "specialty": "일반 펌 40,000원, 커트 15,000원입니다.",
@@ -177,12 +178,14 @@
       "kid_friendly": null,
       "kid_friendly_basis": null,
       "context_note": "2026년 10월 13일 기준 행정안전부와 오산시가 지정한 착한가격업소입니다. 방문 전에 현재 가격을 확인하세요. 지도에서 위치를 확인하기 어려우니 주소를 참고해 주세요.",
-      "lat": null,
-      "lon": null,
+      "lat": 37.14331,
+      "lon": 127.07054,
       "dong": "대원1동(원동)",
       "source": "공공데이터포털 경기도 오산시 착한가격업소 현황 (파일ID 3082153)",
       "url": "https://www.osan.go.kr/depart/contents.do?mId=0201070300",
-      "checked_at": "2026-12-31"
+      "checked_at": "2026-12-31",
+      "coord_source": "https://www.data.go.kr/data/15083033/fileData.do",
+      "coordinate_reference_date": "2026-09-30"
     },
     {
       "id": "pl-011",
@@ -230,7 +233,7 @@
       "id": "pl-013",
       "name": "SG골드스크린골프",
       "category": "기타비요식업",
-      "address": "경기도오산시대원로59,2층",
+      "address": "경기도 오산시 대원로 59, 2층",
       "phone": "031-375-1069",
       "hours": null,
       "specialty": "1게임 요금은 낮 12시 전 10,000원, 낮 12시부터 오후 3시 전까지 12,000원, 오후 3시부터 15,000원입니다.",
@@ -240,12 +243,14 @@
       "kid_friendly": null,
       "kid_friendly_basis": null,
       "context_note": "2026년 10월 13일 기준 행정안전부와 오산시가 지정한 착한가격업소입니다. 방문 전에 현재 가격을 확인하세요. 지도에서 위치를 확인하기 어려우니 주소를 참고해 주세요.",
-      "lat": null,
-      "lon": null,
+      "lat": 37.14657,
+      "lon": 127.07513,
       "dong": "대원1동(원동)",
       "source": "공공데이터포털 경기도 오산시 착한가격업소 현황 (파일ID 3082153)",
       "url": "https://www.osan.go.kr/depart/contents.do?mId=0201070300",
-      "checked_at": "2026-12-31"
+      "checked_at": "2026-12-31",
+      "coord_source": "https://www.data.go.kr/data/15083033/fileData.do",
+      "coordinate_reference_date": "2026-09-30"
     },
     {
       "id": "pl-014",

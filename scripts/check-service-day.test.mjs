@@ -94,16 +94,61 @@ test("의료기관의 미입력 공휴일 당직은 휴진이나 평일 진료�
   }
 });
 
-test("엔마트 원동점은 23시 종료, 은계점은 평일 24시간이고 주말에는 08시 개점", () => {
+test("엔마트 원동·은계의 요일별 참고 시간은 구분하되 출처 충돌 시 지도에 상태를 단정하지 않는다", () => {
   const won = site("nmart-wondong");
   const eun = site("nmart-eungye");
   const friday = kst("2027-01-08", "23:00");
-  assert.equal(siteStatus(won, friday), "오늘 영업 종료");
-  assert.equal(siteStatus(eun, friday), "24시간 영업");
-  assert.equal(siteStatus(eun, kst("2027-01-09", "00:00")), "08:00 영업 시작");
-  assert.equal(siteStatus(eun, kst("2027-01-10", "08:00")), "영업 24:00까지");
-  assert.equal(siteActivity(eun, kst("2027-01-10", "23:30")).tone, "soon");
-  assert.equal(siteActivity(eun, kst("2027-01-01")).tone, "unknown");
+  assert.equal(siteSchedule(won, friday).hours, "0800-2300");
+  assert.equal(siteSchedule(eun, friday).hours, "0000-2400");
+  assert.equal(siteSchedule(eun, kst("2027-01-09", "00:00")).hours, "0800-2400");
+  assert.equal(siteSchedule(eun, kst("2027-01-10", "08:00")).hours, "0800-2400");
+  for (const store of [won, eun]) {
+    assert.ok(store.hoursCaution);
+    for (const when of [friday, kst("2027-01-10", "23:30"), kst("2027-01-01")]) {
+      assert.equal(siteSchedule(store, when).confirmed, false);
+      assert.deepEqual(siteActivity(store, when), {tone:"unknown", text:""});
+    }
+  }
+});
+
+test("청호동 홈마트와 홈플러스 오산점의 등록·운영 근거를 구분한다", () => {
+  const local = site("homemart-cheongho"), large = site("homeplus-osan");
+  assert.equal(local.model, "grocery");
+  assert.equal(large.model, "mart");
+  for (const store of [local,large]) {
+    assert.equal(sites.filter(s => s.id === store.id || (s.lat === store.lat && s.lon === store.lon)).length, 1);
+    assert.ok(store.phone && store.checkedAt && store.referenceDate && store.coordSource);
+  }
+  for (const store of [local, site("market-dawon")]) {
+    assert.equal(siteStatus(store, kst("2026-12-23")), "");
+    assert.equal(nextClosure(store, kst("2026-12-31")), null);
+  }
+  assert.equal(siteStatus(large, kst("2026-12-23")), "오늘 휴점");
+  assert.equal(siteStatus(large, kst("2026-12-31", "09:59")), "10:00 영업 시작");
+  assert.equal(siteStatus(large, kst("2026-12-31", "22:00")), "오늘 영업 종료");
+  assert.deepEqual(nextClosure(large, kst("2026-12-31")), {date:"2027-01-13", confirmed:false});
+  assert.equal(siteStatus(large, kst("2027-01-27")), "오늘 정기휴무 예정");
+  assert.equal(siteStatus(large, kst("2027-01-20")), "영업 22:00까지");
+});
+
+test("월별 휴점표만으로 공휴일의 시간이나 임시 단축 영업을 확정하지 않는다", () => {
+  const large = site("homeplus-osan"), holiday = kst("2026-12-25");
+  assert.equal(siteStatus(large, holiday), "");
+  assert.equal(siteStatus({...large, hoursByDate:{"2026-12-25":"1100-1500"}}, holiday), "영업 15:00까지");
+  assert.equal(siteStatus({...large, closureCalendar:{"2026-12":[9,23,25]}}, holiday), "오늘 휴점");
+  const seasonal = {...large, closedHolidays:["신정"], closureCalendar:undefined, closedWednesdays:undefined};
+  assert.deepEqual(nextClosure(seasonal, kst("2026-12-31")), {date:"2027-01-01", confirmed:true});
+});
+
+test("롯데슈퍼 두 지점과 노브랜드는 월별 공지 뒤 정기휴무 예정으로 이어진다", () => {
+  for (const id of ["lotte-super-osan","lotte-super-segyo","no-brand-geumam"]) {
+    const store = site(id);
+    assert.deepEqual(nextClosure(store, kst("2026-12-31")), {
+      date:"2027-01-13", confirmed:id === "no-brand-geumam",
+    });
+    assert.deepEqual(nextClosure(store, kst("2027-01-27")), {date:"2027-02-10", confirmed:false});
+    assert.equal(siteStatus(store, kst("2027-03-31")), id === "lotte-super-segyo" ? "영업 23:00까지" : "영업 22:00까지");
+  }
 });
 
 test("연중무휴와 24시간 운영은 별개다", () => {
@@ -147,4 +192,15 @@ test("동물병원 명절 휴진과 대체공휴일 진료를 구분한다", () 
   }
   assert.equal(siteStatus(vet, kst("2027-02-09")), "진료 17:00까지");
   assert.equal(siteStatus(site("vet-meongnyang"), kst("2027-01-03")), "오늘 휴진");
+});
+
+test("한 날짜만 공지된 GS더프레시 휴점은 같은 달 전체나 이후 수요일에 확대하지 않는다", () => {
+  const sky = load("../src/lib/map/local-groceries.json").find(item => item.id === "gs-fresh-sky");
+  const at = date => new Date(date+"T12:00:00+09:00");
+  assert.equal(siteStatus(sky,at("2026-12-23")), "오늘 휴점 예정");
+  assert.equal(siteSchedule(sky,at("2026-12-23")).confirmed, false);
+  assert.deepEqual(nextClosure(sky,at("2026-12-22")), {date:"2026-12-23",confirmed:false});
+  for (const date of ["2026-12-22","2026-12-30","2027-01-13"]) assert.equal(siteStatus(sky,at(date)), "영업 23:00까지");
+  assert.equal(siteStatus(sky,at("2027-01-01")), "");
+  assert.equal(nextClosure(sky,at("2026-12-24")), null);
 });

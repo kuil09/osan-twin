@@ -6,7 +6,6 @@ import { dataProxyBase, proxyUrl } from "@/lib/live/proxy";
 import { fetchJson, fetchText, sanitizeError } from "@/lib/live/sanitize";
 import { dataGoKrUrl } from "@/lib/live/service-key";
 
-const OSAN_BBOX = { minX: 127.005, minY: 37.105, maxX: 127.125, maxY: 37.21 };
 const KMA_NX = 62;
 const KMA_NY = 118;
 

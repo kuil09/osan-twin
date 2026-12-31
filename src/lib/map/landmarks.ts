@@ -5,10 +5,25 @@ import { stadium } from "./stadium";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import type { FeatureCollection } from "geojson";
+import type { MarkerRecord } from "./meshes";
 import { pointInRing, sampleTerrain, type TerrainGrid, type Projector } from "./project";
 
 type Part = [number, number, number, number, number, number, number];
 type Pin = { name: string; point: THREE.Vector3; kind: "civic" | "station" | "highway" | "avenue" };
+
+// Preserve each model's ground clearance without changing its geographic anchor.
+export function drapeFacilities(records: MarkerRecord[], terrain: TerrainGrid, project: Projector) {
+  for (const { x, y, z, props } of records) {
+    const dx = Number(props.drawX ?? x), dz = Number(props.drawZ ?? z);
+    if (dx === x && dz === z) {
+      if (props.drawY != null) props.drawY = y;
+      continue;
+    }
+    const before = sampleTerrain(terrain, ...project.lonLat(x, z));
+    const after = sampleTerrain(terrain, ...project.lonLat(dx, dz));
+    props.drawY = before == null || after == null ? y : y + (after - before);
+  }
+}
 // Symbolic scale, with each diorama anchored at its geographic position.
 export function miniatureScene(
   land: FeatureCollection,
@@ -25,7 +40,7 @@ export function miniatureScene(
     navy = 0x153855, blue = 0x2267bc,
     gold = 0xffad21;
   const sports = stadium(terrain,project);
-  const additions = publicModels(terrain,project,sites);
+  const additions = publicModels(terrain,project,sites,mobile);
   const reserves = [...additions.siteRecords,sports.record];
   const ground = (lon: number, lat: number) => {
     const { x, z } = project.xz(lon, lat);
@@ -111,7 +126,8 @@ export function miniatureScene(
   pins.unshift(...additions.pins,sports.pin);
   const models = [...additions.meshes, sports.mesh];
   return {
-    pins, props, groves, models, siteRecords: [...additions.siteRecords, sports.record],
+    pins, props, groves, models, libraryMesh: additions.libraryMesh,
+    siteRecords: [...additions.siteRecords, sports.record],
     syncSites(now: Date) { additions.syncSites(now); sports.sync(); },
   };
 }

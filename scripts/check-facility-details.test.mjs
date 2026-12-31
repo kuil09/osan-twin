@@ -1,0 +1,78 @@
+// node --experimental-strip-types --test scripts/check-facility-details.test.mjs
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import { test } from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import ts from "typescript";
+
+// Render the actual component with the repository's public directory.
+registerHooks({
+  resolve(id, ctx, next) {
+    if (id.endsWith(".css")) return { url: "data:text/javascript,", shortCircuit: true };
+    if (id.endsWith(".json")) return { ...next(id, ctx), importAttributes: { type: "json" } };
+    if (id.startsWith("@/")) return next(new URL("../src/" + id.slice(2) + ".ts", import.meta.url).href, ctx);
+    if (id === "./parks" && ctx.parentURL?.endsWith("/map/municipal.ts")) return next("./parks.ts", ctx);
+    return next(id, ctx);
+  },
+  load(url, ctx, next) {
+    if (!url.endsWith("/FacilityDetails.tsx")) return next(url, ctx);
+    const source = ts.transpileModule(readFileSync(new URL(url), "utf8"), {
+      compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX },
+    }).outputText;
+    return { format: "module", source, shortCircuit: true };
+  },
+});
+const { FacilityDetails, hasFacilityDetails } = await import("../src/components/FacilityDetails.tsx");
+const { facilities } = await import("../src/lib/map/municipal.ts");
+const { parks, peacePark } = await import("../src/lib/map/parks.ts");
+const show = name => renderToStaticMarkup(createElement(FacilityDetails, { name }));
+
+test("모든 시 시설의 전화와 공식 링크를 제공하고 없는 장소는 비워 둔다", () => {
+  for (const entry of facilities) {
+    const html = show(entry.name);
+    assert.ok(hasFacilityDetails(entry.name));
+    assert.ok(html.includes('href="tel:' + entry.phone + '"'), entry.name);
+    for (const url of [entry.homepage, entry.noticeUrl].filter(Boolean)) {
+      assert.ok(html.includes('href="' + url.replaceAll("&", "&amp;") + '"'), entry.name);
+    }
+    assert.doesNotMatch(html, /href="(?:undefined|null|javascript:)/);
+  }
+  assert.equal(show("오산역"), "");
+  assert.equal(show("중앙도서관"), show("오산시 중앙도서관"));
+});
+
+test("보건소에는 발급·진료와 날짜별 공지, 주민센터 대표전화에는 연결 대상을 표시한다", t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-31T10:00:00+09:00") });
+  const health = show("오산시보건소");
+  assert.match(health, /건강진단결과서/);
+  assert.match(health, /진료 접수/);
+  assert.match(health, /dateTime="2026-12-28"/i);
+  assert.match(health, /최근 공지/);
+  assert.doesNotMatch(show("오산시립미술관"), /최근 공지/);
+  const dong = show("중앙동 행정복지센터");
+  assert.match(dong, /오산시 대표 · 중앙동 연결 요청/);
+  assert.equal(dong.match(/tel:031-8036-8036/g).length, 1);
+  assert.match(dong, /오산시치매안심센터/);
+});
+
+test("같은 건물의 입주기관만 노출하고 예약은 캠핑장 전용 화면에 맡긴다", () => {
+  const campus = show("세교복지타운");
+  for (const n of ["세교복지타운 수영장", "오산장애인종합복지관", "오산노인종합복지관", "오산세교종합사회복지관"]) assert.ok(campus.includes(n));
+  assert.match(show("오산고현초등학교"), /고현초꿈키움도서관/);
+  assert.doesNotMatch(show("오산시립미술관"), /별도 공연장 건물/);
+  assert.doesNotMatch(show("맑음터공원 캠핑장"), /예약 신청|취소·환불|입실 14/);
+});
+
+test("공원 관리와 대관을 구분하고 공용 공지의 실제 운영기관을 표시한다", () => {
+  for (const park of [...parks, peacePark]) {
+    const html = show(park.name);
+    assert.ok(html.includes(park.manager));
+    assert.ok(html.includes("환경사업소 공지"));
+    assert.ok(html.includes("tel:" + park.phone));
+    for (const amenity of park.amenities) assert.ok(html.includes(amenity));
+  }
+  assert.match(show("죽미체육공원 1"), /체육시설 대관/);
+  assert.match(show("죽미령평화공원"), /목록에서 보기/);
+});

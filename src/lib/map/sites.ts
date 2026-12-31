@@ -1,3 +1,4 @@
+import { municipalSites } from "./municipal-sites";
 import { landmarks } from "./site-directory";
 import { parks, peacePark } from "./parks";
 import { osaek } from "./osaek";
@@ -22,10 +23,13 @@ export type Site = {
   checkedAt?: string;
   referenceDate?: string;
   hoursSource?: string;
+  hoursCaution?: string;
   breakHours?: string;
   weeklyHours?: HoursMap;
   closedHolidays?: string[];
   closedWednesdays?: number[];
+  /** A partial, third-party notice does not define any other day. */
+  reportedClosures?: string[];
   /** Complete published list of closed days for each YYYY-MM (KST). */
   closureCalendar?: Record<string, number[] | undefined>;
   /** Explicit holiday openings or shortened hours, keyed by YYYY-MM-DD. */
@@ -111,5 +115,5 @@ export const sites: Site[] = [
     category: "전철 1호선 · 기차 시간표", lat: 37.14547, lon: 127.06671,
     note: "", url: "https://pts.map.naver.com/end-subway/ends/web/189/home", coordSource: "https://k-raildex.com/stations/stn-osan/",
   },
-  ...marts, ...branches, ...groceries, ...vets,
+  ...municipalSites, ...marts, ...branches, ...groceries, ...vets,
 ];

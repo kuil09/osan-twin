@@ -12,20 +12,22 @@ export function siteSchedule(site: Site, at: Date) {
   });
   if (calendar?.includes(dayOfMonth)) return off(true);
   if (override) return { hours: override, closed: false, reason:"특별 운영", confirmed:true };
+  if (!calendar && site.reportedClosures?.includes(date)) return { ...off(false), reason: rest + " 예정" };
   // Monthly announcements replace the recurring rule, including shifted holidays.
   if (!calendar && !site.yearRound && weekday === 3 && site.closedWednesdays?.includes(Math.ceil(dayOfMonth / 7))) return off(false);
   if (holiday && site.closedHolidays?.some(name => holiday.startsWith(name) && !holiday.includes("대체"))) return off(true);
   const fixed = site.weeklyHours?.[day];
   if (fixed === null) return off(true);
-  const hours = fixed ?? (holiday && !site.yearRound && !calendar ? undefined : site.hours);
+  // A monthly list of closure dates does not specify shortened holiday hours.
+  const hours = fixed ?? (holiday && !site.yearRound ? undefined : site.hours);
   return {
     hours, closed: false, reason: site.yearRound ? "연중무휴" : "",
-    confirmed: Boolean(hours && (fixed || site.yearRound || calendar)),
+    confirmed: Boolean(hours && !site.hoursCaution && (fixed || site.yearRound || calendar)),
   };
 }
 
 export function nextClosure(site: Site, at: Date) {
-  if (!site.closureCalendar && !site.closedWednesdays?.length && !site.weeklyHours) return null;
+  if (!site.closureCalendar && !site.closedWednesdays?.length && !site.weeklyHours && !site.closedHolidays?.length && !site.reportedClosures?.length) return null;
   for (let offset = 1; offset <= 62; offset++) {
     const when = new Date(at.getTime() + offset * DAY_MS);
     const plan = siteSchedule(site, when);
@@ -37,6 +39,8 @@ export function nextClosure(site: Site, at: Date) {
 export function siteActivity(site: Site, at = new Date()): Activity {
   const plan = siteSchedule(site, at);
   if (plan.closed) return { tone: "closed", text: "오늘 " + plan.reason };
+  // Conflicting directory hours are reference-only in the detail panel.
+  if (site.hoursCaution && !plan.confirmed) return { tone: "unknown", text: "" };
   const previous = siteSchedule(site, new Date(at.getTime()-DAY_MS));
   const state = atMinute(seoulDay(at).minute, plan.hours ?? undefined, site.breakHours, previous.hours);
   return activity(state, site.model);

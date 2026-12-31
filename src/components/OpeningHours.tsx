@@ -24,7 +24,7 @@ export function useLocalClock() {
   return now;
 }
 
-type Place = { kind:string; name?:string; hours?:HoursMap; breaks?:HoursMap; hours_text?:string|null; activity?:Activity };
+type Place = { kind:string; tel?:string; name?:string; hours?:HoursMap; breaks?:HoursMap; hours_text?:string|null; activity?:Activity };
 export function OpeningHours({site,place}: {site?:Site;place?:Place}) {
   const now = useLocalClock();
   const today = seoulDay(now);
@@ -54,7 +54,7 @@ export function OpeningHours({site,place}: {site?:Site;place?:Place}) {
     return place?.hours_text ? <p className="small">{place.hours_text}</p> : null;
   }
   return <section className="opening" aria-label={verb+"시간"}>
-    {live?.text && <strong className="opening-state" data-tone={live.tone}>{live.text}</strong>}
+    {live?.text && offset===0 && <strong className="opening-state" data-tone={live.tone}>{live.text}</strong>}
     {next && nextDay && <span className="next-closure">다음 휴점{next.confirmed ? "" : " 예정"} · {nextDay.month}/{nextDay.dayOfMonth}({nextDay.name})</span>}
     <div className="opening-days" role="group" aria-label={verb+" 날짜 선택"}>
       {days.map((d,i) => <button type="button" key={d.date} aria-pressed={offset===i}
@@ -66,9 +66,12 @@ export function OpeningHours({site,place}: {site?:Site;place?:Place}) {
     </div>
     <div aria-live="polite" className="opening-plan">
       <time dateTime={day.date}>{day.month}월 {day.dayOfMonth}일 ({day.name}){day.holiday && " · "+day.holiday}</time>
-      {day.off ? <b>{day.reason}</b> : day.hours ? <b>{hourText(day.hours)}</b> : null}
+      {day.off ? <b>{day.reason}</b> : day.hours ? <b>{site?.hoursCaution && "참고 시간 "}{hourText(day.hours)}</b> : null}
+      {!day.hours && !day.off && (place?.tel || site?.phone) && <small>이날 {verb}시간은 방문 전에 전화로 문의해 주세요.</small>}
       {day.pause && <small>휴게 {hourText(day.pause)}</small>}
     </div>
+    {site?.hoursCaution && <small>{site.hoursCaution}</small>}
+    {kind === "market" && <small>점포마다 영업시간과 쉬는 날이 달라요.</small>}
     {clinic && day.hours && <small>접수는 진료 종료 전에 마감될 수 있어요.</small>}
     {library && <small>{library.includes("햇살마루") ? "어린이자료실" : "자료실"} 기준이에요. 열람실은 이용시간이 다를 수 있어요.</small>}
   </section>;

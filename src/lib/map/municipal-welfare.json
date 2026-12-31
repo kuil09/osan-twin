@@ -1,0 +1,445 @@
+[
+  {
+    "name": "오산종합사회복지관",
+    "homepage": "https://www.osanwelfare.co.kr/main/",
+    "phone": "031-378-2740",
+    "phoneLabel": "본관",
+    "noticeUrl": "https://www.osanwelfare.co.kr/bbs/?bid=notice",
+    "manager": "오산종합사회복지관",
+    "actions": [
+      {
+        "label": "이용안내",
+        "url": "https://www.osanwelfare.co.kr/regist/?act=sub1"
+      },
+      {
+        "label": "신청게시판",
+        "url": "https://www.osanwelfare.co.kr/regist/?act=sub4_1"
+      }
+    ],
+    "sources": [
+      "https://www.osanwelfare.co.kr/main/",
+      "https://www.osanwelfare.co.kr/about/?act=sub4",
+      "https://www.osanwelfare.co.kr/about/?act=sub7"
+    ],
+    "checkedAt": "2026-12-31",
+    "address": "경기도 오산시 현충로 104",
+    "lat": 37.16015,
+    "lon": 127.07739,
+    "coordSource": "data/facilities.geojson · datago_osan_welfare_facilities",
+    "notices": [
+      {
+        "title": "오산종합사회복지관과 함께하는 겨울방학 초등 돌봄공백 프로그램 참여자 모집",
+        "date": "2026-12-17",
+        "url": "https://www.osanwelfare.co.kr/bbs/?Act=bbs&subAct=view&bid=notice&seq=6435"
+      }
+    ]
+  },
+  {
+    "name": "오산남부종합사회복지관",
+    "homepage": "https://ossw.or.kr/",
+    "phone": "031-376-6193",
+    "phoneLabel": "복지관 문의",
+    "noticeUrl": "https://ossw.or.kr/?r=home&c=7/43",
+    "manager": "오산남부종합사회복지관",
+    "actions": [
+      {
+        "label": "오시는 길",
+        "url": "https://ossw.or.kr/?r=home&c=1/15"
+      }
+    ],
+    "sources": [
+      "https://ossw.or.kr/",
+      "https://ossw.or.kr/?r=home&c=1/11",
+      "https://ossw.or.kr/?r=home&c=1/15"
+    ],
+    "checkedAt": "2026-12-31",
+    "address": "경기도 오산시 오산로132번길 28-5",
+    "lat": 37.138604,
+    "lon": 127.072311,
+    "coordSource": "https://ossw.or.kr/?r=home&c=1/15",
+    "notices": [
+      {
+        "title": "오산남부종합사회복지관 2026년 제2차 추가경정예산 공고",
+        "date": "2026-12-30",
+        "url": "https://ossw.or.kr/?r=home&m=bbs&bid=bbs-7-1&uid=22173"
+      }
+    ]
+  },
+  {
+    "name": "오산남부청소년문화의집",
+    "homepage": "https://www.onycc.or.kr/",
+    "phone": "031-376-6283",
+    "phoneLabel": "청소년활동팀",
+    "noticeUrl": "https://www.onycc.or.kr/bbs/board.php?bo_table=notice",
+    "manager": "오산남부청소년문화의집",
+    "actions": [
+      {
+        "label": "프로그램 신청",
+        "url": "https://www.onycc.or.kr/bbs/board.php?bo_table=program"
+      },
+      {
+        "label": "대관 신청",
+        "url": "https://www.onycc.or.kr/rent/index.php"
+      }
+    ],
+    "sources": [
+      "https://www.onycc.or.kr/",
+      "https://www.onycc.or.kr/intro/history.php",
+      "https://www.onycc.or.kr/intro/location.php"
+    ],
+    "checkedAt": "2026-12-31",
+    "address": "경기도 오산시 오산로132번길 28-5",
+    "lat": 37.138626,
+    "lon": 127.072322,
+    "coordSource": "https://www.onycc.or.kr/intro/location.php",
+    "notices": [
+      {
+        "title": "2027년 오산남부청소년문화의집 자치동아리 모집",
+        "date": "2026-11-17",
+        "url": "https://onycc.or.kr/bbs/board.php?bo_table=notice&wr_id=242"
+      }
+    ],
+    "parent": "오산남부종합사회복지관"
+  },
+  {
+    "name": "꿈빛나래청소년문화의집",
+    "homepage": "https://www.odycenter.or.kr/",
+    "phone": "031-378-3134",
+    "phoneLabel": "문화의집 문의",
+    "noticeUrl": "https://www.odycenter.or.kr/news/news__list.html",
+    "manager": "한국청소년진흥재단",
+    "actions": [
+      {
+        "label": "대관 신청",
+        "url": "https://www.odycenter.or.kr/facility/group-rental.html"
+      },
+      {
+        "label": "프로그램 신청",
+        "url": "https://www.odycenter.or.kr/program/inquiry.html"
+      }
+    ],
+    "sources": [
+      "https://www.odycenter.or.kr/",
+      "https://www.odycenter.or.kr/introduction/intro.html",
+      "https://www.odycenter.or.kr/introduction/location.html"
+    ],
+    "checkedAt": "2026-12-31",
+    "address": "경기도 오산시 청학로 125",
+    "lat": 37.160079724049,
+    "lon": 127.063931070869,
+    "coordSource": "https://www.odycenter.or.kr/introduction/location.html",
+    "notices": [
+      {
+        "title": "청소년자유공간 겨울방학 특별 1시간 조기 오픈!",
+        "date": "2026-12-23",
+        "url": "https://www.odycenter.or.kr/news/news__list.html?bmain=view&uid=97"
+      }
+    ]
+  },
+  {
+    "name": "오산장애인종합복지관",
+    "homepage": "https://www.osrc.or.kr/",
+    "phone": "031-290-8560",
+    "phoneLabel": "복지관 문의",
+    "noticeUrl": "https://www.osrc.or.kr/notice",
+    "manager": "세교복지재단",
+    "actions": [
+      {
+        "label": "이용안내",
+        "url": "https://www.osrc.or.kr/guide"
+      },
+      {
+        "label": "프로그램 신청",
+        "url": "https://www.osrc.or.kr/program"
+      }
+    ],
+    "sources": [
+      "https://www.osrc.or.kr/",
+      "https://www.osrc.or.kr/history",
+      "https://www.osrc.or.kr/corporation",
+      "https://www.osrc.or.kr/location"
+    ],
+    "checkedAt": "2026-12-31",
+    "address": "경기도 오산시 수청로 192 2층",
+    "lat": 37.17765,
+    "lon": 127.0451,
+    "coordSource": "data/facilities.geojson · datago_osan_welfare_facilities · 같은 건물 오산세교종합사회복지관",
+    "notices": [
+      {
+        "title": "2027년 오산장애인종합복지관 예산 공고",
+        "date": "2026-12-30",
+        "url": "https://www.osrc.or.kr/notice/2027%EB%85%84-%EC%98%A4%EC%82%B0%EC%9E%A5%EC%95%A0%EC%9D%B8%EC%A2%85%ED%95%A9%EB%B3%B5%EC%A7%80%EA%B4%80-%EC%98%88%EC%82%B0-%EA%B3%B5%EA%B3%A0/"
+      }
+    ],
+    "parent": "세교복지타운"
+  },
+  {
+    "name": "오산시치매안심센터",
+    "homepage": "https://osan.nid.or.kr/intro/intro.aspx",
+    "phone": "031-8036-6611",
+    "phoneLabel": "센터 문의",
+    "noticeUrl": "https://osan.nid.or.kr/notice/notice_list.aspx",
+    "manager": "오산시치매안심센터",
+    "actions": [
+      {
+        "label": "센터 소개",
+        "url": "https://osan.nid.or.kr/center/center_intro.aspx"
+      },
+      {
+        "label": "센터 일정",
+        "url": "https://osan.nid.or.kr/notice/schedule.aspx"
+      }
+    ],
+    "sources": [
+      "https://osan.nid.or.kr/intro/intro.aspx",
+      "https://osan.nid.or.kr/center/center_intro.aspx",
+      "https://osan.nid.or.kr/center/map.aspx"
+    ],
+    "checkedAt": "2026-12-31",
+    "address": "경기도 오산시 경기대로 307",
+    "lat": 37.1523520167198,
+    "lon": 127.073206393848,
+    "coordSource": "https://osan.nid.or.kr/center/map.aspx",
+    "notices": [
+      {
+        "title": "[오산시치매안심센터] 추운 겨울, 어르신의 건강과 안전을 함께 지켜요! ❄️",
+        "date": "2026-12-29",
+        "url": "https://osan.nid.or.kr/notice/notice_view.aspx?board_seq=20880"
+      }
+    ],
+    "parent": "중앙동 행정복지센터"
+  },
+  {
+    "name": "오산시치매안심센터 초평분소",
+    "homepage": "https://osan.nid.or.kr/intro/intro.aspx",
+    "phone": "031-8036-6592",
+    "phoneLabel": "분소 문의",
+    "noticeUrl": "https://osan.nid.or.kr/notice/notice_list.aspx",
+    "manager": "오산시치매안심센터",
+    "actions": [
+      {
+        "label": "센터 소개",
+        "url": "https://osan.nid.or.kr/center/center_intro.aspx"
+      },
+      {
+        "label": "센터 일정",
+        "url": "https://osan.nid.or.kr/notice/schedule.aspx"
+      }
+    ],
+    "sources": [
+      "https://osan.nid.or.kr/intro/intro.aspx",
+      "https://osan.nid.or.kr/center/center_intro.aspx",
+      "https://osan.nid.or.kr/center/map.aspx"
+    ],
+    "checkedAt": "2026-12-31",
+    "address": "경기도 오산시 초평중앙로 77",
+    "lat": 37.1401960714252,
+    "lon": 127.044103870436,
+    "coordSource": "https://osan.nid.or.kr/center/map.aspx",
+    "notices": [
+      {
+        "title": "[오산시치매안심센터] 추운 겨울, 어르신의 건강과 안전을 함께 지켜요! ❄️",
+        "date": "2026-12-29",
+        "url": "https://osan.nid.or.kr/notice/notice_view.aspx?board_seq=20880"
+      }
+    ],
+    "parent": "초평동 행정복지센터"
+  },
+  {
+    "name": "오산시가족센터",
+    "homepage": "https://osan.familynet.or.kr/center/index.do",
+    "phone": "031-372-1335",
+    "phoneLabel": "가족센터 문의",
+    "noticeUrl": "https://osan.familynet.or.kr/center/lay1/bbs/S295T311C312/A/6/list.do",
+    "manager": "오산시가족센터",
+    "actions": [
+      {
+        "label": "사업 소개",
+        "url": "https://osan.familynet.or.kr/center/lay1/S295T315C318/contents.do"
+      }
+    ],
+    "sources": [
+      "https://osan.familynet.or.kr/center/index.do",
+      "https://www.osancouncil.go.kr/council/viewer/minutes/2687.do",
+      "https://findby.co.kr/details/18119-413703198045-st-69af9b53129ffcf5de6c193b"
+    ],
+    "checkedAt": "2026-12-31",
+    "address": "경기도 오산시 청학로 80 남촌동 복합청사",
+    "lat": 37.1562238,
+    "lon": 127.0654768,
+    "coordSource": "https://findby.co.kr/details/18119-413703198045-st-69af9b53129ffcf5de6c193b",
+    "notices": [
+      {
+        "title": "2026년 11,12월 프로그램 안내",
+        "date": "2026-11-09",
+        "url": "https://osan.familynet.or.kr/center/lay1/bbs/S295T311C312/A/6/view.do?article_seq=269806&condition=&cpage=1&keyword=&rows=10"
+      }
+    ],
+    "parent": "남촌동 행정복지센터"
+  },
+  {
+    "name": "오산일자리센터",
+    "homepage": "https://www.work.go.kr/osan/ctrIntro/ctrWork/ctrWorkDetail.do?detCode=2&menuCd=40223&subNaviMenuCd=40223",
+    "phone": "031-8024-9860",
+    "phoneLabel": "취업 상담",
+    "noticeUrl": "https://www.work.go.kr/osan/newsPlace/notice/noticeList.do",
+    "manager": "일자리지원팀",
+    "actions": [
+      {
+        "label": "찾아오시는 길",
+        "url": "https://www.work.go.kr/osan/ctrIntro/guideMap/guideMap.do?subNaviMenuCd=40500"
+      },
+      {
+        "label": "담당 업무 및 연락처",
+        "url": "https://www.work.go.kr/osan/ctrIntro/deptStaffInfo/deptStaffInfoList.do?orgClcd=40223&subNaviMenuCd=40300"
+      }
+    ],
+    "sources": [
+      "https://www.work.go.kr/osan/ctrIntro/ctrWork/ctrWorkDetail.do?detCode=2&menuCd=40223&subNaviMenuCd=40223",
+      "https://www.work.go.kr/osan/ctrIntro/guideMap/guideMap.do?subNaviMenuCd=40500",
+      "https://www.work.go.kr/osan/ctrIntro/deptStaffInfo/deptStaffInfoList.do?orgClcd=40223&subNaviMenuCd=40300",
+      "https://www.data.go.kr/data/15012892/standard.do"
+    ],
+    "checkedAt": "2026-12-31",
+    "address": "경기도 오산시 경기동로 51",
+    "lat": 37.158825,
+    "lon": 127.0773151,
+    "coordSource": "https://www.data.go.kr/data/15012892/standard.do",
+    "parent": "오산고용복지플러스센터",
+    "referenceDate": "2020-03-10"
+  },
+  {
+    "name": "오산여성새로일하기센터",
+    "homepage": "https://www.work.go.kr/osan/ctrIntro/ctrWork/ctrWorkDetail.do?detCode=4&menuCd=40222",
+    "phone": "031-8024-9864",
+    "phoneLabel": "취업 상담",
+    "noticeUrl": "https://www.work.go.kr/osan/newsPlace/notice/noticeList.do",
+    "manager": "일자리지원팀",
+    "actions": [
+      {
+        "label": "찾아오시는 길",
+        "url": "https://www.work.go.kr/osan/ctrIntro/guideMap/guideMap.do?subNaviMenuCd=40500"
+      },
+      {
+        "label": "담당 업무 및 연락처",
+        "url": "https://www.work.go.kr/osan/ctrIntro/deptStaffInfo/deptStaffInfoList.do?orgClcd=40223&subNaviMenuCd=40300"
+      }
+    ],
+    "sources": [
+      "https://www.work.go.kr/osan/ctrIntro/ctrWork/ctrWorkDetail.do?detCode=4&menuCd=40222",
+      "https://www.work.go.kr/osan/ctrIntro/guideMap/guideMap.do?subNaviMenuCd=40500",
+      "https://www.work.go.kr/osan/ctrIntro/deptStaffInfo/deptStaffInfoList.do?orgClcd=40223&subNaviMenuCd=40300",
+      "https://www.data.go.kr/data/15012892/standard.do"
+    ],
+    "checkedAt": "2026-12-31",
+    "address": "경기도 오산시 경기동로 51",
+    "lat": 37.158825,
+    "lon": 127.0773151,
+    "coordSource": "https://www.data.go.kr/data/15012892/standard.do",
+    "parent": "오산고용복지플러스센터",
+    "referenceDate": "2020-03-10"
+  },
+  {
+    "name": "오산세교종합사회복지관",
+    "homepage": "https://www.osgwc.or.kr/",
+    "phone": "031-290-8501",
+    "phoneLabel": "복지관 문의",
+    "noticeUrl": "https://www.osgwc.or.kr/bbs/?bid=notice",
+    "manager": "세교복지재단",
+    "actions": [
+      {
+        "label": "이용안내",
+        "url": "https://www.osgwc.or.kr/edu/?act=sub1"
+      },
+      {
+        "label": "오시는 길",
+        "url": "https://www.osgwc.or.kr/about/?act=sub7"
+      }
+    ],
+    "sources": [
+      "https://www.osgwc.or.kr/",
+      "https://www.osgwc.or.kr/about/?act=sub5",
+      "https://www.osgwc.or.kr/about/?act=sub2"
+    ],
+    "checkedAt": "2026-12-31",
+    "address": "경기도 오산시 수청로 192 4층",
+    "lat": 37.17765,
+    "lon": 127.0451,
+    "coordSource": "data/facilities.geojson · datago_osan_welfare_facilities",
+    "notices": [
+      {
+        "title": "2027년 1분기 교육문화 프로그램 수강생 모집 안내",
+        "date": "2026-12-01",
+        "url": "https://www.osgwc.or.kr/bbs/?Act=bbs&subAct=view&bid=notice&seq=3225"
+      }
+    ],
+    "parent": "세교복지타운"
+  },
+  {
+    "name": "오산노인종합복지관",
+    "homepage": "https://osannoin.or.kr/",
+    "phone": "031-290-8530",
+    "phoneLabel": "복지관 문의",
+    "noticeUrl": "https://osannoin.or.kr/bbs/?bid=notice",
+    "manager": "세교복지재단",
+    "actions": [
+      {
+        "label": "이용안내",
+        "url": "https://osannoin.or.kr/guide/?act=sub1"
+      },
+      {
+        "label": "오시는 길",
+        "url": "https://osannoin.or.kr/about/?act=sub8"
+      }
+    ],
+    "sources": [
+      "https://osannoin.or.kr/",
+      "https://osannoin.or.kr/about/?act=sub5",
+      "https://osannoin.or.kr/about/?act=sub1"
+    ],
+    "checkedAt": "2026-12-31",
+    "address": "경기도 오산시 수청로 192 3층",
+    "lat": 37.17765,
+    "lon": 127.0451,
+    "coordSource": "data/facilities.geojson · datago_osan_welfare_facilities · 같은 건물 오산세교종합사회복지관",
+    "parent": "세교복지타운",
+    "notices": [
+      {
+        "title": "복지관 직원 사칭 사기 주의",
+        "date": "2026-04-30",
+        "url": "https://osannoin.or.kr/bbs/?act=bbs&subAct=view&bid=notice&page=1&order_type=desc&seq=2342"
+      }
+    ]
+  },
+  {
+    "name": "오산시교통약자이동지원센터",
+    "parent": "오산종합운동장",
+    "manager": "오산도시공사",
+    "address": "경기도 오산시 경기동로 15 오산종합운동장 내 21호",
+    "placement": "오산종합운동장 7번 출입구로 들어가 21호를 찾으세요.",
+    "phone": "031-378-7816",
+    "phoneLabel": "이용 등록 문의·오산시 대체수단 접수",
+    "homepage": "https://www.osuc.or.kr/cms/content/view/222",
+    "hours": "심사와 등록이 필요합니다. 경기도 광역이동지원서비스 가입 후 오산시 센터에 승인을 요청하세요. 오산시 대체수단은 07:00~21:00 운행하며 이용일 7일 전부터 평일 09:00~18:00에 예약을 접수합니다. 당일콜 접수는 평일 07:00~21:00, 주말·공휴일 08:00~19:00입니다. 관외는 병원 방문 목적입니다.",
+    "actions": [
+      {
+        "label": "광역 특별교통수단 24시간 전화 1666-0420",
+        "url": "tel:1666-0420"
+      },
+      {
+        "label": "센터 찾아가는 길",
+        "url": "https://www.osuc.or.kr/cms/content/view/225"
+      },
+      {
+        "label": "경기도 광역 이동지원서비스",
+        "url": "https://ggsts.gg.go.kr/"
+      }
+    ],
+    "sources": [
+      "https://www.osuc.or.kr/cms/content/view/222",
+      "https://www.osuc.or.kr/cms/content/view/225",
+      "https://ggsts.gg.go.kr/"
+    ],
+    "checkedAt": "2026-12-31"
+  }
+]

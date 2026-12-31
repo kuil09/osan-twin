@@ -25,10 +25,9 @@ export function parkModel(site:Site, box:Piece, bead:Piece, cone:Piece) {
     box(0,47,4,69,19,40,0xbcb198,-.06);
     bead(-16,57,6,23,6,18,0x789442);
   } else if (site.id === "malgeumteo-park") {
-    box(-24,55,3,15,84,16,0xf0edd5);
-    for(const y of [68,77,86]) bead(-24,y,3,37,14,37,y===77?0x34769d:0xeff6e3);
-    bead(-24,94,3,26,14,28,0x5f9fab);
-    box(-24,107,3,3,18,3,0x445d6e);
+    // The Ecorium has its own surveyed anchor. Keep the park's water feature distinct.
+    bead(-16,16,3,57,5,42,0x5cb5ca);
+    for(const x of [-24,-13,-2]) bead(x,25,4,6,x===-13?28:19,6,0xb2edee);
     bead(28,16,15,44,5,32,0x59c0d6);
   } else if (site.category === "체육공원") {
     box(0,17,2,75,6,59,0xc36849);

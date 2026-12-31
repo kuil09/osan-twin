@@ -22,3 +22,8 @@
 .station-times li span:last-child { text-align: right; }
 .station-times li[aria-current] { color: #15484a; background: #def0e8; }
 .station-links a { border-radius: 12px; padding: 8px 10px; color: var(--clay-deep); background: var(--card); font-weight: 700; text-decoration: none; }
+.station-next small { flex-basis: 100%; font-size: .82rem; font-weight: 600; word-break: keep-all; }
+.station-late { margin-top: 10px; font-size: .82rem; }
+.station-late ol { margin-top: 4px; }
+.station-late li { padding-inline: 10px; border-radius: 10px; }
+.station-times .station-options button[aria-pressed=true]:hover { color: #fff; background: #235d68; }

@@ -1,0 +1,368 @@
+[
+  {
+    "name": "오산시 햇살마루도서관",
+    "homepage": "https://www.osanlibrary.go.kr/hatsalmaru/index.do",
+    "phone": "031-8036-6500",
+    "phoneLabel": "도서관 문의",
+    "manager": "오산시 도서관",
+    "checkedAt": "2026-12-31",
+    "noticeUrl": "https://www.osanlibrary.go.kr/hatsalmaru/menu/10890/bbs/20001/bbsPostList.do",
+    "actions": [
+      {
+        "label": "이용시간/휴관일",
+        "url": "https://www.osanlibrary.go.kr/hatsalmaru/menu/10847/contents/40136/contents.do"
+      },
+      {
+        "label": "문화강좌/행사",
+        "url": "https://www.osanlibrary.go.kr/hatsalmaru/menu/10874/contents/40019/contents.do"
+      },
+      {
+        "label": "강좌 신청",
+        "url": "https://www.osanedu.go.kr/app/app0101/selectBsnsView.do"
+      }
+    ],
+    "notices": [
+      {
+        "title": "오산시 도서관 연말연시 운영시간 안내",
+        "date": "2026-12-30",
+        "url": "https://www.osanlibrary.go.kr/jungang/bbs/20001/bbsPostDetail.do?postIdx=568181"
+      },
+      {
+        "title": "[햇살마루] 경기도서관X햇살마루도서관 <어린이 독서코칭> 수강생 모집",
+        "date": "2026-09-28",
+        "url": "https://www.osanlibrary.go.kr/hatsalmaru/bbs/20001/bbsPostDetail.do?postIdx=513555"
+      }
+    ],
+    "sources": [
+      "https://www.osanlibrary.go.kr/index.do",
+      "https://www.osanlibrary.go.kr/hatsalmaru/index.do",
+      "https://www.osanlibrary.go.kr/hatsalmaru/menu/10890/bbs/20001/bbsPostList.do"
+    ]
+  },
+  {
+    "name": "오산시 소리울도서관",
+    "homepage": "https://www.osanlibrary.go.kr/soriul/index.do",
+    "phone": "031-8036-6670",
+    "phoneLabel": "도서관 문의",
+    "manager": "오산시 도서관",
+    "checkedAt": "2026-12-31",
+    "noticeUrl": "https://www.osanlibrary.go.kr/soriul/menu/10772/bbs/20001/bbsPostList.do",
+    "actions": [
+      {
+        "label": "이용시간/휴관일",
+        "url": "https://www.osanlibrary.go.kr/soriul/menu/10721/contents/40120/contents.do"
+      },
+      {
+        "label": "문화강좌/행사",
+        "url": "https://www.osanlibrary.go.kr/soriul/menu/10756/contents/40019/contents.do"
+      },
+      {
+        "label": "강좌 신청",
+        "url": "https://www.osanedu.go.kr/app/app0101/selectBsnsView.do"
+      }
+    ],
+    "notices": [
+      {
+        "title": "오산시 도서관 연말연시 운영시간 안내",
+        "date": "2026-12-30",
+        "url": "https://www.osanlibrary.go.kr/jungang/bbs/20001/bbsPostDetail.do?postIdx=568181"
+      },
+      {
+        "title": "[소리울] 2027년 소리울도서관 겨울독서문화교실 수강생 모집 안내",
+        "date": "2026-12-28",
+        "url": "https://www.osanlibrary.go.kr/soriul/bbs/20001/bbsPostDetail.do?postIdx=566667"
+      },
+      {
+        "title": "[소리울] 연말연시 악기대여서비스 이용안내(12.31.~1.3.)",
+        "date": "2026-12-24",
+        "url": "https://www.osanlibrary.go.kr/soriul/bbs/20001/bbsPostDetail.do?postIdx=564394"
+      }
+    ],
+    "sources": [
+      "https://www.osanlibrary.go.kr/index.do",
+      "https://www.osanlibrary.go.kr/soriul/index.do",
+      "https://www.osanlibrary.go.kr/soriul/menu/10772/bbs/20001/bbsPostList.do"
+    ]
+  },
+  {
+    "name": "오산시 초평도서관",
+    "homepage": "https://www.osanlibrary.go.kr/chopyeong/index.do",
+    "phone": "031-8036-6142",
+    "phoneLabel": "도서관 문의",
+    "manager": "오산시 도서관",
+    "checkedAt": "2026-12-31",
+    "noticeUrl": "https://www.osanlibrary.go.kr/chopyeong/menu/10649/bbs/20001/bbsPostList.do",
+    "actions": [
+      {
+        "label": "이용시간/휴관일",
+        "url": "https://www.osanlibrary.go.kr/chopyeong/menu/10599/contents/40103/contents.do"
+      },
+      {
+        "label": "문화강좌/행사",
+        "url": "https://www.osanlibrary.go.kr/chopyeong/menu/10630/contents/40019/contents.do"
+      },
+      {
+        "label": "강좌 신청",
+        "url": "https://www.osanedu.go.kr/app/app0101/selectBsnsView.do"
+      }
+    ],
+    "notices": [
+      {
+        "title": "오산시 도서관 연말연시 운영시간 안내",
+        "date": "2026-12-30",
+        "url": "https://www.osanlibrary.go.kr/jungang/bbs/20001/bbsPostDetail.do?postIdx=568181"
+      },
+      {
+        "title": "[청학초평] 2027년 청학·초평도서관 겨울독서문화교실 수강생 모집 공고",
+        "date": "2026-12-28",
+        "url": "https://www.osanlibrary.go.kr/cheonghak/bbs/20001/bbsPostDetail.do?postIdx=566986"
+      },
+      {
+        "title": "2027년 1/4분기(1~3월) 초평도서관 개인사물함 배정결과",
+        "date": "2026-12-21",
+        "url": "https://www.osanlibrary.go.kr/chopyeong/bbs/20001/bbsPostDetail.do?postIdx=562941"
+      }
+    ],
+    "sources": [
+      "https://www.osanlibrary.go.kr/index.do",
+      "https://www.osanlibrary.go.kr/chopyeong/index.do",
+      "https://www.osanlibrary.go.kr/chopyeong/menu/10649/bbs/20001/bbsPostList.do"
+    ]
+  },
+  {
+    "name": "오산시 청학도서관",
+    "homepage": "https://www.osanlibrary.go.kr/cheonghak/index.do",
+    "phone": "031-8036-6490",
+    "phoneLabel": "도서관 문의",
+    "manager": "오산시 도서관",
+    "checkedAt": "2026-12-31",
+    "noticeUrl": "https://www.osanlibrary.go.kr/cheonghak/menu/10528/bbs/20001/bbsPostList.do",
+    "actions": [
+      {
+        "label": "이용시간/휴관일",
+        "url": "https://www.osanlibrary.go.kr/cheonghak/menu/10481/contents/40087/contents.do"
+      },
+      {
+        "label": "문화강좌/행사",
+        "url": "https://www.osanlibrary.go.kr/cheonghak/menu/10509/contents/40019/contents.do"
+      },
+      {
+        "label": "강좌 신청",
+        "url": "https://www.osanedu.go.kr/app/app0101/selectBsnsView.do"
+      }
+    ],
+    "notices": [
+      {
+        "title": "오산시 도서관 연말연시 운영시간 안내",
+        "date": "2026-12-30",
+        "url": "https://www.osanlibrary.go.kr/jungang/bbs/20001/bbsPostDetail.do?postIdx=568181"
+      },
+      {
+        "title": "[청학초평] 2027년 청학·초평도서관 겨울독서문화교실 수강생 모집 공고",
+        "date": "2026-12-28",
+        "url": "https://www.osanlibrary.go.kr/cheonghak/bbs/20001/bbsPostDetail.do?postIdx=566986"
+      },
+      {
+        "title": "[청학] 남촌동복합청사부설주차장 유료 운영 안내(청학도서관)",
+        "date": "2026-12-24",
+        "url": "https://www.osanlibrary.go.kr/cheonghak/bbs/20001/bbsPostDetail.do?postIdx=564396"
+      }
+    ],
+    "sources": [
+      "https://www.osanlibrary.go.kr/index.do",
+      "https://www.osanlibrary.go.kr/cheonghak/index.do",
+      "https://www.osanlibrary.go.kr/cheonghak/menu/10528/bbs/20001/bbsPostList.do"
+    ]
+  },
+  {
+    "name": "오산시 양산도서관",
+    "homepage": "https://www.osanlibrary.go.kr/yangsan/index.do",
+    "phone": "031-8036-6143",
+    "phoneLabel": "도서관 문의",
+    "manager": "오산시 도서관",
+    "checkedAt": "2026-12-31",
+    "noticeUrl": "https://www.osanlibrary.go.kr/yangsan/menu/10410/bbs/20001/bbsPostList.do",
+    "actions": [
+      {
+        "label": "이용시간/휴관일",
+        "url": "https://www.osanlibrary.go.kr/yangsan/menu/10363/contents/40071/contents.do"
+      },
+      {
+        "label": "문화강좌/행사",
+        "url": "https://www.osanlibrary.go.kr/yangsan/menu/10391/contents/40019/contents.do"
+      },
+      {
+        "label": "강좌 신청",
+        "url": "https://www.osanedu.go.kr/app/app0101/selectBsnsView.do"
+      }
+    ],
+    "notices": [
+      {
+        "title": "오산시 도서관 연말연시 운영시간 안내",
+        "date": "2026-12-30",
+        "url": "https://www.osanlibrary.go.kr/jungang/bbs/20001/bbsPostDetail.do?postIdx=568181"
+      },
+      {
+        "title": "2027년 1/4분기 (1월~3월) 양산도서관 개인사물함 배정공고",
+        "date": "2026-12-21",
+        "url": "https://www.osanlibrary.go.kr/yangsan/bbs/20001/bbsPostDetail.do?postIdx=562942"
+      }
+    ],
+    "sources": [
+      "https://www.osanlibrary.go.kr/index.do",
+      "https://www.osanlibrary.go.kr/yangsan/index.do",
+      "https://www.osanlibrary.go.kr/yangsan/menu/10410/bbs/20001/bbsPostList.do"
+    ]
+  },
+  {
+    "name": "오산시 꿈두레도서관",
+    "homepage": "https://www.osanlibrary.go.kr/kkumdure/index.do",
+    "phone": "031-8036-6520",
+    "phoneLabel": "도서관 문의",
+    "manager": "오산시 도서관",
+    "checkedAt": "2026-12-31",
+    "noticeUrl": "https://www.osanlibrary.go.kr/kkumdure/menu/10291/bbs/20001/bbsPostList.do",
+    "actions": [
+      {
+        "label": "이용시간/휴관일",
+        "url": "https://www.osanlibrary.go.kr/kkumdure/menu/10241/contents/40054/contents.do"
+      },
+      {
+        "label": "문화강좌/행사",
+        "url": "https://www.osanlibrary.go.kr/kkumdure/menu/10272/contents/40019/contents.do"
+      },
+      {
+        "label": "강좌 신청",
+        "url": "https://www.osanedu.go.kr/app/app0101/selectBsnsView.do"
+      }
+    ],
+    "notices": [
+      {
+        "title": "오산시 도서관 연말연시 운영시간 안내",
+        "date": "2026-12-30",
+        "url": "https://www.osanlibrary.go.kr/jungang/bbs/20001/bbsPostDetail.do?postIdx=568181"
+      },
+      {
+        "title": "[꿈두레]2027년 꿈두레 도서관 겨울독서문화교실 '책이랑 놀자'",
+        "date": "2026-12-29",
+        "url": "https://www.osanlibrary.go.kr/kkumdure/bbs/20001/bbsPostDetail.do?postIdx=567285"
+      },
+      {
+        "title": "2027년 1~3월 개인사물함 배정결과 공고",
+        "date": "2026-12-23",
+        "url": "https://www.osanlibrary.go.kr/kkumdure/bbs/20001/bbsPostDetail.do?postIdx=563831"
+      }
+    ],
+    "sources": [
+      "https://www.osanlibrary.go.kr/index.do",
+      "https://www.osanlibrary.go.kr/kkumdure/index.do",
+      "https://www.osanlibrary.go.kr/kkumdure/menu/10291/bbs/20001/bbsPostList.do"
+    ]
+  },
+  {
+    "name": "오산시 중앙도서관",
+    "homepage": "https://www.osanlibrary.go.kr/jungang/index.do",
+    "phone": "031-8036-6140",
+    "phoneLabel": "도서관 문의",
+    "manager": "오산시 도서관",
+    "checkedAt": "2026-12-31",
+    "noticeUrl": "https://www.osanlibrary.go.kr/jungang/menu/10169/bbs/20001/bbsPostList.do",
+    "actions": [
+      {
+        "label": "이용시간/휴관일",
+        "url": "https://www.osanlibrary.go.kr/jungang/menu/10120/contents/40038/contents.do"
+      },
+      {
+        "label": "문화강좌/행사",
+        "url": "https://www.osanlibrary.go.kr/jungang/menu/10148/contents/40019/contents.do"
+      },
+      {
+        "label": "강좌 신청",
+        "url": "https://www.osanedu.go.kr/app/app0101/selectBsnsView.do"
+      }
+    ],
+    "notices": [
+      {
+        "title": "오산시 도서관 연말연시 운영시간 안내",
+        "date": "2026-12-30",
+        "url": "https://www.osanlibrary.go.kr/jungang/bbs/20001/bbsPostDetail.do?postIdx=568181"
+      },
+      {
+        "title": "2026년 오산시 도서관 연장개관 운영 이용자 만족도 조사 안내",
+        "date": "2026-12-29",
+        "url": "https://www.osanlibrary.go.kr/jungang/bbs/20001/bbsPostDetail.do?postIdx=567586"
+      }
+    ],
+    "sources": [
+      "https://www.osanlibrary.go.kr/index.do",
+      "https://www.osanlibrary.go.kr/jungang/index.do",
+      "https://www.osanlibrary.go.kr/jungang/menu/10169/bbs/20001/bbsPostList.do"
+    ]
+  },
+  {
+    "name": "고현초꿈키움도서관",
+    "homepage": "https://www.osanlibrary.go.kr/intro/menu/10065/program/30041/smallLibraryDetail.do?manageCd=MH",
+    "phone": "031-8036-6550",
+    "phoneLabel": "도서관 문의",
+    "manager": "오산시 도서관",
+    "checkedAt": "2026-12-31",
+    "lat": 37.133581064201316,
+    "lon": 127.08479194634057,
+    "address": "경기도 오산시 남부대로 459 (고현동)",
+    "noticeUrl": "https://www.osanlibrary.go.kr/intro/menu/10050/bbs/20001/bbsPostList.do",
+    "actions": [
+      {
+        "label": "공립 작은도서관 위치",
+        "url": "https://www.osanlibrary.go.kr/intro/menu/10065/program/30041/smallLibraryMap.do"
+      }
+    ],
+    "sources": [
+      "https://www.osanlibrary.go.kr/intro/menu/10065/program/30041/smallLibraryMap.do",
+      "https://www.osanlibrary.go.kr/intro/menu/10065/program/30041/smallLibraryDetail.do?manageCd=MH"
+    ]
+  },
+  {
+    "name": "무지개도서관",
+    "homepage": "https://www.osanlibrary.go.kr/intro/menu/10065/program/30041/smallLibraryDetail.do?manageCd=MY",
+    "phone": "031-8036-6549",
+    "phoneLabel": "도서관 문의",
+    "manager": "오산시 도서관",
+    "checkedAt": "2026-12-31",
+    "lat": 37.130743871119556,
+    "lon": 127.08316542352027,
+    "address": "경기도 오산시 청호로 23-22 105동 놀이터 안 (청호동)",
+    "noticeUrl": "https://www.osanlibrary.go.kr/intro/menu/10050/bbs/20001/bbsPostList.do",
+    "actions": [
+      {
+        "label": "공립 작은도서관 위치",
+        "url": "https://www.osanlibrary.go.kr/intro/menu/10065/program/30041/smallLibraryMap.do"
+      }
+    ],
+    "sources": [
+      "https://www.osanlibrary.go.kr/intro/menu/10065/program/30041/smallLibraryMap.do",
+      "https://www.osanlibrary.go.kr/intro/menu/10065/program/30041/smallLibraryDetail.do?manageCd=MY"
+    ]
+  },
+  {
+    "name": "쌍용예가도서관",
+    "homepage": "https://www.osanlibrary.go.kr/intro/menu/10065/program/30041/smallLibraryDetail.do?manageCd=MJ",
+    "phone": "031-8036-6548",
+    "phoneLabel": "도서관 문의",
+    "manager": "오산시 도서관",
+    "checkedAt": "2026-12-31",
+    "lat": 37.17254283634427,
+    "lon": 127.06725301512196,
+    "address": "경기도 오산시 내삼미로 110 (내삼미동)",
+    "noticeUrl": "https://www.osanlibrary.go.kr/intro/menu/10050/bbs/20001/bbsPostList.do",
+    "actions": [
+      {
+        "label": "공립 작은도서관 위치",
+        "url": "https://www.osanlibrary.go.kr/intro/menu/10065/program/30041/smallLibraryMap.do"
+      }
+    ],
+    "sources": [
+      "https://www.osanlibrary.go.kr/intro/menu/10065/program/30041/smallLibraryMap.do",
+      "https://www.osanlibrary.go.kr/intro/menu/10065/program/30041/smallLibraryDetail.do?manageCd=MJ"
+    ]
+  }
+]

@@ -1,3 +1,4 @@
+import { paragraphs } from "@/lib/place-format";
 type Content = {
   id: string;
   title: string;
@@ -48,7 +49,7 @@ export function LifeContent({ item }: { item: Content }) {
   const notice = !school && item.url && item.id.startsWith("ev-") ? item.url : null;
   return (
     <div className="life-content">
-      {item.summary && <p>{item.summary}</p>}
+      {paragraphs(item.summary).map((line,i) => <p key={i}>{line}</p>)}
       {item.audience && (
         <p>
           <strong>{show ? "관람 연령" : "참여 대상"}</strong>

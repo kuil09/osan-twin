@@ -79,14 +79,6 @@ function bboxParams(b: Bbox): Record<string, string> {
   };
 }
 
-function redactKey(s: string, key: string): string {
-  let out = s;
-  if (key) {
-    for (const v of [key, encodeURIComponent(key)]) out = out.split(v).join("[REDACTED]");
-  }
-  return out.replace(/(apiKey=)[^&\s"'<>]*/gi, "$1[REDACTED]");
-}
-
 function itemsOf(data: unknown): unknown[] | null {
   if (!data || typeof data !== "object") return null;
   const root = data as Record<string, unknown>;
@@ -115,57 +107,64 @@ function headerOf(data: unknown): Record<string, unknown> | undefined {
 
 type FetchOutcome =
   | { ok: true; data: unknown; transport: string }
-  | { ok: false; error: string; transport: string; reached: boolean };
+  | { ok: false; error: string; transport: string };
 
-async function fetchIts(service: ItsService, key: string): Promise<FetchOutcome> {
+// Each transport consumes budget, even on timeout. Never follow a redirect or
+// copy its Location, response text or exception message into diagnostics.
+async function fetchIts(service: ItsService, key: string, reserve: () => Promise<boolean>): Promise<FetchOutcome> {
   const spec = SERVICES[service];
-  const query = new URLSearchParams({ apiKey: key, ...spec.params, ...bboxParams(spec.bbox) }).toString();
-  const attempts: { url: string; transport: string }[] = [
-    { url: "https://" + ITS_HOST + ":9443" + spec.path + "?" + query, transport: "https:9443" },
-    { url: "https://" + ITS_HOST + spec.path + "?" + query, transport: "https:443" },
-    { url: "http://" + ITS_HOST + spec.path + "?" + query, transport: "http:80" },
-  ];
-  let last: FetchOutcome = { ok: false, error: "no attempt", transport: "none", reached: false };
-  for (const a of attempts) {
+  const query = new URLSearchParams({ apiKey: key, ...spec.params, ...bboxParams(spec.bbox) });
+  const failures: string[] = [];
+  for (const port of [9443, 443]) {
+    if (!await reserve()) {
+      failures.push("monthly upstream call cap reached");
+      break;
+    }
+    const transport = "https:" + port;
     try {
-      const res = await fetch(a.url, {
+      const res = await fetch("https://" + ITS_HOST + ":" + port + spec.path + "?" + query, {
         method: "GET",
         redirect: "manual",
         headers: { "User-Agent": "osan-digital-twin/2.0", Accept: "application/json" },
         signal: AbortSignal.timeout(UPSTREAM_TIMEOUT),
       });
-      if (res.status >= 300 && res.status < 400) {
+      if (!res.ok) {
+        failures.push(transport + " HTTP " + res.status);
         await res.body?.cancel();
-        // The plain-HTTP endpoint answers with a redirect loop; never follow it (Location carries the key).
-        last = { ok: false, error: "upstream redirect " + res.status, transport: a.transport, reached: true };
+        // Repeating a rejection or rate limit on a second port is not helpful.
+        if (res.status >= 400 && res.status < 500) break;
         continue;
       }
-      const text = redactKey((await res.text()).slice(0, MAX_BODY), key).replace(/^\uFEFF/, "").trim();
+      const text = (await res.text()).replace(/^\uFEFF/, "").trim();
+      if (text.length > MAX_BODY) {
+        failures.push(transport + " invalid response");
+        break;
+      }
       let data: unknown;
-      try {
-        data = JSON.parse(text);
-      } catch {
-        last = { ok: false, error: "upstream non-JSON response (HTTP " + res.status + ")", transport: a.transport, reached: true };
-        continue;
+      try { data = JSON.parse(text); } catch {
+        failures.push(transport + " non-JSON response");
+        break;
       }
       const header = headerOf(data);
-      const code = header ? String(header.resultCode ?? "") : "";
-      if (!res.ok || (header && !["0", "00"].includes(code))) {
-        const msg = header ? String(header.resultMsg ?? "") : "";
-        last = { ok: false, error: "upstream error HTTP " + res.status + (code ? " code " + code : "") + (msg ? " " + msg : ""), transport: a.transport, reached: true };
-        continue;
+      const normalized = JSON.stringify(data);
+      if ((header && !/^0+$/.test(String(header.resultCode))) || normalized.includes(key) ||
+          normalized.includes(encodeURIComponent(key)) || normalized.includes(new URLSearchParams({ k: key }).toString().slice(2)) ||
+          /apiKey=/i.test(normalized)) {
+        failures.push(transport + " rejected response");
+        break;
       }
-      if (itemsOf(data) === null) {
-        last = { ok: false, error: "unexpected upstream shape", transport: a.transport, reached: true };
-        continue;
+      const items = itemsOf(data);
+      if (!items || (service === "traffic" && !items.length)) {
+        failures.push(transport + " invalid result");
+        break;
       }
-      return { ok: true, data, transport: a.transport };
+      return { ok: true, data, transport };
     } catch (e) {
       const timeout = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
-      last = { ok: false, error: timeout ? "upstream timeout" : "upstream connection failed", transport: a.transport, reached: false };
+      failures.push(transport + (timeout ? " timeout" : " connection failed"));
     }
   }
-  return last;
+  return { ok: false, error: failures.join("; "), transport: failures.length > 1 ? "https:9443,443" : "https:9443" };
 }
 
 export class ItsCache {
@@ -184,7 +183,7 @@ export class ItsCache {
     if (service !== "traffic" && service !== "events") {
       return Response.json({ error: "unknown service" }, { status: 400 });
     }
-    // Serialize refreshes so concurrent requests cause at most one upstream call.
+    // Serialize refreshes so concurrent requests share one refresh.
     const run = this.chain.then(() => this.get(service));
     this.chain = run.catch(() => undefined);
     const result = await run;
@@ -217,11 +216,13 @@ export class ItsCache {
       } else if (st.calls >= MONTHLY_CAP) {
         refreshError = "monthly upstream call cap reached";
       } else {
-        // Count the call before making it so a crash cannot undercount.
-        st.calls += 1;
-        st.lastAttemptAt = now;
-        await this.state.storage.put("state", st);
-        const outcome = await fetchIts(service, key);
+        const outcome = await fetchIts(service, key, async () => {
+          if (st.calls >= MONTHLY_CAP) return false;
+          st.calls++;
+          st.lastAttemptAt = Date.now();
+          await this.state.storage.put("state", st);
+          return true;
+        });
         st.lastTransport = outcome.transport;
         if (outcome.ok) {
           const items = itemsOf(outcome.data) ?? [];

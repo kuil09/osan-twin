@@ -108,7 +108,7 @@ export function stadium(terrain: TerrainGrid, project: Projector) {
   const sync = () => {
     const scale = Number(record.props.layoutScale ?? 1);
     mesh.scale.setScalar(scale);
-    mesh.position.set(Number(record.props.drawX ?? x),origin.y,Number(record.props.drawZ ?? z));
+    mesh.position.set(Number(record.props.drawX ?? x),Number(record.props.drawY ?? origin.y),Number(record.props.drawZ ?? z));
     pin.point.copy(mesh.position);
     pin.point.y += 48*scale;
   };

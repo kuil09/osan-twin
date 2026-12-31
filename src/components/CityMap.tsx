@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { FeatureCollection } from "geojson";
 import { civicPlaces } from "@/lib/map/civic-places";
+import { seoulDay } from "@/lib/service-day";
+import { facilityCount } from "./FacilityDetails";
 import { sites } from "@/lib/map/sites";
 import { useTraffic, type RoadFeed } from "./Traffic";
 import { pollJson } from "@/lib/live/client-cache";
@@ -17,7 +19,7 @@ import { type ClayIcon } from "@/lib/clay-icons";
 import * as THREE from "three";
 import { busGeometry, pinGeometry, facilityGeometry } from "@/lib/map/miniatures";
 import { clay } from "claymation/kit";
-import { miniatureScene } from "@/lib/map/landmarks";
+import { drapeFacilities, miniatureScene } from "@/lib/map/landmarks";
 import { createTiltShift } from "@/lib/map/tilt-shift";
 import {
   BUILDING_CLASSES,
@@ -210,6 +212,7 @@ function clayMat(
 const markerDummy = new THREE.Object3D();
 const tint = { closed:new THREE.Color(0x555969), later:new THREE.Color(0xa6b7ca), normal:new THREE.Color(0xffffff) };
 const drawX = (r:MarkerRecord) => Number(r.props.drawX ?? r.x);
+const drawY = (r:MarkerRecord) => Number(r.props.drawY ?? r.y);
 const drawZ = (r:MarkerRecord) => Number(r.props.drawZ ?? r.z);
 const sizeOf = (r:MarkerRecord) => Number(r.props.layoutScale ?? 1);
 
@@ -226,7 +229,7 @@ function addTimeLabel(node: HTMLElement, name: string, text: string, tone: strin
 
 function writeInstances(mesh: THREE.InstancedMesh, records: MarkerRecord[], scale: number) {
   records.forEach((record, index) => {
-    markerDummy.position.set(drawX(record), record.y, drawZ(record));
+    markerDummy.position.set(drawX(record), drawY(record), drawZ(record));
     markerDummy.rotation.y = Number(record.props.heading ?? 0);
     markerDummy.scale.setScalar(scale * sizeOf(record));
     if (record.props.tone != null) {
@@ -482,6 +485,7 @@ export function CityMap({
         if (object) object.visible = next[keyName];
       });
       districtFloor?.setVisible(next.dong);
+      if (scenery?.libraryMesh) scenery.libraryMesh.visible = next.libraries;
       if (groups.rail) groups.rail.visible = next.roads;
       if (gaugeMesh) gaugeMesh.visible = next.water;
       requestPresent(1);
@@ -802,6 +806,8 @@ export function CityMap({
     const facilityById = new Map<string,MarkerRecord>();
     let maskHosts: ReturnType<typeof hostBuildingMask> | undefined;
     let lastSiteMinute = -1;
+    let badgeDay = "";
+    const counts = new Map<string, number>();
     const siteByName = new Map(sites.map(site=>[site.name,site]));
     function syncExtras() {
       if (!terrainGrid || !projector || !scenery) return;
@@ -848,11 +854,13 @@ export function CityMap({
         }
         const records = [
           ...(layersRef.current.civic ? civicRecords : []),
-          ...(layersRef.current.buildings ? scenery.siteRecords : []),
+          ...scenery.siteRecords.filter(r => r.props.kind === "small_library"
+            ? layersRef.current.libraries : layersRef.current.buildings),
           ...placeLayers.flatMap(kind => layersRef.current[kind] ? placeRecords[kind] : []),
           ...extraRecords,
         ];
         layoutFacilities(records);
+        drapeFacilities(records, terrainGrid, projector);
         maskHosts?.(records);
         facilityById.clear();
         for (const r of records) {
@@ -894,6 +902,8 @@ export function CityMap({
       const displayedNames = new Set<string>();
       const occupied: Array<{ x: number; y: number }> = [];
       const minTop = mobile ? 132 : 34;
+      const today = seoulDay(new Date()).date;
+      if (today !== badgeDay) { counts.clear(); badgeDay = today; }
       const drawSigns = (stationsOnly = false, priority = false) => {
         if (!scenery) return;
         const variant = variantRef.current;
@@ -901,16 +911,17 @@ export function CityMap({
         const displayed = new Set<string>();
         for (const pin of scenery.pins) {
           if (stationsOnly !== (pin.kind === "station")) continue;
-          if (pin.kind === "civic" ? !layersRef.current.buildings : !layersRef.current.roads) continue;
+          const site = siteByName.get(pin.name);
+          const layer = site?.model === "small_library" ? "libraries" : pin.kind === "civic" ? "buildings" : "roads";
+          if (!layersRef.current[layer]) continue;
           if (displayed.has(pin.name) || displayedNames.has(pin.name) || (pin.kind === "avenue" && orbit.radius > 5600)) continue;
           const v = pin.point.clone().project(camera);
           if (Math.abs(v.z) > 1) continue;
           const x = (1 + v.x) * width / 2;
           const y = (1 - v.y) * height / 2 - 13;
-          const site = siteByName.get(pin.name);
           if (site?.model === "vet" && !inNeighborhood()) continue;
           if (priority && (!site || ["vet","grocery","post","education"].includes(site.model))) continue;
-          const ceiling = variant === "home" ? mobile ? 181 : x<504 ? 203 : 72 : minTop;
+          const ceiling = previousView ? 24 : variant === "home" ? previouslyNear ? (mobile ? 221 : x<504 ? 215 : 39) : 26 : minTop;
           if (x < 18 || x > width-18 || y < ceiling-42 || y > bottom+10) continue;
           const signX = THREE.MathUtils.clamp(x, 70, width-70);
           const signY = [0,-25,-47,23].map(delta=>y+delta).find(cy=>cy>=ceiling && cy<=bottom &&
@@ -925,6 +936,17 @@ export function CityMap({
           const status = site && siteActivity(site);
           if (status?.text) addTimeLabel(sign, pin.name, status.text, status.tone);
           else sign.textContent = pin.name;
+          if (site) {
+            if (!counts.has(pin.name)) counts.set(pin.name,facilityCount(pin.name, today));
+            const count = counts.get(pin.name);
+            if (count) {
+              const badge = document.createElement("b");
+              badge.className = "news-badge";
+              badge.textContent = String(count);
+              badge.setAttribute("aria-label", "공지 " + count + "건");
+              sign.append(badge);
+            }
+          }
           sign.style.left = signX+"px";
           sign.style.top = signY+"px";
           nodes.push(sign);
@@ -944,8 +966,8 @@ export function CityMap({
           }
         } else {
           const rank = (marker: HomeMarker) => {
+            if (marker.id === activeRef.current) return -4;
             if (marker.kind === "home" || marker.id.startsWith("camera:")) return -3;
-            if (marker.id === activeRef.current) return -2;
             if (marker.newsCount) return -1;
             if (marker.kind === "stop" || marker.kind === "bus") return 1;
             if (marker.id.startsWith("civic:")) return 1;
@@ -959,23 +981,25 @@ export function CityMap({
             labels.concat(liveLabels.filter(item => !homeIds.has(item.id) && (item.activity?.text ||
               item.id === activeRef.current || orbit.radius < 1050)));
           for (const marker of candidates) {
+            if (!layersRef.current.libraries && (marker.kind === "library" || siteByName.get(marker.label)?.model === "small_library")) continue;
             if (!inNeighborhood() && (marker.kind === "clinic" || marker.kind === "pharmacy")) continue;
+            if (previousView && marker.kind === "home") continue;
             const ground = sampleTerrain(terrainGrid, marker.lon, marker.lat);
             if (ground == null) continue;
             const xz = projector.xz(marker.lon, marker.lat);
             const layout = facilityById.get(marker.id) ?? facilityById.get(marker.label);
-            const lift = marker.kind === "home" ? 1 : layout
+            const lift = marker.kind === "home" ? 1 : marker.id.startsWith("camera:") ? 6 : layout
               ? Number(layout.props.radius ?? (layout.props.kind === "school" ? 50 : 22))*sizeOf(layout)*1.85+5
               : marker.newsCount || marker.kind === "life" ? 78 : 42;
-            const point = new THREE.Vector3(layout ? drawX(layout) : xz.x, ground + lift, layout ? drawZ(layout) : xz.z).project(camera);
+            const point = new THREE.Vector3(layout ? drawX(layout) : xz.x, (layout ? drawY(layout) : ground) + lift, layout ? drawZ(layout) : xz.z).project(camera);
             if (point.z < -1 || point.z > 1) continue;
             const rawX = (point.x * 0.5 + 0.5) * width;
             const rawY = (-point.y * 0.5 + 0.5) * height;
-            if (rawX < 0 || rawX > width || rawY < 64 || rawY > height - 18) continue;
+            if (rawX < 0 || rawX > width || rawY < (marker.id===activeRef.current ? 18 : 64) || rawY > height - 18) continue;
             projected.push({ marker, rawX, rawY, distance: Math.hypot(xz.x - target.x, xz.z - target.z) });
           }
           projected.sort((a, b) => rank(a.marker) - rank(b.marker) || a.distance - b.distance);
-          const top = variantRef.current === "home" ? (mobile ? 164 : 84) : variantRef.current === "register" ? 125 : minTop + 36;
+          const top = previousView || previouslyNear === false ? 46 : variantRef.current === "home" ? (mobile ? 233 : 72) : variantRef.current === "register" ? 125 : minTop + 36;
           const bottom = height - (variantRef.current === "home" ? 92 : variantRef.current === "register" ? 230 : 18);
           const offsets = [[0, 0], [0, -26], [-35, 0], [35, 0], [0, 28], [0,-52], [-48,-32], [48,-32], [-48,32], [48,32]];
           let liveCount = 0, landmarksPlaced = false;
@@ -1000,7 +1024,7 @@ export function CityMap({
               const y = rawY + dy;
               if (y < top || y > bottom || Math.abs(x - rawX) > 52) return false;
               if (variantRef.current === "register" && Math.abs(x - width / 2) < 72 && Math.abs(y - height * 0.46) < 63) return false;
-              if (variantRef.current === "home" && !mobile && x < 489 && y < 222) return false;
+              if (!previousView && previouslyNear && variantRef.current === "home" && !mobile && x < 489 && y < 234) return false;
               return !occupied.some(other => Math.abs(other.x - x) < (marker.activity?.text ? 135 : 137) && Math.abs(other.y - (y - 23)) < (marker.activity?.text ? 49 : 53));
             });
             if (!placement) continue;
@@ -1123,7 +1147,7 @@ export function CityMap({
       if (variantRef.current === "city") {
         const life: Array<{ record: MarkerRecord; icon: ClayIcon; x: number; y: number; dist: number; selected: boolean }> = [];
         const addLife = (record: MarkerRecord, icon: ClayIcon) => {
-          const point = new THREE.Vector3(drawX(record), record.y + (icon === "school" ? 88 : 40)*sizeOf(record), drawZ(record)).project(camera);
+          const point = new THREE.Vector3(drawX(record), drawY(record) + (icon === "school" ? 88 : 40)*sizeOf(record), drawZ(record)).project(camera);
           if (point.z < -1 || point.z > 1) return;
           const x = (point.x * 0.5 + 0.5) * width;
           const y = (-point.y * 0.5 + 0.5) * height;
@@ -1225,8 +1249,9 @@ export function CityMap({
         previouslyNear = centered;
       }
       const active = activeRef.current && facilityById.get(activeRef.current);
-      const point = active && focusProjection.set(drawX(active), active.y + 16, drawZ(active)).project(camera);
-      const focusY = point && Math.abs(point.z) <= 1 && Math.abs(point.x) <= 1 ? (1 - point.y) / 2 : null;
+      const point = active && focusProjection.set(drawX(active), drawY(active) + 16, drawZ(active)).project(camera);
+      const focusY = point && Math.abs(point.z) <= 1 && Math.abs(point.x) <= 1 ? (1 - point.y) / 2 :
+        previousView ? (1 - focusProjection.copy(target).project(camera).y) / 2 : null;
       lens.render({radius: orbit.radius, moving: pointers.size > 0 || wheelTimer !== 0, focusY});
       drawLabels();
     };
@@ -1354,7 +1379,9 @@ export function CityMap({
       // don't intersect. Raycast all enabled marker batches in one depth order.
       const targets: THREE.Object3D[] = [];
       if (layersRef.current.water && gaugeMesh && gaugeDetail) targets.push(gaugeMesh);
-      if (visible("buildings") && scenery) targets.push(...scenery.models);
+      if (scenery) for (const mesh of scenery.models) {
+        if (mesh === scenery.libraryMesh ? layersRef.current.libraries : visible("buildings")) targets.push(mesh);
+      }
       if (onMarkerRef.current) targets.push(...extras.values());
       for (const kind of ["civic", "buses", ...placeLayers] as const) {
         if (visible(kind)) targets.push(...groups[kind]!.children);
@@ -1429,7 +1456,7 @@ export function CityMap({
       if (mobile) {
         const rect = renderer.domElement.getBoundingClientRect();
         const screenOf = (record: MarkerRecord) => {
-          const point = new THREE.Vector3(drawX(record), record.y, drawZ(record)).project(camera);
+          const point = new THREE.Vector3(drawX(record), drawY(record), drawZ(record)).project(camera);
           if (point.z < -1 || point.z > 1) return null;
           return {
             x: (point.x * 0.5 + 0.5) * rect.width,
@@ -1559,9 +1586,33 @@ export function CityMap({
       return { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
     };
 
-    let previousView: {x:number; z:number; radius:number} | undefined;
+    let previousView: {x:number; z:number; radius:number; theta:number; phi:number} | undefined;
+    let activeSheet: HTMLElement | null = null;
+    // A sheet covers the lower map on a phone and the right edge on a desktop.
+    // Shift the camera frustum, not the facility or its geographic coordinates.
+    const fitPreview = () => {
+      const width = container.clientWidth, height = container.clientHeight;
+      if (width && height && previousView && activeSheet) {
+        const right = width >= 820;
+        const dx = right ? Math.min(activeSheet.offsetWidth + 14, width * .47) / 2 : 0;
+        const dy = right ? 0 : Math.min(activeSheet.offsetHeight, height * .66) / 2 - 23;
+        camera.setViewOffset(width, height, dx, dy, width, height);
+      } else if (camera.view?.enabled) camera.clearViewOffset();
+      requestPresent();
+    };
+    const previewObserver = new ResizeObserver(fitPreview);
+    const observePreview = (open:boolean) => {
+      previewObserver.disconnect();
+      activeSheet = open ? container.closest(".home-page")?.querySelector<HTMLElement>(".site-panel, .detail-sheet") ?? null : null;
+      if (activeSheet) {
+        previewObserver.observe(container);
+        previewObserver.observe(activeSheet);
+      }
+      fitPreview();
+    };
     const resetView = () => {
       previousView = undefined;
+      observePreview(false);
       orbit.theta = home.theta;
       orbit.phi = home.phi;
       orbit.radius = home.radius;
@@ -1864,18 +1915,22 @@ export function CityMap({
       preview: point => {
         if (!projector) return;
         if (point) {
-          previousView ??= {x:target.x, z:target.z, radius:orbit.radius};
+          previousView ??= {x:target.x, z:target.z, ...orbit};
           const at = projector.xz(point.lon,point.lat);
           target.x = at.x;
           target.z = at.z;
-          orbit.radius = mobile ? 1080 : 1550;
+          orbit.radius = mobile ? 595 : 730;
+          orbit.phi = Math.min(.74, orbit.phi);
           clampTarget();
         } else if (previousView) {
           target.x = previousView.x;
           target.z = previousView.z;
           orbit.radius = previousView.radius;
+          orbit.phi = previousView.phi;
+          orbit.theta = previousView.theta;
           previousView = undefined;
         }
+        observePreview(Boolean(point));
         requestPresent(2);
       },
       setLive: (payload) => {
@@ -1995,7 +2050,10 @@ export function CityMap({
         buildings = new THREE.Mesh(built.geometry, buildingClay(clayMat(0xffffff, { detail: 0.95, scale: 0.32, mobile, shine: 0.38 })));
         buildings.castShadow = true;
         buildings.receiveShadow = true;
-        buildings.add(...scenery.models);
+        for (const mesh of scenery.models) {
+          // Small libraries are static sites, independent of the live library feed.
+          (mesh === scenery.libraryMesh ? root : buildings).add(mesh);
+        }
         root.add(buildings);
         groups.buildings = buildings;
 
@@ -2063,6 +2121,7 @@ export function CityMap({
       renderer.domElement.removeEventListener("wheel", onWheel);
       renderer.domElement.removeEventListener("contextmenu", onContext);
       renderer.domElement.removeEventListener("keydown", onKey);
+      previewObserver.disconnect();
       districtFloor?.dispose();
       window.clearTimeout(wheelTimer);
       trafficMeshRef.current?.dispose();
@@ -2105,24 +2164,26 @@ export function CityMap({
     apiRef.current?.redraw();
   }, [detail, toolsOpen, villageOpen, villageOnly, selectedRoute, markers, activeId]);
 
+  const focusLat = focus?.lat, focusLon = focus?.lon;
   useEffect(() => {
-    if (variant === "city" || !focus) return;
+    if (variant === "city" || focusLat == null || focusLon == null) return;
     let tries = 0;
     let timer = 0;
     const tick = () => {
       if (apiRef.current) {
-        apiRef.current.lookAt(focus.lat, focus.lon);
+        apiRef.current.lookAt(focusLat, focusLon);
         return;
       }
       if (tries++ < 40) timer = window.setTimeout(tick, 150);
     };
     tick();
     return () => window.clearTimeout(timer);
-  }, [focus?.lat, focus?.lon, variant]);
+  }, [focusLat, focusLon, variant]);
 
   useEffect(() => {
-    if (!status) apiRef.current?.preview(preview);
-  }, [preview, status]);
+    if (!status) apiRef.current?.preview(preview?.lat != null && preview?.lon != null
+      ? { lat:preview.lat, lon:preview.lon } : undefined);
+  }, [preview?.lat, preview?.lon, status, activeId]);
 
   // Each endpoint updates only its part of the scene, even if another is offline.
   const publishLive = (update: { places: OpenPlace[] } | { buses: LiveBus[]; snapshot: boolean }) => {

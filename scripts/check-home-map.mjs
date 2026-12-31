@@ -18,7 +18,8 @@ try {
   await home.waitFor();
   await badge.waitFor();
   assert.equal(await page.locator(".map-labels img").count(),1);
-  assert.equal(await badge.locator(".news-badge").innerText(),"2");
+  const count = Number(await badge.locator(".news-badge").innerText());
+  assert.ok(count>=2);
   assert.doesNotMatch(await badge.innerText(),/소식|건/);
   assert.equal(await home.evaluate(el=>getComputedStyle(el).animationIterationCount),"infinite");
   const label=page.locator(".home-clay-marker.home");
@@ -41,7 +42,10 @@ try {
   await page.emulateMedia({reducedMotion:"reduce"});
   assert.equal(await home.evaluate(el=>getComputedStyle(el).animationName),"none");
   await badge.locator(".news-badge").click();
-  await page.locator(".detail-sheet button.today-row").first().click();
+  const panel = page.locator(".detail-sheet");
+  await panel.locator("button.today-row").first().waitFor();
+  assert.equal(count,await panel.locator("button.today-row,.facility-notices:not(.facility-archive .facility-notices) li").count());
+  await panel.locator("button.today-row").first().click();
   await page.locator(".life-content").waitFor();
   assert.equal(await page.locator(".life-content details").count(),0);
   await page.locator(".sheet-close").click();

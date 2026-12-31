@@ -13,9 +13,16 @@ type StopFile = { collected_at: string; stops: RelayStop[] };
 
 let cache: StopFile | null = null;
 
+// GBIS retains non-boarding waypoints for tracing the route. Only the
+// passenger-facing index is filtered, never the stored paths.
+export function isBoardingStop(stop: { name: string }) {
+  return !stop.name.includes("미정차");
+}
+
 export async function loadRelayStops() {
   if (cache) return cache;
-  cache = JSON.parse(await readFile(path.join(process.cwd(), "data", "osan_relay_stops.json"), "utf8")) as StopFile;
+  const raw = JSON.parse(await readFile(path.join(process.cwd(), "data", "osan_relay_stops.json"), "utf8")) as StopFile;
+  cache = { ...raw, stops: raw.stops.filter(isBoardingStop) };
   return cache;
 }
 

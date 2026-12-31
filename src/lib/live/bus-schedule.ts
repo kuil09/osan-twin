@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { loadRelayStops, type RelayStop } from "@/lib/osan-stops";
+import { isBoardingStop, loadRelayStops, type RelayStop } from "@/lib/osan-stops";
 import { seoulDay } from "@/lib/service-day";
 import { cached } from "@/lib/live/cache";
 
@@ -68,11 +68,23 @@ async function atStop(line: Line, station: string, prefix: string): Promise<Stat
   // and the turn can be a pair of consecutive stops sharing the same name.
   const index = stops.findIndex(s => s.gbis_station_id === station);
   if (index < 0 || !stops[index + 1] || stops.some((s, i) => i > index && s.gbis_station_id === station)) return info;
-  info.next_stop = stops[index + 1].name;
+  // A non-boarding turnaround must never lead us to suggest a stop
+  // on the return leg. Unknown or repeated turns cannot safely be skipped.
+  if (isBoardingStop(stops[index + 1])) info.next_stop = stops[index + 1].name;
   const turn = stops.findIndex(s => s.name === end);
   if (turn < 1 || start === end || stops.some((s, i) => i > turn + 1 && s.name === end)) return info;
   if (index === turn && stops[index + 1].name === end) return info;
   const outbound = index < turn;
+  if (!info.next_stop) {
+    const limit = outbound ? turn : stops.length - 1;
+    for (let i = index + 2; i <= limit; i++) {
+      if (isBoardingStop(stops[i])) {
+        info.next_stop = stops[i].name;
+        break;
+      }
+    }
+    if (!info.next_stop) return info;
+  }
   info.origin = outbound ? start : end;
   info.destination = outbound ? end : stops[stops.length - 1].name;
   // These are departure times at the route origin/turn, never stop ETAs.

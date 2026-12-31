@@ -1,9 +1,10 @@
 "use client";
+import { CatalogPrice } from "./PlaceDetails";
 import { useEffect, useState } from "react";
 type Catalog=typeof import("@/lib/osan-catalog.json");
 const shortcuts = [
   ["bag-stores","종량제봉투"], ["15097803","폐기물 요금"], ["15127124","헌옷통"],
-  ["parking","주차장"], ["15142404","반려견"], ["","전체"],
+  ["parking","주차장"], ["3082153","착한가격업소"], ["15142404","반려견"], ["","전체"],
 ] as const;
 export function OsanCatalog({dong=""}:{dong?:string}){
   const [open,setOpen]=useState(false);
@@ -64,9 +65,9 @@ function Results({item,expand,district,selectDistrict}:{
             <span className="small">{fee}</span>
             <span className="small">운영 {hours} · 총 {spaces}면</span>
           </>}
-          <span className="small">{detail}</span>
+          {item.id==="3082153" ? <CatalogPrice text={detail} date={date} /> : <span className="small">{detail}</span>}
           {item.id==="bag-stores" && <a className="small" href={`https://map.kakao.com/link/search/${encodeURIComponent(/오산시/.test(detail)?detail:"오산시 "+detail)}`} target="_blank" rel="noopener noreferrer">지도에서 보기 ↗</a>}
-          {date && <small>{date} 기준</small>}
+          {date && item.id!=="3082153" && <small>{date} 기준</small>}
         </div>)}
       {rows.length>limit && <button type="button" className="chip-btn" onClick={()=>setLimit(limit+10)}>더 보기</button>}
     </>}

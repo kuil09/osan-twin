@@ -49,6 +49,7 @@ test("전체 정류장 경유 노선이 유실되지 않고 불명확한 방향�
     const result = await stationTimetable(stop.station_id, weekday);
     assert.deepEqual(result.routes.map(r => r.id), stop.routes.map(r => r.id));
     for (const r of result.routes) {
+      assert.doesNotMatch(r.next_stop ?? "", /미정차/);
       if (r.first || r.last) assert.ok(r.origin && r.destination && r.next_stop);
       if (r.interval_min) assert.ok(r.interval_max >= r.interval_min);
     }
@@ -99,4 +100,20 @@ test("7개 정류장 조회 후 여유 예산 내 재갱신과 일일·시간당
   assert.equal(fresh.headers.get("X-GBIS-Upstream-Called"), "1");
   for (const used of [allowance(now), 850]) assert.equal((await get(used)).headers.get("X-GBIS-Upstream-Called"), "0");
   assert.equal(calls, 1);
+});
+
+test("미정차 경유점은 정류장 추천과 도착 조회에서 제외하고 다음 승강장까지 건너뛴다", async t => {
+  const { stops } = await loadRelayStops();
+  assert.ok(stops.every(stop => !stop.name.includes("미정차")));
+  assert.ok(stops.some(stop => stop.station_id === "223000537"));
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async () => { calls++; throw new Error("unexpected fetch"); });
+  for (const id of ["277104530", "277104531", "277103446", "277103447"]) {
+    assert.equal(await stationTimetable(id), null);
+    assert.equal((await getStationArrivals(id, "osan-twin.vercel.app")).status, "unavailable");
+  }
+  assert.equal(calls, 0);
+  const { routes } = await stationTimetable("223000537", weekday);
+  assert.equal(routes.find(r => r.route_no === "33").next_stop, "오산역.오산터미널");
+  assert.equal(routes.find(r => r.route_no === "53").next_stop, "(구)화성동부경찰서.르마레시티");
 });

@@ -5,6 +5,8 @@ import { civicBuildings } from "./civic-models";
 import { parkModel } from "./park-model";
 import { marketStalls } from "./osaek";
 import * as THREE from "three";
+import { clay } from "claymation/kit";
+import { facilityGeometry } from "./miniatures";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { sampleTerrain, type TerrainGrid, type Projector } from "./project";
 
@@ -18,6 +20,7 @@ type Anchor = {
   pin: THREE.Vector3;
   height: number;
   x: number;
+  y: number;
   z: number;
   scale: number;
   tone: string;
@@ -28,15 +31,17 @@ type Part = [Anchor, number, number, number, number, number, number, number, num
 // Nominal model units to metres. Real facility anchors never move with zoom.
 // Cap the size of each model independently of its parent brand or label length.
 const scales: Record<string, number> = {
+  theatre:.23, small_library:19, welfare:.19, observatory:.17,
   market:.36, arboretum:.45, health:.28, post:.20, education:.24, museum:.22,
   memorial:.33, sports:.27, mart:.30, grocery:.16, vet:.11, station:.37,
   city_hall:.60, police:.48, fire:.30, camping:.34, park:.30, shrine:.27, fortress:.29, dolmen:.15,
 };
 
 // Symbolic landmarks. All sites share one instanced draw per primitive.
-export function publicModels(terrain: TerrainGrid, project: Projector, sites: ReadonlyArray<Site>) {
+export function publicModels(terrain: TerrainGrid, project: Projector, sites: ReadonlyArray<Site>, mobile = false) {
   const pins: { name: string; point: THREE.Vector3; kind: "civic" | "station" }[] = [];
   const blocks: Part[] = [], beads: Part[] = [], rings: Part[] = [], cones: Part[] = [];
+  const libraries: Part[] = [];
   const cream = 0xfff1cb, navy = 0x203a56, sky = 0x83dbea, blue = 0x2673bf;
   const red = 0xe94435, gold = 0xffba2e, teal = 0x0a958c, pine = 0x237750, grass = 0x83c957;
   const anchors: Anchor[] = [];
@@ -44,8 +49,9 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
   for (const site of sites) {
     const { id, name, lon, lat, model } = site;
     if (!scales[model] || !Number.isFinite(lon) || !Number.isFinite(lat)) continue;
-    const y = sampleTerrain(terrain, lon, lat);
-    if (y == null) continue;
+    const ground = sampleTerrain(terrain, lon, lat);
+    if (ground == null) continue;
+    const y = ground + (model === "small_library" ? 1 : 0);
     const { x, z } = project.xz(lon, lat);
     const garden = model === "arboretum" || model === "memorial";
     const scale = scales[model];
@@ -56,7 +62,7 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
     pins.push({ name, point: pin, kind: model === "station" ? "station" : "civic" });
     const anchor: Anchor = {
       site, record, pin, height: 0,
-      x, z, scale: 0, tone: "", moved: false, recolor: false,
+      x, y, z, scale: 0, tone: "", moved: false, recolor: false,
     };
     anchors.push(anchor);
     const add = (parts: Part[]) =>
@@ -71,6 +77,12 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
       bead(dx - h * .15, 31 + h * .8, dz + 2, h * .31, h * .4, h * .34, 0x96d54a);
     };
     const sides = [-1, 1];
+    if (model === "small_library") {
+      // Match the public library layer's nominal radius and ground lift.
+      record.props.radius = record.props.halfDepth = scale;
+      add(libraries)(0, 0, 0, 1, 1, 1, 0xffffff);
+      continue;
+    }
     if (model === "station") { station(box, bead); continue; }
     if (model === "shrine" || model === "fortress" || model === "dolmen") { heritage(model, box, bead); continue; }
     if (model === "park") { parkModel(site, box, bead, add(cones)); continue; }
@@ -120,9 +132,19 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
       continue;
     }
 
+    if (model === "observatory") {
+      bead(0,10,0,142,36,116,grass);
+      box(0,87,0,35,144,36,cream);
+      for (const dy of [135,149,163]) bead(0, dy,0,107,31,105,dy===149?blue:cream);
+      bead(0,178,0,71,25,69,sky);
+      box(0,198,0,5,35,5,navy);
+      box(0,56,17,13,67,7,sky);
+      continue;
+    }
     const paint = model === "mart" ? 0xec6233 : model === "grocery" ? 0x499c3b :
       model === "vet" ? 0x0a9d99 : model === "health" ? teal : model === "post" ? red :
-      model === "education" ? blue : model === "sports" ? 0x514bb8 : 0xb95b37;
+      model === "education" ? blue : model === "sports" ? 0x514bb8 :
+      model==="welfare" ? 0x358b80 : 0xb95b37;
     box(0, 10, 0, 186, 30, 144, navy);
     box(0, 26, 0, 180, 11, 139, 0xe5ccb0);
     box(0, 65, -11, 148, 72, 89, cream);
@@ -145,7 +167,18 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
       }
       tree(s * 73, 48, 33, pine);
     }
-    if (model === "mart") {
+    if (model === "welfare") {
+      for (const s of sides) bead(s*14,115,28,42,59,27,red,-s*.65);
+      for(const s of sides) bead(s*29,106,37,46,17,19,cream,s*.37);
+    } else if (model === "theatre") {
+      box(0,90,37,95,76,16,navy);
+      for(const s of sides) {
+        box(34*s,87,46,26,69,17,red,s*.12);
+        bead(19*s,119,48,60,33,14,red);
+        box(34*s,82,53,26,6,8,gold);
+      }
+      for(const dx of [-27,0,27]) bead(dx,135,39,13,14,12,gold);
+    } else if (model === "mart") {
       // Raised enamel sign with a shopping trolley and two round wheels.
       box(0, 120, 27, 98, 57, 16, navy);
       box(0, 120, 35, 89, 49, 7, gold);
@@ -223,9 +256,13 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
   const meshes: THREE.Mesh[] = [];
   const updates: (() => void)[] = [];
   const later = new THREE.Color(0x829bae), closed = new THREE.Color(0x474f5b);
-  function batch(parts: Part[], geometry: () => THREE.BufferGeometry) {
+  function batch(parts: Part[], geometry: () => THREE.BufferGeometry, vertexColors = false) {
     if (!parts.length) return;
-    const mesh = new THREE.InstancedMesh(geometry(), new THREE.MeshStandardMaterial({ roughness: .8 }), parts.length);
+    const material = vertexColors
+      ? clay(0xffffff, { vertexColors: true, detail: .4, prints: 0, scale: .4, boil: 0, shine: .4 })
+      : new THREE.MeshStandardMaterial({ roughness: .8 });
+    const mesh = new THREE.InstancedMesh(geometry(), material, parts.length);
+    if (vertexColors) mesh.castShadow = true;
     mesh.userData.siteIds = parts.map(([anchor]) => anchor.site.id);
     const matrix = new THREE.Matrix4(), size = new THREE.Vector3(), color = new THREE.Color(), rotation = new THREE.Euler();
     // Bounds of the actual rotated parts include overhanging awnings and steps.
@@ -247,7 +284,7 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
           const s = a.scale;
           matrix.makeRotationFromEuler(rotation.set(pitch, yaw, roll))
             .scale(size.set(w * s, h * s, d * s))
-            .setPosition(a.x + dx * s, a.record.y + dy * s, a.z + dz * s);
+            .setPosition(a.x + dx * s, a.y + dy * s, a.z + dz * s);
           mesh.setMatrixAt(i, matrix);
           moved = true;
         }
@@ -266,27 +303,31 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
       if (recolor && mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     });
     meshes.push(mesh);
+    return mesh;
   }
   batch(blocks, () => new RoundedBoxGeometry(1, 1, 1, 1, .16));
   batch(beads, () => new THREE.SphereGeometry(.5, 14, 10));
   batch(cones, () => new THREE.ConeGeometry(.5,1,12));
   batch(rings, () => new THREE.TorusGeometry(.5, .023, 6, 24));
+  const libraryMesh = batch(libraries, () => facilityGeometry("library", mobile), true);
   function syncSites(at: Date) {
     let dirty = false;
     for (const a of anchors) {
       const { props, x, y, z } = a.record;
       const drawX = Number(props.drawX ?? x), drawZ = Number(props.drawZ ?? z);
+      const drawY = Number(props.drawY ?? y);
       const scale = Number(props.layoutScale ?? 1);
       const { model } = a.site;
       const tone = model === "market" || model === "mart" || model === "grocery" || model === "vet"
         ? siteActivity(a.site, at).tone : "unknown";
-      a.moved = a.x !== drawX || a.z !== drawZ || a.scale !== scale;
+      a.moved = a.x !== drawX || a.y !== drawY || a.z !== drawZ || a.scale !== scale;
       a.recolor = a.tone !== tone;
       if (a.moved) {
         a.x = drawX;
+        a.y = drawY;
         a.z = drawZ;
         a.scale = scale;
-        a.pin.set(drawX, y + a.height * scale, drawZ);
+        a.pin.set(drawX, drawY + a.height * scale, drawZ);
       }
       a.tone = tone;
       if (a.moved || a.recolor) dirty = true;
@@ -294,5 +335,5 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
     if (dirty) for (const update of updates) update();
   }
   syncSites(new Date());
-  return { meshes, pins, siteRecords, syncSites };
+  return { meshes, libraryMesh, pins, siteRecords, syncSites };
 }
