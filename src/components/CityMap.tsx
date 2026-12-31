@@ -797,12 +797,20 @@ export function CityMap({
       }
     }
     const markerButtons = new WeakMap<HomeMarker, HTMLButtonElement>();
+    // Replacing the animated node restarts its CSS timeline on every bus
+    // frame. Keep it mounted while rebuilding the surrounding text labels.
+    const textLabels = document.createElement("div");
+    textLabels.style.display = "contents";
+    labelHost.replaceChildren(textLabels);
+    let homeButton: HTMLButtonElement | undefined;
     let scenery: ReturnType<typeof miniatureScene> | undefined;
     const drawLabels = () => {
       if (!detailRef.current) selectedMark = "";
       const width = container.clientWidth;
       const height = container.clientHeight;
       const nodes: HTMLElement[] = [];
+      let homeVisible = false;
+      const newsVenues = new Set<string>();
       const occupied: Array<{ x: number; y: number }> = [];
       const minTop = mobile ? 132 : 34;
       const drawSigns = (stationsOnly = false) => {
@@ -813,7 +821,7 @@ export function CityMap({
         for (const pin of scenery.pins) {
           if (stationsOnly !== (pin.kind === "station")) continue;
           if (pin.kind === "civic" ? !layersRef.current.buildings : !layersRef.current.roads) continue;
-          if (displayed.has(pin.name) || (pin.kind === "avenue" && orbit.radius > 5600)) continue;
+          if (displayed.has(pin.name) || newsVenues.has(pin.name) || (pin.kind === "avenue" && orbit.radius > 5600)) continue;
           const v = pin.point.clone().project(camera);
           if (Math.abs(v.z) > 1) continue;
           const x = (1 + v.x) * width / 2;
@@ -847,7 +855,8 @@ export function CityMap({
       if (variantRef.current !== "city" || markersRef.current.length) {
         if (!projector || !terrainGrid) {
           if (variantRef.current !== "city") {
-            labelHost.replaceChildren();
+            textLabels.replaceChildren();
+            if (homeButton) homeButton.hidden = true;
             return;
           }
         } else {
@@ -877,7 +886,8 @@ export function CityMap({
           const offsets = [[0, 0], [0, -36], [0, 36], [-44, 0], [44, 0], [0, -68], [0, 68]];
           for (const { marker, rawX, rawY } of projected) {
             const isHome = marker.kind === "home";
-            const inset = marker.newsCount ? 74 : marker.label ? 52 : 22;
+            if (newsVenues.has(marker.label)) continue;
+            const inset = marker.newsCount ? 79 : marker.label ? 52 : 22;
             const clampX = (x: number) => THREE.MathUtils.clamp(x, inset, Math.max(inset, width - inset));
             const placement = isHome ? offsets[0] : offsets.find(([dx, dy]) => {
               const x = clampX(rawX + dx);
@@ -890,14 +900,13 @@ export function CityMap({
             const drawX = isHome ? rawX : clampX(rawX + placement[0]);
             const drawY = rawY + placement[1];
             occupied.push({ x: drawX, y: drawY - 28 });
-            let button = markerButtons.get(marker);
+            let button = isHome ? homeButton : markerButtons.get(marker);
             if (!button) {
               button = document.createElement("button");
               button.type = "button";
               button.className = `home-clay-marker ${marker.kind}${marker.open ? " open" : ""}${marker.closingSoon ? " closing-soon" : ""}`;
               button.setAttribute("aria-label", marker.label || "우리 집");
               button.style.zIndex = marker.open || marker.kind === "stop" || marker.kind === "bus" ? "3" : "2";
-              if (marker.newsCount) button.classList.add("news-count");
               if (isHome) {
                 const icon = new Image(46, 46);
                 icon.alt = "";
@@ -906,11 +915,21 @@ export function CityMap({
                 button.style.zIndex = "4";
                 button.setAttribute("aria-label", "우리집 주변 정보");
                 button.append(icon);
+                homeButton = button;
+                labelHost.append(button);
               }
               if (marker.label || marker.kind === "home") {
                 const caption = document.createElement("span");
                 caption.textContent = marker.label || "우리집";
                 button.append(caption);
+              }
+              if (marker.newsCount) {
+                button.classList.add("news-count");
+                button.setAttribute("aria-label", marker.label + " 소식 " + marker.newsCount + "건");
+                const badge = document.createElement("b");
+                badge.className = "news-badge";
+                badge.textContent = String(marker.newsCount);
+                button.append(badge);
               }
               button.addEventListener("click", (event) => {
                 event.stopPropagation();
@@ -927,12 +946,15 @@ export function CityMap({
             }
             button.style.left = `${drawX}px`;
             button.style.top = `${drawY}px`;
-            nodes.push(button);
+            if (marker.newsCount) newsVenues.add(marker.label);
+            if (isHome) homeVisible = true;
+            else nodes.push(button);
           }
+          if (homeButton) homeButton.hidden = !homeVisible;
           if (variantRef.current !== "city") {
             drawSigns(true);
             drawSigns();
-            labelHost.replaceChildren(...nodes);
+            textLabels.replaceChildren(...nodes);
             return;
           }
         }
@@ -1046,7 +1068,7 @@ export function CityMap({
           count++;
         }
       }
-      labelHost.replaceChildren(...nodes);
+      textLabels.replaceChildren(...nodes);
     };
 
     const syncLifeScale = () => {

@@ -725,12 +725,10 @@ export function HomeApp({
     ...openPlaces, ...(nearby?.places ?? []), ...(nearby?.life_places ?? []),
   ]);
   for (const [id, group] of venueGroups) {
-    const shortName = group.name.replace(/등학교/g, "").replace("중학교", "중").replace("행정복지센터", "센터");
-    const title = shortName.length > 8 ? shortName.slice(0, 7) + "…" : shortName;
     markers.push({
       id, kind: "event", lat: group.lat, lon: group.lon,
       newsCount: group.items.length, venue: group.venue,
-      label: `${title} · 소식 ${group.items.length}건`, image: clayIcon("news"),
+      label: group.name, image: clayIcon("news"),
     });
   }
   const onMarker = (marker: HomeMarker) => {
@@ -920,8 +918,7 @@ export function HomeApp({
           ) : null}
           {sheet === "venue" && venueNews ? (
             <>
-              <h2><SheetIcon name="news" />{venueNews.name}</h2>
-              <p className="small muted">소식 {venueNews.items.length}건</p>
+              <h2><SheetIcon name="news" />{venueNews.name} <b className="news-badge" aria-label={`소식 ${venueNews.items.length}건`}>{venueNews.items.length}</b></h2>
               {venueNews.items.map(item => (
                 <button key={item.id} className="today-row" type="button" onClick={() => { setLife(item); setSheet("venueItem"); }}>
                   <span><SheetIcon name={lifeIcon(item)} />{item.title}</span>

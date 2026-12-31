@@ -528,7 +528,19 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
   background: #fff; color: #8d2f24;
 }
 .home-clay-marker.home { width: 54px; padding-bottom: 5px; filter: drop-shadow(0 2px 3px #44230e55); }
+.home-clay-marker.home[hidden] { display: none; }
 .home-clay-marker.home img { pointer-events: none; object-fit: contain; filter: drop-shadow(0 -1px 1px #fffaf0); }
+@media (prefers-reduced-motion: no-preference) {
+  .home-clay-marker.home img { transform-origin: 50% 100%; animation: home-hop 1.65s ease-in-out infinite; }
+}
+@keyframes home-hop {
+  0%, 100% { transform: scale(1); }
+  12% { transform: scale(1.07, .90); animation-timing-function: ease-out; }
+  36% { transform: translateY(-12px) scale(1.09, 1.12); animation-timing-function: ease-in; }
+  57% { transform: scale(1.09, .87); }
+  70% { transform: translateY(-3px) scale(.99, 1.05); }
+  83% { transform: scale(1.01, .98); }
+}
 .home-clay-marker.home span { margin-top: -4px; z-index: 1; background: #fffbf4; color: #81391e; border-radius: 10px; box-shadow: none; }
 .home-clay-marker.home::after {
   content: ""; position: absolute; bottom: 0; border: 6px solid transparent; border-top-color: #fffbf4; border-bottom: 0;
@@ -600,8 +612,17 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 .map-labels button.map-sign { cursor: pointer; pointer-events: auto; touch-action:none; }
 .map-sign.mart-open { background:#15664f; }
 .map-sign.mart-other { background:#694d35; }
-.home-clay-marker.news-count { width:max-content; max-width:146px; }
-.home-clay-marker.news-count span { max-width:none; background:#943923; color:#fff; padding:5px 9px; box-shadow:0 2px 5px #53281838; }
+.home-clay-marker.news-count {
+  flex-direction: row; width: max-content; max-width: 150px; gap: 5px;
+  padding: 3px 4px 3px 9px; border-radius: 20px; background: #fffaf3;
+  box-shadow: 0 2px 5px #53281838, 0 0 0 1px #a24b2744;
+}
+.home-clay-marker.news-count span { margin: 0; padding: 0; max-width: 116px; color: #592819; border-radius: 0; box-shadow: none; }
+.news-badge {
+  display: inline-grid; place-items: center; flex-shrink: 0; vertical-align: middle;
+  min-width: 21px; height: 21px; padding: 0 5px; color: white; background: #b33b23;
+  font-size: 12px; font-weight: 800; line-height: 1; border-radius: 999px; font-variant-numeric: tabular-nums;
+}
 .map-life span { max-width:95px; overflow:hidden; text-overflow:ellipsis; }
 .home-clay-marker, .map-life { transform:translate(-50%, -100%); }
 .home-shell .site-panel.station-panel { height:55%; max-height:55%; }
