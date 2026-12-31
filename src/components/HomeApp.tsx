@@ -2,6 +2,7 @@
 
 import { homeCandidate, type Apartment } from "@/lib/home-candidate";
 import { HOME_RADIUS_M, orderForHome, shopDirectory, locationMatch } from "@/lib/home-range";
+import type { CalendarState } from "@/lib/event-calendar";
 import type { LifeRecord } from "@/lib/local-data";
 import { isDining } from "@/lib/public-exposure";
 
@@ -82,7 +83,12 @@ export type NearbyPlace = {
   summary?: string;
 };
 
-type LifeItem = ApplicationDates & {
+const EventCalendar=dynamic(()=>import("./EventCalendar"), {
+  loading:()=> <p role="status">일정을 준비하고 있어요.</p>,
+});
+
+export type LifeItem = ApplicationDates & {
+  highlights?: LifeRecord["highlights"];
   published_at?:string;
   brief?: string;
   category?: string;
@@ -278,6 +284,7 @@ export function HomeApp({
   const [healthDate,setHealthDate] = useState("");
   const [busDate,setBusDate] = useState("");
   const [weatherDate,setWeatherDate] = useState("");
+  const [calendar,setCalendar] = useState<CalendarState>({view:"month"});
   const [placeDate,setPlaceDate] = useState("");
   const health = useMemo(()=>home && nearby ? homeHealth(home,medical,nearby.places) : [],[home,medical,nearby]);
   const [directory,setDirectory] = useState<LifeRecord[]>();
@@ -324,7 +331,7 @@ export function HomeApp({
     document.addEventListener("visibilitychange", visible);
     return () => {clearTimeout(timer);document.removeEventListener("visibilitychange", visible)};
   }, [nearby,life,clockTick,weather.observed_at,air?.time]);
-  const selection = {selectedSite, life, place, civic, venueNews, camera,vehicle,healthKind,healthDate,busDate,weatherDate,placeDate};
+  const selection = {selectedSite, life, place, civic, venueNews, camera,vehicle,healthKind,healthDate,busDate,weatherDate,placeDate,calendar};
   const {sheet, setSheet:openPanel, previous, back, depth, ownsEntry} = usePanelStack<Sheet, typeof selection>(selection, value => {
     setSite(value.selectedSite);
     setLife(value.life);
@@ -338,6 +345,7 @@ export function HomeApp({
     setBusDate(value.busDate);
     setWeatherDate(value.weatherDate);
     setPlaceDate(value.placeDate);
+    setCalendar(value.calendar);
   });
   const setSheet = useCallback((next:Sheet|null,hash?:string,adopt?:boolean) => {
     if (isUsageEvent(next)) recordUsage(next);
@@ -631,11 +639,6 @@ export function HomeApp({
     }
   };
   const feeds = {
-    news: {
-      title: "행사·공지", icon: "news",
-      description: "집 근처와 같은 동의 소식부터 보여드려요.",
-      items: orderForHome(home,(nearby?.local_events ?? []).filter(item => !isApplication(item))),
-    },
     apply: {
       title: "모집·지원", icon: "recruitment",
       description: "",
@@ -653,7 +656,7 @@ export function HomeApp({
     if (rank===2 || !Number.isFinite(distance)) return caption;
     return joinBits([caption, "집에서 직선 "+distanceText(distance)]);
   };
-  const feed = sheet === "news" || sheet === "apply" || sheet === "changes" ? feeds[sheet] : null;
+  const feed = sheet === "apply" || sheet === "changes" ? feeds[sheet] : null;
   const preview = site ?? (sheet === "cameras" ? camera ?? home :
     sheet === "place" && place?.lat != null && place.lon != null && !(place.kind === "shop" && isDining(place)) ? {lat:place.lat,lon:place.lon} :
     sheet === "civic" ? civic ?? undefined : sheet === "venue" ? venueNews ?? undefined : undefined);
@@ -714,15 +717,26 @@ export function HomeApp({
       {!sheet && !site && <TrafficBar feed={roadFeed} onOpen={setSheet} />}
       {!site && (!sheet || sections.some(section => section.id === sheet)) && <nav className="home-dock" aria-label="동네 정보">
         {sections.map(({ id, label, icon }) => (
-          <button key={id} type="button" aria-pressed={sheet === id} onClick={() => setSheet(sheet === id ? null : id)}>
+          <button key={id} type="button" aria-pressed={sheet === id} onClick={() => {
+            if (id==="news" && sheet!==id) setCalendar({view:"month"});
+            setSheet(sheet === id ? null : id);
+          }}>
             <Image unoptimized src={clayIcon(icon)} alt="" width={36} height={36} draggable={false} />{label}
           </button>
         ))}
       </nav>}
 
       {!site && sheet ? (
-        <section key={sheet+depth} aria-label="상세 안내" className={`home-sheet detail-sheet${sections.some(({ id }) => id === sheet) ? " dock-sheet" : ""}`}>
+        <section key={sheet+depth} aria-label="상세 안내" className={`home-sheet detail-sheet${sections.some(({ id }) => id === sheet) ? " dock-sheet" : ""}${sheet === "news" ? " calendar-sheet" : ""}`}>
           <div className="panel-actions">
+            {sheet==="news" && <div role="group" aria-label="행사·공지" className="calendar-switch">
+              {([["month","일정 달력"],["periods","장기 행사"],["notices","공지·소식"]] as const).map(([view,label])=>
+                <button type="button" key={view} aria-pressed={calendar.view===view} onClick={event=>{
+                  const sheet=event.currentTarget.closest<HTMLElement>(".detail-sheet");
+                  if (sheet) sheet.scrollTop=0;
+                  setCalendar(previous=>({...previous,view}));
+                }}>{label}</button>)}
+            </div>}
             {previousLabel && <button type="button" className="sheet-back" onClick={back}>‹ {previousLabel}</button>}
             <button className="sheet-close" type="button" onClick={() => setSheet(null)}>닫기</button>
           </div>
@@ -807,13 +821,34 @@ export function HomeApp({
               ))}
             </>
           ) : null}
+          {sheet==="news" && (nearby || calendar.view==="notices" ? (
+            <EventCalendar state={calendar} items={orderForHome(home,nearby?.local_events ?? [])}
+              select={date=>setCalendar(current=>({...current,date}))}
+              open={item=>{setLife(item);setSheet("life")}} location={feedPlace}>
+              <CityNotices />
+              <CivicFeed />
+              {!!nearby?.events?.length && <h3>지역 소식</h3>}
+              {(nearby?.events ?? []).slice(0, 4).map(event => {
+                const url = safeHttpUrl(event.url);
+                const published = eventWhen(event.published_at,today);
+                const content = <>
+                  <span><SheetIcon name="news" />{event.title}</span>
+                  <span className="small muted">{joinBits([
+                    published ? published+" 게시" : "", event.source,
+                    url && (event.source.startsWith("오산시청") ? "공고 읽기 ↗" : "기사 읽기 ↗"),
+                  ])}</span>
+                </>;
+                return url ? <a key={url} className="today-row" href={url} target="_blank" rel="noreferrer">{content}</a>
+                  : <p key={event.title} className="today-row">{content}</p>;
+              })}
+            </EventCalendar>
+          ) : !unavailable && <p role="status">행사와 공지를 불러오고 있어요.</p>)}
           {feed ? (
             <>
               <h2><SheetIcon name={feed.icon} />{feed.title}</h2>
               {feed.description && <p className="small muted">{feed.description}</p>}
               {sheet === "apply" && feed.items.length > 0 && <h3>접수 일정</h3>}
-              {sheet === "news" && <><CityNotices /><CivicFeed /></>}
-              {!nearby ? !unavailable && <p>동네 정보를 불러오는 중이에요.</p> : !feed.items.length && sheet !== "apply" && sheet !== "news" ? <p>현재 표시할 항목이 없어요.</p> : null}
+              {!nearby ? !unavailable && <p>동네 정보를 불러오는 중이에요.</p> : !feed.items.length && sheet !== "apply" ? <p>현재 표시할 항목이 없어요.</p> : null}
               {feed.items.map(item => (
                 <button key={item.id} className="today-row" type="button" onClick={() => { setLife(item); setSheet("life"); }}>
                   <span><SheetIcon name={lifeIcon(item)} />{item.title}</span>
@@ -833,18 +868,6 @@ export function HomeApp({
                 ))}
               </>}
               {sheet === "apply" && <BusinessSupport />}
-              {sheet === "news" && (nearby?.events ?? []).slice(0, 4).map(event => {
-                const url = safeHttpUrl(event.url);
-                const content = <>
-                  <span><SheetIcon name="news" />{event.title}</span>
-                  <span className="small muted">{joinBits([
-                    eventWhen(event.published_at, today), event.source,
-                    url && (event.source.startsWith("오산시청") ? "공고 읽기 ↗" : "기사 읽기 ↗"),
-                  ])}</span>
-                </>;
-                return url ? <a key={url} className="today-row" href={url} target="_blank" rel="noreferrer">{content}</a>
-                  : <p key={event.title} className="today-row">{content}</p>;
-              })}
             </>
           ) : null}
           {sheet === "today" ? (

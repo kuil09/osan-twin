@@ -1,3 +1,4 @@
+import { municipalCalendar } from "@/lib/municipal-calendar";
 import { applicationTiming } from "@/lib/life-timing";
 import { currentNotices, manualNotices, noticeKey, type Notice } from "@/lib/live/notice-feed";
 import civicLinks from "@/lib/map/civic-links.json";
@@ -21,6 +22,7 @@ export type LifePosition = {
 };
 
 export type LifeRecord = {
+  highlights?: {day:string;label:string}[];
   published_at?: string;
   profile?: PlaceProfile;
   audience?: string;
@@ -60,6 +62,7 @@ export type LifeRecord = {
 };
 
 type RawEvent = {
+  highlights?: LifeRecord["highlights"];
   notice_url?: string;
   published_at?: string;
   id: string;
@@ -241,6 +244,7 @@ export async function loadNeighborhood(today = seoulToday(), notices: Notice[] =
         id: item.id,
         kind: "event",
         published_at: item.published_at,
+        highlights:item.highlights,
         category: item.category,
         title: item.title,
         summary: item.summary ?? "",
@@ -410,7 +414,7 @@ export async function loadNeighborhood(today = seoulToday(), notices: Notice[] =
   return {
     pilot,
     today,
-    events: activeEvents,
+    events: [...activeEvents, ...municipalCalendar(today)],
     programs,
     waste,
     roads,

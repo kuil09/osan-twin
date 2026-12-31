@@ -30,6 +30,7 @@ export function applicationTiming(item: ApplicationDates, now = new Date()) {
 }
 
 type EventInfo = ApplicationDates & {
+  highlights?: {day:string;label:string}[];
   title: string; category?: string; start?:string|null; end?:string|null; published_at?:string;
 };
 
@@ -50,7 +51,7 @@ export function eventDates(item:EventInfo & {kind?:string}, now = new Date()) {
   const show = item.category?.includes("공연");
   const day = (s?:string|null) => s?.slice(0,10).replaceAll("-", ".") || "";
   const period = [day(item.start),item.end!==item.start && day(item.end)].filter(Boolean).join(" ~ ");
-  const when = item.kind === "business" && item.deadline ? "공고 " : show ? "공연 " : /수강생|교육생|강좌|교실/.test(item.title) ? "수업 " : "";
+  const when = item.kind === "business" && item.deadline ? "공고 " : show ? "공연 " : /수강생|교육생|강좌|교실|특강/.test(item.title) ? "수업 " : "";
   const action = show ? "예매" : item.kind === "change" ? "의견" : "신청";
   const { expired, time, opening, upcoming } = applicationTiming(item,now);
   const start = day(item.apply_from) + (opening ? " "+opening : "");
@@ -62,6 +63,15 @@ export function eventDates(item:EventInfo & {kind?:string}, now = new Date()) {
     labels.push(upcoming ? "신청 시작 "+start : start+"부터 신청 · 잔여 자리 문의");
   }
   if (period) labels.push(when+period);
+  if (!period && item.highlights?.length) {
+    const dates = new Map<string, Set<string>>();
+    for (const point of item.highlights) {
+      const group = dates.get(point.label) ?? new Set<string>();
+      group.add(day(point.day));
+      dates.set(point.label,group);
+    }
+    for (const [label,group] of dates) labels.push(label + " " + [...group].join(" · "));
+  }
   if (!labels.length && item.published_at) labels.push(day(item.published_at)+" 게시");
   return labels.join("\n");
 }

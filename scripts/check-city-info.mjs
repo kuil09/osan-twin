@@ -86,6 +86,7 @@ try {
   console.log("facility, clothing and fee results OK");
   await page.locator(".sheet-close").click();
   await click("행사·공지");
+  await click("공지·소식");
   await summary("오산시청 공식 공지");
   await page.getByText("시청 게시판 전체 보기 ↗").waitFor();
   await summary("오산시청 공식 공지");

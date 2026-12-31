@@ -1,0 +1,116 @@
+import { applicationTiming, type ApplicationDates } from "./life-timing";
+import { DAY_MS, seoulDay } from "./service-day";
+
+export type CalendarItem = ApplicationDates & {
+  id:string; title:string; kind:string; category?:string;
+  start?:string|null; end?:string|null; published_at?:string;
+  highlights?:{day:string;label:string}[];
+};
+
+export type CalendarView = "month" | "periods" | "notices";
+export type CalendarState = { view: CalendarView; date?:string };
+export type AgendaEntry<T> = { item:T; day:string; labels:string[]; action:boolean; event:boolean; priority:number };
+export const week = ["일","월","화","수","목","금","토"];
+
+function dateOnly(raw?:string|null) {
+  if (!raw || !/^\d{4}-\d\d-\d\d$/.test(raw)) return "";
+  const ms=Date.parse(raw);
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0,10)===raw ? raw : "";
+}
+
+export function offsetDate(day:string,delta:number) {
+  return new Date(Date.parse(day)+delta*DAY_MS).toISOString().slice(0,10);
+}
+export function monthStart(day:string, delta=0) {
+  const d=new Date(day);
+  d.setUTCMonth(d.getUTCMonth()+delta,1);
+  return d.toISOString().slice(0,10);
+}
+export function monthDays(day:string) {
+  const first=monthStart(day);
+  const total=(Date.parse(monthStart(day,1))-Date.parse(first))/DAY_MS;
+  return Array.from({length:total},(_,i)=>seoulDay(new Date(Date.parse(first)+i*DAY_MS)));
+}
+
+export function formatRange(item:CalendarItem, currentYear:string) {
+  const short=(value:string)=> {
+    const d=seoulDay(new Date(value));
+    return (value.slice(0,4)===currentYear ? "" : value.slice(0,4)+".")+d.month+"."+d.dayOfMonth+"("+d.name+")";
+  };
+  const start=dateOnly(item.start),end=dateOnly(item.end);
+  if ((item.start && !start) || (item.end && !end) || (start && end && start>end)) return "";
+  if (!start) return end ? short(end)+"까지" : "";
+  if (!end) return short(start)+"부터";
+  return short(start)+(start!==end ? " – "+short(end) : "");
+}
+
+// Event days are explicit, independent of application and posting dates.
+// Never fill a whole term with assumed sessions, even on weekdays.
+export function agendaFor<T extends CalendarItem>(items:T[], date:string, now:Date) {
+  const today=seoulDay(now).date;
+  const first=monthStart(date), after=monthStart(first,1);
+  const periods:T[]=[], notices:T[]=[];
+  const byDay=new Map<string,AgendaEntry<T>[]>();
+  const seen=new Set<string>();
+  let last=today;
+  for (const item of items) {
+    if (seen.has(item.id)) continue;
+    seen.add(item.id);
+    const start=dateOnly(item.start), end=dateOnly(item.end);
+    const from=dateOnly(item.apply_from), due=dateOnly(item.deadline);
+    const timed=applicationTiming(item,now);
+    const booking=item.category?.includes("공연");
+    const action=booking ? "예매" : item.kind==="change" ? "의견" : "신청";
+    const long=!!(start && end && Date.parse(end)-Date.parse(start)>=2*DAY_MS);
+    if ((item.start && !start) || (item.end && !end) || (start && end && start>end) ||
+      (item.apply_from && !from) || (item.deadline && !due) || (from && due && from>due) ||
+      (item.apply_at && timed.opens==null) || (item.deadline_at && timed.at==null) ||
+      (timed.opens!=null && timed.at!=null && timed.opens>timed.at)) {
+      notices.push(item);
+      continue;
+    }
+    if ((end && end<today) || (!end && start && start<today && !due)) continue;
+    const points=item.highlights?.filter(point=>dateOnly(point.day)) ?? [];
+    if (!start && !end && !from && !due && !points.length) { notices.push(item); continue; }
+    const add=(day:string,label:string,priority:number)=>{
+      if (!day || day<today) return;
+      last=day>last?day:last;
+      const list=byDay.get(day) ?? [];
+      const existing=list.find(e=>e.item.id===item.id);
+      const entry=existing ?? {item,day,labels:[] as string[],action:false,event:false,priority};
+      if (!existing) list.push(entry);
+      if (!entry.labels.includes(label)) entry.labels.push(label);
+      entry.action ||= priority<2;
+      entry.event ||= priority>=2;
+      entry.priority=Math.min(priority,entry.priority);
+      byDay.set(day,list);
+    };
+    if (!timed.expired) {
+      if (from) add(from,action+" 시작"+(timed.opening?" "+timed.opening:""),1);
+      if (due) add(due,action+" 마감"+(timed.time?" "+timed.time:""),0);
+    }
+    if (long) {
+      if (end>last) last=end;
+      if (start<after && end>=first) periods.push(item);
+    } else if (start) {
+      const label=booking ? "공연" : item.category?.includes("학사일정") ? "학사일정" :
+        !end ? "시작" : "행사";
+      add(start,label,2);
+      if (end && end!==start) add(end,label,2);
+    } else if (end) add(end,"종료",2);
+    // Hand-verified exceptions (a library closure, for example) can fall
+    // inside a longer period. No inferred dates from a notice title.
+    for (const point of points) {
+      const day=dateOnly(point.day);
+      if (day && day>=start && (!end || day<=end)) add(day,point.label,2);
+    }
+    // An open-ended application may have started earlier and have no
+    // event date. Keep its announcement accessible without inventing a day.
+    if (!start && !end && !due && from && from<today && !points.length) notices.push(item);
+  }
+  for (const list of byDay.values()) list.sort((a,b)=>a.priority-b.priority);
+  const days=[...byDay.keys()].sort();
+  periods.sort((a,b)=>Number(a.start!>today)-Number(b.start!>today) ||
+    (a.start!>today?a.start!:a.end!).localeCompare(b.start!>today?b.start!:b.end!));
+  return {byDay, days, periods, notices, last, first, after, today};
+}
