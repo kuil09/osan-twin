@@ -313,6 +313,10 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
       p.halfDepth = Math.max(Number(p.halfDepth), -local.min.z, local.max.z);
       a.height = Math.max(a.height, local.max.y + 3);
       a.bottom = Math.min(a.bottom,local.min.y);
+      if (p.kind === "mart" || p.kind === "grocery") {
+        p.modelBottom = a.bottom;
+        p.modelTop = a.height - 3;
+      }
     }
     updates.push(() => {
       let moved = false, recolor = false;

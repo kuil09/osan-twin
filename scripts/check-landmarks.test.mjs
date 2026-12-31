@@ -22,7 +22,8 @@ const { drapeFacilities, miniatureScene } = await import("../src/lib/map/landmar
 const { placeMapCamera } = await import("../src/lib/map/camera.ts");
 const { sampleTerrain } = await import("../src/lib/map/project.ts");
 const { layoutFacilities } = await import("../src/lib/map/facility-layout.ts");
-const { createProjector, markersFromPoints } = await import("../src/lib/map/meshes.ts");
+const { hostBuildingMask } = await import("../src/lib/map/host-buildings.ts");
+const { createProjector, markersFromPoints, buildBuildings } = await import("../src/lib/map/meshes.ts");
 const { facilityGeometry } = await import("../src/lib/map/miniatures.ts");
 const { sites } = await import("../src/lib/map/sites.ts");
 const { civicPlaces } = await import("../src/lib/map/civic-places.ts");
@@ -131,6 +132,7 @@ for (const mobile of [false, true]) {
     const { boxes, parts } = measure([...scene.models, ...markerMeshes(markers, mobile)]);
     checkGroves(scene,records,boxes,mobile,t);
     checkSiteView(scene,boxes,mobile,t);
+    checkStoreCuts(records, boxes, t);
     const duplicates = ids => ids.filter((id, i) => ids.indexOf(id) !== i);
     const missing = expected.filter(id => !boxes.has(id));
     const extra = [...boxes.keys()].filter(id => !expected.includes(id));
@@ -262,6 +264,85 @@ function checkGroves(scene, records, facilities, mobile, t) {
   scene.reserveGroves(records);
   scene.syncGroves(entire,height,20000);
   assert.deepEqual(new Set(readTrees().keys()),new Set(unblocked.keys()));
+}
+
+function checkStoreCuts(records, boxes, t) {
+  const stores = records.filter(r => ["grocery","mart"].includes(r.props.kind));
+  const built = buildBuildings(read("buildings.geojson"),terrain,projector);
+  const positions = built.geometry.attributes.position;
+  const original = positions.array.slice();
+  const mask = hostBuildingMask(built.geometry,built.pick);
+  const rem = mask.remainder;
+  // Compare with centre-only masking on exactly the same projected scene.
+  const hosts = records.map(r => ({...r, props:{...r.props,modelTop:undefined}}));
+  mask(hosts);
+  const baseline = positions.array.slice();
+  const tri = new THREE.Triangle();
+  const bounds = stores.map(s => boxes.get(s.props.id));
+  const area = new Map(), retained = new Map();
+  const affected = new Set();
+  function inspect(attr,pick,before) {
+    const pairs = new Set();
+    for (let i=0; i<attr.count; i+=3) {
+      tri.a.fromBufferAttribute(attr,i); tri.b.fromBufferAttribute(attr,i+1); tri.c.fromBufferAttribute(attr,i+2);
+      const {a,b,c} = tri;
+      if (a.equals(b)) continue;
+      const id = pick[i/3];
+      const areas = before ? area : retained;
+      const projection = Math.abs((b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x))/2;
+      areas.set(id,(areas.get(id) ?? 0)+projection);
+      for (const box of bounds) {
+        if (a.x<box.min.x && b.x<box.min.x && c.x<box.min.x ||
+            a.x>box.max.x && b.x>box.max.x && c.x>box.max.x) continue;
+        if (!box.intersectsTriangle(tri)) continue;
+        if (before) affected.add(id);
+        pairs.add(stores[bounds.indexOf(box)].props.name+" #"+id);
+      }
+    }
+    return [...pairs];
+  }
+  const before = inspect(positions,built.pick,true);
+  assert.ok(before.some(name => name.startsWith("오색웰빙마트 ")), "관통 재현 데이터 점검");
+  mask(records);
+  assert.ok(rem.visible);
+  assert.deepEqual(inspect(positions,built.pick,false),[]);
+  assert.deepEqual(inspect(rem.geometry.attributes.position,rem.userData.buildingPick,false),[]);
+  assert.deepEqual(new Set(rem.userData.buildingPick), affected);
+  for (const [id,size] of area) {
+    const left = retained.get(id);
+    if (affected.has(id)) assert.ok(left>0 && left<size, "겹친 부분만 절단 #"+id);
+    else assert.equal(left,size,"무관한 건물 유지 #"+id);
+  }
+  const saved = rem.geometry, version = positions.version;
+  mask(records);
+  assert.equal(rem.geometry,saved);
+  assert.equal(positions.version,version);
+  // Raycast each surviving roof. The largest face is stable even for narrow remnants.
+  rem.material = new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
+  const part = rem.geometry.attributes.position;
+  const targets = new Map();
+  rem.userData.buildingPick.forEach((id,i) => {
+    tri.a.fromBufferAttribute(part,i*3); tri.b.fromBufferAttribute(part,i*3+1); tri.c.fromBufferAttribute(part,i*3+2);
+    const projected = tri.getArea()*Math.abs(tri.getNormal(new THREE.Vector3()).y);
+    if (projected>(targets.get(id)?.area ?? 0)) targets.set(id,{area:projected,at:tri.getMidpoint(new THREE.Vector3())});
+  });
+  assert.equal(targets.size,affected.size);
+  for (const [id,{at}] of targets) {
+    at.y += 100;
+    const hit = new THREE.Raycaster(at,new THREE.Vector3(0,-1,0)).intersectObject(rem,false)[0];
+    assert.equal(rem.userData.buildingPick[hit.faceIndex],id);
+  }
+  const sum = table => [...affected].reduce((n,id)=>n+table.get(id),0);
+  t.diagnostic("전용 매장 "+stores.length+"곳 · 주변 관통 "+before.length+"건 → 0건 · 인접 건물 "+affected.size+
+    "동 지붕 투영면적 "+sum(area).toFixed(1)+" → "+sum(retained).toFixed(1)+"㎡ · 추가 삼각형 "+part.count/3);
+  mask(hosts);
+  assert.equal(rem.visible,false);
+  assert.ok(positions.array.every((v,i)=>v===baseline[i]));
+  mask([]);
+  assert.ok(positions.array.every((v,i)=>v===original[i]));
+  rem.geometry.dispose();
+  rem.material.dispose();
+  built.geometry.dispose();
 }
 
 function checkSiteView(scene, boxes, mobile, t) {

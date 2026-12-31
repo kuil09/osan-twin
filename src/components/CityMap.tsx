@@ -1651,9 +1651,11 @@ export function CityMap({
         }
       }
       if (visible("buildings") && buildings) {
-        const hit = raycaster.intersectObject(buildings, false)[0];
+        const remainder = buildings.userData.remainder as THREE.Mesh | undefined;
+        const hit = remainder?.visible ? raycaster.intersectObjects([buildings, remainder], false)[0]
+          : raycaster.intersectObject(buildings, false)[0];
         if (hit && hit.faceIndex != null) {
-          const id = buildingPick[hit.faceIndex];
+          const id = (hit.object.userData.buildingPick ?? buildingPick)[hit.faceIndex];
           const record = buildingRecords[id];
           if (record) {
             showBuilding(record);
@@ -2215,6 +2217,11 @@ export function CityMap({
         maskHosts = hostBuildingMask(built.geometry, built.pick);
         buildingRecords = built.records;
         buildings = new THREE.Mesh(built.geometry, buildingClay(clayMat(0xffffff, { detail: 0.95, scale: 0.32, mobile, shine: 0.38 })));
+        const remainder = maskHosts.remainder;
+        remainder.material = buildings.material;
+        remainder.receiveShadow = remainder.castShadow = true;
+        buildings.add(remainder);
+        buildings.userData.remainder = remainder;
         buildings.castShadow = true;
         buildings.receiveShadow = true;
         for (const mesh of scenery.models) {
@@ -2298,6 +2305,7 @@ export function CityMap({
       window.clearTimeout(wheelTimer);
       trafficMeshRef.current?.dispose();
       trafficMeshRef.current = null;
+      maskHosts?.remainder.geometry.dispose();
       lens.dispose();
       if (gaugeMesh) {
         gaugeMesh.geometry.dispose();

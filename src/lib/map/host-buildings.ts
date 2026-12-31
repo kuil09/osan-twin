@@ -1,4 +1,5 @@
-import type * as THREE from "three";
+import { storeCutaway } from "./store-cutaway";
+import * as THREE from "three";
 import type { MarkerRecord } from "./meshes";
 
 type Building = {
@@ -67,7 +68,8 @@ export function hostBuildingMask(geometry: THREE.BufferGeometry, pick: Uint32Arr
   }
 
   let hidden = new Set<Building>();
-  return (facilities: MarkerRecord[]) => {
+  const cutaway = storeCutaway<Building>(geometry, pick);
+  const mask = (facilities: MarkerRecord[]) => {
     const next = new Set<Building>();
     // Use the geographic point, never a collision-adjusted neighbour's lot.
     for (const { x, z, props } of facilities) {
@@ -80,6 +82,32 @@ export function hostBuildingMask(geometry: THREE.BufferGeometry, pick: Uint32Arr
         break;
       }
     }
+    // Unlike a host, an adjoining building is not replaced. Only trim its
+    // actual intersection with the final, scaled shop footprint.
+    const candidates = new Map<Building, THREE.Box3[]>();
+    for (const { x, y, z, props: p } of facilities) {
+      if (p.kind !== "grocery" && p.kind !== "mart") continue;
+      const scale = Number(p.layoutScale ?? 1);
+      const cx = Number(p.drawX ?? x), cy = Number(p.drawY ?? y), cz = Number(p.drawZ ?? z);
+      // 2 mm covers float32 transforms of the two independent batches.
+      const w = Number(p.radius)*scale + .002, d = Number(p.halfDepth)*scale + .002;
+      if (![cx,cy,cz,w,d,p.modelBottom,p.modelTop].every(Number.isFinite)) continue;
+      const box = new THREE.Box3(
+        new THREE.Vector3(cx-w,cy+Number(p.modelBottom)*scale,cz-d),
+        new THREE.Vector3(cx+w,cy+Number(p.modelTop)*scale,cz+d),
+      );
+      for (let i = Math.floor((cx-w)/cell); i <= Math.floor((cx+w)/cell); i++) {
+        for (let j = Math.floor((cz-d)/cell); j <= Math.floor((cz+d)/cell); j++) {
+          for (const b of grid.get(key(i,j)) ?? []) {
+            if (next.has(b) || b.minX >= cx+w || b.maxX <= cx-w || b.minZ >= cz+d || b.maxZ <= cz-d) continue;
+            const boxes = candidates.get(b);
+            if (!boxes) candidates.set(b,[box]);
+            else if (boxes.at(-1) !== box) boxes.push(box);
+          }
+        }
+      }
+    }
+    for (const span of cutaway.update(candidates)) next.add(span);
     let changed = false;
     for (const b of hidden) {
       if (next.has(b) || !b.saved) continue;
@@ -102,4 +130,5 @@ export function hostBuildingMask(geometry: THREE.BufferGeometry, pick: Uint32Arr
     if (changed) attr.needsUpdate = true;
     hidden = next;
   };
+  return Object.assign(mask,{remainder: cutaway.mesh});
 }
