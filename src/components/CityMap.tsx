@@ -20,7 +20,7 @@ import { siteActivity } from "@/lib/map/site-status";
 import { createDistrictFloor } from "@/lib/map/district-floor";
 import { buildInSlices, yieldMapTask } from "@/lib/map/build-tasks";
 import { platformNumber, stopLabelLimit, stopRadius, stopView } from "@/lib/map/stop-view";
-import { focusedPost, postIdle, postRadius, postSlot, type MapPost } from "@/lib/map/post-label";
+import { compactHeadline, focusedPost, postIdle, postRadius, postSlot, type MapPost } from "@/lib/map/post-label";
 export type { MapPost } from "@/lib/map/post-label";
 import "./map-post.css";
 import { hostBuildingMask } from "@/lib/map/host-buildings";
@@ -1141,26 +1141,26 @@ export function CityMap({
         }
       }
       if(postBlocked)return;
-      const blocked=nodes.map(node=>{
-        const x=parseFloat(node.style.left),y=parseFloat(node.style.top);
-        const sign=node.classList.contains("map-sign");
-        return {left:x-77,right:x+77,top:y-(sign?26:46),bottom:y+(sign?26:5)};
+      // Text and badges are mounted first. Read the actual hit rectangles
+      // only for a visible, settled venue, before writing the bubble itself.
+      const origin=container.getBoundingClientRect();
+      const relative=(box:DOMRect)=>({
+        left:box.left-origin.left,right:box.right-origin.left,
+        top:box.top-origin.top,bottom:box.bottom-origin.top,
       });
+      const blocked=nodes.map(node=>relative(node.getBoundingClientRect()));
       if(homeButton && !homeButton.hidden){
         const x=parseFloat(homeButton.style.left),y=parseFloat(homeButton.style.top);
         blocked.push({left:x-35,right:x+35,top:y-91,bottom:y+7});
       }
-      const origin=container.getBoundingClientRect();
       page?.querySelectorAll(".daily-brief,.home-chip,.home-dock,.traffic-controls,.register-bar,.register-sheet,.map-status,.map-tools,.map-detail").forEach(el=>{
         const b=el.getBoundingClientRect();
-        if(b.width && b.height)blocked.push({left:b.left-origin.left,right:b.right-origin.left,
-          top:b.top-origin.top,bottom:b.bottom-origin.top});
+        if(b.width && b.height)blocked.push(relative(b));
       });
-      for(const box of controls ?? [])blocked.push({left:box.left-origin.left,right:box.right-origin.left,
-        top:box.top-origin.top,bottom:box.bottom-origin.top});
+      for(const box of controls ?? [])blocked.push(relative(box));
       const slot=postSlot((screen.x+1)*w/2,(1-screen.y)*h/2,w,h,blocked);
       if(!slot)return;
-      if(!postButton || lastPost!==post){
+      if(!postButton || lastPost!==post || postButton.classList.contains("compact")!==slot.compact){
         lastPost=post;
         const button=document.createElement("button");
         button.type="button";
@@ -1169,7 +1169,7 @@ export function CityMap({
         const meta=document.createElement("small");
         meta.textContent=post.date.slice(5).replace("-",".")+" · "+post.name+" ›";
         const title=document.createElement("strong");
-        title.textContent=post.title;
+        title.textContent=slot.compact ? compactHeadline(post) : post.title;
         button.append(meta,title);
         button.onclick=event=>{
           event.stopPropagation();
@@ -1182,15 +1182,28 @@ export function CityMap({
         };
         postButton=button;
       }
-      postButton.className="map-post"+(slot.below?" below":"");
+      const resized=postButton.style.width!==slot.width+"px";
+      postButton.className="map-post"+(slot.below?" below":"")+(slot.compact?" compact":"");
       Object.assign(postButton.style,{left:slot.left+"px",top:slot.top+"px",width:slot.width+"px"});
       postButton.style.setProperty("--tip",slot.tail+"px");
-      nodes.push(postButton);
+      textLabels.append(postButton);
+      // Preserve a cancellation if the title actually overflows. Measure it
+      // only when this card is first shown or the available width changes.
+      if (resized) {
+        const status=post.title.match(/취소|연기|중단|정정/)?.[0];
+        const headline=postButton.querySelector("strong");
+        const meta=postButton.querySelector("small");
+        if (status && headline && meta) {
+          const clipped=headline.scrollHeight>headline.clientHeight+1;
+          meta.textContent=(clipped ? status+" · " : "")+post.date.slice(5).replace("-",".")+" · "+post.name+" ›";
+        }
+      }
     };
     const markerButtons = new WeakMap<HomeMarker, HTMLButtonElement>();
-    const setTextLabels = (nodes: HTMLElement[]) => {
+    const setTextLabels = (nodes: HTMLElement[],controls?:DOMRect[]) => {
       const focused=document.activeElement;
       textLabels.replaceChildren(...nodes);
+      postLabel(nodes,controls);
       if (focused instanceof HTMLButtonElement && (focused.dataset.stop || focused.dataset.post) && textLabels.contains(focused))
         focused.focus({preventScroll:true});
     };
@@ -1445,7 +1458,6 @@ export function CityMap({
           if (variantRef.current !== "city") {
             addImportantSites();
             drawSigns();
-            postLabel(nodes);
             setTextLabels(nodes);
             return;
           }
@@ -1625,8 +1637,7 @@ export function CityMap({
       const focused = document.activeElement;
       const focusedOffice = focused?.classList.contains("community_center") && textLabels.contains(focused)
         ? focused.getAttribute("aria-label") : null;
-      postLabel(visible,controls);
-      setTextLabels(visible);
+      setTextLabels(visible,controls);
       if (focusedOffice) visible.find(node=>node.getAttribute("aria-label")===focusedOffice)?.focus({preventScroll:true});
     };
 

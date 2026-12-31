@@ -6,6 +6,8 @@
   background:#fff1d8; color:#482f24; text-align:left;
   box-shadow:inset 0 -3px 0 #f2d6af,0 3px 0 #965e424d,0 5px 13px #442e2630;
 }
+.map-labels .map-post.compact { height:44px; padding:3px 8px; }
+.map-post.compact strong { font-size:12px; line-height:16px; -webkit-line-clamp:1; }
 .map-labels .map-post::after {
   content:""; position:absolute; top:100%; left:var(--tip);
   transform:translateX(-50%); border:9px solid transparent;

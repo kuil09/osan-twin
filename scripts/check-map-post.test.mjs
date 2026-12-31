@@ -1,7 +1,7 @@
 // node --experimental-strip-types --test scripts/check-map-post.test.mjs
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {focusedPost, postDelay, postIdle, postSlot} from "../src/lib/map/post-label.ts";
+import {compactHeadline, focusedPost, postDelay, postIdle, postSlot} from "../src/lib/map/post-label.ts";
 
 const today="2027-01-01";
 const first={id:"a",lon:0,lat:0,date:"2026-12-31",title:"행사 안내",name:"시청"};
@@ -60,4 +60,42 @@ test("320·390·1280 화면에서 집·교통·기존 레이블에 겹치면 자
     assert.equal(postSlot(-1,y,w,700,[]),undefined);
     assert.equal(postSlot(x,720,w,700,[]),undefined);
   }
+});
+
+test("실제 정류장과 공원 사이 여유 공간을 사용하고 한 줄 요약은 마지막으로 선택한다",()=>{
+  const bounds=[
+    {left:12,right:378,top:50,bottom:286},
+    {left:264,right:336,top:337,bottom:367},
+    {left:175,right:262,top:487,bottom:524},
+    {left:28,right:112,top:566,bottom:597},
+    {left:12,right:378,top:697,bottom:840},
+  ];
+  const atStop=postSlot(298,425,390,844,bounds);
+  assert.equal(atStop.below,true);
+  assert.equal(atStop.compact,false);
+  assert.ok(atStop.top>=537);
+  const compact=postSlot(298,425,390,844,[
+    {left:0,right:390,top:0,bottom:412},
+    {left:0,right:390,top:529,bottom:844},
+  ]);
+  assert.equal(compact.compact,true);
+  assert.ok(compact.top+44+7<=529);
+  assert.equal(compact.left+compact.tail,298);
+});
+
+test("청소년문화의집은 좁은 틈에서 장소 중복을 줄이고 44픽셀의 누를 영역을 유지한다",()=>{
+  const bounds=[
+    {left:154,right:225,top:469.96,bottom:497},
+    {left:236,right:329,top:264,bottom:301},
+    {left:286,right:354,top:538,bottom:565},
+    {left:160,right:230,top:302,bottom:401},
+    {left:12,right:378,top:66,bottom:231},
+    {left:213,right:378,top:642,bottom:688},
+  ];
+  const card=postSlot(296.5,388.94,390,789,bounds);
+  assert.equal(card.compact,true);
+  assert.ok(card.top>=418 && card.top+44+7<=469.96);
+  const name="꿈빛나래청소년문화의집";
+  assert.equal(compactHeadline({name,title:"오산시, 2027년 "+name+" 청소년방과후아카데미(중등) 신입생 모집 안내"}),"청소년방과후아카데미(중등) 신입생 모집");
+  assert.equal(compactHeadline({name,title:"임시 휴관 "+name+" 안내"}),"임시 휴관 "+name+" 안내");
 });

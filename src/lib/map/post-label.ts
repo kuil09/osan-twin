@@ -51,22 +51,42 @@ export function focusedPost(posts:MapPost[], target:Point, radius:number,
   return best;
 }
 
-// Screen coordinates in CSS px. Reserve space for the tail and drop shadow.
-// The card yields to all current labels, even when none of the slots fits.
+// In a narrow gap the venue already appears above the one-line headline.
+// Keep the full original in the accessible name and the opened article.
+export function compactHeadline(post:Pick<MapPost,"title"|"name">) {
+  const {name,title}=post;
+  const index=title.indexOf(name+" ");
+  if(index<0 || !/^(?:오산시,\s*)?(?:20\d\d년\s*)?$/.test(title.slice(0,index))) return title;
+  const topic=title.slice(index+name.length).trim().replace(/\s+안내$/,"");
+  return topic.length>=5 ? topic : title;
+}
+
+// Screen coordinates in CSS px, measured on a settled view. Try the nearest
+// gap first. A row can start immediately after the bottom of a real label
+// instead of jumping between a few predetermined offsets.
 export function postSlot(x:number,y:number,w:number,h:number,blocked:Box[]) {
-  const width=Math.min(218,w-28),height=76;
-  if(width<155 || x<w*.16 || x>w*.84 || y<h*.18 || y>h*.82)return;
-  for(const below of [false,true]) {
-    for(const gap of [33,64,94,116]) {
-      const top=below ? y+gap : y-gap-height;
-      if(top<16 || top+height>h-16)continue;
-      for(const offset of [0, -56, 56]) {
-        const left=Math.round(Math.max(12,Math.min(w-width-12,x-width/2+offset)));
-        const tail=Math.round(x-left);
-        if(tail<19 || tail>width-19)continue;
-        const occupied=blocked.some(b=>left-6<b.right && left+width+6>b.left &&
-          top-(below?13:6)<b.bottom && top+height+(below?7:14)>b.top);
-        if(!occupied)return {left,top:Math.round(top),width,tail,below};
+  if (w<183 || x<w*.16 || x>w*.84 || y<h*.18 || y>h*.82) return;
+  for (const [naturalWidth,height] of [[218,76],[182,76],[218,44]]) {
+    const width=Math.min(naturalWidth,w-28);
+    const clearance=height===44 ? 29 : 33;
+    const lefts=new Set([0,-48,48,-86,86].map(offset=>
+      Math.round(Math.max(12,Math.min(w-width-12,x-width/2+offset)))));
+    for (const below of [false,true]) {
+      const tops=new Set([below ? Math.ceil(y+clearance) : Math.floor(y-clearance-height)]);
+      for (const box of blocked) {
+        const top=below ? Math.ceil(box.bottom+13) : Math.floor(box.top-height-14);
+        const gap=below ? top-y : y-top-height;
+        if (gap>=clearance && gap<=126) tops.add(top);
+      }
+      for (const top of [...tops].sort((a,b)=>below ? a-b : b-a)) {
+        if (top<16 || top+height>h-16) continue;
+        for (const left of lefts) {
+          const tail=Math.round(x-left);
+          if (tail<19 || tail>width-19) continue;
+          const occupied=blocked.some(b=>left-6<b.right && left+width+6>b.left &&
+            top-(below?13:6)<b.bottom && top+height+(below?7:14)>b.top);
+          if (!occupied) return {left,top,width,tail,below,compact:height<76};
+        }
       }
     }
   }
