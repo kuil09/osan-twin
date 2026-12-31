@@ -4,6 +4,9 @@ import { peekCache } from "@/lib/live/cache";
 import { getKeyedFeeds, type FeedState } from "@/lib/live/keyed";
 
 export const dynamic = "force-dynamic";
+// Keep the official Korean sources close to the public relay. No database
+// connection or personal location is required for these city-wide readings.
+export const preferredRegion = "icn1";
 
 function waterFeed(feed: FeedState): FeedState {
   if (feed.id !== "hrfco_water" || feed.status === "needs_key") return feed;

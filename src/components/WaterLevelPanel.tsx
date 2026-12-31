@@ -32,6 +32,11 @@ export function watchWater(receive: (view: WaterView) => void) {
     else if (next && (!previous || Date.parse(next.observedAt) >= Date.parse(previous.observedAt))) previous = next;
     else if (previous) previous = {...previous, stale:true};
     refresh();
+  }, 60_000, payload => {
+    // A transient gateway error is not a ten-minute observation. Remounts
+    // still coalesce and a disabled connection keeps the normal cadence.
+    const feed=payload?.feeds?.find(item=>item.id==="hrfco_water");
+    return feed?.status!=="needs_key" && (feed?.status!=="active" || !validReading(feed.data));
   });
   document.addEventListener("visibilitychange", refresh);
   return () => {

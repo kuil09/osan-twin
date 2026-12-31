@@ -176,3 +176,36 @@ test("공유 수위 중계는 운영 호스트에서만 허용하며 직접 키�
   assert.equal(calls.slice(1).every(url=>url.startsWith("https://api.hrfco.go.kr/")),true);
   assert.doesNotMatch(JSON.stringify(direct),/fake-water-test/);
 });
+
+test("일시적인 수위 오류는 1분 뒤 공유 갱신하고 정상 관측은 10분간 재사용",async t=>{
+  let now=start+6*3600000, calls=0;
+  t.mock.method(Date,"now",()=>now);
+  t.mock.method(globalThis,"fetch",async()=>{
+    calls++;
+    const data={...sample,observedAt:new Date(now-min).toISOString()};
+    return Response.json({feeds:[{id:"hrfco_water",status:calls===1?"error":"active",data:calls===1?undefined:data}]});
+  });
+  globalThis.document=Object.assign(new EventTarget(),{visibilityState:"visible"});
+  globalThis.window={setTimeout:()=>1,clearTimeout:()=>{}};
+  let a,b;
+  const first=watchWater(x=>a=x),second=watchWater(x=>b=x);
+  t.after(()=>{first();second();delete globalThis.document;delete globalThis.window});
+  const step=async ms=>{
+    now+=ms;
+    document.dispatchEvent(new Event("visibilitychange"));
+    await new Promise(resolve=>setImmediate(resolve));
+  };
+  await step(0);
+  assert.equal(calls,1);
+  assert.equal(a.reading,null);
+  await step(min-1);
+  assert.equal(calls,1);
+  await step(1);
+  assert.equal(calls,2);
+  assert.equal(a.reading.currentLevel,1.23);
+  assert.deepEqual(b.reading,a.reading);
+  await step(10*min-1);
+  assert.equal(calls,2);
+  await step(1);
+  assert.equal(calls,3);
+});

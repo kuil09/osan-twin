@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { getLiveWeather } from "@/lib/live/openmeteo";
 
 export const dynamic = "force-dynamic";
+// Keep the official Korean sources close to the public relay. No database
+// connection or personal location is required for these city-wide readings.
+export const preferredRegion = "icn1";
 
 export async function GET(request: Request) {
   const host = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
