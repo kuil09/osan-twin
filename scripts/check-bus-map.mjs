@@ -6,7 +6,10 @@ import { readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
 
 const base = new URL(process.argv[2] || "http://localhost:3000");
-assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(base.hostname), "Use a local build");
+// Production only loads the same-origin application and base map. All
+// vehicle, location and arrival data are synthetic browser responses.
+assert.ok(["localhost","127.0.0.1","[::1]"].includes(base.hostname) ||
+  base.origin==="https://osan-twin.vercel.app", "Use the Osan Twin app or a local build");
 const read = path => JSON.parse(readFileSync(new URL("../data/" + path, import.meta.url)));
 const { stops } = read("osan_relay_stops.json");
 const art = "223000029", health = "223000266", river = "223000013";

@@ -25,9 +25,10 @@ try {
       await page.locator(".map-tools label").filter({hasText:label}).click();
       await layers(false);
     };
-    const inspect=async item=>{
+    const inspect=async (item,keyboard=false)=>{
       const label=await item.innerText();
-      await item.click();
+      if(keyboard) await item.press("Enter");
+      else await item.click();
       await panel.waitFor();
       assert.equal(await panel.locator("h2").innerText(),label);
       const official=await panel.getByRole("link",{name:/공식 원문/}).getAttribute("href");
@@ -39,6 +40,22 @@ try {
     await page.goto(base+"/map",{waitUntil:"domcontentloaded"});
     await ready;
     await page.locator(".map-labels button").first().waitFor();
+    await civic.first().waitFor();
+    await page.waitForTimeout(450);
+    const checkOffice=async()=>{
+      const result=await civic.first().evaluate(el=>{
+        const r=el.getBoundingClientRect();
+        const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+        const overlaps=[...document.querySelectorAll(".map-labels button,.map-labels .map-label,.map-labels .map-sign")].filter(other=>{
+          const b=other.getBoundingClientRect();
+          return other!==el && Math.min(r.right,b.right)>Math.max(r.left,b.left) && Math.min(r.bottom,b.bottom)>Math.max(r.top,b.top);
+        }).map(other=>other.innerText);
+        return {overlaps,tappable:el.contains(hit),clipped:el.firstChild.scrollWidth>el.firstChild.clientWidth};
+      });
+      assert.deepEqual(result,{overlaps:[],tappable:true,clipped:false});
+    };
+    await checkOffice();
+    const center=await inspect(civic.first(),true);
     await layers(false);
     assert.equal(await shop.count(),0);
     assert.equal(await page.locator(".home-clay-marker.life").count(),0);
@@ -46,6 +63,11 @@ try {
     await clickLayer("학교·주민센터");
     await civic.first().waitFor({state:"detached"});
     assert.equal(await page.locator(".map-labels button").filter({hasText:/^(중앙동|대원1동) 행정복지센터$/}).count(),0);
+    await clickLayer("학교·주민센터");
+    await civic.first().waitFor();
+    await checkOffice();
+    await inspect(civic.first());
+    await clickLayer("학교·주민센터");
     await clickLayer("생활 상가");
     if(width===390){
       // In portrait the market block starts outside the viewport.
@@ -59,26 +81,9 @@ try {
     const store=await inspect(shop.first());
     await clickLayer("생활 상가");
     await shop.first().waitFor({state:"detached"});
-    // Isolate permanent POIs from a changing calendar that may claim every
-    // available label slot. Keep the actual places (including pl-004/005).
-    if(width===390) await page.route("**/api/life",async route=>{
-      const response=await route.fetch();
-      const data=await response.json();
-      for (const key of ["events","programs","businesses","waste","changes","roads"]) data[key]=[];
-      await route.fulfill({response,json:data});
-    });
-    await page.reload({waitUntil:"domcontentloaded"});
-    await page.locator(".map-labels button").first().waitFor();
-    for (const label of width===390?["건물","도로·철도","도서관","행정동 경계"]:["건물"]) await clickLayer(label);
-    await civic.first().waitFor();
-    const center=await inspect(civic.first());
-    await clickLayer("학교·주민센터");
-    await civic.first().waitFor({state:"detached"});
-    await clickLayer("학교·주민센터");
-    await civic.first().waitFor();
     assert.equal(await page.evaluate(()=>document.body.scrollWidth>innerWidth),false);
     assert.deepEqual(errors,[]);
-    console.log(width,store,center,width===390?"(office isolated from calendar)":"(office with calendar)","layer visibility, names and official links OK");
+    console.log(width,store,center,"(original calendar)","layer visibility, names and official links OK");
     await page.close();
   }
 } finally {

@@ -1211,9 +1211,44 @@ export function CityMap({
           featured.add(item.icon);
         }
         let count = 0;
+        const offices: Array<{x:number;y:number}> = [];
+        const toolsVisible = container.parentElement?.classList.contains("tools-open");
+        // At city scale the calendar, landmarks and dong names often fill
+        // every slot before civic labels run. Trade an existing slot for the
+        // closest visible office instead of adding an overlapping label.
+        const officeSlot = (x:number,y:number) => {
+          if (x < 68 || x > width-68 || y < minTop+36 ||
+              (mobile && x > width-120 && y < 265) ||
+              (!mobile && x < 362 && y < (toolsVisible ? 462 : 96))) return false;
+          const replace: number[] = [];
+          for (let i=0;i<nodes.length;i++) {
+            const node = nodes[i];
+            const dx = Math.abs(parseFloat(node.style.left)-x);
+            if (dx > 143) continue;
+            const sign = node.classList.contains("map-sign");
+            const timed = node.classList.contains("time-label");
+            const center = parseFloat(node.style.top) - (sign ? 0 : timed ? 22 : 14);
+            if (Math.abs(center-(y-15)) > (timed || node.querySelector(".news-badge") ? 52 : 40)) continue;
+            if (node.matches(".station,.bus,.village_bus,.stop,.shop,.on,.community_center,[data-gauge],.selected-place")) return false;
+            replace.push(i);
+          }
+          // Don't displace a cluster for one label.
+          if (replace.length > 2 || (offices.length && replace.length)) return false;
+          for (const index of replace.reverse()) nodes.splice(index,1);
+          return true;
+        };
         for (const item of queue.concat(remaining)) {
           if (count >= (mobile ? 12 : 24)) break;
-          if (!item.selected && occupied.some(p => Math.abs(p.x - item.x) < 105 && Math.abs(p.y - item.y) < 58)) continue;
+          const office = item.icon === "community_center";
+          const blocked = occupied.some(p => Math.abs(p.x - item.x) < 105 && Math.abs(p.y - item.y) < 58);
+          if (office) {
+            if (offices.length && blocked) continue;
+            const offset = [0,-28,-44].find(dy=>officeSlot(item.x,item.y+dy));
+            if (offset == null) continue;
+            item.y += offset;
+            offices.push(item);
+          } else if (!item.selected && (blocked || offices.some(p =>
+            Math.abs(p.x - item.x) < 143 && Math.abs(p.y - item.y) < 54))) continue;
           const { props } = item.record;
           const el = document.createElement("button");
           el.type = "button";
@@ -1229,6 +1264,10 @@ export function CityMap({
           else {
             el.setAttribute("aria-label", name);
             const caption = document.createElement("span");
+            if (office) {
+              caption.style.maxWidth = "126px";
+              caption.style.padding = "7px 6px";
+            }
             caption.textContent = bus ? `${props.village === 1 ? "마을 " : ""}${props.route_no}` : name;
             el.append(caption);
           }
@@ -1238,7 +1277,11 @@ export function CityMap({
           count++;
         }
       }
+      const focused = document.activeElement;
+      const focusedOffice = focused?.classList.contains("community_center") && textLabels.contains(focused)
+        ? focused.getAttribute("aria-label") : null;
       textLabels.replaceChildren(...nodes);
+      if (focusedOffice) nodes.find(node=>node.getAttribute("aria-label")===focusedOffice)?.focus({preventScroll:true});
     };
 
     const syncLifeScale = () => {
