@@ -48,7 +48,7 @@ try {
   await shot("new-year");
   await pool.click();
   await sheet.locator(".life-content").waitFor();
-  assert.match(await sheet.innerText(),/휴관 2027\.01\.01 · 2027\.01\.03 · 2027\.01\.17/);
+  assert.match(await sheet.locator(".date-lines").innerText(),/^2027\.01\.01 · 휴관/);
   await shot("closures");
   await page.goBack();
   const family=date.locator('[data-entry="family-idream-453"]');
@@ -59,6 +59,17 @@ try {
   await village.click();
   await sheet.getByRole("link",{name:/매표·관람 시간/}).waitFor();
   await page.goBack();
+  for(const [d,text] of [["05","종일제"],["31","자전거"]]){
+    await day(d).click();
+    await family.click();
+    await sheet.locator(".life-content").waitFor();
+    const when=await sheet.locator(".date-lines").innerText();
+    assert.ok(when.startsWith("2027.01."+d+" · "+text),when);
+    assert.doesNotMatch(when,/휴관/);
+    await shot("special-"+d);
+    await page.goBack();
+    await family.waitFor();
+  }
   for(const [dayOfMonth,topic,time] of [["15","2월 자유놀이","09:00"],["28","공연","14:00"]]){
     assert.match(await day(dayOfMonth).getAttribute("aria-label"), /접수/);
     assert.equal(await day(dayOfMonth).locator(".cal-action").count(),1);

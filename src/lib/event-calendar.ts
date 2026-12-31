@@ -1,4 +1,4 @@
-import { isCourse, isApplication, periodLines, applicationTiming, eventSessions, waitlistFor, onMilestone, validMilestones, milestoneLabel, type DatedNotice, type ApplicationDates } from "./life-timing";
+import { lastCourseMonth, isCourse, isApplication, periodLines, applicationTiming, eventSessions, waitlistFor, onMilestone, validMilestones, milestoneLabel, type DatedNotice, type ApplicationDates } from "./life-timing";
 import { DAY_MS, seoulDay } from "./service-day";
 
 export type CalendarItem = ApplicationDates & DatedNotice & {
@@ -13,7 +13,7 @@ export type CalendarState = { view: CalendarView; date?:string; group?:PeriodGro
 
 export function periodGroup(item:CalendarItem):PeriodGroup {
   if(/학교|가정통신문|학사일정/.test(item.category??""))return "school";
-  if(/강좌|교육|돌봄|공연|축제|행사/.test(item.category??""))return "class";
+  if(item.category==="전시" || /강좌|교육|돌봄|공연|축제|행사/.test(item.category??""))return "class";
   return "service";
 }
 export type AgendaEntry<T> = { item:T; day:string; labels:string[]; action:boolean; event:boolean; priority:number };
@@ -50,9 +50,14 @@ export function formatRange(item:CalendarItem, currentYear:string, today=seoulDa
     return periodLines(item,today,short).join("\n");
   }
   if (!start) return end ? short(end)+"까지" : "";
+  if (lastCourseMonth(item)) return short(start)+" 개강 · "+item.course_months+"개월 과정";
   if (!end) return short(start)+"부터";
   return short(start)+(start!==end ? " – "+short(end) : "");
 }
+
+// Put month-only courses after dates within the same month, without
+// providing a made-up day to the detail panel or calendar export.
+export const periodOrder=(item:CalendarItem)=>item.end || (lastCourseMonth(item)+"~");
 
 // Event days are explicit, independent of application and posting dates.
 // Never fill a whole term with assumed sessions, even on weekdays.
@@ -71,6 +76,7 @@ export function agendaFor<T extends CalendarItem>(items:T[], date:string, now:Da
     const timed=applicationTiming(item,now);
     const booking=item.category?.includes("공연");
     const action=booking ? "예매" : item.kind==="change" ? "의견" : "신청";
+    const through=lastCourseMonth(item);
     const long=!!(start && end && Date.parse(end)-Date.parse(start)>=2*DAY_MS);
     if ((item.start && !start) || (item.end && !end) || (start && end && start>end) ||
       (item.apply_from && !from) || (item.deadline && !due) || (from && due && from>due) ||
@@ -105,7 +111,7 @@ export function agendaFor<T extends CalendarItem>(items:T[], date:string, now:Da
       const dated=onMilestone(item,point);
       add(point.day,milestoneLabel(dated),point.booking ? 1 : 2,dated);
     }
-    if ((end && end<today) || (!end && start && start<today && !due)) continue;
+    if ((end && end<today) || (!end && start && start<today && !due && through<today.slice(0,7))) continue;
     if (!start && !end && !from && !due && !points.length && !actions.length) { notices.push(item); continue; }
     if (!timed.expired) {
       if (from) add(from,action+" 시작"+(timed.opening?" "+timed.opening:""),1);
@@ -116,7 +122,11 @@ export function agendaFor<T extends CalendarItem>(items:T[], date:string, now:Da
     if (isCourse(item) && from && !due && !timed.upcoming && isApplication(item,now)) {
       inquiries.push(item);
     }
-    if (long) {
+    if (through) {
+      if (through>last.slice(0,7)) last=through+"-01";
+      if (start<after && through>=first.slice(0,7)) periods.push(item);
+      add(start,"개강",2);
+    } else if (long) {
       if (end>last) last=end;
       if (start<after && end>=first) periods.push(item);
     } else if (start) {
@@ -136,7 +146,7 @@ export function agendaFor<T extends CalendarItem>(items:T[], date:string, now:Da
     // inside a longer period. No inferred dates from a notice title.
     for (const point of points) {
       const day=dateOnly(point.day);
-      if (day && day>=start && (!end || day<=end)) add(day,point.label,2);
+      if (day && day>=start && (!end || day<=end)) add(day,point.label,2,{...item,highlight_day:day});
     }
     // An open-ended application may have started earlier and have no
     // event date. Keep its announcement accessible without inventing a day.
@@ -145,7 +155,7 @@ export function agendaFor<T extends CalendarItem>(items:T[], date:string, now:Da
   for (const list of byDay.values()) list.sort((a,b)=>a.priority-b.priority);
   const days=[...byDay.keys()].sort();
   periods.sort((a,b)=>Number(a.start!>today)-Number(b.start!>today) ||
-    (a.start!>today?a.start!:a.end!).localeCompare(b.start!>today?b.start!:b.end!));
+    (a.start!>today?a.start!:periodOrder(a)).localeCompare(b.start!>today?b.start!:periodOrder(b)));
   inquiries.sort((a,b)=>a.start!.localeCompare(b.start!));
   return {byDay, days, periods, inquiries, notices, last, first, after, today};
 }

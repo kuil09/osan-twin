@@ -13,9 +13,9 @@ registerHooks({
 });
 const {currentArticle,currentEvents,currentVenue}=await import("../src/lib/current-articles.ts");
 const {loadNeighborhood}=await import("../src/lib/local-data.ts");
-const {agendaFor}=await import("../src/lib/event-calendar.ts");
+const {agendaFor,periodGroup}=await import("../src/lib/event-calendar.ts");
 const {groupVenueNews}=await import("../src/lib/map/venue-news.ts");
-const {eventSessions,waitlistFor,validMilestones,onMilestone}=await import("../src/lib/life-timing.ts");
+const {eventDates,eventSessions,waitlistFor,validMilestones,onMilestone}=await import("../src/lib/life-timing.ts");
 const {events}=await loadNeighborhood("2026-12-31");
 const time=stamp=>new Date(stamp+"+09:00");
 const morning=time("2027-01-04T09:00:00");
@@ -88,4 +88,83 @@ test("같은 원문의 예매 시작·개학일은 선택한 날짜를 유지하
   const returned=currentEvents([vacation],march);
   assert.equal(returned[0].start,"2027-03-02");
   assert.equal(currentArticle(school,returned,march).event_at,school.event_at);
+});
+
+test("특별일은 선택한 하루의 최신 안내만 보여 주고 취소·기간 정정·자정 경과 시 닫는다",()=>{
+  const now=time("2026-12-31T16:00:00");
+  const source=find("family-idream-453");
+  const original=eventDates(source,now);
+  const entries=agendaFor([source],"2027-01-01",now).byDay;
+  for(const point of source.highlights){
+    const selected=entries.get(point.day)[0].item;
+    assert.equal(selected.highlight_day,point.day);
+    assert.equal(eventDates(currentArticle(selected,undefined,now),now),point.day.replaceAll("-",".")+" · "+point.label);
+  }
+  assert.equal(source.highlight_day,undefined);
+  assert.equal(eventDates(source,now),original);
+  const selected=entries.get("2027-01-01")[0].item;
+  const revised={...source,highlights:[{day:"2027-01-01",label:"오전 휴관"},...source.highlights.slice(1)]};
+  assert.equal(eventDates(currentArticle(selected,[revised],now),now),"2027.01.01 · 오전 휴관");
+  assert.equal(currentArticle(selected,[{...source,highlights:source.highlights.slice(1)}],now),null);
+  assert.equal(currentArticle(selected,[{...source,start:"2027-01-04"}],now),null);
+  assert.equal(currentArticle(selected,[source],time("2027-01-02T00:00:00")),null);
+  assert.equal(currentArticle(selected,undefined,time("2027-01-02T00:00:00")),null);
+  const library=find("library-soriul-564394");
+  const {byDay,periods}=agendaFor([library],"2027-01-02",now);
+  const day=byDay.get("2027-01-02")[0].item;
+  assert.equal(eventDates(currentArticle(day,[library],now),now),"2027.01.02 · 연장·연체 반납 가능");
+  assert.equal(eventDates(periods[0],now),"2026.12.31 ~ 2027.01.03");
+});
+
+test("장시간 탭의 날짜 없는 공지는 게시 14일 뒤까지 유지하고 특별일은 기간에 맞게 남긴다",async()=>{
+  const notice=find("parking-cheonghak-564396");
+  const family=find("family-idream-453");
+  for(const [day,active] of [["2027-01-07",true],["2027-01-08",false]]){
+    const now=time(day+"T00:00:00");
+    const server=await loadNeighborhood(day);
+    assert.equal(server.events.some(item=>item.id===notice.id),active);
+    assert.equal(!!currentArticle(notice,undefined,now),active);
+    assert.equal(currentEvents([notice],now).length,Number(active));
+    assert.ok(currentArticle(family,undefined,now));
+  }
+  assert.ok(currentArticle(family,undefined,time("2027-01-31T23:59:59")));
+});
+
+test("수업은 대기 접수 종료 시각부터 수업 기간을 앞에 두며 전시관 운영과 전시를 구분한다",()=>{
+  const swim=events.find(item=>item.waitlist);
+  const at=time("2027-01-06T20:00:00");
+  const period="수업 2027.01.11 ~ 2027.02.05";
+  assert.equal(eventDates(swim,new Date(+at-1)),"대기 신청 2027.01.06 06:00 ~ 20:00\n"+period);
+  assert.equal(eventDates(swim,at),period+"\n대기 신청 마감됨 2027.01.06 20:00");
+  assert.equal(periodGroup({category:"전시"}),"class");
+  assert.equal(periodGroup({category:"전시관 운영"}),"service");
+});
+
+test("종강일 없는 3개월 과정을 장기 행사에 두되 종강일과 일별 수업은 만들지 않는다",async()=>{
+  const course=find("ev-002");
+  const {lastCourseMonth,exhibitionToday}=await import("../src/lib/life-timing.ts");
+  assert.equal(course.end,null);
+  assert.equal(lastCourseMonth(course),"2027-05");
+  assert.equal(course.published_at,"2026-12-24");
+  assert.equal(eventDates(course,morning),"2027.03.02 개강 · 3개월 과정");
+  assert.equal(lastCourseMonth({...course,start:"2026-12-31"}),"2027-02");
+  for(const patch of [{start:"2027-02-29"},{course_months:-3},{course_months:0},{course_months:2.5},{end:"2027-05-15"}]){
+    assert.equal(lastCourseMonth({...course,...patch}),"");
+  }
+  for(const month of ["02","03","04","05","06"]){
+    const day="2027-"+month+"-01";
+    const now=time(day+"T08:00:00");
+    const {periods,byDay}=agendaFor([course],day,now);
+    assert.equal(periods.length,month>="03" && month<="05"?1:0);
+    assert.deepEqual([...byDay.keys()],month<="03"?["2027-03-02"]:[]);
+    assert.equal(currentEvents([course],now).length,month<="05"?1:0);
+    const {events}=await loadNeighborhood(day);
+    assert.equal(events.some(row=>row.id===course.id),month<="05");
+  }
+  assert.equal(exhibitionToday(find("art-5926"),time("2027-01-01T12:00:00")),"오늘 휴관");
+  assert.equal(exhibitionToday(find("art-5926"),time("2027-02-07T12:00:00")),"오늘 휴관");
+  assert.equal(exhibitionToday(find("art-5926"),time("2027-02-09T12:00:00")),"오늘 18:00까지 관람");
+  assert.equal(exhibitionToday(find("art-5926"),morning),"오늘 휴관");
+  assert.match(exhibitionToday(find("art-5443"),morning),/조명 22:00/);
+  assert.equal(exhibitionToday(find("art-5443"),time("2027-01-18T10:00:00")),"");
 });

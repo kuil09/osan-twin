@@ -205,7 +205,7 @@ function VenueArticles({items,open}:{items:LifeItem[];open:(item:LifeItem)=>void
   return items.map(item => (
     <button key={item.id} className="today-row venue-article" type="button" onClick={() => open(item)}>
       <span><SheetIcon name={lifeIcon(item)} /><strong>{courseTitle(item)}</strong></span>
-      <span className="small muted date-lines">{joinBits([lifeWhen(item), item.category])}</span>
+      <span className="small muted date-lines">{joinBits([lifeWhen(item), item.category==="전시" ? "" : item.category])}</span>
     </button>
   ));
 }

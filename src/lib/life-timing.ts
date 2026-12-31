@@ -6,11 +6,14 @@ export type Waitlist = { day:string; opens:string; closes:string };
 export type DatedNotice = {
   enrollment?:string;
   community_term?:string;
+  // Some operators publish a month count without confirming a last session.
+  course_months?:number;
   event_booking?:boolean;
   // One source and one listing. The outer dates only bound its visibility.
   period_parts?:{label:string; start:string; end:string; restricted?:boolean}[];
   sessions?:Session[];
   session_day?:string;
+  highlight_day?:string;
   waitlist?:Waitlist;
   waiting?:boolean;
   milestones?:Milestone[];
@@ -42,7 +45,7 @@ export function onMilestone<T extends DatedNotice>(item:T, point:Milestone) {
   return {
     ...item, title:point.title, summary:point.summary, start:point.day, end:point.day,
     event_label:point.label, event_at:point.at, event_booking:point.booking, highlights:undefined, period_parts:undefined,
-    sessions:undefined,session_day:undefined,waitlist:undefined,waiting:undefined,
+    sessions:undefined,session_day:undefined,highlight_day:undefined,waitlist:undefined,waiting:undefined,
     milestones:item.milestones?.filter(other=>other.day>point.day),
     apply_from:undefined,apply_at:undefined,deadline:undefined,deadline_at:undefined,
   } as T;
@@ -136,8 +139,19 @@ export function isApplication(source:EventInfo, now = new Date()) {
 
 // Application opening and course dates come from different fields. A term
 // can have several classes and does not imply daily attendance or open seats.
-export function isCourse(item:{category?:string;start?:string|null}) {
-  return !!item.start && /강좌|평생교육/.test(item.category??"");
+// Only a month for discovery. Never turn it into a last class or an ICS end date.
+export function lastCourseMonth(item:{course_months?:number;start?:string|null;end?:string|null}) {
+  const n=item.course_months;
+  if (item.end || !n || !Number.isSafeInteger(n) || n<1 || n>12 || !item.start ||
+      !/^\d{4}-\d\d-\d\d$/.test(item.start)) return "";
+  const d=new Date(item.start);
+  if (!Number.isFinite(d.getTime()) || d.toISOString().slice(0,10)!==item.start) return "";
+  d.setUTCMonth(d.getUTCMonth()+n-1,1);
+  return d.toISOString().slice(0,7);
+}
+
+export function isCourse(item:{category?:string;start?:string|null;course_months?:number}) {
+  return !!item.start && (!!lastCourseMonth(item) || /강좌|평생교육/.test(item.category??""));
 }
 
 export function courseTitle(item:{title:string;category?:string;start?:string|null}) {
@@ -149,18 +163,34 @@ export function periodLines(item:DatedNotice, today:string, format:(date:string)
     label+(end<today ? " 종료" : "")+" "+format(start)+" – "+format(end));
 }
 
+// Indoor gallery and outdoor installation have different access rules.
+// Return an observation only during the confirmed exhibition period.
+export function exhibitionToday(entry:{id:string;start?:string|null;end?:string|null},now:Date) {
+  if (entry.id!=="art-5926" && entry.id!=="art-5443") return "";
+  const d=seoulDay(now);
+  if (!entry.start || !entry.end || d.date<entry.start || d.date>entry.end) return "";
+  if (entry.id==="art-5443") return "야외 상시 관람 · 조명 22:00까지";
+  if (d.weekday===1 || ["설날","추석","신정"].includes(d.holiday)) return "오늘 휴관";
+  return d.minute>=18*60 ? "오늘 관람 종료" : d.minute<10*60 ? "오늘 10:00 개관" : "오늘 18:00까지 관람";
+}
+
 export function eventDates(source:EventInfo & {kind?:string}, now = new Date()) {
   const item=currentApplication(source,now);
   const show = item.category?.includes("공연");
   const day = (s?:string|null) => s?.slice(0,10).replaceAll("-", ".") || "";
+  if (item.highlight_day) {
+    const labels=new Set(item.highlights?.filter(point=>point.day===item.highlight_day).map(point=>point.label));
+    return labels.size ? day(item.highlight_day)+" · "+[...labels].join(" · ") : "";
+  }
   if (item.bid_closes_at) {
     const at=Date.parse(item.bid_closes_at);
     if (Number.isFinite(at)) return (at>now.getTime() ? "업체 입찰 마감 " : "업체 입찰 종료 ") +
       day(seoulDay(new Date(at)).date)+" "+localTime(at);
   }
+  if (lastCourseMonth(item)) return day(item.start)+" 개강 · "+item.course_months+"개월 과정";
   const period = item.session_day ? day(item.session_day) :
     [day(item.start),item.end!==item.start && day(item.end)].filter(Boolean).join(" ~ ");
-  const when = item.community_term ? "운영 기간 " : item.kind === "business" && item.deadline ? "공고 " : show ? "공연 " : /수강생|교육생|강좌|교실|특강/.test(item.title) ? "수업 " : "";
+  const when = item.category==="전시" ? "전시 기간 " : item.community_term ? "운영 기간 " : item.kind === "business" && item.deadline ? "공고 " : show ? "공연 " : /수강생|교육생|강좌|교실|특강/.test(item.title) ? "수업 " : "";
   const action = item.waiting ? "대기 신청" : show ? "예매" : item.kind === "change" ? "의견" : "신청";
   const { expired, time, opening, upcoming } = applicationTiming(item,now);
   const start = day(item.apply_from) + (opening ? " "+opening : "");
@@ -177,8 +207,10 @@ export function eventDates(source:EventInfo & {kind?:string}, now = new Date()) 
     const slot=applicationTiming(waiting,now);
     labels.push("대기 신청 "+day(waiting.apply_from)+" "+slot.opening+" ~ "+slot.time);
   }
-  if (item.period_parts?.length) labels.push(...periodLines(item,seoulDay(now).date,day));
-  else if (period) labels.push(item.event_label ? period+" · "+milestoneLabel(item) : when+period);
+  const schedule=item.period_parts?.length ? periodLines(item,seoulDay(now).date,day)
+    : period ? [item.event_label ? period+" · "+milestoneLabel(item) : when+period] : [];
+  if (expired && (isCourse(item) || item.period_parts?.length)) labels.unshift(...schedule);
+  else labels.push(...schedule);
   if (!period && item.highlights?.length) {
     const dates = new Map<string, Set<string>>();
     for (const point of item.highlights) {

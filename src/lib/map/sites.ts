@@ -66,8 +66,8 @@ export const sites: Site[] = [
     id: "osan-art-museum", model: "museum", category: "미술관",
     name: "오산시립미술관", address: "경기도 오산시 현충로 100",
     lat: 37.16022346, lon: 127.0770823,
-    note: "화요일부터 일요일까지 10~18시에 관람할 수 있어요. 월요일과 설·추석 당일은 쉬어요. 전시 교체 기간에는 관람이 제한될 수 있어요.",
-    url: "https://kor.clubrichtour.co.kr/bbs/board.php?bo_table=public_museum_artgr&wr_id=876",
+    note: "화요일부터 일요일까지 10~18시에 관람할 수 있어요. 월요일과 1월 1일, 설·추석 당일은 쉬어요. 전시 교체 기간에는 관람이 제한될 수 있어요.",
+    url: "https://www.osan.go.kr/arts/main.do", phone: "031-379-9990",
     coordSource: "https://kor.clubrichtour.co.kr/bbs/board.php?bo_table=public_museum_artgr&wr_id=876",
   },
   // Public office coordinates from data/events.json verified_services.public_offices.

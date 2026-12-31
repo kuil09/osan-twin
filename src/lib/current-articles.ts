@@ -1,4 +1,4 @@
-import { applicationTiming, eventSessions, onMilestone, validMilestones, waitlistFor,
+import { applicationTiming, lastCourseMonth, eventSessions, onMilestone, validMilestones, waitlistFor,
   type ApplicationDates, type DatedNotice } from "./life-timing";
 import { DAY_MS, seoulDay } from "./service-day";
 
@@ -15,12 +15,14 @@ export function currentEvents<T extends Article>(rows:T[],now:Date):T[] {
   return rows.flatMap(row=>{
     if(row.kind!=="event")return [row];
     if(row.published_at && row.published_at>today)return [];
-    if((row.end || row.start || today)<today){
+    if((row.end || row.start || today)<today && lastCourseMonth(row)<today.slice(0,7)){
       const next=validMilestones(row).find(point=>point.day>=today);
       return next ? [onMilestone(row,next)] : [];
     }
     if(!row.start && !row.end && row.deadline && applicationTiming(row,now).expired)return [];
-    if(!row.end && !row.deadline && row.id.startsWith("notice-") &&
+    // The bulletin expiry applies to undated notices regardless of ID.
+    // Dated closures and booking days can outlive the publication window.
+    if(!row.start && !row.end && !row.deadline && !row.apply_from && !row.highlights?.length && !row.milestones?.length &&
         row.published_at && row.published_at<cutoff)return [];
     if(!row.highlights?.length && !row.milestones?.length)return [row];
     const highlights=row.highlights?.filter(point=>point.day>=today);
@@ -42,6 +44,12 @@ export function currentArticle<T extends Article>(selected:T|null,events:T[]|und
     if(record.event_label && record.start===selected.start)return record;
     const point=validMilestones(record).find(m=>m.day===selected.start && m.label===selected.event_label);
     return point ? onMilestone(record,point) : null;
+  }
+  if(selected.highlight_day){
+    const day=selected.highlight_day;
+    if(day<today || (record.start && day<record.start) || (record.end && day>record.end) ||
+        !record.highlights?.some(point=>point.day===day))return null;
+    return {...record,highlight_day:day};
   }
   if(selected.session_day){
     if(selected.session_day<today || !eventSessions(record,selected.session_day).length)return null;

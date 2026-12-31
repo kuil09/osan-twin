@@ -43,12 +43,13 @@ test("6개 일정은 원문과 게시일, 운영기관, 연락처가 일치하�
   }
 });
 
-test("공지 전과 마지막 일정 다음 날은 제외하고 마지막 날까지 같은 ID를 보존한다", () => {
+test("최초 노출 전과 마지막 일정 다음 날은 제외하고 마지막 날까지 같은 ID를 보존한다", () => {
   for (const row of all) {
     const last = row.end ?? row.deadline ?? row.highlights.at(-1).day;
     const visible = date => municipalCalendar(date).some(r=>r.id===row.id);
-    assert.equal(visible(offsetDate(row.published_at,-1)),false);
-    assert.equal(visible(row.published_at),true);
+    const first = row.category === "전시" ? row.start : row.published_at;
+    assert.equal(visible(offsetDate(first,-1)),false);
+    assert.equal(visible(first),true);
     assert.equal(visible(last),true);
     assert.equal(visible(offsetDate(last,1)),false);
   }
@@ -100,7 +101,7 @@ test("초등 수영 특강은 본접수와 대기 신청이 각각 만료돼도 
 test("#86 청소년·도서관·복지관·가족 시설 원문 일곱 건을 각 시설과 행사 자료에 한 번씩 연결한다", async () => {
   const {loadNeighborhood} = await import("../src/lib/local-data.ts");
   const {events} = await loadNeighborhood(today);
-  const added = all.filter(i => !i.id.startsWith("sports-"));
+  const added = all.filter(i => !i.id.startsWith("sports-") && i.category !== "전시");
   assert.equal(added.length,7);
   assert.equal(new Set(all.map(i=>i.id)).size,all.length);
   assert.equal(new Set(all.map(i=>i.url)).size,all.length);
@@ -158,6 +159,7 @@ test("조기 개방과 복지관 강좌는 월별 한 번만 표시하고 접수
   assert.equal(segyo.deadline,null);
   const care = all.find(i=>i.id==="welfare-osan-6435");
   assert.match(care.summary,/어린이식당.*2월 5일/);
+  assert.doesNotMatch(care.summary,/참여 신청|12월 21일|마감입니다/);
   assert.equal(care.deadline_at,"2026-12-21T18:00:00+09:00");
   assert.equal(isApplication(care,now),false);
 });
@@ -169,6 +171,10 @@ test("시설 일정 모두 원문 기관 좌표와 연결하고 동명이거나 
     assert.deepEqual([record.lat,record.lon],[venue.lat,venue.lon]);
     assert.equal(record.address,venue.address);
     assert.ok(venue.coordSource);
+    if (record.category === "전시") {
+      assert.ok(venue.sources.includes(record.url));
+      continue;
+    }
     const notice=venue.notices.find(n=>n.url===record.url);
     // The January visitor notice remains valid after the last Monday closure.
     const until = record.id === "family-miniature-59" ? "2027-01-31" :
@@ -179,11 +185,12 @@ test("시설 일정 모두 원문 기관 좌표와 연결하고 동명이거나 
   assert.equal(all.find(a=>a.id==="welfare-segyo-3225").phone,"031-290-8510");
 });
 
-test("13개 시설 일정의 행정동은 대조한 도로명과 좌표 경계에 일치하고 신청 대상과 구분된다", async () => {
+test("15개 시설 일정의 행정동은 대조한 도로명과 좌표 경계에 일치하고 신청 대상과 구분된다", async () => {
   const { homeDistrict } = await import("../src/lib/home-candidate.ts");
   const expected = new Map([
     ["오산아이드림센터", ["양산로410번길 20 (양산동)","세마동"]],
     ["오산미니어처빌리지", ["북삼미로 12 (내삼미동)","신장2동"]],
+    ["오산시립미술관", ["현충로 100","중앙동"]],
     ["오산스포츠센터", ["경기동로 33","중앙동"]],
     ["오산오색문화체육센터", ["오산천로 271","중앙동"]],
     ["오산종합사회복지관", ["현충로 104","중앙동"]],
@@ -195,7 +202,7 @@ test("13개 시설 일정의 행정동은 대조한 도로명과 좌표 경계�
     ["꿈빛나래청소년문화의집", ["청학로 125","신장1동"]],
     ["오산세교종합사회복지관", ["수청로 192 4층","신장1동"]],
   ]);
-  assert.equal(all.length, 13);
+  assert.equal(all.length, 15);
   assert.deepEqual(new Set(all.map(i => i.place)), new Set(expected.keys()));
   for (const item of all) {
     const [address, dong] = expected.get(item.place);
@@ -242,4 +249,42 @@ test("두 가족 시설은 1월 휴관일과 회차를 구분하고 티켓 판�
   assert.equal(remaining.length,1);
   assert.deepEqual(remaining[0].milestones.map(r=>r.day),["2027-01-26","2027-01-27","2027-01-28"]);
   assert.ok(!municipalCalendar("2027-02-01").some(r=>r.id.startsWith("family-")));
+});
+
+test("#113 미술관 두 전시의 기간과 문의처를 구분하고 게시일·예약·매일 일정은 만들지 않는다", async () => {
+  const {loadNeighborhood} = await import("../src/lib/local-data.ts");
+  const {periodGroup} = await import("../src/lib/event-calendar.ts");
+  const {events} = await loadNeighborhood(today);
+  const art = events.filter(i=>i.id.startsWith("art-"));
+  const museum = culture.find(f=>f.name==="오산시립미술관");
+  assert.equal(art.length,2);
+  const now = new Date(today+"T12:00:00+09:00");
+  for (const [idx, title, start, end, phone] of [
+    ["5926","인상주의 시대의 거장 레플리카 展","2026-11-24","2027-02-28","031-379-9940"],
+    ["5443","야외컨테이너전 SHOW CON","2026-03-10","2027-01-17","031-379-9944"],
+  ]) {
+    const item = art.find(i=>i.id==="art-"+idx);
+    assert.deepEqual([item.kind,item.category,periodGroup(item),item.place],["event","전시","class",museum.name]);
+    assert.deepEqual([item.title,item.start,item.end,item.phone],[title,start,end,phone]);
+    assert.equal(item.url,"https://www.osan.go.kr/arts/program/view.do?cCategory=1&idx="+idx+"&mId=0201010000");
+    assert.ok(item.contact.includes(phone));
+    assert.equal(item.published_at,undefined);
+    assert.equal(item.checked_at,"2026-12-31");
+    assert.equal(isApplication(item,now),false);
+    assert.match(item.summary,/모든 연령.*무료/);
+    assert.doesNotMatch(item.summary,/예약/);
+    if (idx==="5926") {
+      assert.match(item.summary,/제1·2·3전시실.*10:00~18:00.*월요일.*1월 1일.*설날 당일/);
+      assert.doesNotMatch(item.summary,/22:00/);
+    } else {
+      assert.match(item.summary,/야외컨테이너.*상시.*야간 조명.*22:00/);
+      assert.doesNotMatch(item.summary,/휴관|월요일|18:00/);
+    }
+  }
+  for (const [date,count] of [[today,2],["2027-01-01",2],["2027-02-01",1],["2027-03-01",0]]) {
+    const agenda=agendaFor(art,date,now);
+    assert.equal(agenda.periods.length,count);
+    assert.deepEqual(agenda.days,[]);
+    assert.deepEqual(agenda.notices,[]);
+  }
 });

@@ -150,7 +150,9 @@ test("실제 동네 API에 휴관·재개관과 강습일이 포함되고 게시
   const rows = agenda.byDay.get(january).filter(e => e.item.id.startsWith("sports-"));
   assert.deepEqual(rows.map(e => e.labels[0]).sort(),["휴관","휴관","재개관 예정"].sort());
   const closed = rows.find(e => e.item.place === "오산스포츠센터").item;
-  assert.equal(eventDates(closed,now),"휴관 2027.01.01 · 2027.01.03 · 2027.01.17");
+  assert.equal(eventDates(closed,now),"2027.01.01 · 휴관");
+  const original=sports.find(item=>item.id===closed.id);
+  assert.equal(eventDates(original,now),"휴관 2027.01.01 · 2027.01.03 · 2027.01.17");
   const swimming = sports.find(item => item.category==="체육 강좌");
   assert.deepEqual(summary(agenda,swimming.id),[["2027-01-04","신청 시작 06:00"],["2027-01-05","신청 마감 20:00"],["2027-01-06","대기 신청 06:00–20:00"]]);
   assert.ok(agenda.periods.includes(swimming));

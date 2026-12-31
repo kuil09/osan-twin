@@ -297,7 +297,7 @@ test("서로 다른 기간은 상세에서 분리하고 전체 기간을 하나�
     ["letter-unam-e-1352493","평일 이용 종료 2027.01.06 – 2027.02.18\n이용 제한 2027.02.19 – 2027.02.26"],
   ]){
     const item=event(id);
-    assert.ok(eventDates(item).endsWith(dates));
+    assert.equal(eventDates(item),dates+(id==="welfare-osan-6435" ? "\n신청 마감됨 2026.12.21 18:00" : ""));
     const html=detail(item);
     assert.doesNotMatch(html,/일정 저장|마감일 저장|신청 안내/);
     assert.equal(html.split(item.url.replaceAll("&","&amp;")).length,2);

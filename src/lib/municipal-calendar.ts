@@ -26,6 +26,22 @@ function januaryTicket(date: string, time: string, program: string) {
 // 2026-12-31. Do not project regular Sunday closures into subsequent months.
 const schedules: Schedule[] = [
   {
+    id: "art-5926", category: "전시", place: "오산시립미술관",
+    url: "https://www.osan.go.kr/arts/program/view.do?cCategory=1&idx=5926&mId=0201010000",
+    title: "인상주의 시대의 거장 레플리카 展",
+    start: "2026-11-24", end: "2027-02-28",
+    summary: "제1·2·3전시실에서 화~일요일 10:00~18:00에 관람할 수 있어요. 매주 월요일과 1월 1일, 설날 당일은 쉬어요.\n모든 연령이 무료로 관람할 수 있어요.",
+    phone: "031-379-9940", contact: "전시 문의 031-379-9940",
+  },
+  {
+    id: "art-5443", category: "전시", place: "오산시립미술관",
+    url: "https://www.osan.go.kr/arts/program/view.do?cCategory=1&idx=5443&mId=0201010000",
+    title: "야외컨테이너전 SHOW CON",
+    start: "2026-03-10", end: "2027-01-17",
+    summary: "미술관 야외컨테이너에서 상시 관람할 수 있어요. 야간 조명은 22:00까지 켜져요.\n모든 연령이 무료로 관람할 수 있어요.",
+    phone: "031-379-9944", contact: "전시 문의 031-379-9944",
+  },
+  {
     id: "family-miniature-59",
     extra_url: "https://english.osanmv.com/html/board/moim00.asp?board_id=notice&group_name=board&idx_num=5",
     extra_label: "매표·관람 시간",
@@ -150,7 +166,7 @@ const schedules: Schedule[] = [
       {label:"어린이식당", start:"2027-01-11", end:"2027-02-05"},
     ],
     audience: "2026학년도 초등학교 1~6학년 중 방학에 돌봄이 필요한 아동",
-    summary: "참여 신청은 12월 21일 오후 6시 마감입니다. 선정된 어린이의 일정은 프로그램별로 다릅니다.\n배움놀이터는 1월 11일부터 2월 26일까지 오전 9시 30분과 10시 40분에 50분씩 진행합니다. 월요일 외부 체험은 시간과 장소가 달라질 수 있습니다.\n어린이식당은 1월 11일부터 2월 5일까지 오전 11시 30분부터 낮 12시 30분까지 운영합니다.",
+    summary: "선정된 어린이의 일정은 프로그램별로 다릅니다.\n배움놀이터는 1월 11일부터 2월 26일까지 오전 9시 30분과 10시 40분에 50분씩 진행합니다. 월요일 외부 체험은 시간과 장소가 달라질 수 있습니다.\n어린이식당은 1월 11일부터 2월 5일까지 오전 11시 30분부터 낮 12시 30분까지 운영합니다.",
   },
 ];
 
@@ -168,6 +184,7 @@ const facilities = [...culture, ...welfare, ...libraries];
 const venueDistricts = new Map([
   ["오산아이드림센터", "세마동"],
   ["오산미니어처빌리지", "신장2동"],
+  ["오산시립미술관", "중앙동"],
   ["오산스포츠센터", "중앙동"],
   ["오산오색문화체육센터", "중앙동"],
   ["오산종합사회복지관", "중앙동"],
@@ -186,14 +203,19 @@ export function municipalCalendar(today: string): LifeRecord[] {
     const { id, url, ...schedule } = "post" in entry ? sportsSchedule(entry) : entry;
     const facility = facilities.find(f => f.name === schedule.place);
     const notice = facility?.notices?.find(n => n.url === url);
-    if (!facility || !notice || notice.date > today) continue;
+    if (!facility) continue;
+    // Exhibition listings specify viewing dates, but no publication date.
+    if (schedule.category === "전시") {
+      if (!schedule.start || !schedule.end || schedule.start > today || !facility.sources.includes(url)) continue;
+    } else if (!notice || notice.date > today) continue;
     const highlights = schedule.highlights?.filter(point => point.day >= today);
     const milestones = schedule.milestones?.filter(point => point.day >= today);
     const last = schedule.end ?? schedule.deadline;
     if (last ? last < today : !highlights?.length && !milestones?.length) continue;
     result.push({
       id, kind: "event",
-      source: facility.manager, checked_at: "2026-12-31", published_at: notice.date, url: notice.url,
+      source: facility.manager, checked_at: "2026-12-31", url,
+      ...(notice && {published_at: notice.date}),
       phone: facility.phone, contact: facility.name + " " + facility.phone,
       address: ("address" in facility && facility.address) || "",
       lat: ("lat" in facility && facility.lat) || null, lon: ("lon" in facility && facility.lon) || null,

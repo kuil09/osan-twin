@@ -1,7 +1,7 @@
 import { useState } from "react";
 import courses from "@/lib/community-courses.json";
 import { addSchedule } from "@/lib/schedule-file";
-import { isCourse, applicationTiming, currentApplication, eventSessions, milestoneLabel, milestoneTime, isApplication, referenceLabel, type DatedNotice, type ApplicationDates } from "@/lib/life-timing";
+import { exhibitionToday, isCourse, applicationTiming, currentApplication, eventSessions, milestoneLabel, milestoneTime, isApplication, referenceLabel, type DatedNotice, type ApplicationDates } from "@/lib/life-timing";
 import { safeHttpUrl } from "@/lib/format";
 import { checkedDay, seoulDay } from "@/lib/service-day";
 import { paragraphs } from "@/lib/place-format";
@@ -21,6 +21,7 @@ type Content = ApplicationDates & DatedNotice & {
   audience?: string;
   benefit?: string;
   contact?: string;
+  highlights?:{day:string;label:string}[];
   published_at?:string;
   start?: string | null;
   end?: string | null;
@@ -76,6 +77,9 @@ function CenterCourses({ table }:{table:Timetable}) {
 export function LifeContent({ item:source }: { item: Content }) {
   const now=new Date();
   const checked=checkedDay(source.checked_at);
+  const published=source.kind==="event" && (source.start || source.end || source.deadline || source.highlights?.length)
+    ? checkedDay(source.published_at) : "";
+  const gallery=source.id==="art-5926" && exhibitionToday(source,now);
   const item=currentApplication(source,now);
   const sessions=eventSessions(item);
   const upcomingSessions=sessions.filter(slot=>slot.start>now.getTime());
@@ -91,7 +95,7 @@ export function LifeContent({ item:source }: { item: Content }) {
   const extra = safeHttpUrl(item.extra_url);
   const accepting = isApplication(item,now);
   const table=item.community_term ? timetables[item.id] : undefined;
-  const label = table ? "전체 강좌 공고" : school ? (url?.includes("selectNttInfo.do") ? item.source?.includes("계획안") ? "학교 학사일정안" : "학교 가정통신문" : "학교 홈페이지") : show ? expired || (sessions.length>0 && !upcomingSessions.length) ? "공연 안내" : "예매 안내"
+  const label = item.category==="전시" ? "전시 안내" : table ? "전체 강좌 공고" : school ? (url?.includes("selectNttInfo.do") ? item.source?.includes("계획안") ? "학교 학사일정안" : "학교 가정통신문" : "학교 홈페이지") : show ? expired || (sessions.length>0 && !upcomingSessions.length) ? "공연 안내" : "예매 안내"
     : program ? "지원 사업 안내" : item.kind === "road" || item.kind === "change" ? referenceLabel(url)
     : item.waiting && accepting ? "대기 신청 안내"
     : upcoming && accepting ? "모집 공고"
@@ -107,12 +111,13 @@ export function LifeContent({ item:source }: { item: Content }) {
   const inquiry=isCourse(item) && accepting && !upcoming && !deadline;
   const centerPhone=table && item.contact?.match(/0\d{1,3}-\d{3,4}-\d{4}/)?.[0];
   const contact=item.contact && <p className="life-contact"><strong>{inquiry ? "강좌 문의" : "문의"}</strong>
-    {item.contact.replace(/(\d{4}), /g,"$1\n").split(/(0\d{1,3}-\d{3,4}-\d{4}|\d{4}-\d{4})/).map((part, i) =>
+    {item.contact.replace(/^(?:전시 )?문의\s+/,"").replace(/(\d{4}), /g,"$1\n").split(/(0\d{1,3}-\d{3,4}-\d{4}|\d{4}-\d{4})/).map((part, i) =>
       i % 2 ? <a key={i} href={"tel:" + part} aria-label={part + " 전화 문의"}>{part}</a> : part)}
   </p>;
   const structured = program && (item.audience || item.benefit || item.how_to_apply);
   return (
     <div className="life-content">
+      {gallery && <strong className="exhibit-today" data-closed={/휴관|종료/.test(gallery)}>{gallery}</strong>}
       {table && <>
         <div className="center-actions">
           {centerPhone && <a href={"tel:"+centerPhone} aria-label={centerPhone+" 전화 문의"}>문의 {centerPhone}</a>}
@@ -159,6 +164,7 @@ export function LifeContent({ item:source }: { item: Content }) {
       )}
       {!table && url && <a href={url} target="_blank" rel="noreferrer">{label} ↗</a>}
       {extra && extra !== url && <a href={extra} target="_blank" rel="noreferrer">{school || item.category==="가정통신문" ? "학사일정" : item.extra_label || (program ? "지원 기준" : referenceLabel(extra))} ↗</a>}
+      {published && <p className="small muted published-day">{published} 게시</p>}
       {checked && <p className="small muted">
         {school ? item.source?.includes("계획안") ? item.source : "나이스 학사일정" : program ? (item.payments ? "오산시 조례 · 아이사랑" : "오산시청") : item.source?.split(" (file.")[0]} · {checked} 확인
       </p>}

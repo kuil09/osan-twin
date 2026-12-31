@@ -590,6 +590,10 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 .support-payments dt { font-weight: 600; color: var(--muted); }
 .support-payments dd { margin: 0; text-align: right; font-weight: 750; font-variant-numeric: tabular-nums; }
 .support-payments small { display: block; font-weight: 500; color: var(--muted); }
+.life-content .exhibit-today {font-size:1rem;color:#176552;margin-top:10px}
+.life-content .exhibit-today[data-closed=true] {color:#4d433f}
+.life-content .published-day {margin-bottom:0}
+.life-content .published-day + p {margin-top:2px}
 .life-content .life-contact a { margin: 3px 0; }
 .life-content strong { display: block; font-size: .83rem; color: #83402b; }
 .life-content :is(button,a) {

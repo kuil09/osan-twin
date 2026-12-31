@@ -89,7 +89,8 @@ export function tomorrowNotice<T extends LocalItem>(home:Home, events:T[], date:
     const disrupted=rank===0 && ((item.event_label && !item.event_booking) || restriction);
     const priority=disrupted ? -1 : due ? 0 : opening || item.event_booking ? 1 : 2;
     const title=course && !due && !opening ? courseTitle(item) : item.title;
-    return [{item:title===item.title?item:{...item,title},rank,distance,exact:!!(item.event_label || first || special || restriction || course),priority,label:label.filter(Boolean).join(" ")}];
+    const selected=special && !due && !opening && !first && !point ? {...item,highlight_day:date} : item;
+    return [{item:title===item.title?selected:{...selected,title},rank,distance,exact:!!(item.event_label || first || special || restriction || course),priority,label:label.filter(Boolean).join(" ")}];
   });
   return candidates.sort((a,b)=>a.priority-b.priority || a.rank-b.rank || Number(b.exact)-Number(a.exact) || a.distance-b.distance)[0];
 }

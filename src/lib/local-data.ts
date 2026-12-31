@@ -1,6 +1,6 @@
 import type { EventsFile } from "@/lib/data";
 import { municipalCalendar } from "@/lib/municipal-calendar";
-import { applicationTiming, onMilestone, validMilestones, type DatedNotice } from "@/lib/life-timing";
+import { applicationTiming, lastCourseMonth, onMilestone, validMilestones, type DatedNotice } from "@/lib/life-timing";
 import { currentNotices, manualNotices, noticeKey, type Notice } from "@/lib/live/notice-feed";
 import civicLinks from "@/lib/map/civic-links.json";
 import { placeProfile, roadAddress, type PlaceProfile } from "./place-format";
@@ -253,7 +253,8 @@ export async function loadNeighborhood(today = seoulToday(), notices: Notice[] =
   const additions = currentNotices([...reviewed, ...notices], today).filter(item => !urls.has(noticeKey(item.url)));
   const events = [...additions, ...snapshot] as RawEvent[];
   const activeEvents = events
-    .filter((item) => scheduleCurrent(item, today) &&
+    .filter((item) => (!item.published_at || item.published_at.slice(0,10)<=today) &&
+      (scheduleCurrent(item, today) || lastCourseMonth(item)>=today.slice(0,7)) &&
       (item.start || item.end || !applicationTiming(item, reference).expired))
     .map((item) => {
       const school = item.category?.includes("학사일정") || item.category==="가정통신문"
@@ -267,6 +268,7 @@ export async function loadNeighborhood(today = seoulToday(), notices: Notice[] =
         period_parts:item.period_parts,
         enrollment:item.enrollment,
         community_term:item.community_term,
+        course_months:item.course_months,
         event_booking:item.event_booking,
         event_label:item.event_label,
         event_at:item.event_at,

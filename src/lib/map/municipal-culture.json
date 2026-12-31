@@ -340,8 +340,14 @@
     "noticeUrl": "https://www.osan.go.kr/arts/bbs/list.do?mId=0601010000&ptIdx=248",
     "sources": [
       "https://www.osan.go.kr/arts/main.do",
-      "https://www.osan.go.kr/arts/bbs/list.do?mId=0601010000&ptIdx=248"
+      "https://www.osan.go.kr/arts/bbs/list.do?mId=0601010000&ptIdx=248",
+      "https://www.osan.go.kr/arts/program/view.do?cCategory=1&idx=5926&mId=0201010000",
+      "https://www.osan.go.kr/arts/program/view.do?cCategory=1&idx=5443&mId=0201010000"
     ],
+    "address": "경기도 오산시 현충로 100",
+    "lat": 37.16022346,
+    "lon": 127.0770823,
+    "coordSource": "https://kor.clubrichtour.co.kr/bbs/board.php?bo_table=public_museum_artgr&wr_id=876",
     "phone": "031-379-9990",
     "phoneLabel": "미술관 문의",
     "hours": "화~일 10:00~18:00. 월요일과 1월 1일, 설·추석 당일은 휴관합니다.",

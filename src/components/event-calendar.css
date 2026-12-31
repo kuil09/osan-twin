@@ -157,12 +157,12 @@
 }
 .cal-centers button span {color:var(--cal-accent);font-size:1.2rem}
 .cal-centers button:hover,.cal-centers button:focus-visible {background:var(--cal-wash);border-color:var(--cal-accent)}
-.center-timetable {margin:12px 0;max-width:44rem}
+.center-timetable {scroll-margin-top:58px;margin:12px 0;max-width:44rem}
 .center-timetable [role=group] {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));margin:8px 0;gap:4px}
 .life-content .center-timetable button {padding:4px 0;border-radius:10px;min-height:44px;margin:0;color:#513421}
 .life-content .center-timetable button[aria-pressed=true] {background:#176552;color:white}
 .center-timetable ul {list-style:none;margin:4px 0 10px;padding:0;border-top:1px solid var(--line)}
-.center-timetable li {display:grid;gap:2px;padding:10px 0;border-bottom:1px solid var(--line);word-break:keep-all}
+.center-timetable li {scroll-margin-top:64px;display:grid;gap:2px;padding:10px 0;border-bottom:1px solid var(--line);word-break:keep-all}
 .center-timetable .course-head {display:flex;gap:8px;align-items:baseline;justify-content:space-between}
 .course-head span {white-space:nowrap;color:var(--muted);font-size:.87rem}
 .center-timetable .course-time {font-size:.94rem;font-weight:700;font-variant-numeric:tabular-nums;color:#176552}

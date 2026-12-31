@@ -2,10 +2,10 @@
 
 import { useRef, type KeyboardEvent } from "react";
 import Image from "next/image";
-import { agendaFor, periodGroup, type PeriodGroup, formatRange, monthDays, monthStart, offsetDate, week,
+import { agendaFor, periodOrder, periodGroup, type PeriodGroup, formatRange, monthDays, monthStart, offsetDate, week,
   type AgendaEntry, type CalendarState } from "@/lib/event-calendar";
 import { clayIcon, lifeIcon } from "@/lib/clay-icons";
-import { courseTitle, isCourse } from "@/lib/life-timing";
+import { exhibitionToday, courseTitle, isCourse } from "@/lib/life-timing";
 import { seoulDay } from "@/lib/service-day";
 import type { LifeItem, NearbyPayload } from "./HomeApp";
 import { BulletinBoard } from "./BulletinBoard";
@@ -43,7 +43,7 @@ export default function EventCalendar({state,items,select,selectGroup,showPeriod
   const continuing=(item:LifeItem)=>thisMonth ? item.start!<=today : item.start!<first;
   const sections=[
     {caption:thisMonth?"이미 시작한 일정":"지난달부터 이어지는 일정",
-      list:visible.filter(continuing).sort((a,b)=>a.end!.localeCompare(b.end!))},
+      list:visible.filter(continuing).sort((a,b)=>periodOrder(a).localeCompare(periodOrder(b)))},
     {caption:thisMonth?"시작 예정":"이달에 시작",list:visible.filter(item=>!continuing(item))},
   ];
   const latest=monthStart(last)>monthStart(today,1)?monthStart(last):monthStart(today,1);
@@ -87,7 +87,7 @@ export default function EventCalendar({state,items,select,selectGroup,showPeriod
     const parts=item.period_parts;
     if (!parts?.length) {
       const restricted=/휴관|운영 중단|이용 중단|대관 중단|대여 중단|출입 제한/.test(item.title);
-      return <span className="cal-line" data-tone={restricted ? "restricted" : undefined}>{isCourse(item) && "수업 기간 · "}{dates}</span>;
+      return <span className="cal-line" data-tone={restricted ? "restricted" : undefined}>{item.category==="전시" ? "전시 · " : isCourse(item) && !item.course_months ? "수업 기간 · " : ""}{dates}</span>;
     }
     const lines=dates.split("\n");
     return <span className="period-dates">{parts.map((part,index)=>({
@@ -101,6 +101,7 @@ export default function EventCalendar({state,items,select,selectGroup,showPeriod
     // The full street address remains available in the selected notice.
     const where=location(item).replace(/ \(경기도? 오산시 [^)]*\)/g,"");
     const period=view==="periods";
+    const gallery=period && thisMonth && exhibitionToday(item,now);
     const [venue,...distance]=where.split(" · ");
     const redundant=venue && (item.title.includes(venue) ||
       venue.split(/,\s*/).every(place=>{
@@ -114,7 +115,7 @@ export default function EventCalendar({state,items,select,selectGroup,showPeriod
       <span className="cal-content">
         {period ? periodSummary(item) : !!labels.length && <span className="cal-line" data-action={action}>{labels.join(" · ")}</span>}
         <strong>{item.event_booking && item.place ? item.place : period || view==="notices" ? courseTitle(item) : item.title}</strong>
-        {subtitle && <small>{subtitle}</small>}
+        {(subtitle || gallery) && <small>{[subtitle,gallery].filter(Boolean).join(" · ")}</small>}
       </span>
       <span className="cal-arrow" aria-hidden="true">›</span>
     </button>;
