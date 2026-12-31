@@ -2,6 +2,10 @@ import { xmlToJson } from "./xml.ts";
 
 // ITS CCTV public directory, scoped to Osan. Never proxy viewer-provided URLs,
 // expose the upstream credential, follow redirects or store a camera recording.
+// https://www.its.go.kr/opendata/opendataList?service=cctv
+// Type 4 asks for the provider's own HTTPS HLS rendition. Do not
+// reconstruct secure URLs from HTTP entries (type 1).
+const HLS_HTTPS="4";
 const HOUR=3600_000;
 const REGION={minX:"126.9951", maxX:"127.1037", minY:"37.1253", maxY:"37.2005"};
 const classes=["ex","its"] as const;
@@ -9,7 +13,7 @@ const MAX_CALLS=900;
 type RoadClass=typeof classes[number];
 type Camera={cctvName:string; coordX:number; coordY:number; cctvUrl:string};
 type Group={status:string; rows:Camera[]; reported:number; rejected:Record<string,number>};
-type Directory={month:string;calls:number;attemptedAt:number;next:number;dedicated?:boolean;groups?:Group[]};
+type Directory={month:string;calls:number;attemptedAt:number;next:number;dedicated?:boolean;rendition?:string;groups?:Group[]};
 type Credential={ITS_API_KEY?:string; ITS_CCTV_API_KEY?:string};
 type Row=Record<string,unknown>;
 const forbidden=/(?:0(?:1[016789]|2|[3-6]\d)[- .]?\d{3,4}[- .]?\d{4}|[0-9]{6}-?[1-8]\d{6}|@|token|signature|apikey|password|secret)/i;
@@ -22,7 +26,7 @@ function parse(response:unknown,key:string):Group {
   const data=(root.response || root.cctvresponse || root) as Row;
   const header=(data.header ?? root.header ?? {}) as Row;
   const code=header.resultCode ?? data.resultCode ?? data.code;
-  if (code!=null && !/^(?:0+|200)$/.test(String(code))) return rejected("denied");
+  if (code!=null && !/^(?:0+|200|SUCCESS)$/.test(String(code))) return rejected("denied");
   const body=(data.body ?? data) as Row;
   let items=body.items ?? body.data;
   if(items && !Array.isArray(items))items=(items as Row).item ?? items;
@@ -72,7 +76,7 @@ function denied(status:number,raw:string):Group{
 }
 
 async function read(type:RoadClass,key:string):Promise<Group>{
-  const query=new URLSearchParams({apiKey:key,type,cctvType:"1",...REGION,getType:"json"});
+  const query=new URLSearchParams({apiKey:key,type,cctvType:HLS_HTTPS,...REGION,getType:"json"});
   try{
     const res=await fetch("https://openapi.its.go.kr:9443/cctvInfo?"+query,{
       redirect:"manual",headers:{Accept:"application/json"},signal:AbortSignal.timeout(11_000),
@@ -108,7 +112,9 @@ export class TrafficCameraCache {
     const dedicated=Boolean(this.env.ITS_CCTV_API_KEY?.trim());
     // A newly provisioned, separate service key must not be held back by
     // the previous service's two-hour denial. Never reset the call budget.
-    if(((st.dedicated ?? false)===dedicated && st.next>now) || st.calls+classes.length>allowance) return st;
+    const sameSource=(st.dedicated ?? false)===dedicated && st.rendition===HLS_HTTPS;
+    if((sameSource && st.next>now) || st.calls+classes.length>allowance) return st;
+    st.rendition=HLS_HTTPS;
     st.dedicated=dedicated;
     st.calls+=classes.length;
     st.attemptedAt=now;

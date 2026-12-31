@@ -12,6 +12,7 @@ function setup(t,send,initial){
     const u=new URL(url);
     assert.equal(u.origin,"https://openapi.its.go.kr:9443");
     assert.equal(u.pathname,"/cctvInfo");
+    assert.equal(u.searchParams.get("cctvType"),"4");
     assert.equal(u.searchParams.get("apiKey"),key);
     return send(u.searchParams.get("type"));
   });
