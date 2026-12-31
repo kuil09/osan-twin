@@ -37,7 +37,16 @@
 .weather-panel {font-variant-numeric:tabular-nums}
 .home-page .shop-list {margin-top:8px}
 .home-page .shop-list summary {font-weight:700; padding-block:14px; cursor:pointer}
-.home-page .shop-list h3 small {font-weight:400}
+.home-page .shop-filter {
+  display:flex; gap:10px; align-items:center; font-size:.92rem; color:var(--ink);
+  margin:0 0 6px; font-weight:650;
+}
+.home-page .shop-filter select {
+  flex:1; min-width:0; min-height:44px; font:inherit; padding-inline:10px;
+  border-radius:10px; border:1px solid #d6b691; color:inherit; background:var(--cream,#fff9f1);
+}
+.home-page .shop-filter span {font-variant-numeric:tabular-nums; font-size:.85rem}
+.home-page .shop-list .small {line-height:1.6}
 .home-page .shop-list .health-row > span:last-child {flex:none}
 .home-page .home-save:disabled {background:#dfd5ca;color:#604d40;cursor:default}
 .map-sign .news-badge,.facility-tenant .news-badge{margin-left:5px;vertical-align:middle;}

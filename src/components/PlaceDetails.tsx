@@ -76,20 +76,42 @@ export function PlaceDetails({place,icon}:{place:NearbyPlace;icon:string}) {
   </section>;
 }
 
-export function ShopList({items, onOpen}:{items:NearbyPlace[];onOpen:(place:NearbyPlace)=>void}) {
-  if (!items.length) return null;
-  return <details className="shop-list">
+export function shopCategory(item:NearbyPlace) {
+  const category = item.profile?.category ?? item.traits?.[0];
+  if (isDining(item)) return "음식점";
+  if (category==="이미용업" || category==="미용실" || category==="이발소") return "미용실·이발소";
+  if (category?.includes("실내놀이")) return "실내 놀이시설";
+  if (category==="세탁소" || category==="셀프 빨래방") return "세탁소·빨래방";
+  return !category || category==="기타비요식업" ? "기타" : category;
+}
+
+export function ShopList({items,onOpen,onLoad,loading,loaded,selected,onSelect}:{
+  items:NearbyPlace[];onOpen:(place:NearbyPlace)=>void;onLoad:()=>void;
+  loading:"ready"|"loading"|"error";loaded:boolean;selected:string;onSelect:(name:string)=>void;
+}) {
+  const categories = [...new Set(items.map(shopCategory))].sort((a,b)=>a.localeCompare(b,"ko"));
+  const filter=categories.includes(selected) ? selected : "";
+  const shown = filter ? items.filter(item=>shopCategory(item)===filter) : items;
+  return <details className="shop-list" onToggle={e=>{if(e.currentTarget.open)onLoad()}}>
     <summary>동네 가게와 음식점</summary>
-    {[false,true].map(food => {
-      const group = items.filter(item=>isDining(item)===food);
-      if (!group.length) return null;
-      return <section key={Number(food)}>
-        <h3>{food ? "음식점" : "생활 서비스"} <small>집에서 가까운 순</small></h3>
-        {group.map(item=><button type="button" className="health-row" key={item.id} onClick={()=>onOpen(item)}>
-          <span><b>{item.name}</b><small>{item.activity?.text || item.profile?.category || item.hours_text}</small></span>
-          <span>{distanceText(item.dist_m)}</span>
-        </button>)}
-      </section>;
+    <p className="small muted">집에서 직선 2km 안에 있는 가게 중 공공자료로 소개할 수 있는 곳을 가까운 순으로 보여드려요.</p>
+    {loading==="error" && <button type="button" className="nearby-retry" onClick={onLoad}>추가 가게 목록을 불러오지 못했어요. 다시 시도</button>}
+    {!loaded && loading!=="error" && <p role="status" className="small">가게 목록을 불러오고 있어요.</p>}
+    {items.length>0 && <label className="shop-filter">업종
+      <select value={filter} onChange={e=>onSelect(e.target.value)}>
+        <option value="">전체</option>
+        {categories.map(c=><option key={c} value={c}>{c}</option>)}
+      </select>
+      <span aria-live="polite">{shown.length}곳</span>
+    </label>}
+    {loaded && !items.length && <p className="small">이 범위에서 소개할 가게가 아직 없어요.</p>}
+    {shown.map(item=>{
+      const details = [item.activity?.text || item.profile?.category || item.hours_text, item.profile?.designation]
+        .filter(Boolean).join(" · ");
+      return <button type="button" className="health-row" key={item.id} onClick={()=>onOpen(item)}>
+        <span><b>{item.name}</b>{details && <small>{details}</small>}</span>
+        <span>{distanceText(item.dist_m)}</span>
+      </button>;
     })}
   </details>;
 }

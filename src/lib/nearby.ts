@@ -1,3 +1,4 @@
+import { HOME_RADIUS_M, homeDistance, shopListing } from "./home-range";
 import { isLocalShop } from "@/lib/public-exposure";
 import schedules from "@/lib/live/restaurant-hours.json";
 import { readFile } from "node:fs/promises";
@@ -71,7 +72,7 @@ function withRefresh(items: LifeRecord[]) {
   }));
 }
 
-export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong = "") {
+export async function nearbyAround(lat: number, lon: number, radiusM = HOME_RADIUS_M, dong = "", shopRadiusM = radiusM) {
   const [pharmacies, clinics, events, relayStops, neighborhood] = await Promise.all([
     readFile(path.join(process.cwd(), "data", "pharmacies.json"), "utf8").then(text => JSON.parse(text) as PlaceFile),
     readFile(path.join(process.cwd(), "data", "clinics.json"), "utf8").then(text => JSON.parse(text) as PlaceFile),
@@ -83,16 +84,7 @@ export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong
     loadRelayStops(),
     loadNeighborhood(undefined, refreshedNotices()),
   ]);
-  const pilot = neighborhood.pilot;
-  const pilotLat = pilot?.center?.lat ?? pilot?.lat;
-  const pilotLon = pilot?.center?.lon ?? pilot?.lon;
-  const nearPilot = Boolean(
-    pilotLat != null &&
-      pilotLon != null &&
-      haversineM(lat, lon, pilotLat, pilotLon) <= Math.max(pilot?.radius_m ?? 1200, 1200),
-  );
-  const radius = nearPilot ? Math.max(radiusM, pilot?.radius_m ?? radiusM) : radiusM;
-
+  const radius = radiusM;
   const now = new Date();
   const places: NearbyPlace[] = [];
   const pushPlaces = (file: PlaceFile, kind: "pharmacy" | "clinic") => {
@@ -145,39 +137,21 @@ export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong
     });
   }
 
-  const lifePlaces: NearbyPlace[] = neighborhood.places.filter(isLocalShop).map((shop) => {
-    const dist =
-      shop.lat != null && shop.lon != null ? Math.round(haversineM(lat, lon, shop.lat, shop.lon)) : null;
+  const lifePlaces: NearbyPlace[] = [];
+  for (const shop of neighborhood.places.filter(isLocalShop)) {
+    const dist = homeDistance({lat,lon},shop);
+    if (dist > shopRadiusM) continue;
+    const listing = shopListing(shop,dist);
     const schedule = schedules.find(item => item.id === shop.id);
-    const state = schedule && openState(schedule.hours, now, schedule.breaks);
-    return {
-      id: shop.id,
-      kind: "shop" as const,
-      name: shop.title,
-      addr: shop.address,
-      tel: shop.phone || undefined,
-      lat: shop.lat,
-      lon: shop.lon,
-      dist_m: dist,
-      open: state?.open ?? null,
-      closing_soon: state?.closingSoon ?? false,
-      closes_at: state?.closesAt ?? null,
-      hours: schedule?.hours,
-      activity: state ? activity(state,"shop") : undefined,
-      breaks: schedule?.breaks,
-      hours_text: shop.hours_text,
-      traits: shop.traits,
-      child_ok: shop.child_ok,
-      source: shop.source,
-      url: shop.url,
-      checked_at: shop.checked_at,
-      summary: shop.summary, profile:shop.profile,
-    };
-  });
-  for (const shop of lifePlaces) {
-    if (shop.lat == null || shop.lon == null) continue;
-    if ((shop.dist_m ?? Infinity) > radius) continue;
-    places.push(shop);
+    if (schedule) {
+      const state = openState(schedule.hours,now,schedule.breaks);
+      Object.assign(listing, {
+        open:state.open, closing_soon:state.closingSoon, closes_at:state.closesAt,
+        hours:schedule.hours, activity:activity(state,"shop"), breaks:schedule.breaks,
+      });
+    }
+    lifePlaces.push(listing);
+    if (dist <= radius) places.push(listing);
   }
   places.sort((a, b) => (a.dist_m ?? 999999) - (b.dist_m ?? 999999));
 
@@ -241,10 +215,9 @@ export async function nearbyAround(lat: number, lon: number, radiusM = 900, dong
     if (closest && !highlights.includes(closest)) highlights.push(closest);
   }
   const localEvents = withRefresh(neighborhood.events);
-  const lifePlacesOut = lifePlaces.slice().sort((a,b) => (a.dist_m ?? Infinity) - (b.dist_m ?? Infinity));
+  const lifePlacesOut = lifePlaces.sort((a,b) => (a.dist_m ?? Infinity) - (b.dist_m ?? Infinity));
 
   return {
-    pilot,
     places: listed,
     life_places: lifePlacesOut,
     open_places: highlights,

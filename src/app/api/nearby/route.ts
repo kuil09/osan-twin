@@ -1,6 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { kickLocalRefresh } from "@/lib/live/local-refresh";
 import { homeDistrict } from "@/lib/home-candidate";
+import { HOME_RADIUS_M, SHOP_RADIUS_M } from "@/lib/home-range";
 import { nearbyAround } from "@/lib/nearby";
 
 export const dynamic = "force-dynamic";
@@ -34,6 +35,6 @@ async function responseFor(searchParams: URLSearchParams) {
   const dong = homeDistrict(lon, lat);
   if (!dong) return NextResponse.json({ error: "오산시 안의 위치를 선택해 주세요." }, { status: 400 });
   after(kickLocalRefresh);
-  const nearby = await nearbyAround(lat, lon, 900, dong);
+  const nearby = await nearbyAround(lat, lon, HOME_RADIUS_M, dong, SHOP_RADIUS_M);
   return NextResponse.json(nearby, { headers: { "Cache-Control": "no-store" } });
 }

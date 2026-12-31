@@ -88,5 +88,5 @@ test("주변 API는 빈 값·중복·범위 오류를 거르고 오래된 동 �
   ]) assert.equal((await get(query)).status, 400, query);
   const res = await get("lat=37.14547&lon=127.06671&dong=중앙동");
   assert.equal(res.status, 200);
-  assert.deepEqual(await res.json(), [37.14547, 127.06671, 900, "대원1동"]);
+  assert.deepEqual(await res.json(), [37.14547, 127.06671, 900, "대원1동", 2000]);
 });

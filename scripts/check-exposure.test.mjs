@@ -117,3 +117,54 @@ test("생활정보는 자료가 있는 9개 분야만 제공하고 분야 하나
   assert.equal(sellerAddress("오산 세교동 349-3"),"오산시 세교동 349-3");
   assert.equal(addressGroup("오산동920-5주공2단지상가101호"),"오산동 · 지번");
 });
+
+const {shopDirectory,orderForHome,tomorrowNotice,locationMatch}=await import("../src/lib/home-range.ts");
+const {nearbyShops}=await import("../src/lib/nearby-shops.ts");
+const {civicPlaces}=await import("../src/lib/map/civic-places.ts");
+
+test("8개 동의 900m 생활권과 목록에만 쓰는 2km 직선거리 가게가 서로 다르다",async()=>{
+  const first=new Set();
+  for (const [kind,name,,lon,lat] of civicPlaces) {
+    if(kind!=="community_center")continue;
+    const home={lat,lon,dong:name.split(" ")[0]};
+    const nearby=await nearbyAround(lat,lon,900,home.dong,2000);
+    const all=shopDirectory(home,nearby.life_places,nearbyShops);
+    assert.ok(nearby.places.every(item=>item.dist_m<=900));
+    assert.ok(nearby.life_places.every(item=>item.dist_m<=2000));
+    assert.ok(all.length>=10 && all.every((item,i)=>item.dist_m<=2000 && (!i || all[i-1].dist_m<=item.dist_m)));
+    assert.equal(new Set(all.map(p=>p.id)).size,all.length);
+    assert.ok(!JSON.stringify(nearby).includes("shop-MA"));
+    assert.equal(nearby.pilot,undefined);
+    first.add(all[0].id);
+  }
+  assert.equal(first.size,8);
+  const home={lat:37.137443,lon:127.082288,dong:"대원2동"};
+  const nearby=await nearbyAround(home.lat,home.lon,900,home.dong,2000);
+  assert.ok(!nearby.life_places.some(i=>i.name==="미림헤어샵"));
+  assert.ok(nearby.life_places.some(i=>i.name==="정옥숯불갈비"));
+  assert.equal(shopDirectory(home,[],[]).length,0);
+});
+
+test("내일 준비는 가까운 접수·시 전체 마감과 행사일을 구분한다",async()=>{
+  const date="2027-01-04";
+  const home={lat:37.137443,lon:127.082288,dong:"대원2동"};
+  const base={kind:"event",lat:null,lon:null,title:"일정",start:date,deadline:null};
+  const remote={...base,dong:"중앙동(오산동)",lat:37.16,lon:127.07};
+  const own={...base,dong:"대원2동(원동)"};
+  const close={...base,dong:"대원1동",lat:37.1375,lon:127.0823};
+  const applications={...close,apply_from:date,apply_at:date+"T09:00:00+09:00",start:"2027-01-19"};
+  const deadline={...base,dong:"오산시 전역",deadline:date,deadline_at:date+"T18:00:00+09:00"};
+  assert.equal(tomorrowNotice(home,[remote],date),undefined);
+  assert.equal(tomorrowNotice(home,[{...own,kind:"business"}],date),undefined);
+  assert.equal(tomorrowNotice(home,[remote,own,close],date).item,close);
+  assert.equal(tomorrowNotice(home,[remote,close,applications],date).label,"신청 시작 09:00");
+  assert.equal(tomorrowNotice(home,[applications,deadline],date).label,"신청 마감 18:00");
+  assert.deepEqual(orderForHome(home,[remote,deadline,own,close]),[close,own,deadline,remote]);
+  assert.equal(locationMatch(home,{...own,dong:"대원2동쪽"}).rank,3);
+  const {events}=await loadNeighborhood("2027-01-03");
+  const selected=tomorrowNotice(home,events,date);
+  assert.ok(selected && !/운암초/.test(selected.item.title));
+  const atLibrary=events.find(i=>i.apply_from===date && /소리울/.test(i.title));
+  assert.ok(atLibrary);
+  assert.equal(tomorrowNotice({...atLibrary,dong:"대원1동"},events,date).item.id,atLibrary.id);
+});

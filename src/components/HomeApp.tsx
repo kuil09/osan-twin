@@ -1,6 +1,8 @@
 "use client";
 
 import { homeCandidate, type Apartment } from "@/lib/home-candidate";
+import { HOME_RADIUS_M, orderForHome, shopDirectory, locationMatch } from "@/lib/home-range";
+import type { LifeRecord } from "@/lib/local-data";
 import { isDining } from "@/lib/public-exposure";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -252,7 +254,7 @@ function mapPlaces(payload: NearbyPayload | null) {
     take(payload.places.find((item) => item.kind === kind));
   }
   for (const item of payload.life_places ?? []) {
-    if (item.lat == null || item.lon == null) continue;
+    if (item.lat == null || item.lon == null || (item.dist_m ?? Infinity) > HOME_RADIUS_M) continue;
     take(item);
   }
   return picked;
@@ -327,6 +329,18 @@ export function HomeApp({
     setFailure({...unavailable, pending:true});
     unavailable.retry();
   }
+  const [shopCategory,setShopCategory] = useState("");
+  const [directory,setDirectory] = useState<LifeRecord[]>();
+  const [loadingShops,setLoadingShops] = useState<"ready"|"loading"|"error">("ready");
+  const loadShops = () => {
+    if (directory || loadingShops==="loading") return;
+    setLoadingShops("loading");
+    void import("@/lib/nearby-shops").then(data=>{
+      setDirectory(data.nearbyShops);
+      setLoadingShops("ready");
+    }).catch(()=>setLoadingShops("error"));
+  };
+  const shops = useMemo(()=>home ? shopDirectory(home,nearby?.life_places ?? [],directory ?? []) : [],[home,nearby,directory]);
   const [previewNearby, setPreviewNearby] = useState<{lat:number;lon:number;data:NearbyPayload} | null>(null);
   const registerNearby = previewNearby?.lat === pin.lat && previewNearby?.lon === pin.lon ? previewNearby.data : null;
   const [stopId, setStopId] = useState("");
@@ -492,6 +506,7 @@ export function HomeApp({
     } catch { setSaveError(true); return; }
     setFailure(undefined);
     setPinFailure(undefined);
+    setShopCategory("");
     setHome(next);
     setStopId("");
     setEditing(false);
@@ -708,8 +723,8 @@ export function HomeApp({
   const feeds = {
     news: {
       title: "행사·공지", icon: "news",
-      description: "지역 행사와 학교 일정, 공공기관 안내를 모았어요.",
-      items: (nearby?.local_events ?? []).filter(item => !isApplication(item)),
+      description: "집 근처와 같은 동의 소식부터 보여드려요.",
+      items: orderForHome(home,(nearby?.local_events ?? []).filter(item => !isApplication(item))),
     },
     apply: {
       title: "모집·지원", icon: "recruitment",
@@ -719,9 +734,15 @@ export function HomeApp({
     changes: {
       title: "동네 변화", icon: "development",
       description: "도로 공사와 개발 계획, 가게 인허가·폐업 신고를 모았어요.",
-      items: [...(nearby?.changes ?? []), ...(nearby?.life?.roads ?? []), ...(nearby?.life?.businesses ?? [])],
+      items: orderForHome(home,[...(nearby?.changes ?? []), ...(nearby?.life?.roads ?? []), ...(nearby?.life?.businesses ?? [])]),
     },
   } as const;
+  const feedPlace = (item:LifeItem) => {
+    const caption = item.kind==="business" ? item.dong : item.place || item.dong;
+    const {rank,distance} = locationMatch(home,item);
+    if (rank===2 || !Number.isFinite(distance)) return caption;
+    return joinBits([caption, "집에서 직선 "+distanceText(distance)]);
+  };
   const feed = sheet === "news" || sheet === "apply" || sheet === "changes" ? feeds[sheet] : null;
   const preview = site ?? (sheet === "cameras" ? camera :
     sheet === "place" && place?.lat != null && place.lon != null && !(place.kind === "shop" && isDining(place)) ? {lat:place.lat,lon:place.lon} :
@@ -732,7 +753,7 @@ export function HomeApp({
     cameras:"CCTV", civic:"시설 안내", life:"이전 소식", venueItem:"소식",
   })[previous];
   const siblings = !place || place.lat == null || place.lon == null ? [] :
-    (place.kind === "shop" ? nearby?.life_places : nearby?.places)?.flatMap(item =>
+    (place.kind === "shop" ? shops : nearby?.places)?.flatMap(item =>
       item.kind !== place.kind || item.id === place.id || item.lat == null || item.lon == null ||
       (place.kind === "shop" && isDining(place) !== isDining(item)) ? [] :
         [{item, distance:haversineM(place.lat!,place.lon!,item.lat,item.lon)}])
@@ -760,7 +781,7 @@ export function HomeApp({
         weather={weather} air={air} loaded={Boolean(nearby)} stop={busStop?.name} stopDirection={busStop?.direction}
         routeNumbers={busStop?.routes.map(route => route.route_no)} stopDistance={busStop?.dist_m}
         arrival={arrivals[0]} arrivalAt={arrivalAt} arrivalStatus={arrivalStatus}
-        places={nearby?.places ?? []} events={lifeItems} onSheet={setSheet}
+        home={home} places={nearby?.places ?? []} events={lifeItems} onSheet={setSheet}
         failure={unavailable && {pending:unavailable.pending, retry:retryNearby, previous:!!snapshot}}
         onEvent={item => { setLife(item); setSheet("life"); }}
       /></div>
@@ -930,7 +951,7 @@ export function HomeApp({
                   <span><SheetIcon name={lifeIcon(item)} />{item.title}</span>
                   <span className="small muted date-lines">{joinBits([
                     item.kind === "change" ? joinBits([item.affected, item.deadline && `의견 마감 ${dayText(item.deadline)}`]) : lifeWhen(item),
-                    item.kind === "business" ? item.dong : item.place || item.dong,
+                    feedPlace(item),
                   ])}</span>
                 </button>
               ))}
@@ -980,7 +1001,7 @@ export function HomeApp({
               <IncidentRows lat={home.lat} lon={home.lon} />
               <button className="today-row" type="button" onClick={() => setSheet("health")}>집 근처 병의원·약국 운영시간</button>
               <WasteGuide address={home.address}/>
-              {!!nearby && <ShopList items={nearby.life_places} onOpen={openPlace} />}
+              <ShopList items={shops} selected={shopCategory} onSelect={setShopCategory} onOpen={openPlace} onLoad={loadShops} loading={loadingShops} loaded={!!directory} />
               {pendingPosts.length ? <p className="small muted">검토할 사장님 소식</p> : null}
               {pendingPosts.map((post) => (
                 <div key={post.id} className="report-card">

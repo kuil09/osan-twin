@@ -4,9 +4,10 @@ import { useEffect, useState } from "react";
 import type { WeatherView } from "@/lib/live/openmeteo";
 import { DAY_MS, seoulDay } from "@/lib/service-day";
 import { airSummary, isCurrentWeather, type Dust } from "@/lib/weather-status";
+import { tomorrowNotice } from "@/lib/home-range";
 import "./daily-brief.css";
 
-type Event = { title: string; start: string | null; deadline: string | null };
+type Event = Parameters<typeof tomorrowNotice>[1][number];
 type Pharmacy = { kind: string; name: string; closes_at: string | null; open: boolean | null };
 type Props<E, P> = {
   weather: WeatherView;
@@ -18,6 +19,7 @@ type Props<E, P> = {
   arrival?: { route_name: string | null; predict_min: string | null; next_stop?: string | null };
   arrivalAt: string | null;
   arrivalStatus: string;
+  home: Parameters<typeof tomorrowNotice>[0];
   events: E[];
   places: P[];
   loaded: boolean;
@@ -45,8 +47,8 @@ export function DailyBrief<E extends Event, P extends Pharmacy>(props: Props<E, 
   const evening = day.minute >= 17 * 60;
   const period = day.date + (evening ? "pm" : "am");
   const night = choice?.period === period ? choice.night : evening;
-  const due = events.find(event => event.deadline?.slice(0, 10) === tomorrow.date);
-  const event = due ?? events.find(event => event.start?.slice(0, 10) === tomorrow.date);
+  const notice = night ? tomorrowNotice(props.home,events,tomorrow.date) : undefined;
+  const event = notice?.item;
   const stationLink = night ? "#site-osan-station/tomorrow" : "#site-osan-station";
   const date = `${tomorrow.month}/${tomorrow.dayOfMonth}(${tomorrow.name})${tomorrow.holiday ? " " + tomorrow.holiday : ""}`;
   const calendar = { weekday: "평일", saturday: "토요일", holiday: "일·공휴일" }[tomorrow.train];
@@ -110,8 +112,8 @@ export function DailyBrief<E extends Event, P extends Pharmacy>(props: Props<E, 
         </button>
       ) : night ? event ? (
         <button type="button" className="brief-main" onClick={() => props.onEvent(event)} title={event.title}>
-          <b>{date}</b><strong>{due ? "내일 마감" : "내일 시작"} ›</strong>
-          <span className="brief-full">{event.title}</span>
+          <b>{date}</b><strong>{notice?.label} ›</strong>
+          <span className="brief-full">{notice?.rank===2 ? "오산시 전체 · " : ""}{event.title}</span>
         </button>
       ) : (
         <a className="brief-main" href={stationLink}>
