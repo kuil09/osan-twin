@@ -85,7 +85,7 @@ function skyLabel(sky: number | null) {
   if (sky === 1) return "맑음";
   if (sky === 3) return "구름많음";
   if (sky === 4) return "흐림";
-  return "날씨";
+  return "하늘 상태 미확인";
 }
 
 export function kmaSkyCode(pty: number, sky: number | null) {
@@ -95,7 +95,7 @@ export function kmaSkyCode(pty: number, sky: number | null) {
   if (pty === 4) return 80;
   if (sky === 4) return 3;
   if (sky === 3) return 2;
-  return 0;
+  return sky === 1 ? 0 : null;
 }
 
 function labelFor(pty: number, sky: number | null) {
@@ -191,7 +191,8 @@ function dayName(date: string, today: string, tomorrow: string) {
 }
 
 function rainText(value: string | undefined) {
-  if (!value || value === "강수없음") return "없음";
+  if (!value) return "—";
+  if (value === "강수없음") return "없음";
   const amount = num(value);
   if (amount != null) return `${amount} mm`;
   return value;
@@ -212,7 +213,7 @@ async function fetchKmaWeather(): Promise<KmaWeather> {
   const nowKey = `${now.date}${String(now.hour).padStart(2, "0")}00`;
   const hourlyRows = groupForecast(ultra);
   const upcoming = hourlyRows.filter(([key]) => key >= nowKey);
-  const skyRow = upcoming[0] ?? hourlyRows[0];
+  const skyRow = upcoming[0];
   const sky = num(skyRow?.[1].SKY) ?? null;
   const rain = num(obs.RN1);
   const today = now.date;
@@ -232,8 +233,9 @@ async function fetchKmaWeather(): Promise<KmaWeather> {
       pop: pops.length ? Math.max(...pops) : null,
     };
   });
-  const baseDate = ncst[0]?.baseDate ?? today;
-  const baseTime = ncst[0]?.baseTime ?? "0000";
+  const baseDate = ncst[0]?.baseDate;
+  const baseTime = ncst[0]?.baseTime;
+  if (!baseDate || !baseTime) throw new Error("기상청 실황 시각이 없습니다");
   return {
     observed_at: `${baseDate.slice(0, 4)}-${baseDate.slice(4, 6)}-${baseDate.slice(6, 8)}T${baseTime.slice(0, 2)}:${baseTime.slice(2, 4)}:00+09:00`,
     temp_c: temp,
@@ -244,7 +246,7 @@ async function fetchKmaWeather(): Promise<KmaWeather> {
     pty,
     sky,
     label: labelFor(pty, sky),
-    hourly: (upcoming.length ? upcoming : hourlyRows).slice(0, 6).map(([key, row]) => {
+    hourly: upcoming.slice(0, 6).map(([key, row]) => {
       const hourPty = num(row.PTY) ?? 0;
       const hourSky = num(row.SKY);
       return {
@@ -254,7 +256,7 @@ async function fetchKmaWeather(): Promise<KmaWeather> {
         pop: num(row.POP),
       };
     }),
-    days,
+    days: days.filter(d => d.tmn != null || d.tmx != null || d.pop != null),
   };
 }
 

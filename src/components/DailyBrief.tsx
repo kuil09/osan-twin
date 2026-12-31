@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import type { WeatherView } from "@/lib/live/openmeteo";
 import { DAY_MS, seoulDay } from "@/lib/service-day";
+import { airSummary, isCurrentWeather, type Dust } from "@/lib/weather-status";
 import "./daily-brief.css";
 
 type Event = { title: string; start: string | null; deadline: string | null };
 type Pharmacy = { kind: string; name: string; closes_at: string | null; open: boolean | null };
 type Props<E, P> = {
   weather: WeatherView;
-  air: string;
+  air?: Dust;
   stop?: string;
   stopDirection?: string;
   stopDistance?: number;
@@ -67,18 +68,15 @@ export function DailyBrief<E extends Event, P extends Pharmacy>(props: Props<E, 
     return () => { active = false; };
   }, [showTrains, tomorrow.train, first?.train]);
 
-  const stamp = weather.observed_at;
-  const observed = stamp ? Date.parse(/[Z+]|-\d\d:\d\d$/.test(stamp) ? stamp : stamp + "+09:00") : NaN;
-  const fresh = weather.source !== "snapshot" && Number.isFinite(observed) && seoulDay(new Date(observed)).date === day.date &&
-    now >= observed && now - observed < 3 * 3600000;
+  const fresh = isCurrentWeather(weather, now);
   const forecast = night && fresh ? weather.days.find(day => day.name === "내일") : null;
   const provider = weather.source === "kma" ? "기상청" : "오픈메테오";
-  const weatherSummary = !fresh ? "오산 날씨 보기" : forecast && forecast.tmn != null && forecast.tmx != null
+  const weatherSummary = !fresh ? "오산 날씨" : night ? (forecast && forecast.tmn != null && forecast.tmx != null
     ? `내일 ${Math.round(forecast.tmn)}~${Math.round(forecast.tmx)}°${forecast.pop == null ? "" : " · 강수 " + forecast.pop + "%"}`
-    : [
-        weather.temp_c != null && Math.round(weather.temp_c) + "°", weather.label, fresh && air,
+    : "내일 예보 보기") : [
+        weather.temp_c != null && Math.round(weather.temp_c) + "°", weather.label, airSummary(air, now),
       ].filter(Boolean).join(" · ");
-  const source = !fresh ? "기상 정보" : provider;
+  const source = !fresh ? "최신 예보" : provider;
   const weatherText = `${weatherSummary} · ${source} · 날씨 상세 보기`;
 
   const age = arrivalAt ? now - Date.parse(arrivalAt) : Infinity;

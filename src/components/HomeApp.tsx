@@ -25,7 +25,8 @@ import trafficCameras from "@/lib/map/traffic-cameras.json";
 import { BusPanel, platformRoutes, type BusStop } from "./BusPanel";
 import { useArrivals } from "@/lib/live/use-arrivals";
 import { WaterLevelPanel } from "./WaterLevelPanel";
-import { WeatherPanel, airSummary, type Dust } from "./WeatherPanel";
+import { WeatherPanel } from "./WeatherPanel";
+import { todayWeatherLabel, weatherKind, type Dust } from "@/lib/weather-status";
 import { DailyBrief } from "./DailyBrief";
 import { pollNearby } from "@/lib/live/poll-nearby";
 import { Traffic, TrafficBar, useTraffic, IncidentRows } from "./Traffic";
@@ -156,14 +157,6 @@ function readHome(): HomePlace | null {
   } catch {
     return null;
   }
-}
-
-function weatherKind(weather: WeatherView): "clear" | "cloud" | "rain" | "snow" {
-  const label = weather.label;
-  if (label.includes("눈")) return "snow";
-  if (label.includes("비") || label.includes("소나기") || label.includes("뇌우")) return "rain";
-  if (label.includes("흐") || label.includes("구름") || label.includes("안개")) return "cloud";
-  return "clear";
 }
 
 function kindLabel(kind: string) {
@@ -764,7 +757,7 @@ export function HomeApp({
         </div>
       </div>}
       <div hidden={!nearHome || !!preview}><DailyBrief
-        weather={weather} air={airSummary(air)} loaded={Boolean(nearby)} stop={busStop?.name} stopDirection={busStop?.direction}
+        weather={weather} air={air} loaded={Boolean(nearby)} stop={busStop?.name} stopDirection={busStop?.direction}
         routeNumbers={busStop?.routes.map(route => route.route_no)} stopDistance={busStop?.dist_m}
         arrival={arrivals[0]} arrivalAt={arrivalAt} arrivalStatus={arrivalStatus}
         places={nearby?.places ?? []} events={lifeItems} onSheet={setSheet}
@@ -981,7 +974,7 @@ export function HomeApp({
               </details>
               <a href="#site-osan-idream" className="today-row">아이드림센터 자유놀이 예약·요금</a>
               <a href="#site-malgeumteo-camping" className="today-row">맑음터공원 캠핑장 예약·요금</a>
-              <button type="button" className="today-row" onClick={() => setSheet("weather")}>오늘과 내일 날씨 · {weather.label}</button>
+              <button type="button" className="today-row" onClick={() => setSheet("weather")}>{todayWeatherLabel(weather)}</button>
               <WaterLevelPanel />
               {busStop && <button className="today-row" type="button" onClick={() => setSheet("bus")}>버스 · {busStop.name} {busStop.direction && busStop.direction + " 방향"} · {distanceText(busStop.dist_m)}</button>}
               <IncidentRows lat={home.lat} lon={home.lon} />

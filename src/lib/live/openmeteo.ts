@@ -30,7 +30,7 @@ function kstNow() {
 
 function withKst(time: string | undefined) {
   if (!time) return time;
-  return time.includes("+") ? time : `${time}+09:00`;
+  return /Z$|[+-]\d\d:\d\d$/.test(time) ? time : `${time}+09:00`;
 }
 
 export type WeatherHour = {
@@ -58,7 +58,7 @@ export type WeatherView = {
   wind_kmh: number | null;
   rain_text: string;
   label: string;
-  sky_code: number;
+  sky_code: number | null;
   hourly: WeatherHour[];
   days: WeatherDay[];
 };
@@ -94,7 +94,8 @@ function fromOpenMeteo(
   hourly: LivePayload["openmeteo"]["weather_next_12h"],
   source: "openmeteo" | "snapshot",
 ): WeatherView {
-  const code = Number(current.weather_code);
+  const code = typeof current.weather_code === "number" && Number.isFinite(current.weather_code)
+    ? current.weather_code : null;
   return {
     source,
     estimated: true,
@@ -105,12 +106,12 @@ function fromOpenMeteo(
     wind_ms: null,
     wind_kmh: current.wind_speed_10m != null && Number.isFinite(Number(current.wind_speed_10m)) ? Number(current.wind_speed_10m) : null,
     rain_text: current.precipitation != null && Number.isFinite(Number(current.precipitation)) ? `${Number(current.precipitation)} mm` : "—",
-    label: weatherLabel(Number.isFinite(code) ? code : null),
-    sky_code: Number.isFinite(code) ? code : 0,
+    label: code == null ? "하늘 상태 미확인" : weatherLabel(code),
+    sky_code: code,
     hourly: hourly.slice(0, 6).map((hour) => ({
       time: String(hour.time_kst ?? "").slice(11, 16),
       temp_c: hour.temp_c == null ? null : Number(hour.temp_c),
-      label: weatherLabel(hour.weather_code == null ? null : Number(hour.weather_code)),
+      label: hour.weather_code == null ? "" : weatherLabel(Number(hour.weather_code)),
       pop: hour.precip_prob_pct == null ? null : Number(hour.precip_prob_pct),
     })),
     days: [],
@@ -130,7 +131,7 @@ async function fetchWeather(): Promise<Pick<LivePayload["openmeteo"], "weather_c
   const hour = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}T${String(now.getHours()).padStart(2, "0")}:00`;
   const times = weather.hourly?.time ?? [];
   let start = times.findIndex((time) => time >= hour);
-  if (start < 0) start = 0;
+  if (start < 0) start = times.length;
   const next = [];
   for (let i = start; i < Math.min(start + 12, times.length); i += 1) {
     next.push({

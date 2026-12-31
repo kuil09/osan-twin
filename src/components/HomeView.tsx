@@ -210,7 +210,7 @@ export function HomeView({
       <section className="grid three" style={{ marginTop: 14 }}>
         <article className="card">
           <div className="weather-head">
-            <ClayWeather code={weather.sky_code} />
+            {weather.sky_code != null && <ClayWeather code={weather.sky_code} />}
             <div>
               <h2>현재 날씨{weather.estimated ? <> <span className="tag">추정</span></> : null}</h2>
               <div className="stat"><b>{formatNumber(weather.temp_c, 1)}°</b><span>{weather.label || weatherLabel(weather.sky_code)}</span></div>
