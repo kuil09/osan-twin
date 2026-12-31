@@ -112,7 +112,21 @@ function withheld(title:string) {
   return privateOrExpired.test(normalized) || /개인정보|명단|선정(?:결과|자)|당첨(?:결과|자)|합격|배정결과|추첨결과|채용|입찰|모집완료|접수종료|&#|[가-힣][*○◯●][가-힣*○◯●]/.test(compact)
     || /01[016789]\D?\d{3,4}\D?\d{4}/.test(compact);
 }
-export function listNotices(board:Board,html:string,checked:string,today:string) {
+export type ClosedRegistration = Pick<Notice,"id"|"url"|"published_at"|"title">;
+
+// Only a standalone status attached to the same title is evidence of closure.
+// A deadline, extension, cancellation instruction or results announcement is not.
+function closedTitle(title:string) {
+  const value=title.normalize("NFKC").trim();
+  if(/연장|취소|재개|정정|변경|추가\s*모집|임박/.test(value))return;
+  const marker=/(?:\[\s*(?:접수\s*종료|신청\s*종료|모집\s*(?:종료|완료))\s*\]|\(\s*(?:접수\s*종료|신청\s*종료|모집\s*(?:종료|완료))\s*\))/;
+  const match=value.match(marker);
+  if(!match || !(value.startsWith(match[0]) || value.endsWith(match[0])))return;
+  const base=value.replace(marker,"").trim();
+  if(base.length>=6 && !withheld(base))return base;
+}
+
+export function listNotices(board:Board,html:string,checked:string,today:string,closed?:ClosedRegistration[]) {
   const items:Notice[]=[];
   const identifiers=new Set<string>();
   let rows=0;
@@ -126,8 +140,19 @@ export function listNotices(board:Board,html:string,checked:string,today:string)
       rows++;
       const [idx,url]=info;
       const title=text(inner.replace(/<span class="sr-only">[^<]*<\/span>/g,""));
-      if(published>today || published<shiftSeoulDate(today,-14) || title.length<6 || title.length>128 || withheld(title)) break;
-      if(!/교육|강좌|체험|행사|공연|강연|돌봄|학기|운영|교실|방학|등교|졸업|입학|모집|휴관|지원|부모|안전|독서|축제|특강/.test(title)) break;
+      if(published>today || published<shiftSeoulDate(today,-14) || title.length<6 || title.length>128)break;
+      const base=closedTitle(title);
+      if(base) {
+        // A district table sometimes puts navigation on the row instead of
+        // the anchor. Do not assign a neighbouring link's status to this ID.
+        if(board.kind==="dong" && (row.match(/goTo\.view\(/g)?.length!==1 ||
+          row.match(/<a\b/gi)?.length!==1))break;
+        closed?.push({id:"notice-"+board.key+"-"+idx,url,published_at:published,title:base});
+        break;
+      }
+      if(withheld(title))break;
+      const performance=board.kind==="arts" && /음악회|콘서트|연주회|뮤지컬|연극|음악극|독주회|독창회/.test(title);
+      if(!performance && !/교육|강좌|체험|행사|공연|강연|돌봄|학기|운영|교실|방학|등교|졸업|입학|모집|휴관|지원|부모|안전|독서|축제|특강/.test(title)) break;
       if(identifiers.has(idx))break;
       identifiers.add(idx);
       items.push({

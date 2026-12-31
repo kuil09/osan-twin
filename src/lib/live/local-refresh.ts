@@ -4,7 +4,7 @@ import { readDataJson } from "@/lib/data";
 import { municipalCalendar } from "@/lib/municipal-calendar";
 import { readIncoming, scheduleCurrent, seoulToday, shiftSeoulDate } from "@/lib/incoming";
 import { civicPlaces } from "@/lib/map/civic-places";
-import { boardsFor, currentNotices, listNotices, manualNotices, noticeKey, readFields, type Notice, type Venue } from "./notice-feed";
+import { boardsFor, currentNotices, listNotices, manualNotices, noticeKey, readFields, type ClosedRegistration, type Notice, type Venue } from "./notice-feed";
 
 const TTL = 6 * 60 * 60 * 1000;
 const MAX_SNAPSHOT_AGE = 24 * 60 * 60 * 1000;
@@ -89,28 +89,45 @@ export async function collectNotices(previous:Refresh|undefined,now:Date,read=re
   const batches=await Promise.all(boards.map(async board=>{
     const old=state.sources[board.key];
     try {
-      const posts=listNotices(board,await get(board.list),checked,today);
+      const closed:ClosedRegistration[]=[];
+      const posts=listNotices(board,await get(board.list),checked,today,closed);
       state.sources[board.key]={...old,status:"ok",titles:posts.length,last_success_at:checked};
-      return posts;
+      return {posts,closed};
     } catch {
       state.sources[board.key]={...old,status:"failed",titles:old?.titles??0,last_failure_at:checked};
-      return [];
+      return {posts:[],closed:[]};
     }
   }));
   const pending:Notice[]=[];
   const listed=new Set<string>();
-  for(const post of batches.flat()) {
+  for(const post of batches.flatMap(batch=>batch.posts)) {
     const key=noticeKey(post.url);
-    if(listed.has(key))continue;
+    if(listed.has(key) || expired[post.id]===post.published_at)continue;
     listed.add(key);
     const existing=pinned.get(key);
     if(existing){state.seen[existing]=checked;continue;}
-    if(expired[post.id]===post.published_at)continue;
     const old=prior.get(key);
     const same=old?.title===post.title && old?.published_at===post.published_at;
     const row=same?{...old}:post;
     state.items.push(row);
     if(!row.start && !row.deadline && !row.apply_from && /osanlibrary\.go\.kr|\.goehs\.kr/.test(new URL(row.url).hostname))pending.push(row);
+  }
+  // A missing row proves nothing. Only withdraw the matching automatic
+  // application, never a pinned notice or an independently confirmed event.
+  for(const closed of batches.flatMap(batch=>batch.closed)) {
+    const key=noticeKey(closed.url);
+    const old=prior.get(key);
+    if(!old || listed.has(key) || old.id!==closed.id || old.published_at!==closed.published_at ||
+      old.title.normalize("NFKC").trim()!==closed.title)continue;
+    expired[old.id]=old.published_at;
+    if(!old.start && !old.end) {
+      prior.delete(key);
+      continue;
+    }
+    prior.set(key,{
+      ...old,title:"[접수 마감] "+old.title,summary:"접수가 끝났습니다.",
+      apply_from:undefined,apply_at:undefined,deadline:undefined,deadline_at:undefined,waitlist:undefined,
+    });
   }
   // Count turns of this board, not global turns (schools recur every fourth turn).
   const visit=Math.floor(turn/(boards[0].kind==="library"?2:4));
@@ -193,7 +210,8 @@ async function refresh() {
     // A stale-while-revalidate hit may return the preceding generation.
     // Re-read that cache shortly after expiry instead of waiting another 6h.
     memory.osanNextNoticeCheck=Math.max(Date.now()+60_000,Date.parse(state.refreshed_at)+TTL);
-    memory.osanNoticeState={...state,items:currentNotices([...state.items,...(old?.items??[])],seoulToday()).slice(0,64)};
+    const retained=(old?.items??[]).filter(item=>state.expired?.[item.id]!==item.published_at);
+    memory.osanNoticeState={...state,items:currentNotices([...state.items,...retained],seoulToday()).slice(0,64)};
     return;
   }
   // Separate the lease from the payload: losing a worker must never overwrite

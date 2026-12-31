@@ -1,5 +1,6 @@
 "use client";
 
+import { cameraRoute } from "@/lib/camera-link";
 import { calendarView } from "@/lib/calendar-link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
@@ -72,7 +73,7 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
     const active = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
     const trigger = active?.dataset.entry ? { entry:active.dataset.entry } : active;
     entries.current.splice(index,Infinity,{ panel,trigger:replace ? curr.trigger : trigger });
-    // A direct #calendar or #site link can open during hydration, before
+    // A public detail link can open during hydration, before
     // the framework starts wrapping pushState. Keep its existing route
     // metadata so Back restores the panel without a document reload.
     const state = {...history.state,osanStack:session.current,level:index};
@@ -88,7 +89,7 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
 
   useEffect(() => {
     const pop = (event: PopStateEvent) => {
-      if ((location.hash.startsWith("#site-") || calendarView(location.hash)) && event.state?.osanStack !== session.current) return;
+      if ((location.hash.startsWith("#site-") || calendarView(location.hash) || cameraRoute(location.hash)) && event.state?.osanStack !== session.current) return;
       const index = event.state?.osanStack === session.current ? event.state.level : 0;
       if (at.current !== index) visit(index);
     };

@@ -3,6 +3,7 @@
 import { homeCandidate, type Apartment } from "@/lib/home-candidate";
 import { HOME_RADIUS_M, orderForHome, shopDirectory, locationMatch } from "@/lib/home-range";
 import type { CalendarState, CalendarView } from "@/lib/event-calendar";
+import { cameraHash, cameraRoute } from "@/lib/camera-link";
 import { calendarHash, calendarView } from "@/lib/calendar-link";
 import type { LifeRecord } from "@/lib/local-data";
 import { isDining } from "@/lib/public-exposure";
@@ -365,13 +366,22 @@ export function HomeApp({
   const setSheet = useCallback((next:Sheet|null,hash?:string,adopt?:boolean) => {
     if (isUsageEvent(next)) recordUsage(next);
     if (next === "site" && adopt && hash?.startsWith("#site-osan-station")) recordUsage("station");
-    openPanel(next,next==="news" ? hash ?? calendarHash("month") : hash,adopt);
+    const route = next==="news" ? calendarHash("month") : next==="cameras" ? cameraHash() : undefined;
+    if (next==="cameras" && !hash) setCamera(undefined);
+    openPanel(next,hash ?? route,adopt);
   }, [openPanel]);
   const site = sheet === "site" ? selectedSite : undefined;
   const closeSite = useCallback(() => setSheet(null),[setSheet]);
   useEffect(() => {
     const readSite = (event?:HashChangeEvent) => {
       const route = location.hash;
+      const cameras=cameraRoute(route);
+      if (cameras && !ownsEntry()) {
+        if (!event) history.replaceState(history.state, "", location.pathname+location.search);
+        setCamera(cameras.camera);
+        setSheet("cameras",cameraHash(cameras.camera),Boolean(event));
+        return;
+      }
       const view=calendarView(route);
       if (view && !ownsEntry()) {
         if (!event) history.replaceState(history.state, "", location.pathname+location.search);
@@ -423,6 +433,7 @@ export function HomeApp({
 
   // Deep links to a facility and its articles keep the same map centre.
   // The station timetable and campsite booking do not need a calendar fetch.
+  const trafficOpen=sheet==="cameras" || sheet==="traffic";
   const publicSite=(!home || editing) && (sheet==="site" || sheet==="venueItem") ? selectedSite : undefined;
   const publicOpen=(!home || editing) && (sheet==="news" || sheet==="life" || !!publicSite);
   const wantsSchedule=publicOpen && (!publicSite || hasFacilityDetails(publicSite.name));
@@ -434,13 +445,13 @@ export function HomeApp({
   },[wantsSchedule,publicRetry,registerNearby]);
 
   useEffect(() => {
-    if (!ready || publicOpen || (home && !editing) || !candidate.inside) return;
+    if (!ready || publicOpen || trafficOpen || (home && !editing) || !candidate.inside) return;
     const lat = pin.lat, lon = pin.lon;
     return pollNearby<NearbyPayload>({ lat, lon }, data => {
       setPinFailure(undefined);
       setPreviewNearby({lat, lon, data});
     }, 280, (retry,asOf)=>setPinFailure({lat,lon,retry,asOf}));
-  }, [ready, publicOpen, home, editing, candidate.inside, pin.lat, pin.lon]);
+  }, [ready, publicOpen, trafficOpen, home, editing, candidate.inside, pin.lat, pin.lon]);
 
   useEffect(() => {
     if (!home || editing) return;
@@ -509,6 +520,15 @@ export function HomeApp({
     const {rank,distance} = locationMatch(home,item);
     if (rank===2 || !Number.isFinite(distance)) return caption;
     return joinBits([caption, "집에서 직선 "+distanceText(distance)]);
+  };
+  // Only curated public points have a shareable route. Changing the point
+  // keeps the same panel depth. Playing the external viewer is a separate tap.
+  const chooseCamera=(next?:typeof camera)=>{
+    setCamera(next);
+    const route=cameraHash(next);
+    if (ownsEntry() && sheet==="cameras" && !history.state?.osanCameraViewer && location.hash!==route) {
+      history.replaceState(history.state,"",location.pathname+location.search+route);
+    }
   };
   const changeView=(view:CalendarView,restoreFocus=false)=>{
     const panel=document.querySelector<HTMLElement>(".calendar-sheet");
@@ -591,7 +611,6 @@ export function HomeApp({
 
   if (!home || editing) {
     const browsingCameras = sheet === "cameras";
-    const trafficOpen = browsingCameras || sheet === "traffic";
     const stopDist = registerNearby?.stop?.dist_m;
     const clinicDist = registerNearby?.places.find((item) => item.kind === "clinic")?.dist_m ?? candidate.clinic;
     const libraryDist = registerNearby?.places.find((item) => item.kind === "library")?.dist_m ?? candidate.library;
@@ -627,7 +646,7 @@ export function HomeApp({
           onCenterChange={trafficOpen || publicOpen ? undefined : setPin}
           preview={trafficOpen ? (browsingCameras && camera) || pin : publicOpen ? pin : undefined}
           activeId={browsingCameras && camera ? "camera:" + camera.id : undefined}
-          onMarker={browsingCameras ? marker => setCamera(trafficCameras.items.find(item => "camera:" + item.id === marker.id)) : undefined} />
+          onMarker={browsingCameras ? marker => chooseCamera(trafficCameras.items.find(item => "camera:" + item.id === marker.id)) : undefined} />
         {publicOpen ?
           <section className={sheet==="news" ? "home-sheet detail-sheet calendar-sheet dock-sheet public-schedule" : "home-sheet detail-sheet"}
             key={sheet+String(depth)} aria-label={sheet==="news"?"행사·공지":"상세 안내"}>
@@ -644,7 +663,7 @@ export function HomeApp({
               {previous === "traffic" && <button className="sheet-back" type="button" onClick={back}>‹ 도로 상황</button>}
               <button className="sheet-close" type="button" onClick={() => setSheet(null)}>닫기</button>
             </div>
-            <Traffic feed={roadFeed} cameras={sheet === "cameras"} onOpen={setSheet} camera={camera} onCamera={setCamera} />
+            <Traffic feed={roadFeed} cameras={sheet === "cameras"} onOpen={setSheet} camera={camera} onCamera={chooseCamera} />
           </section> :
         <section className="home-sheet register-sheet">
           <div className="sheet-handle" />
@@ -750,8 +769,7 @@ export function HomeApp({
       return;
     }
     if (marker.id.startsWith("camera:")) {
-      setCamera(trafficCameras.items.find(item => "camera:" + item.id === marker.id));
-      setSheet("cameras");
+      chooseCamera(trafficCameras.items.find(item => "camera:" + item.id === marker.id));
       return;
     }
     if (marker.kind === "home") {
@@ -882,7 +900,7 @@ export function HomeApp({
             </div>
           )}
           {sheet === "civic" && civic && <CivicPlacePanel marker={civic} home={home} />}
-          {(sheet === "traffic" || sheet === "cameras") && <Traffic feed={roadFeed} cameras={sheet === "cameras"} onOpen={setSheet} camera={camera} onCamera={setCamera} />}
+          {(sheet === "traffic" || sheet === "cameras") && <Traffic feed={roadFeed} cameras={sheet === "cameras"} onOpen={setSheet} camera={camera} onCamera={chooseCamera} />}
           {sheet === "weather" && <WeatherPanel weather={weather} air={air} tomorrow={weatherDate===seoulDay(new Date(Date.now()+DAY_MS)).date} />}
           {sheet === "health" && <>
             <h2>집 근처 병의원·약국</h2>
