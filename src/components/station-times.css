@@ -10,6 +10,15 @@
 .station-calendar { justify-content: space-between; margin: 0 2px 5px; min-height: 36px; color: #174957; }
 .station-calendar button { min-height: 36px; border: 0; background: transparent; color: #175661; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .station-week { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.station-modes { grid-template-columns: 1fr .9fr 1.18fr; font-size: clamp(.76rem, 3.4vw, .88rem); }
+.station-transfer { margin: 12px 2px; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+.station-transfer p { margin: 7px 0 10px; font-size: .82rem; }
+.station-transfer .station-links { gap: 5px; font-size: .8rem; }
+.station-transfer .station-links a:first-child { background: #235d68; color: white; }
+.station-transfer .transfer-caution { color: #904122; margin-bottom: 0; }
+.transfer-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(78px,1fr)); gap: 4px; }
+.transfer-grid span { border-radius: 8px; background: #f3e4d6; text-align: center; padding: 5px 0; }
+.transfer-grid small { font-size: .7rem; font-weight: 700; color: #175661; }
 .station-options button { min-width: 0; padding: 5px 2px; word-break: keep-all; overflow-wrap: anywhere; }
 .station-options button:focus-visible, .station-calendar button:focus-visible { outline: 2px solid #175661; outline-offset: 2px; }
 .station-next { padding: 9px 12px; border-radius: 15px; color: #15484a; background: #def0e8; }

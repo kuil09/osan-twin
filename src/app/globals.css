@@ -586,7 +586,14 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 .map-sign.civic { background: #9a4831; }
 
 .life-content { line-height: 1.65; overflow-wrap: anywhere; }
-.life-content p { margin: 12px 0; }
+.life-content p { margin: 12px 0; white-space: pre-line; word-break: keep-all; }
+.support-payments { margin: 12px 0; border-block: 1px solid var(--line); }
+.support-payments > div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 7px 0; }
+.support-payments > div + div { border-top: 1px solid #80472b1a; }
+.support-payments dt { font-weight: 600; color: var(--muted); }
+.support-payments dd { margin: 0; text-align: right; font-weight: 750; font-variant-numeric: tabular-nums; }
+.support-payments small { display: block; font-weight: 500; color: var(--muted); }
+.life-content .life-contact a { margin: 3px 0; }
 .life-content strong { display: block; font-size: .83rem; color: #83402b; }
 .life-content :is(button,a) {
   display: inline-block; padding: 9px 13px; margin: 0 8px 8px 0;

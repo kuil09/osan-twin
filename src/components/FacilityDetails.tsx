@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { municipalEntries, recentBulletins, type Facility, type FacilityNotice } from "@/lib/map/municipal";
 import type { ParkSite } from "@/lib/map/parks";
 import { seoulDay } from "@/lib/service-day";
+import { FamilyVisit } from "./FamilyVisit";
 import "./facility-details.css";
 
 function lookup(name: string) {
@@ -71,6 +72,7 @@ function Services({ item, today }: { item: Facility; today: string }) {
   return <>
     {item.placement && <p>{item.placement}</p>}
     {!camping && item.hours && <p>{item.hours}</p>}
+    <FamilyVisit name={item.name} today={today} />
     <Contact label={item.phoneLabel} phone={item.phone} />
     <div className="facility-links">
       <Link url={item.homepage}>공식 홈페이지</Link>
@@ -87,6 +89,7 @@ function Services({ item, today }: { item: Facility; today: string }) {
     </details>}
     <small className="facility-source">
       {item.manager !== item.name && item.manager + " · "}{item.checkedAt} 확인
+      {item.referenceDate && <> · 주소 대표점 기준일 {item.referenceDate}</>}
     </small>
   </>;
 }

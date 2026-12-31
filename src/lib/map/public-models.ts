@@ -31,7 +31,7 @@ type Part = [Anchor, number, number, number, number, number, number, number, num
 // Nominal model units to metres. Real facility anchors never move with zoom.
 // Cap the size of each model independently of its parent brand or label length.
 const scales: Record<string, number> = {
-  theatre:.23, small_library:19, welfare:.19, observatory:.17,
+  playroom:.20, miniature:.26, theatre:.23, small_library:19, welfare:.19, observatory:.17,
   market:.36, arboretum:.45, health:.28, post:.20, education:.24, museum:.22,
   memorial:.33, sports:.27, mart:.30, grocery:.16, vet:.11, station:.37,
   city_hall:.60, police:.48, fire:.30, camping:.34, park:.30, shrine:.27, fortress:.29, dolmen:.15,
@@ -141,7 +141,8 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
       box(0,56,17,13,67,7,sky);
       continue;
     }
-    const paint = model === "mart" ? 0xec6233 : model === "grocery" ? 0x499c3b :
+    const paint = model === "playroom" ? 0xd86265 : model === "miniature" ? 0x2886a8 :
+      model === "mart" ? 0xec6233 : model === "grocery" ? 0x499c3b :
       model === "vet" ? 0x0a9d99 : model === "health" ? teal : model === "post" ? red :
       model === "education" ? blue : model === "sports" ? 0x514bb8 :
       model==="welfare" ? 0x358b80 : 0xb95b37;
@@ -167,7 +168,37 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
       }
       tree(s * 73, 48, 33, pine);
     }
-    if (model === "welfare") {
+    if (model === "playroom") {
+      // A toy bear with inset ears, a cream muzzle and a bow.
+      for (const s of sides) {
+        bead(27*s,155,1,29,30,18,0xb5682c);
+        bead(27*s,155,9,16,17,8,0xffbeb2);
+        bead(s*12,109,36,29,19,17,red,s*.32);
+      }
+      bead(0,135,5,75,60,55,0xf1ac52);
+      bead(0,125,28,37,23,17,cream);
+      bead(0,130,37,12,9,7,navy);
+      for (const s of sides) {
+        bead(s*14,141,31,8,10,7,navy);
+        bead(s*14-1,143,34,3,3,2,cream);
+      }
+      bead(0,110,43,15,15,10,gold);
+    } else if (model === "miniature") {
+      // Toy steam engine on a short rail, inspired by the Eurasian gallery.
+      box(0,114,0,139,8,42,navy);
+      box(-31,142,0,47,45,33,red);
+      box(-31,167,0,57,9,45,gold);
+      box(-31,148,17,23,21,4,sky);
+      bead(20,138,0,78,37,38,teal);
+      box(40,158,0,15,29,16,navy);
+      box(40,173,0,22,8,21,red);
+      box(0,122,0,120,9,44,red);
+      for (const dx of [-40,-12,16,44]) {
+        bead(dx,122,22,21,22,8,navy);
+        bead(dx,122,26,10,10,5,gold);
+      }
+      bead(60,139,0,12,16,14,gold);
+    } else if (model === "welfare") {
       for (const s of sides) bead(s*14,115,28,42,59,27,red,-s*.65);
       for(const s of sides) bead(s*29,106,37,46,17,19,cream,s*.37);
     } else if (model === "theatre") {

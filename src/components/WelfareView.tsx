@@ -36,7 +36,7 @@ export function WelfareView({
           .map((program) => (
             <article className="card" key={program.id}>
               {program.url ? <a href={program.url} target="_blank" rel="noreferrer"><strong>{program.title}</strong></a> : <strong>{program.title}</strong>}
-              <p className="small">{program.summary}</p>
+              <p className="small" style={{whiteSpace:"pre-line"}}>{program.summary}</p>
               <p className="small muted">{program.source} · 오산시 지원</p>
             </article>
           ))}

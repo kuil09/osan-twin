@@ -4,6 +4,8 @@ import type { Site } from "./sites";
 // Coordinates of separate public buildings are part of the facility directory.
 // Tenants sharing a building appear in its details without stamping it twice.
 const doors: [string,string,string,string,string?][] = [
+  ["오산아이드림센터","osan-idream","playroom","어린이 놀이체험"],
+  ["오산미니어처빌리지","osan-miniature-village","miniature","가족 전시관"],
   ["오산문화예술회관","arts-hall","theatre","공연장"],
   ["오산오색문화체육센터","osaek-sports","sports","체육시설"],
   ["원동초 스포츠센터","wondong-sports","sports","체육시설"],
@@ -25,6 +27,6 @@ export const municipalSites: Site[] = doors.map(([source,id,model,category,paren
   return {
     id, name:parent??f.name, model, category, address:parent ? f.address.replace(/\s+\d+층$/,"") : f.address,
     lat:f.lat, lon:f.lon, url:f.homepage, coordSource:f.coordSource ?? f.sources?.[0] ?? f.homepage,
-    checkedAt:f.checkedAt, phone:parent?undefined:f.phone, note:"",
+    referenceDate:f.referenceDate, checkedAt:f.checkedAt, phone:parent?undefined:f.phone, note:"",
   };
 });

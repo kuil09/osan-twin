@@ -10,6 +10,7 @@ import ts from "typescript";
 registerHooks({
   resolve(id, ctx, next) {
     if (id === "next/server") return { url: "data:text/javascript,export const NextResponse=Response", shortCircuit: true };
+    if (id === "./FamilyVisit") return next("./FamilyVisit.tsx", ctx);
     if (id.endsWith(".css")) return { url: "data:text/javascript,", shortCircuit: true };
     if (id.startsWith("@/")) id = new URL("../src/" + id.slice(2) + (id.endsWith(".json") ? "" : ".ts"), import.meta.url).href;
     if (id.endsWith(".json")) return { ...next(id, ctx), importAttributes: { type: "json" } };

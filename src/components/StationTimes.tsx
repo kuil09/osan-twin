@@ -3,11 +3,13 @@
 import { useEffect, useState } from "react";
 import { seoulDay } from "@/lib/service-day";
 import { days, minutes, stationSchedule, type Day, type Selection } from "@/lib/station-times";
+import { StationTransfer } from "./StationTransfer";
 import "./station-times.css";
 
 export function StationTimes() {
   const [now, setNow] = useState(Date.now);
   const [train, setTrain] = useState(false);
+  const [transfer, setTransfer] = useState(false);
   const [up, setUp] = useState(true);
   const [manual, setManual] = useState<Selection | null>(() =>
     typeof window !== "undefined" && window.location.hash === "#site-osan-station/tomorrow"
@@ -43,10 +45,13 @@ export function StationTimes() {
 
   return (
     <section className="station-times" aria-label="오산역 출발 시간표">
-      <div className="station-options" role="group" aria-label="열차 종류">
-        <button type="button" aria-pressed={!train} onClick={() => setTrain(false)}>1호선 전철</button>
-        <button type="button" aria-pressed={train} onClick={() => { setTrain(true); if (!tomorrow) setManual(null); }}>일반열차</button>
+      <div className="station-options station-modes" role="group" aria-label="교통수단">
+        <button type="button" aria-pressed={!transfer && !train} onClick={() => { setTransfer(false); setTrain(false); }}>1호선 전철</button>
+        <button type="button" aria-pressed={!transfer && train} onClick={() => { setTransfer(false); setTrain(true); if (!tomorrow) setManual(null); }}>일반열차</button>
+        <button type="button" aria-pressed={transfer} onClick={() => { setTransfer(true); if (!tomorrow) setManual(null); }}>시외·공항버스</button>
       </div>
+      {transfer ? <StationTransfer now={now} tomorrow={tomorrow}
+        selectDate={nextDay => setManual(nextDay ? { date: seoulDay(new Date(now)).date, day: "tomorrow" } : null)} /> : <>
       <div className="station-options" role="group" aria-label="운행 방향">
         <button type="button" aria-pressed={up} onClick={() => setUp(true)}>상행 · 수원 방면</button>
         <button type="button" aria-pressed={!up} onClick={() => setUp(false)}>하행 · 평택 방면</button>
@@ -108,6 +113,7 @@ export function StationTimes() {
           <a href="https://play.google.com/store/apps/details?id=com.korail.talk" target="_blank" rel="noreferrer">코레일+ 안드로이드</a>
           <a href="https://apps.apple.com/kr/app/id1000558562" target="_blank" rel="noreferrer">코레일+ 아이폰</a>
         </div>
+      </>}
       </>}
     </section>
   );

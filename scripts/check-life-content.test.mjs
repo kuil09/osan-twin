@@ -42,9 +42,9 @@ test("학사일정은 학교 홈페이지와 교무실 또는 대표 번호로 �
 
 test("지원 대상과 내용은 한 번만 노출하고 검증된 연락처와 사업 안내를 제공한다", () => {
   const html = detail(local.programs[0]);
-  assert.equal(html.split("출산장려금 첫째").length, 2);
-  assert.match(html, /지원 대상.*지원 내용.*이용 방법.*tel:031-8036-7485.*지원 사업 안내/s);
-  assert.equal(detail(local.programs[5]).match(/tel:/g).length, 2);
+  assert.equal(html.split("넷째 이상").length, 2);
+  assert.match(html, /지원 대상.*자녀 순서별 지원액.*이용 방법.*tel:031-8036-7485.*지원 사업 안내/s);
+  assert.equal(detail(local.programs.find(p => p.id === "life-prog-006")).match(/tel:/g).length, 2);
   assert.match(detail(local.changes[0]), /0812010000/);
   assert.doesNotMatch(detail({ ...local.programs[0], url: "javascript:void(0)" }), /javascript:/);
 });
@@ -67,4 +67,28 @@ test("콘서트 예매 마감과 공연은 다른 날짜와 UID로 저장하고 
   t.mock.timers.setTime(Date.parse("2027-01-30T00:00:00+09:00"));
   assert.doesNotMatch(detail(concert), /예매 마감 저장|예매 안내/);
   assert.match(detail(concert), /공연 일정 저장/);
+});
+
+test("연간 지급액으로 총액을 계산하고 신고 기한과 거주 요건을 구별한다", () => {
+  const birth = local.programs.find(item => item.id === "life-prog-001");
+  assert.deepEqual(birth.payments.map(p => [p.child, p.annual, p.years, p.annual * p.years]), [
+    ["첫째",100,1,100], ["둘째",200,1,200], ["셋째",100,3,300], ["넷째 이상",200,3,600],
+  ]);
+  const html = detail(birth);
+  assert.match(html, /2026년 1월 1일.*6개월.*넷째 이상.*600만 원.*매년 200만 원씩 3년.*신고한 날부터 1년/s);
+  assert.match(html, /www.law.go.kr/);
+  assert.match(html, /www.childcare.go.kr/);
+  assert.match(birth.summary,/넷째 이상 600만 원 .*200만 원씩 3년/);
+});
+
+test("기한이 지난 지원·혜택이 없는 서비스·청년 연령 기준 연도 만료는 모집에서 제외한다", async () => {
+  const benefits = async day => (await loadNeighborhood(day)).programs.map(x=>x.id);
+  assert.ok((await benefits("2026-12-10")).includes("life-prog-002"));
+  assert.ok(!(await benefits("2026-12-11")).includes("life-prog-002"));
+  assert.ok(!(await benefits("2027-01-01")).includes("life-prog-003"));
+  for (const item of local.programs) {
+    assert.ok(item.audience && item.benefit && item.how_to_apply);
+    assert.doesNotMatch(detail(item),/확인되지|적혀 있|비워 둠|신청하지 않음|2025.12/);
+    assert.ok(!["life-prog-007","life-prog-009"].includes(item.id));
+  }
 });

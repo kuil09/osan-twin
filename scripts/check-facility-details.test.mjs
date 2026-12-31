@@ -10,6 +10,7 @@ import ts from "typescript";
 // Render the actual component with the repository's public directory.
 registerHooks({
   resolve(id, ctx, next) {
+    if (id === "./FamilyVisit") return next("./FamilyVisit.tsx", ctx);
     if (id.endsWith(".css")) return { url: "data:text/javascript,", shortCircuit: true };
     if (id.endsWith(".json")) return { ...next(id, ctx), importAttributes: { type: "json" } };
     if (id.startsWith("@/")) return next(new URL("../src/" + id.slice(2) + ".ts", import.meta.url).href, ctx);
@@ -17,7 +18,7 @@ registerHooks({
     return next(id, ctx);
   },
   load(url, ctx, next) {
-    if (!url.endsWith("/FacilityDetails.tsx")) return next(url, ctx);
+    if (!url.endsWith(".tsx")) return next(url, ctx);
     const source = ts.transpileModule(readFileSync(new URL(url), "utf8"), {
       compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX },
     }).outputText;

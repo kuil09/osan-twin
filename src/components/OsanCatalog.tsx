@@ -32,6 +32,7 @@ export function OsanCatalog({dong=""}:{dong?:string}){
       <p className="small muted">{catalog.asOf} 수집 · 요금과 운영 여부는 바뀔 수 있어요. 개인정보가 포함된 자료 등은 건수만 표시합니다.</p>
       {groups?.map(i=><Results key={i.id+":"+category} item={i} expand={groups.length===1}
         district={district} selectDistrict={selectDistrict}/>)}
+      {category==="3082153" && <a className="today-row" href="https://www.osan.go.kr/money/front/main.do" target="_blank" rel="noreferrer">오색전 가맹점·충전 안내 ↗</a>}
       {!category && <a className="today-row" href="https://www.osan.go.kr/stats/monthVehicle/list.do?mId=0102020000&CATEGORY=2026" target="_blank" rel="noreferrer">월별 차량 등록 통계 ↗</a>}
     </> : <p>{failed?"자료를 불러오지 못했어요. 다시 열어 주세요.":"생활정보를 불러오는 중이에요."}</p>}
   </details>
@@ -56,6 +57,11 @@ function Results({item,expand,district,selectDistrict}:{
         </div>
         <p className="small">{chosen||"오산"} 등록 내역 {rows.length}건 · 대원동과 신장동은 분동 전 기준이에요. 방문 전 봉투 종류와 재고를 매장에 확인해 주세요.</p>
       </>}
+      {item.id==="parking" && <details className="vehicle-check">
+        <summary>차량 검사일 알림 받기</summary>
+        <p className="small">자동차와 이륜차의 검사 기간을 알림톡이나 문자로 받을 수 있어요. 차량번호와 휴대전화 번호는 한국교통안전공단에서 입력하세요.</p>
+        <a className="today-row" href="https://main.kotsa.or.kr/portal/contents.do?menuCode=04050200" target="_blank" rel="noreferrer">한국교통안전공단에서 신청하기 ↗</a>
+      </details>}
       {item.id==="parking" && <p className="small">주차면수는 전체 규모예요. 빈자리는 현장에서 확인해 주세요.</p>}
       {rows.slice(0,limit).map(([title,detail,date,extra,fee,hours,spaces],idx)=>
         <div key={idx} className="today-row">

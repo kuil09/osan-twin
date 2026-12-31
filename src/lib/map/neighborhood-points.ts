@@ -31,6 +31,7 @@ const legacyParcels: Record<string, string> = {
   "41370-00002": "경기도 오산시 수청동 87-16",
   "41370-00157": "경기도 오산시 궐동 828",
 };
+const miniature = welfare.find(item => item.name === "오산미니어처빌리지")!;
 const family = welfare.find(item => item.name === "오산시가족센터")!;
 const complex = "남촌동복합청사 대표점";
 
@@ -64,6 +65,13 @@ export function neighborhoodPoints(features: Feature[], events: Events): Feature
         key("", p.addr) === key("", family.address?.split(" 남촌동")[0]) && family.lon && family.lat) {
       add({ ...p, representative: complex, note: "가족센터는 2층입니다. 놀이시설 위치와 이용 조건은 센터에 문의하세요." },
         family.lon, family.lat);
+      continue;
+    }
+    if (p.t === "indoor_playground" && ["오신미니어처빌리지", "오산미니어처빌리지"].includes(normalize(p.n))
+        && key("", p.addr) === key("", miniature.address) && miniature.lon && miniature.lat) {
+      add({ ...p, n: miniature.name, addr: miniature.address, representative: "전시관 대표점",
+        reference_date: miniature.referenceDate, note: "놀이시설은 상설전시와 별도입니다. 방문 전 이용 조건을 확인하세요." },
+        miniature.lon, miniature.lat);
       continue;
     }
     if (p.t === "urban_park") {

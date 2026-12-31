@@ -72,6 +72,7 @@ export type NearbyPlace = {
 };
 
 type LifeItem = {
+  brief?: string;
   category?: string;
   audience?: string;
   benefit?: string;
@@ -693,8 +694,8 @@ export function HomeApp({
     },
     apply: {
       title: "모집·지원", icon: "recruitment",
-      description: "강좌와 참여자 모집, 생활 지원 사업의 신청 방법을 확인하세요.",
-      items: [...(nearby?.local_events ?? []).filter(isApplication), ...(nearby?.life?.programs ?? [])],
+      description: "",
+      items: (nearby?.local_events ?? []).filter(isApplication),
     },
     changes: {
       title: "동네 변화", icon: "development",
@@ -877,18 +878,28 @@ export function HomeApp({
           {feed ? (
             <>
               <h2><SheetIcon name={feed.icon} />{feed.title}</h2>
-              <p className="small muted">{feed.description}</p>
+              {feed.description && <p className="small muted">{feed.description}</p>}
+              {sheet === "apply" && feed.items.length > 0 && <h3>참여자 모집</h3>}
               {sheet === "news" && <><CityNotices /><CivicFeed /></>}
-              {!nearby ? <p>동네 정보를 불러오는 중이에요.</p> : !feed.items.length && !(sheet === "news" && nearby.events.length) ? <p>현재 표시할 항목이 없어요.</p> : null}
+              {!nearby ? <p>동네 정보를 불러오는 중이에요.</p> : !feed.items.length && sheet !== "apply" && sheet !== "news" ? <p>현재 표시할 항목이 없어요.</p> : null}
               {feed.items.map(item => (
                 <button key={item.id} className="today-row" type="button" onClick={() => { setLife(item); setSheet("life"); }}>
                   <span><SheetIcon name={lifeIcon(item)} />{item.title}</span>
                   <span className="small muted">{joinBits([
                     item.kind === "change" ? joinBits([item.affected, item.deadline && `의견 마감 ${dayText(item.deadline)}`]) : lifeWhen(item),
-                    item.kind === "program" ? "오산시 지원" : item.place || item.dong,
+                    item.place || item.dong,
                   ])}</span>
                 </button>
               ))}
+              {sheet === "apply" && !!nearby?.life?.programs.length && <>
+                <h3>오산시 지원 제도</h3>
+                {nearby.life.programs.map(item => (
+                  <button key={item.id} className="today-row" type="button" onClick={() => { setLife(item); setSheet("life"); }}>
+                    <span><SheetIcon name={lifeIcon(item)} />{item.title}</span>
+                    {item.brief && <span className="small muted">{item.brief}</span>}
+                  </button>
+                ))}
+              </>}
               {sheet === "news" && (nearby?.events ?? []).slice(0, 4).map(event => {
                 const url = safeHttpUrl(event.url);
                 const content = <>
@@ -908,6 +919,7 @@ export function HomeApp({
               <h2><SheetIcon name="today" />지금 주변</h2>
               <Neighborhood lat={home.lat} lon={home.lon} />
               <OsanCatalog dong={home.dong} />
+              <a href="#site-osan-idream" className="today-row">아이드림센터 자유놀이 예약·요금</a>
               <a href="#site-malgeumteo-camping" className="today-row">맑음터공원 캠핑장 예약·요금</a>
               <button type="button" className="today-row" onClick={() => setSheet("weather")}>오늘과 내일 날씨 · {weather.label}</button>
               {busStop && <button className="today-row" type="button" onClick={() => setSheet("bus")}>버스 · {busStop.name} {busStop.direction && busStop.direction + " 방향"} · {distanceText(busStop.dist_m)}</button>}

@@ -441,5 +441,117 @@
       "https://ggsts.gg.go.kr/"
     ],
     "checkedAt": "2026-12-31"
+  },
+  {
+    "name": "오산아이드림센터",
+    "homepage": "https://www.osanidream.or.kr/",
+    "phone": "031-374-5540",
+    "phoneLabel": "놀이체험·예약 문의",
+    "manager": "오산대학교 산학협력단 위탁 운영",
+    "address": "경기도 오산시 양산로410번길 20 (양산동)",
+    "lat": 37.1947967,
+    "lon": 127.0312202,
+    "coordSource": "https://findby.co.kr/details/18105-413704394102-st-652c0f6cf27008be2c5f43e4",
+    "noticeUrl": "https://www.osanidream.or.kr/news/board_list.asp?BoardID=0001",
+    "actions": [
+      {
+        "label": "자유놀이 예약·잔여석 조회",
+        "url": "https://reserv.tfunkorea.co.kr/sale/siteDetail/OSANIDREAM?indivimall=osanidream"
+      },
+      {
+        "label": "예약·취소 안내",
+        "url": "https://www.osanidream.or.kr/book/book_info.asp"
+      },
+      {
+        "label": "체험 시간",
+        "url": "https://www.osanidream.or.kr/play/play_guide.asp"
+      },
+      {
+        "label": "요금·감면 증빙",
+        "url": "https://www.osanidream.or.kr/play/play_guide2.asp"
+      },
+      {
+        "label": "찾아가는 길",
+        "url": "https://www.osanidream.or.kr/center/map.asp"
+      }
+    ],
+    "notices": [
+      {
+        "title": "오산아이드림센터 27년 1월 운영일정 안내",
+        "date": "2026-12-22",
+        "url": "https://www.osanidream.or.kr/news/board_view.asp?BoardID=0001&sn=453"
+      },
+      {
+        "title": "감염병 예방을 위한 놀이시설 이용 제한 안내",
+        "date": "2026-09-16",
+        "url": "https://www.osanidream.or.kr/news/board_view.asp?BoardID=0001&sn=404"
+      }
+    ],
+    "referenceDate": "2026-12-08",
+    "checkedAt": "2026-12-31",
+    "sources": [
+      "https://www.osanidream.or.kr/",
+      "https://www.osanidream.or.kr/news/board_list.asp?BoardID=0001",
+      "https://reserv.tfunkorea.co.kr/sale/siteDetail/OSANIDREAM?indivimall=osanidream",
+      "https://www.osanidream.or.kr/book/book_info.asp",
+      "https://www.osanidream.or.kr/play/play_guide.asp",
+      "https://www.osanidream.or.kr/play/play_guide2.asp",
+      "https://www.osanidream.or.kr/center/map.asp",
+      "https://www.osanidream.or.kr/news/board_view.asp?BoardID=0001&sn=453",
+      "https://www.osanidream.or.kr/news/board_view.asp?BoardID=0001&sn=404",
+      "https://findby.co.kr/details/18105-413704394102-st-652c0f6cf27008be2c5f43e4",
+      "https://www.osan.ac.kr/?act=view&bbsno=567821&boardno=640&cateno=&menuno=135&siteno=17",
+      "https://www.osanidream.or.kr/board_upload/ckeditor/images/upload20261222_183033_0240535.jpg"
+    ]
+  },
+  {
+    "name": "오산미니어처빌리지",
+    "homepage": "https://www.osanmvp.com/html/main/index.asp",
+    "phone": "031-372-8894",
+    "phoneLabel": "전시·체험 문의",
+    "manager": "오산시 민간위탁 운영",
+    "address": "경기도 오산시 북삼미로 12 (내삼미동)",
+    "lat": 37.1773539,
+    "lon": 127.062659,
+    "coordSource": "https://findby.co.kr/details/18112-413703198019-st-652c0f64f27008be2c5f2ac3",
+    "noticeUrl": "https://english.osanmv.com/html/board/moim00.asp?board_id=data1&group_name=board",
+    "actions": [
+      {
+        "label": "전시관 현장 발권 안내",
+        "url": "https://english.osanmv.com/html/board/moim00.asp?board_id=notice&group_name=board&idx_num=3"
+      },
+      {
+        "label": "매표·관람 시간",
+        "url": "https://english.osanmv.com/html/board/moim00.asp?board_id=notice&group_name=board&idx_num=5"
+      },
+      {
+        "label": "관람료·할인 안내(영문)",
+        "url": "https://english.osanmv.com/html/sub/01_04.asp"
+      },
+      {
+        "label": "개인·단체 예매 안내(영문)",
+        "url": "https://english.osanmv.com/html/sub/03_03.asp"
+      }
+    ],
+    "notices": [
+      {
+        "title": "2027년 1월 오산미니어처빌리지 운영 안내",
+        "date": "2026-12-27",
+        "url": "https://english.osanmv.com/html/board/moim00.asp?board_id=data1&group_name=board&idx_num=59"
+      }
+    ],
+    "referenceDate": "2026-12-08",
+    "checkedAt": "2026-12-31",
+    "sources": [
+      "https://www.osanmvp.com/html/main/index.asp",
+      "https://english.osanmv.com/html/board/moim00.asp?board_id=data1&group_name=board",
+      "https://english.osanmv.com/html/board/moim00.asp?board_id=notice&group_name=board&idx_num=3",
+      "https://english.osanmv.com/html/board/moim00.asp?board_id=notice&group_name=board&idx_num=5",
+      "https://english.osanmv.com/html/sub/01_04.asp",
+      "https://english.osanmv.com/html/sub/03_03.asp",
+      "https://english.osanmv.com/html/board/moim00.asp?board_id=data1&group_name=board&idx_num=59",
+      "https://findby.co.kr/details/18112-413703198019-st-652c0f64f27008be2c5f2ac3",
+      "https://www.osancouncil.go.kr/council/viewer/minutes/2728.do"
+    ]
   }
 ]

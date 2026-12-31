@@ -9,7 +9,7 @@ export type Facility = {
   name:string; homepage:string; manager:string; phone:string; phoneLabel?:string; noticeUrl?:string;
   hours?:string; actions?:{label:string;url:string}[]; notices?:FacilityNotice[];
   parent?:string; address?:string; placement?:string; lat?:number; lon?:number; coordSource?:string;
-  sources?:string[]; checkedAt:string;
+  sources?:string[]; checkedAt:string; referenceDate?:string;
 };
 
 export const facilities: Facility[] = [...offices, ...libraries, ...culture, ...welfare];

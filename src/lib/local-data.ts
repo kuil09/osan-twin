@@ -24,6 +24,9 @@ export type LifeRecord = {
   benefit?: string;
   contact?: string;
   how_to_apply?: string;
+  brief?: string;
+  extra_label?: string;
+  payments?: { child: string; annual: number; years: number }[];
   category?: string;
   id: string;
   kind: "event" | "program" | "waste" | "road" | "business" | "place" | "change";
@@ -111,7 +114,7 @@ type RawChange = {
 
 type LifeFile = {
   generated_at?: string;
-  support_programs?: Array<Record<string, unknown>>;
+  support_programs?: Array<Record<string, unknown> & { payments?: LifeRecord["payments"] }>;
   waste_rules?: Array<Record<string, unknown>>;
   constructions_and_closures?: Array<Record<string, unknown>>;
   recent_business_changes?: Array<Record<string, unknown>>;
@@ -236,26 +239,36 @@ export async function loadNeighborhood(today = seoulToday()) {
       });
     });
 
-  const programs = (lifeFile?.support_programs ?? []).map((item) =>
-    blankRecord({
+  const programs = (lifeFile?.support_programs ?? []).flatMap((item) => {
+    // Booking and top-up services have their own destinations. Keep closed
+    // rounds out of both the map feed and the welfare list.
+    if (item.site_id || item.service_link || (item.valid_until && text(item.valid_until) < today)) return [];
+    const benefit = item.payments?.map(({ child, annual, years }) =>
+      child + " " + annual * years + "만 원" + (years > 1 ? " (매년 " + annual + "만 원씩 " + years + "년)" : "")
+    ).join("\n") || text(item.benefit);
+    const summary = [text(item.target), benefit, text(item.how_to_apply), text(item.contact)].filter(Boolean).join("\n");
+    if (!summary) return [];
+    return [blankRecord({
       id: text(item.id),
       kind: "program",
       title: text(item.name) || text(item.title),
       audience: text(item.target),
-      benefit: text(item.benefit),
+      benefit,
+      payments: item.payments,
       how_to_apply: text(item.how_to_apply),
       contact: text(item.contact),
-      // The welfare list also consumes the full plain-text summary.
-      summary: [text(item.target), text(item.benefit), text(item.how_to_apply), text(item.contact)].filter(Boolean).join(" ") ||
-        (item.id === "life-prog-009" ? "충전 전에 오색전 누리집에서 이번 달 인센티브와 한도를 확인하세요." : ""),
+      brief: text(item.brief),
+      summary,
       lat: coord(item.lat),
       lon: coord(item.lon),
       dong: text(item.dong),
       source: text(item.source),
       url: publicHref(text(item.url) || null, text(item.url_kind) || null),
+      extra_url: publicHref(text(item.extra_url)),
+      extra_label: text(item.extra_label),
       checked_at: text(item.checked_at),
-    }),
-  );
+    })];
+  });
 
   const waste = (lifeFile?.waste_rules ?? []).map((item) =>
     blankRecord({
