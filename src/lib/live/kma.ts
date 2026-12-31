@@ -20,7 +20,7 @@ export type KmaWeather = {
   pty: number;
   sky: number | null;
   label: string;
-  hourly: Array<{ time: string; temp_c: number | null; label: string; pop: number | null }>;
+  hourly: Array<{ time: string; validAt: string; temp_c: number | null; label: string; pop: number | null }>;
   days: Array<{ date: string; name: string; tmn: number | null; tmx: number | null; pop: number | null }>;
 };
 
@@ -35,7 +35,7 @@ function asList<T>(value: T | T[] | null | undefined): T[] {
 }
 
 function num(value: string | undefined) {
-  if (value == null || value === "" || value === "-") return null;
+  if (value == null || !String(value).trim() || value === "-") return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
 }
@@ -212,8 +212,11 @@ async function fetchKmaWeather(): Promise<KmaWeather> {
   const now = kstParts();
   const nowKey = `${now.date}${String(now.hour).padStart(2, "0")}00`;
   const hourlyRows = groupForecast(ultra);
-  const upcoming = hourlyRows.filter(([key]) => key >= nowKey);
-  const skyRow = upcoming[0];
+  const end = shiftHour(now.date,now.hour,6);
+  const endKey = end.date + String(end.hour).padStart(2,"0") + "00";
+  const upcoming = hourlyRows.filter(([key]) => /^\d{8}([01]\d|2[0-3])00$/.test(key) && key >= nowKey && key <= endKey);
+  const next = shiftHour(now.date,now.hour,1);
+  const skyRow = upcoming.find(([key]) => key <= next.date + String(next.hour).padStart(2,"0") + "00");
   const sky = num(skyRow?.[1].SKY) ?? null;
   const rain = num(obs.RN1);
   const today = now.date;
@@ -221,10 +224,10 @@ async function fetchKmaWeather(): Promise<KmaWeather> {
   const villageRows = groupForecast(vilage);
   const days = [today, tomorrowDate].map((date) => {
     const rows = villageRows.filter(([key]) => key.startsWith(date)).map(([, row]) => row);
-    const temps = rows.map((row) => num(row.TMP)).filter((value): value is number => value != null);
-    const pops = rows.map((row) => num(row.POP)).filter((value): value is number => value != null);
-    const tmn = rows.map((row) => num(row.TMN)).find((value) => value != null) ?? (temps.length ? Math.min(...temps) : null);
-    const tmx = rows.map((row) => num(row.TMX)).find((value) => value != null) ?? (temps.length ? Math.max(...temps) : null);
+    // TMP often covers only the remaining hours. It cannot supply daily extrema.
+    const pops = rows.map((row) => num(row.POP)).filter((value): value is number => value != null && value >= 0 && value <= 100);
+    const tmn = rows.map((row) => num(row.TMN)).find((value) => value != null) ?? null;
+    const tmx = rows.map((row) => num(row.TMX)).find((value) => value != null) ?? null;
     return {
       date,
       name: dayName(date, today, tomorrowDate),
@@ -251,6 +254,7 @@ async function fetchKmaWeather(): Promise<KmaWeather> {
       const hourSky = num(row.SKY);
       return {
         time: `${key.slice(8, 10)}:${key.slice(10, 12)}`,
+        validAt: `${key.slice(0,4)}-${key.slice(4,6)}-${key.slice(6,8)}T${key.slice(8,10)}:00+09:00`,
         temp_c: num(row.T1H),
         label: labelFor(hourPty, hourSky),
         pop: num(row.POP),

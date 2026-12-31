@@ -28,7 +28,7 @@ import { BusPanel, platformRoutes, type BusStop } from "./BusPanel";
 import { useArrivals } from "@/lib/live/use-arrivals";
 import { WaterLevelPanel } from "./WaterLevelPanel";
 import { WeatherPanel } from "./WeatherPanel";
-import { todayWeatherLabel, weatherKind, type Dust } from "@/lib/weather-status";
+import { todayWeatherLabel, weatherKind, weatherTime, type Dust } from "@/lib/weather-status";
 import { HealthList, type HealthKind } from "./HealthList";
 import { homeHealth, type MedicalBatch } from "@/lib/home-health";
 import { DailyBrief } from "./DailyBrief";
@@ -343,8 +343,9 @@ export function HomeApp({
   const [life, setLife] = useState<LifeItem | null>(null);
   const [clockTick, updateClock] = useState(0);
   useEffect(() => {
-    const boundaries:number[] = [];
     const now = Date.now();
+    const midnight = Date.parse(seoulDay(new Date(now+DAY_MS)).date+"T00:00:00+09:00");
+    const boundaries = [midnight, weatherTime(weather.observed_at)+3*60*60_000, weatherTime(air?.time)+3*60*60_000];
     for (const item of [...(nearby?.local_events ?? []), ...(life ? [life] : [])]) {
       const {opens,at} = applicationTiming(item);
       if(item.apply_from) boundaries.push(opens ?? Date.parse(item.apply_from+"T00:00:00+09:00"));
@@ -358,7 +359,7 @@ export function HomeApp({
     const timer = setTimeout(advance, Math.min(next-now+10,2_147_000_000));
     document.addEventListener("visibilitychange", visible);
     return () => {clearTimeout(timer);document.removeEventListener("visibilitychange", visible)};
-  }, [nearby,life,clockTick]);
+  }, [nearby,life,clockTick,weather.observed_at,air?.time]);
   const selection = {selectedSite, life, place, civic, venueNews, camera,vehicle,healthKind,healthDate,busDate,weatherDate,placeDate};
   const {sheet, setSheet:openPanel, previous, back, depth, ownsEntry} = usePanelStack<Sheet, typeof selection>(selection, value => {
     setSite(value.selectedSite);

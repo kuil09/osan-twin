@@ -39,6 +39,67 @@ const live = (code,air=null)=>load("lib/live/openmeteo.ts",{
 const render=(weather,air)=>renderToStaticMarkup(createElement(WeatherPanel,{weather,air}));
 function fixed(t){t.mock.timers.enable({apis:["Date"],now})}
 
+const openWeather = async (daily,hourly) => (await load("lib/live/openmeteo.ts",{
+  "@/lib/labels":load("lib/labels.ts"),
+  "@/lib/data":{readDataJson:()=>snapshot},
+  "@/lib/live/kma":{getKmaWeather:async()=>{throw Error("offline")}},
+  "@/lib/live/cache":{cached:async (key,ttl,fetch)=>key==="openmeteo-weather"?fetch():null},
+  "@/lib/live/sanitize":{fetchJson:async()=>({current:{time,temperature_2m:8,weather_code:0},daily,hourly})},
+}).getLiveWeather()).weather;
+
+test("예보 순서가 바뀌어도 오늘과 내일을 날짜로 고르고 어제의 무더위를 제외한다",async t=>{
+  fixed(t);
+  const weather = await openWeather({
+    time:["2026-12-30","2027-01-01","2026-12-31"],temperature_2m_max:[35,3,8],
+    precipitation_probability_max:[60,0,101],
+  });
+  assert.deepEqual(weather.days,[{name:"오늘",tmn:null,tmx:8,pop:null},{name:"내일",tmn:null,tmx:3,pop:0}]);
+  assert.doesNotMatch(render(weather),/무더위|35°/);
+  const single = await openWeather({time:["2027-01-01"],temperature_2m_max:[33]});
+  assert.equal(single.days[0].name,"내일");
+  assert.doesNotMatch(render(single),/무더위/);
+  assert.match(status.weatherBrief(single,undefined,true).source,/무더위쉼터/);
+  const html=renderToStaticMarkup(createElement(WeatherPanel,{weather:single,tomorrow:true}));
+  assert.match(html,/내일 최고기온이 33°C/);
+  assert.doesNotMatch(html,/폭염주의보/);
+});
+
+test("기상청의 일부 시간 기온은 일 최저·최고로 표시하지 않는다",async t=>{
+  fixed(t);
+  const mock={
+    "kma-ncst":[{category:"T1H",obsrValue:"8",baseDate:"20261231",baseTime:"1100"}],
+    "kma-ultra":[],
+    "kma-vilage":[{category:"TMP",fcstValue:"5",fcstDate:"20261231",fcstTime:"2300"},
+      {category:"TMX",fcstValue:"3",fcstDate:"20270101",fcstTime:"1500"},
+      {category:"TMN",fcstValue:"-4",fcstDate:"20270101",fcstTime:"0600"}],
+  };
+  const kma=load("lib/live/kma.ts",{"@/lib/live/cache":{cached:key=>mock[key]},"@/lib/live/proxy":{dataProxyBase:()=>true}});
+  const weather=await kma.getKmaWeather();
+  assert.deepEqual(weather.days,[{date:"20270101",name:"내일",tmn:-4,tmx:3,pop:null}]);
+});
+
+test("눈 예보는 현재 지도 효과와 분리하며 시간이 지나면 홈·상세에서 제외한다",async t=>{
+  fixed(t);
+  const weather=await openWeather({}, {time:["2026-12-31T13:00","2027-01-02T13:00"],weather_code:[71,71]});
+  assert.equal(status.weatherKind(weather),"clear");
+  assert.match(status.weatherBrief(weather,undefined,false).weatherSummary,/눈 예보/);
+  assert.match(render(weather),/오늘 13:00에 눈 예보/);
+  t.mock.timers.setTime(now+90*60_000);
+  assert.doesNotMatch(render(weather),/13:00|빙판길/);
+  assert.doesNotMatch(status.weatherBrief(weather,undefined,false).weatherSummary,/눈 예보/);
+});
+
+test("기상청 실황과 추정 대기값은 홈에서도 각각 만료되고 출처가 섞이지 않는다",async t=>{
+  fixed(t);
+  const weather={...(await live(71)).weather,source:"kma"};
+  const air={time:"2026-12-31T13:00",pm10:120};
+  assert.equal(status.weatherBrief(weather,air,false).source,"기상청");
+  const brief=status.weatherBrief(weather,air,false,Date.parse(time)+3*3600_000);
+  assert.match(brief.source,/미세 120㎍\/㎥ 추정/);
+  assert.doesNotMatch(brief.weatherSummary,/눈/);
+  assert.deepEqual((await live()).openmeteo.air_current,{});
+});
+
 test("하늘 상태 결측은 기온을 남기되 맑음 코드 0과 구분한다",async t=>{
   fixed(t);
   const {weather}=await live(null);

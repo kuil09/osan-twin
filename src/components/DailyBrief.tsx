@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import type { WeatherView } from "@/lib/live/openmeteo";
 import { DAY_MS, seoulDay } from "@/lib/service-day";
-import { airSummary, isCurrentWeather, type Dust } from "@/lib/weather-status";
+import { weatherBrief, type Dust } from "@/lib/weather-status";
 import { healthSummary } from "@/lib/home-health";
 import { tomorrowNotice } from "@/lib/home-range";
 import "./daily-brief.css";
@@ -72,15 +72,7 @@ export function DailyBrief<E extends Event, P extends Pharmacy>(props: Props<E, 
     return () => { active = false; };
   }, [showTrains, tomorrow.train, first?.train]);
 
-  const fresh = isCurrentWeather(weather, now);
-  const forecast = night && fresh ? weather.days.find(day => day.name === "내일") : null;
-  const provider = weather.source === "kma" ? "기상청" : "오픈메테오";
-  const weatherSummary = !fresh ? "오산 날씨" : night ? (forecast && forecast.tmn != null && forecast.tmx != null
-    ? `내일 ${Math.round(forecast.tmn)}~${Math.round(forecast.tmx)}°${forecast.pop == null ? "" : " · 강수 " + forecast.pop + "%"}`
-    : "내일 예보 보기") : [
-        weather.temp_c != null && Math.round(weather.temp_c) + "°", weather.label, airSummary(air, now),
-      ].filter(Boolean).join(" · ");
-  const source = !fresh ? "최신 예보" : provider;
+  const { weatherSummary, source } = weatherBrief(weather,air,night,now);
   const weatherText = `${weatherSummary} · ${source} · 날씨 상세 보기`;
 
   const age = arrivalAt ? now - Date.parse(arrivalAt) : Infinity;

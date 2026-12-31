@@ -24,10 +24,6 @@ type AirResponse = {
   current?: Record<string, number | string>;
 };
 
-function kstNow() {
-  return new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Seoul" }));
-}
-
 function withKst(time: string | undefined) {
   if (!time) return time;
   return /Z$|[+-]\d\d:\d\d$/.test(time) ? time : `${time}+09:00`;
@@ -35,6 +31,7 @@ function withKst(time: string | undefined) {
 
 export type WeatherHour = {
   time: string;
+  validAt?: string;
   temp_c: number | null;
   label: string;
   pop: number | null;
@@ -110,6 +107,7 @@ function fromOpenMeteo(
     sky_code: code,
     hourly: hourly.slice(0, 6).map((hour) => ({
       time: String(hour.time_kst ?? "").slice(11, 16),
+      validAt: String(hour.time_kst ?? ""),
       temp_c: hour.temp_c == null ? null : Number(hour.temp_c),
       label: hour.weather_code == null ? "" : weatherLabel(Number(hour.weather_code)),
       pop: hour.precip_prob_pct == null ? null : Number(hour.precip_prob_pct),
@@ -127,13 +125,13 @@ async function fetchWeather(): Promise<Pick<LivePayload["openmeteo"], "weather_c
     "&timezone=Asia%2FSeoul&forecast_days=2";
   const weather = await fetchJson<WeatherResponse>(weatherUrl, 15000);
 
-  const now = kstNow();
-  const hour = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}T${String(now.getHours()).padStart(2, "0")}:00`;
+  const now = Date.now() + 9 * 3_600_000;
+  const hour = new Date(now).toISOString().slice(0,13) + ":00";
+  const end = new Date(now + 12 * 3_600_000).toISOString().slice(0,13) + ":00";
   const times = weather.hourly?.time ?? [];
-  let start = times.findIndex((time) => time >= hour);
-  if (start < 0) start = times.length;
   const next = [];
-  for (let i = start; i < Math.min(start + 12, times.length); i += 1) {
+  for (let i = 0; i < times.length && next.length < 12; i += 1) {
+    if (!/^\d{4}-\d\d-\d\dT([01]\d|2[0-3]):00$/.test(times[i]) || times[i] < hour || times[i] >= end) continue;
     next.push({
       time_kst: `${times[i]}+09:00`,
       temp_c: weather.hourly?.temperature_2m?.[i] ?? null,
@@ -147,12 +145,18 @@ async function fetchWeather(): Promise<Pick<LivePayload["openmeteo"], "weather_c
   const current = { ...(weather.current ?? {}) };
   if (typeof current.time !== "string" || !Number.isFinite(current.temperature_2m)) throw new Error("Missing weather observation");
   if (typeof current.time === "string") current.time = withKst(current.time) ?? current.time;
-  const days = (weather.daily?.time ?? []).slice(0,2).map((_,i) => ({
-    name:i===0?"오늘":"내일",
-    tmn:weather.daily?.temperature_2m_min?.[i] ?? null,
-    tmx:weather.daily?.temperature_2m_max?.[i] ?? null,
-    pop:weather.daily?.precipitation_probability_max?.[i] ?? null,
-  }));
+  const dates = weather.daily?.time ?? [];
+  const finite = (value?:number|null) => typeof value === "number" && Number.isFinite(value) ? value : null;
+  const days = ["오늘","내일"].flatMap((name,offset) => {
+    const date = new Date(now + offset * 86_400_000).toISOString().slice(0,10);
+    const i = dates.indexOf(date);
+    if (i < 0 || i !== dates.lastIndexOf(date)) return [];
+    const tmn = finite(weather.daily?.temperature_2m_min?.[i]);
+    const tmx = finite(weather.daily?.temperature_2m_max?.[i]);
+    const chance = finite(weather.daily?.precipitation_probability_max?.[i]);
+    const pop = chance != null && chance >= 0 && chance <= 100 ? chance : null;
+    return tmn == null && tmx == null && pop == null ? [] : [{name,tmn,tmx,pop}];
+  });
   return { weather_current: current, weather_next_12h: next, days };
 }
 
@@ -184,7 +188,6 @@ export async function getLiveWeather(): Promise<LivePayload> {
   const notes: string[] = [];
   let weatherCurrent = base.weather_current;
   let next = base.weather_next_12h;
-  let airCurrent = base.air_current;
   let weatherLive = false;
   const airRequest = cached("openmeteo-air", 60 * 60 * 1000, fetchAir).catch(() => null);
   let weatherView: WeatherView | null = null;
@@ -210,8 +213,7 @@ export async function getLiveWeather(): Promise<LivePayload> {
 
   const air = await airRequest;
   const airLive = !!air;
-  if (air) airCurrent = air;
-  else notes.push("대기 값 없음");
+  if (!air) notes.push("대기 값 없음");
 
   const source_mode = weatherLive && airLive ? "live" : weatherLive || airLive ? "mixed" : "snapshot";
   return {
@@ -223,7 +225,7 @@ export async function getLiveWeather(): Promise<LivePayload> {
       ...base,
       weather_current: weatherCurrent,
       weather_next_12h: next,
-      air_current: airCurrent,
+      air_current: air ?? {},
     },
   };
 }
