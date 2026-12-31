@@ -39,6 +39,7 @@ try {
   await close();
   await section("모집·지원");
   assert.doesNotMatch(await sheet.innerText(),/면접 준비 비용|오색전 인센티브/);
+  assert.match(await sheet.innerText(),/신청 예정 2027.01.20 ~ 2027.01.26 18:00/);
   await select("출산·입양 장려금");
   assert.match(await sheet.locator(".support-payments").innerText(),/넷째 이상[\s\S]*600만 원[\s\S]*200만 원씩 3년/);
   await sheet.getByRole("link",{name:/지원 사업 안내/}).waitFor();
@@ -47,6 +48,8 @@ try {
   await section("동네 변화");
   await select("운암뜰");
   await sheet.locator("a[href^='https://']").first().waitFor();
+  assert.equal(await sheet.getByRole("link",{name:/시의회 회의록/}).count(),1);
+  assert.equal(await sheet.getByRole("link",{name:/경기도 고시/}).count(),1);
   await shot("change");
   await close();
   await page.clock.setFixedTime(new Date("2027-01-28T20:15:00+09:00"));

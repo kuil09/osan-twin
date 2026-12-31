@@ -28,7 +28,7 @@ export function dataNotice(file: string): DataNotice | undefined {
   switch (file) {
     case "buildings.geojson":
       return {
-        attribution: `${overtureCredit}, 국토교통부 건축HUB 건축물대장, 소상공인시장진흥공단 상가정보, 국토교통부 실거래 자료. ${demCredit}`,
+        attribution: `${overtureCredit}, 국토교통부 건축HUB 건축물대장 및 2026년 11월 표제부 (https://www.data.go.kr/data/15044720/fileData.do), 오산시 공동주택 현황, 소상공인시장진흥공단 상가정보(2026-09-30), 국토교통부 실거래 자료. ${demCredit}`,
         license: odbl,
         notice: `오산시 건물 윤곽을 추출하고 높이·층수와 지형 고도를 결합했습니다. 지형 이용 조건 ${demTerms} ${demNotice}`,
       };

@@ -1,28 +1,28 @@
 {
   "generated_at": "2026-12-31T06:30:00+09:00",
   "verification": "입장은 해당 URL 본문에 그 내용이 있는 경우만 남김. 확인되지 않은 좌표와 의견제출 안내는 null.",
-  "count": 5,
+  "count": 4,
   "items": [
     {
       "id": "chg-001",
-      "what": "운암뜰 AI시티 도시개발사업 (오산동 166번지 일원, 584,123㎡, 계획 3,952호·9,881인)",
+      "what": "운암뜰 AI시티 도시개발",
       "category": "도시개발사업",
-      "status": "2025년 6월 도시개발구역 지정 및 개발계획 승인(경기도). 사업진행현황에는 2026년 하반기 실시계획인가 및 관련 인허가 절차 추진이라고 적혀 있음. 향후 계획은 2027년 6월 실시계획인가, 2028~2029년 토지보상, 2029~2031년 부지조성 공사",
+      "status": "경기도가 2025년 6월 오산동 166번지 일대를 도시개발구역으로 지정했어요. 2026년 10월 시의회에서는 새 건설사 참여와 보상 지연 문제를 다뤘어요.",
       "affected_groups": [
         "운암뜰 구역 내 토지주"
       ],
       "positions": [
         {
-          "stance": "추진",
+          "stance": "개발 계획",
           "who": "오산시",
-          "reason": "주거, 상업, 첨단산업(4차산업) 시설이 융·복합된 계획적 도시개발로 수도권 남부 핵심 거점 자족도시 조성을 목표로 한다고 시 사업 페이지에 적혀 있음",
+          "reason": "주거·상업 시설과 첨단산업이 한곳에 들어서는 도시를 조성할 계획이에요.",
           "url": "https://www.osan.go.kr/depart/contents.do?mId=0812010000"
         },
         {
-          "stance": "이행보증금 청구와 손해배상 검토 등 후속 조치 요구",
+          "stance": "보상 지연 대책 요구",
           "who": "오산시의회 유종대 의원",
-          "reason": "2026 행정사무감사에서 운암뜰 AI시티 도시개발사업의 장기 지연에 따른 시의 대응을 점검하고, 이행보증금 청구와 손해배상 검토 등 후속 조치를 요구했다고 매일일보 2026.10.23 기사가 전함",
-          "url": "https://www.m-i.kr/news/articleView.html?idxno=2009372"
+          "reason": "토지 보상을 서두르고 이행보증금 청구와 손해배상 검토 자료를 의회에 보고해 달라고 요청했어요.",
+          "url": "https://www.osancouncil.go.kr/council/viewer/minutes/4107.do"
         }
       ],
       "public_comment_deadline": null,
@@ -30,44 +30,33 @@
       "lat": null,
       "lon": null,
       "dong": "중앙동(오산동)",
-      "source": "오산시청 운암뜰 AI시티 도시개발사업 / 매일일보",
-      "url": "https://www.osan.go.kr/depart/contents.do?mId=0812010000",
+      "source": "경기도 고시 · 오산시의회 제307회 행정사무감사",
+      "url": "https://www.gg.go.kr/bbs/boardView.do?bIdx=175066105&bcIdx=0&bsIdx=469&isCharge=false&isManager=false&menuId=1547&page=1",
       "checked_at": "2026-12-31",
-      "url_kind": "project_page"
+      "url_kind": "permalink",
+      "impact": "구역 내 토지주에게 중요한 보상 시기와 대상 필지는 별도 보상 공고를 확인해 주세요."
     },
     {
       "id": "chg-002",
-      "what": "오산 세교3지구 공공주택지구 조성사업",
+      "what": "세교3 공공주택지구 지정과 교통 대책",
       "category": "공공주택지구 개발",
-      "status": "서울경제TV 보도: 지난해 12월 공공주택지구로 지정, 약 3만 3천 가구, 약 7만 6천 명 수용",
+      "status": "국토교통부가 2025년 12월 31일 세교3 공공주택지구를 지정했어요. 2026년 10월 오산시는 LH·국토교통부와 교통 대책을 협의 중이라고 밝혔어요.",
       "affected_groups": [
-        "세교3지구 비상대책위원회",
-        "세교1지구 주민"
+        "세교1·2지구 주민",
+        "세교3지구 토지주"
       ],
       "positions": [
         {
-          "stance": "자족·산업용지 확대 요구",
-          "who": "오산시장 조용호",
-          "reason": "머니투데이 기사에서 현재 거론되는 약 30만㎡ 수준으로는 부족하다며 약 100만㎡의 자족·산업용지가 반영돼야 한다고 말함. 광역교통개선대책 사업비 비율이 약 7.6% 수준이라고도 지적",
-          "url": "https://www.mt.co.kr/policy/2026/12/01/2026120111025363937"
+          "stance": "교통 혼잡 우려",
+          "who": "오산시의회 시민 건의",
+          "reason": "기존 세교지구의 출퇴근 혼잡과 광역버스 부족을 고려해 달라는 의견이 나왔어요.",
+          "url": "https://www.osancouncil.go.kr/kr/open/bbs?bbs_id=request&filter=latest&flag=&keyword=&list_style=&page=1&reform=view&search_code=council&uid=6A297D9951E4A50F56A66684C22BCBB1"
         },
         {
-          "stance": "교통 인프라 부족 우려",
-          "who": "설재훈 세교1지구 주민",
-          "reason": "서울경제TV 인터뷰에서 아파트가 들어서는 속도를 교통 인프라가 못 따라가고 있고, 세교3지구 추가 입주 시 기존 1·2지구까지 연쇄 정체가 겹칠 수 있다고 말함",
-          "url": "https://www.sentv.co.kr/article/view/sentv202612100111"
-        },
-        {
-          "stance": "선교통 후입주",
-          "who": "이봉구 세교3지구 비상대책위원장",
-          "reason": "같은 서울경제TV 인터뷰에서 선교통이 해결되고 나서 입주할 수 있게, 광역교통대책이 반영·수립된 다음에 도시가 형성되는 게 바람직하다고 말함",
-          "url": "https://www.sentv.co.kr/article/view/sentv202612100111"
-        },
-        {
-          "stance": "신속·정당 보상",
-          "who": "오산 세교3지구 비상대책위원회",
-          "reason": "25뉴스의 2026년 신년회 기사 제목과 본문이 비대위의 \"신속·정당 보상\" 요구를 전함. 2026년 1월 행사 보도",
-          "url": "http://m.25news.co.kr/news/articleView.html?idxno=557339"
+          "stance": "철도 대책 요청",
+          "who": "오산시의회 정윤영 의원",
+          "reason": "새 주민이 입주하는 시기에 맞춰 철도 계획도 함께 추진해 달라고 요청했어요.",
+          "url": "https://www.osancouncil.go.kr/council/viewer/minutes/4108.do"
         }
       ],
       "public_comment_deadline": null,
@@ -75,40 +64,46 @@
       "lat": null,
       "lon": null,
       "dong": "초평동·서동 일원",
-      "source": "경기일보 / 서울경제TV / 머니투데이",
-      "url": "https://www.sentv.co.kr/article/view/sentv202612100111",
+      "source": "국토교통부 고시 제2025-951호 · 오산시의회",
+      "url": "https://eum.go.kr/web/gs/gv/gvGosiDet.jsp?seq=626159",
       "checked_at": "2026-12-31",
-      "url_kind": "article"
+      "url_kind": "permalink",
+      "impact": "기존 세교1·2지구의 출퇴근 혼잡도 검토 대상이에요. 철도 개통일은 이번 지구 지정으로 정해지지 않아요."
     },
     {
       "id": "chg-003",
-      "what": "오산 외삼미1지구 도시개발사업 구역지정(변경) 및 개발계획(변경) 인가 고시 (제2026-310호)",
+      "what": "외삼미1지구 개발구역과 계획 변경",
       "category": "고시공고·도시개발",
-      "status": "2026.12.30. 오산시 고시 제2026-310호. 위치 외삼미동 228번지 일원(서동탄역 일원). 면적 기정 116,336㎡, 변경 115,747㎡. 시행자는 추진위원회에서 오산 외삼미1지구 도시개발사업조합으로 변경",
-      "affected_groups": null,
+      "status": "오산시가 2026년 12월 30일 외삼미동 228번지 일대의 개발구역과 개발계획 변경을 고시했어요.",
+      "affected_groups": [
+        "외삼미동 228번지 일대 토지주"
+      ],
       "positions": [],
       "public_comment_deadline": null,
       "how_to_comment": null,
       "lat": null,
       "lon": null,
       "dong": "세마동(외삼미동)",
-      "source": "오산시청 고시/공고 오산시 고시 제2026-310호",
-      "url": "https://www.osan.go.kr/portal/saeol/gosi/view.do?notAncmtMgtNo=53750&mId=0302010000",
+      "source": "오산시 고시 제2026-310호",
+      "url": "https://www.eum.go.kr/web/gs/gv/gvGosiDet.jsp?seq=649890",
       "checked_at": "2026-12-31",
-      "url_kind": "permalink"
+      "url_kind": "permalink",
+      "impact": "해당 토지가 바뀐 구역에 포함되는지는 고시의 지형도면에서 지번으로 확인하세요. 문의는 오산시 031-8036-7864로 할 수 있어요."
     },
     {
       "id": "chg-004",
-      "what": "경부선 철도 횡단도로 개설공사 (누읍동~원동, 1.54km, 왕복 4~6차로)",
+      "what": "누읍동과 원동을 잇는 경부선 횡단도로",
       "category": "도로·교통 인프라",
-      "status": "2026년 하반기 행정안전부 특별교부세 11억원 확보(아시아경제 2026-12-16). 로컬세계 2026-12-07: 2028년 10월 오산천교 우선 개통, 2029년 12월 전 구간 개통 목표",
-      "affected_groups": null,
+      "status": "2025년 12월 공사를 재개했어요. 오산시는 2026년 7월 오산천교 설치 공사를 보고했고, 전체 구간은 2029년 12월 준공이 목표예요.",
+      "affected_groups": [
+        "세교2지구와 원동을 오가는 주민"
+      ],
       "positions": [
         {
-          "stance": "추진",
-          "who": "오산시장 조용호",
-          "reason": "아시아경제 기사에서 세교2지구에서 오산IC로 이어지는 경부선철도 횡단도로가 개설되면 동서지역 간 연결성이 높아지고 시민들의 교통 불편도 크게 줄어들 것이라고 말함",
-          "url": "https://www.asiae.co.kr/article/2026121616175938605"
+          "stance": "교통량 분산",
+          "who": "오산시",
+          "reason": "세교2지구 개발로 늘어난 차량 통행에 대비해 동서 연결도로를 만들고 있어요.",
+          "url": "https://www.osancouncil.go.kr/council/viewer/minutes/3420.do"
         }
       ],
       "public_comment_deadline": null,
@@ -116,27 +111,11 @@
       "lat": null,
       "lon": null,
       "dong": "대원1동·초평동",
-      "source": "아시아경제 / 오산시청",
-      "url": "https://www.asiae.co.kr/article/2026121616175938605",
+      "source": "오산시의회 제304회 시정업무보고 · 제308회 본회의",
+      "url": "https://www.osancouncil.go.kr/council/viewer/minutes/4111.do",
       "checked_at": "2026-12-31",
-      "url_kind": "article"
-    },
-    {
-      "id": "chg-005",
-      "what": "운암뜰 인근 오산 센트럴시티 운암뜰 1,606세대 민간임대 공급 추진 (부산동 일원)",
-      "category": "주택공급·개발계획",
-      "status": "한경매거진 2026.11.13: 사업계획승인 신청은 2027년 8월, 착공 신고는 2028년 2월이 목표, 입주 목표 시점은 2030년 12월. 부산동 일원, 1,606세대, 10년 전세형 민간임대",
-      "affected_groups": null,
-      "positions": [],
-      "public_comment_deadline": null,
-      "how_to_comment": null,
-      "lat": null,
-      "lon": null,
-      "dong": "중앙동(부산동)",
-      "source": "한경매거진&북 (2026-11-12)",
-      "url": "https://magazine.hankyung.com/business/article/202611122425b",
-      "checked_at": "2026-12-31",
-      "url_kind": "article"
+      "url_kind": "permalink",
+      "impact": "철길을 건너 세교2지구와 원동을 오가는 새 길이에요. 준공 목표와 실제 통행 시작일은 다를 수 있어요."
     }
   ],
   "removed": [
@@ -154,6 +133,12 @@
       "id": "chg-008",
       "what": "오산시 민선 9기 일자리대책 종합계획 공고 (제2026-2295호) 및 국공립어린이집 위수탁 계약 체결 공고 (제2026-2294호)",
       "reason": "서로 다른 공고 두 건을 목록 주소 하나로 묶었고, 영향 집단은 제목에서 추정."
+    },
+    {
+      "id": "chg-005",
+      "what": "운암뜰 인근 오산 센트럴시티 운암뜰 1,606세대 민간임대 공급 추진 (부산동 일원)",
+      "url": "https://magazine.hankyung.com/business/article/202611122425b",
+      "reason": "민간임대 홍보 외에 사업 승인이나 입주자 모집 공고를 확인하지 못해 보류했습니다."
     }
   ],
   "removed_positions": [

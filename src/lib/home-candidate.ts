@@ -1,4 +1,4 @@
-import districts from "../../data/dong_stats.json";
+import districts from "./map/district-boundaries.json";
 import { haversineM } from "./format";
 import { pointInRing } from "./map/project";
 

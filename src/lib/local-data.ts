@@ -1,3 +1,4 @@
+import { applicationTiming } from "@/lib/life-timing";
 import civicLinks from "@/lib/map/civic-links.json";
 import { placeProfile, roadAddress, type PlaceProfile } from "./place-format";
 import {
@@ -44,6 +45,8 @@ export type LifeRecord = {
   checked_at: string;
   start: string | null;
   end: string | null;
+  apply_from?: string | null;
+  deadline_at?: string | null;
   deadline: string | null;
   hours_text: string | null;
   traits: string[];
@@ -59,6 +62,8 @@ type RawEvent = {
   category?: string;
   start?: string | null;
   end?: string | null;
+  apply_from?: string | null;
+  deadline_at?: string | null;
   deadline?: string | null;
   place?: string | null;
   audience?: string | null;
@@ -99,6 +104,7 @@ type RawChange = {
   what: string;
   category?: string | null;
   status?: string | null;
+  impact?: string | null;
   affected_groups?: string[] | null;
   positions?: Array<{ stance?: string; who?: string; reason?: string; url?: string | null; url_kind?: string | null }>;
   public_comment_deadline?: string | null;
@@ -211,8 +217,11 @@ export async function loadNeighborhood(today = seoulToday()) {
     readIncoming<{ items?: SourceItem[] }>("sources.json"),
   ]);
 
+  const now = new Date();
+  const reference = today === seoulToday(now) ? now : new Date(today + "T00:00:00+09:00");
   const events = (eventsFile?.items ?? [])
-    .filter((item) => scheduleCurrent(item, today))
+    .filter((item) => scheduleCurrent(item, today) &&
+      (item.start || item.end || !applicationTiming(item, reference).expired))
     .map((item) => {
       const school = item.category?.includes("학사일정")
         ? civicLinks.find(entry => entry.name === item.place?.split(" (")[0]) : undefined;
@@ -235,6 +244,8 @@ export async function loadNeighborhood(today = seoulToday()) {
         checked_at: item.checked_at ?? eventsFile?.generated_at ?? "",
         start: item.start ?? null,
         end: item.end ?? null,
+        apply_from: item.apply_from,
+        deadline_at: item.deadline_at,
         deadline: item.deadline ?? null,
       });
     });
@@ -294,8 +305,7 @@ export async function loadNeighborhood(today = seoulToday()) {
       title: text(item.title),
       summary: [
         text(item.status), text(item.impact),
-        // These two descriptions already give the dates for each section.
-        item.id === "life-road-001" || item.id === "life-road-004" ? "" : text(item.period),
+        text(item.period),
       ].filter(Boolean).join("\n"),
       lat: coord(item.lat),
       lon: coord(item.lon),
@@ -309,14 +319,17 @@ export async function loadNeighborhood(today = seoulToday()) {
 
   const businesses = (lifeFile?.recent_business_changes ?? [])
     .filter((item) => recentBusiness({ date: text(item.date) || null, deadline: text(item.deadline) || null }, today))
+    .filter((item) => !applicationTiming({ deadline:text(item.deadline), deadline_at:text(item.deadline_at) }, reference).expired)
     .map((item) =>
       blankRecord({
         id: text(item.id),
         kind: "business",
+        category: text(item.category),
+        deadline_at: text(item.deadline_at) || null,
         title: text(item.title) || text(item.name),
         contact: text(item.contact),
         summary: item.url_kind === "download_page"
-          ? (item.change === "폐업" ? "폐업 신고일 기준입니다." : "인허가일 기준으로 실제 개업일과 다를 수 있습니다.")
+          ? text(item.status)
           : [text(item.status) || text(item.change), text(item.note)].filter(Boolean).join("\n"),
         place: text(item.name),
         address: text(item.address),
@@ -359,7 +372,7 @@ export async function loadNeighborhood(today = seoulToday()) {
       id: item.id,
       kind: "change",
       title: item.what,
-      summary: [item.category, item.status].filter(Boolean).join(" "),
+      summary: [item.status, item.impact].filter(Boolean).join("\n"),
       lat: coord(item.lat),
       lon: coord(item.lon),
       dong: item.dong ?? "",

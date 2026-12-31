@@ -76,13 +76,24 @@ export const BUILDING_CLASSES: Record<string, string> = {
 };
 
 export const HEIGHT_SOURCES: Record<string, string> = {
-  overture_measured: "실측",
-  bldrgst_height: "건축물대장 높이",
+  overture_measured: "Overture/OSM 기재 높이",
+  bldrgst_height: "건축물대장 기재 높이",
   bldrgst_floors: "건축물대장 층수로 계산",
-  floors_derived: "층수 산정",
-  floors_derived_local: "층수 하한",
+  floors_derived: "Overture 층수로 계산",
+  floors_derived_local: "주변 상가·거래 층수로 추정한 하한",
   estimated_default: "용도 기본값",
 };
+
+export function buildingFacts(record: {
+  h: number; hs: string; fl: number | null; rg_fl: number | null;
+}) {
+  const estimated = record.hs !== "overture_measured" && record.hs !== "bldrgst_height";
+  const tag = estimated ? "추정 높이" : undefined;
+  const height = (tag ?? "높이") + " " + record.h + " m · " + labelOf(HEIGHT_SOURCES, record.hs);
+  const floors = record.rg_fl != null ? "건축물대장 지상 " + record.rg_fl + "층"
+    : record.fl ? "Overture " + record.fl + "층" : "층수 정보 없음";
+  return { tag, height, floors };
+}
 
 export const COORD_PRECISIONS: Record<string, string> = {
   complex_center: "아파트 단지 대표 위치",

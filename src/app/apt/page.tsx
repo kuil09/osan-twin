@@ -4,8 +4,6 @@ import { readDataJson } from "@/lib/data";
 export default async function AptIndexPage() {
   const data = await readDataJson<{
     total_complexes: number;
-    joined_with_molit_tx: number;
-    note: string;
     complexes: Array<{ name: string; haengjeong_dong: string; households: string; address: string }>;
   }>("apt_profiles.json");
 

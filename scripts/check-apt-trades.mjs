@@ -1,6 +1,25 @@
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
+const normalized = text => text?.normalize("NFKC").replace(/\s+/gu, "").toLowerCase();
+
+// Separate from the numeric fingerprint. A partial refresh may change the
+// counts while still attaching the same source to two distinct addresses.
+export function findSourceConflicts({complexes}) {
+  const groups = new Map();
+  for (const c of complexes) {
+    const source = normalized(c.transactions_1y?.matched_molit_name);
+    const district = normalized(c.beopjeong_dong);
+    const year = c.approval_date?.match(/^\d{4}/)?.[0];
+    const address = normalized(c.address?.split("(")[0])?.replace(/^경기도오산시/, "");
+    if (!source || !district || !year || !address) continue;
+    const key = JSON.stringify([source, district, year]);
+    if (!groups.has(key)) groups.set(key, new Map());
+    groups.get(key).set(address, c);
+  }
+  return [...groups.values()].filter(g => g.size > 1).map(g => [...g.values()]);
+}
+
 function tradeKey({ transactions_1y: tx, beopjeong_dong }) {
   if (!tx) return null;
   const { sale_count, sale_avg_manwon, jeonse_count, jeonse_avg_manwon, wolse_count } = tx;
@@ -14,7 +33,7 @@ function tradeKey({ transactions_1y: tx, beopjeong_dong }) {
     (jeonse_count > 0 && jeonse_avg_manwon > 0);
   if (!hasPrice || sale_count + jeonse_count + wolse_count === 1) {
     const dong = beopjeong_dong?.trim();
-    const source = tx.matched_molit_name?.trim();
+    const source = normalized(tx.matched_molit_name);
     if (!dong || !source) return null;
     key.push(dong, source);
   }
@@ -47,5 +66,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       console.error(`  ${name} (${address}) → ${transactions_1y.matched_molit_name ?? "미상"}`);
     }
   }
-  if (duplicates.length) process.exitCode = 1;
+  const conflicts = findSourceConflicts(profiles);
+  for (const group of conflicts) console.error("조회명 중복 주소", group.map(c => c.name));
+  const linked = profiles.complexes.filter(c => c.transactions_1y);
+  const mismatch = (profiles.total_complexes != null && profiles.total_complexes !== profiles.complexes.length) ||
+    (profiles.joined_with_molit_tx != null && profiles.joined_with_molit_tx !== linked.length);
+  if (mismatch) console.error("프로필 단지 수 또는 연결 수 불일치");
+  if (duplicates.length || conflicts.length || mismatch) process.exitCode = 1;
 }

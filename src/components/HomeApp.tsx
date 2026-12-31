@@ -28,6 +28,7 @@ import { WeatherPanel, airSummary, type Dust } from "./WeatherPanel";
 import { DailyBrief } from "./DailyBrief";
 import { pollNearby } from "@/lib/live/poll-nearby";
 import { Traffic, TrafficBar, useTraffic, IncidentRows } from "./Traffic";
+import { applicationTiming, referenceLabel, type ApplicationDates } from "@/lib/life-timing";
 import { LifeContent } from "./LifeContent";
 import type { Activity, HoursMap } from "@/lib/live/hours";
 import type { WeatherView } from "@/lib/live/openmeteo";
@@ -71,7 +72,7 @@ export type NearbyPlace = {
   summary?: string;
 };
 
-type LifeItem = {
+type LifeItem = ApplicationDates & {
   brief?: string;
   category?: string;
   audience?: string;
@@ -201,12 +202,14 @@ function dayText(value: string | null | undefined) {
 function lifeWhen(item: LifeItem) {
   const show = item.category?.includes("공연");
   const period = [item.start, item.end !== item.start && item.end].filter(Boolean).map(date => dayText(String(date))).join(" ~ ");
-  const when = show ? "공연 " : /수강생|교육생/.test(item.title) ? "수업 " : "";
+  const when = item.kind === "business" && item.deadline ? "공고 " : show ? "공연 " : /수강생|교육생/.test(item.title) ? "수업 " : "";
   const action = show ? "예매" : item.kind === "change" ? "의견" : "신청";
-  const closed = item.deadline && item.deadline.slice(0, 10) < seoulDay(new Date()).date;
+  const { expired, time, upcoming } = applicationTiming(item);
+  const window = item.apply_from && !expired ? dayText(item.apply_from) + " ~ " : "";
   return joinBits([
     period && when + period,
-    item.deadline && action + (closed ? " 마감됨 " : " 마감 ") + dayText(item.deadline),
+    item.deadline && action + (expired ? " 마감됨 " : upcoming ? " 예정 " : window ? " " : " 마감 ") +
+      window + dayText(item.deadline) + (time ? " " + time : ""),
   ]);
 }
 
@@ -344,6 +347,16 @@ export function HomeApp({
   const [venueNews, setVenueNews] = useState<VenueNews | null>(null);
   const [place, setPlace] = useState<NearbyPlace | null>(null);
   const [life, setLife] = useState<LifeItem | null>(null);
+  const [, updateClock] = useState(0);
+  useEffect(() => {
+    if (!life?.deadline) return;
+    const now = Date.now();
+    const next = [life.apply_from && Date.parse(life.apply_from + "T00:00:00+09:00"),
+      applicationTiming(life).at ?? Date.parse(life.deadline + "T00:00:00+09:00") + 86_400_000]
+      .map(Number).filter(t => t > now && t - now < 2_147_000_000);
+    const timers = next.map(t => setTimeout(() => updateClock(n => n + 1), t - now + 10));
+    return () => timers.forEach(clearTimeout);
+  }, [life]);
   const [pendingPosts, setPendingPosts] = useState<OwnerPost[]>([]);
   const [postText, setPostText] = useState("");
   const selection = {selectedSite, life, place, civic, venueNews, camera};
@@ -699,7 +712,7 @@ export function HomeApp({
     },
     changes: {
       title: "동네 변화", icon: "development",
-      description: "도로 공사와 개발 계획, 가게 개업·폐업 소식이에요.",
+      description: "도로 공사와 개발 계획, 가게 인허가·폐업 신고를 모았어요.",
       items: [...(nearby?.changes ?? []), ...(nearby?.life?.roads ?? []), ...(nearby?.life?.businesses ?? [])],
     },
   } as const;
@@ -860,17 +873,18 @@ export function HomeApp({
             <>
 
               <h2><SheetIcon name={lifeIcon(life)} />{life.title}</h2>
-              <p className="small muted">{joinBits([lifeWhen(life), life.place, !life.place && life.dong])}</p>
+              <p className="small muted">{joinBits([lifeWhen(life), life.kind === "business" ? life.dong : life.place || life.dong])}</p>
               <LifeContent item={life} />
               {life.address ? <p className="small muted">{life.address}</p> : null}
-              {life.affected ? <p className="small">영향: {life.affected}</p> : null}
+              {life.affected && <p className="small"><strong>영향을 받는 주민</strong><br />{life.affected}</p>}
               {life.comment_how ? <p className="small">{life.comment_how}</p> : null}
               {(life.positions ?? []).map((position, index) => (
                 <p key={index} className="small">
-                  {joinBits([position.who, position.stance, position.reason])}
+                  <strong>{joinBits([position.who, position.stance])}</strong>
+                  <br />{position.reason}
                   {position.url && safeHttpUrl(position.url) && position.url !== life.url &&
                     !life.positions.slice(0, index).some(other => other.url === position.url) &&
-                    <> <a href={position.url} rel="noreferrer" target="_blank">관련 기사 읽기 ↗</a></>}
+                    <><br /><a href={position.url} rel="noreferrer" target="_blank">{referenceLabel(position.url)} ↗</a></>}
                 </p>
               ))}
             </>
@@ -887,7 +901,7 @@ export function HomeApp({
                   <span><SheetIcon name={lifeIcon(item)} />{item.title}</span>
                   <span className="small muted">{joinBits([
                     item.kind === "change" ? joinBits([item.affected, item.deadline && `의견 마감 ${dayText(item.deadline)}`]) : lifeWhen(item),
-                    item.place || item.dong,
+                    item.kind === "business" ? item.dong : item.place || item.dong,
                   ])}</span>
                 </button>
               ))}

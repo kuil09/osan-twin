@@ -1,7 +1,8 @@
+import { applicationTiming, referenceLabel, type ApplicationDates } from "@/lib/life-timing";
 import { safeHttpUrl } from "@/lib/format";
 import { seoulDay } from "@/lib/service-day";
 import { paragraphs } from "@/lib/place-format";
-type Content = {
+type Content = ApplicationDates & {
   id: string;
   title: string;
   summary: string;
@@ -19,7 +20,6 @@ type Content = {
   contact?: string;
   start?: string | null;
   end?: string | null;
-  deadline?: string | null;
   url?: string | null;
 };
 
@@ -28,6 +28,7 @@ function addSchedule(item: Content, day: string, deadline: boolean) {
   const end = new Date((deadline ? day : item.end || day).slice(0, 10) + "T00:00:00Z");
   end.setUTCDate(end.getUTCDate() + 1);
   const purpose = deadline ? "deadline" : "schedule";
+  const timed = deadline ? applicationTiming(item).at : null;
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -35,8 +36,10 @@ function addSchedule(item: Content, day: string, deadline: boolean) {
     "BEGIN:VEVENT",
     "UID:" + item.id + "-" + purpose + "-" + day + "@osan-twin.vercel.app",
     "DTSTAMP:" + new Date().toISOString().replace(/[-:]/g, "").split(".")[0] + "Z",
-    "DTSTART;VALUE=DATE:" + day.slice(0, 10).replaceAll("-", ""),
-    "DTEND;VALUE=DATE:" + end.toISOString().slice(0, 10).replaceAll("-", ""),
+    ...(timed == null ? [
+      "DTSTART;VALUE=DATE:" + day.slice(0, 10).replaceAll("-", ""),
+      "DTEND;VALUE=DATE:" + end.toISOString().slice(0, 10).replaceAll("-", ""),
+    ] : ["DTSTART:" + new Date(timed).toISOString().slice(0, 19).replace(/[-:]/g, "") + "Z"]),
     "SUMMARY:" + escapeText(item.title + (deadline ? (item.category?.includes("공연") ? " 예매 마감" : " 마감") : "")),
     "LOCATION:" + escapeText(item.place || ""),
     "DESCRIPTION:" + escapeText(item.summary),
@@ -61,13 +64,13 @@ export function LifeContent({ item }: { item: Content }) {
   const program = item.kind === "program";
   const today = seoulDay(new Date()).date;
   const deadline = item.deadline;
-  const expired = deadline && deadline.slice(0, 10) < today;
+  const { expired, time, upcoming } = applicationTiming(item);
   const date = (school || show) && (item.end || item.start || "") >= today ? item.start : null;
   const url = safeHttpUrl(item.url);
   const extra = safeHttpUrl(item.extra_url);
   const label = school ? "학교 홈페이지" : show ? expired ? "공연 안내" : "예매 안내"
-    : program ? "지원 사업 안내" : item.kind === "road" ? "관련 기사 읽기"
-    : item.kind === "change" ? url?.includes("osan.go.kr/") ? "사업 안내" : "관련 기사 읽기"
+    : program ? "지원 사업 안내" : item.kind === "road" || item.kind === "change" ? referenceLabel(url)
+    : upcoming ? "모집 공고"
     : item.kind === "business" ? "공고 읽기" : item.id === "ev-008" ? "설문 참여 안내"
     : /모집|신청|접수/.test(item.title) && !expired ? "신청 안내" : "공지 읽기";
   const structured = program && (item.audience || item.benefit || item.how_to_apply);
@@ -90,7 +93,7 @@ export function LifeContent({ item }: { item: Content }) {
       </p>}
       {deadline && !expired && (
         <button type="button" onClick={() => addSchedule(item, deadline, true)}>
-          {shortDay(deadline)} {show ? "예매 마감 저장" : "마감일 저장"}
+          {shortDay(deadline)}{time && " " + time} {show ? "예매 마감 저장" : "마감일 저장"}
         </button>
       )}
       {date && (
@@ -99,7 +102,7 @@ export function LifeContent({ item }: { item: Content }) {
         </button>
       )}
       {url && <a href={url} target="_blank" rel="noreferrer">{label} ↗</a>}
-      {extra && extra !== url && <a href={extra} target="_blank" rel="noreferrer">{school ? "학사일정" : program ? item.extra_label || "지원 기준" : "관련 기사 더 보기"} ↗</a>}
+      {extra && extra !== url && <a href={extra} target="_blank" rel="noreferrer">{school ? "학사일정" : program ? item.extra_label || "지원 기준" : referenceLabel(extra)} ↗</a>}
       {item.checked_at && <p className="small muted">
         {school ? "나이스 학사일정" : program ? (item.payments ? "오산시 조례 · 아이사랑" : "오산시청") : item.source?.split(" (file.")[0]} · {item.checked_at.slice(0, 10).replaceAll("-", ".")} 확인
       </p>}

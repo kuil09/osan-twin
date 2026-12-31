@@ -62,6 +62,53 @@ function boardTitle(url: string) {
   return "공지 게시판";
 }
 
+// Schedules and notices from the sports operator (fmcs/21–23 and /108).
+// A room-specific construction notice does not close the entire facility.
+function SportsVisit({ item, today }: { item: Facility; today: string }) {
+  const osan = item.name === "오산스포츠센터";
+  const wondong = item.name === "원동초 스포츠센터";
+  const segyo = item.name === "세교복지타운 수영장";
+  const osaek = item.name === "오산오색문화체육센터";
+  const jukmi = item.name === "죽미체육공원";
+  const pool = osan || wondong || segyo;
+  const rental = osan || osaek || jukmi || item.name === "오산종합운동장";
+  if (!pool && !rental) return item.hours ? <p>{item.hours}</p> : null;
+  const january = today.startsWith("2027-01");
+  const winter = today.startsWith("2026-12") || january;
+  const closed = wondong && winter;
+  const alert = closed
+    ? "수영장 공사 휴관 · 2026년 12월 1일~2027년 1월 31일. 다목적실은 12월, 체육관은 1월에만 공사로 쉬어요."
+    : osan && winter && today >= "2026-12-29" ? "2027년 1월 휴관 · 1일(신정), 3일·17일(정기 휴관)"
+    : segyo && winter && today >= "2026-12-28" ? "2027년 1월 휴관 · 1일(신정), 10일·24일(정기 휴관)"
+    : osaek && today >= "2026-11-29" && today <= "2027-03-31"
+      ? "대·소체육관 대관 중단 예정 · 2027년 1월 18일~3월 31일. 공사 일정에 따라 달라질 수 있어요."
+    : jukmi && winter ? "다목적체육관 재개관 예정일 · 2027년 1월 1일. 당일 이용은 공원에 문의하세요."
+    : "";
+  const notice = item.notices?.find(n => n.date <= today && /휴관|재개관|대관 중단/.test(n.title));
+  return <>
+    {alert && <p className="sports-notice"><strong>{alert}</strong>{" "}
+      {notice && <Link url={notice.url}>공식 공지</Link>}</p>}
+    {item.hours && <p>{(pool || osaek) && <b>평소 센터 운영시간 · </b>}{item.hours}</p>}
+    {pool && <details className="sports-schedule">
+      <summary>{closed ? "평소 자유수영·강습 시간표" : "일일 자유수영과 강습 시간"}</summary>
+      <p><b>일일 자유수영</b> · 휴관일 제외</p>
+      <p>평일 {osan ? "06:00~10:50 · 12:00~14:50" : "06:00~08:50 · " + (segyo ? "14:00" : "14:30") + "~15:50"} · 18:00~20:50</p>
+      <p>토요일 08:00~10:50 · 12:00~14:50 · 16:00~18:50</p>
+      <p>일요일{!segyo && "·공휴일"} 10:00~12:50 · 14:00~16:50</p>
+      <p>어린이(키 100cm 이상)는 토요일 2·3부와 일요일 1·2부에 이용할 수 있어요. 발권은 수영 종료 전에 마감해요.</p>
+      {osan ? <p>발권부터 샤워까지 최대 3시간이에요. 주말·공휴일에는 월정기 회원도 일일권을 따로 구입하세요.</p>
+        : <p>일일권 온라인 선착순 접수는 전날 11:30부터예요. 주말과 월요일은 직전 금요일 11:30부터 접수해요.</p>}
+      <p><b>수영 강습</b> · 성인 새벽반은 월·수·금 또는 화·목 06:00~06:50이에요. 진도와 월별 모집 공지를 확인하고 강습을 따로 신청하세요.</p>
+    </details>}
+    {osaek && <p>일일 배드민턴은 평일 18:30~21:30에 운영해요. 이용 가능한 날짜는 월별 공지를 확인하세요. 강습은 별도 신청이에요.</p>}
+    {rental && <details className="sports-schedule">
+      <summary>{osan ? "다목적체육관 대관" : "대관 접수와 승인"}</summary>
+      <p>{osan || osaek ? "관내 회원은 전달 1일, 관외 회원은 전달 11일부터 이용일 일주일 전까지 신청해요." : "이용하려는 달의 전달 1일부터 신청해요."} 접수 첫날이 휴일이면 다음 평일에 시작해요.</p>
+      <p>온라인 접수는 평일 09:00~18:00예요. 달력의 빈칸은 예약 가능 표시가 아니에요. 사용 승인 후 요금을 납부하세요.</p>
+    </details>}
+  </>;
+}
+
 function Services({ item, today }: { item: Facility; today: string }) {
   const recent = recentBulletins(item, today);
   const older = (item.notices ?? []).filter(n => n.date <= today && !recent.includes(n))
@@ -71,7 +118,9 @@ function Services({ item, today }: { item: Facility; today: string }) {
     a.url !== item.homepage && a.url !== item.noticeUrl && !item.notices?.some(n => n.url === a.url));
   return <>
     {item.placement && <p>{item.placement}</p>}
-    {!camping && item.hours && <p>{item.hours}</p>}
+    {item.manager === "오산도시공사" && !camping
+      ? <SportsVisit item={item} today={today} />
+      : !camping && item.hours && <p>{item.hours}</p>}
     <FamilyVisit name={item.name} today={today} />
     <Contact label={item.phoneLabel} phone={item.phone} />
     <div className="facility-links">

@@ -26,7 +26,7 @@ import {
   COORD_PRECISIONS,
   FACILITY_TYPES,
   facilityDate,
-  HEIGHT_SOURCES,
+  buildingFacts,
   labelOf,
 } from "@/lib/labels";
 import {
@@ -1310,19 +1310,19 @@ export function CityMap({
     };
 
     const showBuilding = (record: BuildingRecord) => {
+      const facts = buildingFacts(record);
       setDetail({
         title: record.n || "이름 없는 건물",
         lines: [
           `용도: ${labelOf(BUILDING_CLASSES, record.c)}`,
           `행정동: ${record.d || "정보 없음"}`,
-          `높이: ${record.h} m · ${record.hs === "overture_measured" || record.hs === "bldrgst_height" ? labelOf(HEIGHT_SOURCES, record.hs) : `추정 높이 · ${labelOf(HEIGHT_SOURCES, record.hs)}`}`,
-          record.fl ? `층수: ${record.fl}` : "층수: 정보 없음",
-          record.rg_fl != null ? `지상 층수: ${record.rg_fl}` : "",
+          facts.height,
+          facts.floors,
           record.rg_use ? `주용도: ${record.rg_use}` : "",
           record.rg_year != null ? `사용승인 연도: ${record.rg_year}` : "",
           `지반고: ${record.e} m`,
         ].filter(Boolean),
-        tag: record.hs === "overture_measured" || record.hs === "bldrgst_height" ? undefined : "추정 높이",
+        tag: facts.tag,
       });
     };
 

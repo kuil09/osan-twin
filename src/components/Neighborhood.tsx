@@ -11,6 +11,33 @@ type Group = {
   }>;
 };
 
+const directories: Record<string, { label: string; url: string; help: string }> = {
+  public_toilet: {
+    label: "경기도에서 공중화장실 찾기",
+    url: "https://water.gg.go.kr/main/ctzn/restroom.do",
+    help: "경기도 물정보시스템에서 주소와 개방시간을 확인한 시설만 안내해요. 2026년 12월 31일 확인.",
+  },
+  ev_charger: {
+    label: "무공해차 누리집에서 충전 상태 확인",
+    url: "https://ev.or.kr/nportal/monitor/evMap.do",
+    help: "한국환경공단 충전소 정보 중 일부입니다. 2026년 12월 31일 11시 기준이며, 충전 가능 여부와 주차료를 먼저 확인하세요.",
+  },
+  heat_shelter: {
+    label: "국민안전24에서 무더위쉼터 찾기",
+    url: "https://www.safekorea.go.kr/safekorea-kor/flsm/flsm/facilitiesSafteyMap.do?menuSn=2&title=무더위쉼터",
+    help: "안전지도에서 경기도와 오산시를 선택한 뒤 ‘현 지도에서 검색’을 누르세요. 2020년 쉼터 목록은 현재 개방 여부를 알 수 없어 길찾기에서 제외했어요.",
+  },
+};
+
+export function ServiceDirectory({ category }: {category: string}) {
+  const guide = directories[category];
+  if (!guide) return null;
+  return <a className="today-row" href={guide.url} target="_blank" rel="noopener noreferrer">
+    <strong>{guide.label} ↗</strong>
+    <span className="small muted">{guide.help}</span>
+  </a>;
+}
+
 export function Neighborhood({ lat, lon }: { lat: number; lon: number }) {
   const [expanded, setExpanded] = useState(false);
   return (
@@ -38,7 +65,10 @@ function NearbyList({ lat, lon }: { lat: number; lon: number }) {
     return () => controller.abort();
   }, [lat, lon]);
 
-  if (!groups) return <p role="status">{failed ? "시설을 불러오지 못했어요. 닫았다가 다시 열어 주세요." : "가까운 시설을 찾고 있어요."}</p>;
+  if (!groups) return <>
+    <p role="status">{failed ? "시설을 불러오지 못했어요. 닫았다가 다시 열어 주세요." : "가까운 시설을 찾고 있어요."}</p>
+    {failed && Object.keys(directories).map(key => <ServiceDirectory key={key} category={key} />)}
+  </>;
   const selected = groups.find(group => group.key === category);
   return (
     <>
@@ -50,14 +80,15 @@ function NearbyList({ lat, lon }: { lat: number; lon: number }) {
           </button>
         ))}
       </div>
-      <p className="small muted">우리집에서 직선거리로 가까운 5곳까지 보여드려요.
+      <ServiceDirectory category={category} />
+      {!!selected?.items.length && <p className="small muted">우리집에서 직선거리로 가까운 5곳까지 보여드려요.
         {category === "indoor_playground" && " 등록 시설 목록입니다. 방문 전 이용 대상과 예약 여부를 확인하세요."}
         {category === "parking_lot" && " 주차면수는 전체 규모예요. 빈자리는 현장에서 확인해 주세요."}
-      </p>
+      </p>}
       {selected?.items.map(item => (
         <NeighborhoodRow key={`${item.name}-${item.address}-${item.lat}-${item.lon}`} item={item} />
       ))}
-      {!selected?.items.length && <p>위치가 확인된 시설이 없어요.</p>}
+      {!selected?.items.length && !directories[category] && <p>위치가 확인된 시설이 없어요.</p>}
     </>
   );
 }

@@ -1,3 +1,5 @@
+import { legacyServiceLayers } from "@/lib/map/legacy-layers";
+import review from "@/lib/apt-review.json";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BarList, Sparkline } from "@/components/Charts";
@@ -15,7 +17,6 @@ export default async function DongPage({ params }: { params: Promise<{ name: str
     readDataJson<{
       population_timeseries_by_dong: Record<string, PopRow[]>;
       age_distribution: Record<string, Array<{ age_group: string; total: number; male: number; female: number }>>;
-      real_estate_by_dong: Array<{ dong: string; deal_type: string; count: number; avg_price_manwon: number; avg_price_per_m2_manwon: number }>;
       population_dong_meta: Record<string, { historical?: boolean; note?: string }>;
     }>("city_stats.json"),
     readDataJson<{ rows: Array<[string, string, number, number, string]> }>("stores.json"),
@@ -26,7 +27,6 @@ export default async function DongPage({ params }: { params: Promise<{ name: str
   const props = dong.properties;
   const series = city.population_timeseries_by_dong[name] ?? [];
   const ages = city.age_distribution[`2026-11|${name}`] ?? [];
-  const deals = city.real_estate_by_dong.filter((row) => row.dong === name);
   const mix = new Map<string, number>();
   for (const row of stores.rows) {
     if (row[4] === name) mix.set(row[1], (mix.get(row[1]) ?? 0) + 1);
@@ -56,23 +56,11 @@ export default async function DongPage({ params }: { params: Promise<{ name: str
 
       <section className="grid two" style={{ marginTop: 14 }}>
         <article className="card">
-          <h2>부동산</h2>
-          <div className="table-wrap">
-            <table>
-              <thead><tr><th>유형</th><th>건수</th><th>평균</th><th>㎡당</th></tr></thead>
-              <tbody>
-                {deals.map((row) => (
-                  <tr key={row.deal_type}>
-                    <td>{row.deal_type}</td>
-                    <td>{formatNumber(row.count)}</td>
-                    <td>{formatNumber(row.avg_price_manwon, 1)}만원</td>
-                    <td>{formatNumber(row.avg_price_per_m2_manwon, 1)}만원</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="muted small">국토교통부 아파트 실거래 최근 1년 집계</p>
+          <h2>아파트 실거래 조회</h2>
+          <p>국토교통부에서 경기도 오산시를 고른 뒤 단지명이나 도로명주소로 검색하세요.</p>
+          <p><Link href="/apt">오산시 아파트 단지명과 주소 찾기</Link></p>
+          <p><a href={review.url} target="_blank" rel="noopener noreferrer">국토교통부 매매·전월세 지도 ↗</a></p>
+          <p className="small muted">신고일 기준 공식 통계를 확인하지 못해 {name}의 거래 건수와 평균 가격은 표시하지 않습니다.</p>
         </article>
         <article className="card">
           <h2>상권 구성</h2>
@@ -85,10 +73,14 @@ export default async function DongPage({ params }: { params: Promise<{ name: str
         <h2>시설</h2>
         <BarList
           rows={Object.entries(props.facilities ?? {})
+            .filter(([key]) => !legacyServiceLayers.has(key))
             .sort((a, b) => b[1] - a[1])
             .map(([key, value]) => ({ label: key === "bus_stop" ? "버스정류장" : labelOf(FACILITY_TYPES, key, key), value }))}
           unit="곳"
         />
+        <p className="muted small">
+          화장실·전기차 충전소·무더위쉼터·보호수·CCTV는 2020년 자료여서 시설 수에서 제외했습니다.
+        </p>
         <p className="muted small">
           사고다발지역 {String(props.accident_hotspots)}곳 · 주정차 단속 {formatNumber(Number(props.parking_violations_2025_tagged))}건 ·
           침수 참고 높음 {String(props.flood_screening_high_km2)} km²

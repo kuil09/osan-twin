@@ -30,6 +30,50 @@ const { facilities } = await import("../src/lib/map/municipal.ts");
 const { parks, peacePark } = await import("../src/lib/map/parks.ts");
 const show = name => renderToStaticMarkup(createElement(FacilityDetails, { name }));
 
+test("센터별 자유수영 시간, 강습, 신정 휴관, 원동초 공사 기간을 구별한다", t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-31T23:59:00+09:00") });
+  const osan = show("오산스포츠센터");
+  const segyo = show("세교복지타운 수영장");
+  const won = show("원동초 스포츠센터");
+  for (const html of [osan,segyo,won]) {
+    assert.match(html, /일일 자유수영/);
+    assert.match(html, /수영 강습/);
+    assert.match(html, /fmcs\/29"/);
+    assert.match(html, /fmcs\/30"/);
+  }
+  assert.match(osan, /3일·17일/);
+  assert.match(osan, /06:00~10:50/);
+  assert.match(segyo, /10일·24일/);
+  assert.match(segyo, /14:00~15:50/);
+  assert.match(won, /14:30~15:50/);
+  assert.ok(won.indexOf("수영장 공사 휴관") >= 0 && won.indexOf("수영장 공사 휴관") < won.indexOf("평소 센터 운영시간"));
+  assert.match(won, /다목적실은 12월, 체육관은 1월/);
+  t.mock.timers.setTime(Date.parse("2027-01-31T23:59:59+09:00"));
+  assert.match(show("원동초 스포츠센터"), /수영장 공사 휴관/);
+  t.mock.timers.tick(1000);
+  assert.doesNotMatch(show("원동초 스포츠센터"), /수영장 공사 휴관/);
+  assert.doesNotMatch(show("오산스포츠센터"), /3일·17일/);
+});
+
+test("대관 달력과 신청을 분리하고 오색 체육관, 죽미 재개관의 범위를 구분한다", t => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2027-01-01T00:00:00+09:00") });
+  const stadium = show("오산종합운동장");
+  const park = show("죽미체육공원 1");
+  const osaek = show("오산오색문화체육센터");
+  assert.match(stadium, /등록 단체만/);
+  assert.match(stadium, /calendar\/2\/menu\/232/);
+  assert.match(park, /calendar\/3\/menu\/242/);
+  assert.match(park, /다목적체육관 재개관 예정일/);
+  assert.match(osaek, /대·소체육관 대관 중단 예정/);
+  assert.doesNotMatch(osaek, /자유수영/);
+  for (const html of [stadium,park,osaek]) {
+    assert.match(html, /fmcs\/31"/);
+    assert.match(html, /빈칸은 예약 가능 표시가 아니에요/);
+  }
+  t.mock.timers.setTime(Date.parse("2027-04-01T00:00:00+09:00"));
+  assert.doesNotMatch(show("오산오색문화체육센터"), /대·소체육관 대관 중단 예정/);
+});
+
 test("모든 시 시설의 전화와 공식 링크를 제공하고 없는 장소는 비워 둔다", () => {
   for (const entry of facilities) {
     const html = show(entry.name);

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { readDataJson } from "@/lib/data";
 import { haversineM } from "@/lib/format";
 import { neighborhoodPoints, type Feature, type Events } from "@/lib/map/neighborhood-points";
+import { verifiedServices } from "@/lib/map/service-facilities";
 import parking from "@/lib/map/parking.json";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +21,7 @@ async function loadFacilities() {
   const selected = features.filter(({ properties: p }) =>
     p.t !== "parking_lot" && categories.some(([key]) => key === p.t));
   const grouped = new Map<string, Feature[]>();
-  for (const { geometry, properties } of neighborhoodPoints(selected, events)) {
+  for (const { geometry, properties } of [...neighborhoodPoints(selected, events), ...verifiedServices(events.verified_services.libraries)]) {
     const entries = grouped.get(properties.t) ?? [];
     entries.push({ geometry, properties });
     grouped.set(properties.t, entries);

@@ -38,6 +38,8 @@ export function DataLicenses() {
           <li>
             <a href={overture + "#buildings"}>Overture Buildings</a>의 건물 윤곽과 높이에
             {" "}<a href={publicData + "15134735/openapi.do"}>국토교통부 건축HUB 건축물대장</a>을 대조했습니다.
+            오산시 공동주택 현황과 상가 주소를 <a href={publicData + "15044720/fileData.do"}>건축물대장 표제부(2026년 11월)</a>에
+            추가로 대조했습니다. 연결 방법은 건물 파일의 rg_match에, 추가 연결한 대장 식별자는 rg_pk에 기록했습니다.
             일부 높이는 <a href={publicData + "15083033/fileData.do"}>소상공인시장진흥공단 상가정보</a>와
             {" "}<a href="https://rt.molit.go.kr/">국토교통부 실거래 자료</a>의 층수로 추정했습니다.
           </li>

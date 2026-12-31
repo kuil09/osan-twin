@@ -96,3 +96,26 @@ test("#39 도로 데이터가 없어도 교통과 운동장 양쪽에서 별도�
   }
   assert.doesNotMatch(view(Traffic, { cameras: true, feed: null }), /1666-0420/);
 });
+
+test("#15 오래된 3종 목록을 배제하고 검증한 건물과 공식 조회를 연결한다", async () => {
+  const { verifiedServices } = await import("../src/lib/map/service-facilities.ts");
+  const { ServiceDirectory } = await import("../src/components/Neighborhood.tsx");
+  const { libraries } = JSON.parse(readFileSync(new URL("../data/events.json", import.meta.url))).verified_services;
+  const points = verifiedServices(libraries);
+  assert.equal(points.filter(f => f.properties.t === "public_toilet").length, 4);
+  assert.equal(points.filter(f => f.properties.t === "ev_charger").length, 7);
+  assert.equal(verifiedServices(libraries.map(l => ({...l,address:"다른 곳"}))).length, 10);
+  const nearby = await query(37.15494,127.06437);
+  assert.deepEqual(nearby.heat_shelter, []);
+  assert.equal(nearby.public_toilet.length, 4);
+  assert.equal(nearby.ev_charger.length, 5);
+  for (const item of [...nearby.public_toilet,...nearby.ev_charger]) {
+    assert.equal(item.representative, "시설 대표점");
+    assert.ok(item.note);
+    assert.doesNotMatch(item.address, /청학로 65/);
+    assert.ok(points.some(p => p.properties.n === item.name && p.geometry.coordinates.join() === [item.lon,item.lat].join()));
+  }
+  assert.match(view(ServiceDirectory,{category:"heat_shelter"}),/safekorea\.go\.kr.*2020년/s);
+  assert.match(view(ServiceDirectory,{category:"public_toilet"}),/water\.gg\.go\.kr/);
+  assert.match(view(ServiceDirectory,{category:"ev_charger"}),/ev\.or\.kr/);
+});

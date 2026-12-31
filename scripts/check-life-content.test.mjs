@@ -45,7 +45,11 @@ test("지원 대상과 내용은 한 번만 노출하고 검증된 연락처와 
   assert.equal(html.split("넷째 이상").length, 2);
   assert.match(html, /지원 대상.*자녀 순서별 지원액.*이용 방법.*tel:031-8036-7485.*지원 사업 안내/s);
   assert.equal(detail(local.programs.find(p => p.id === "life-prog-006")).match(/tel:/g).length, 2);
-  assert.match(detail(local.changes[0]), /0812010000/);
+  assert.match(detail(local.changes[0]), /경기도 고시.*175066105|175066105.*경기도 고시/s);
+  assert.match(local.changes[0].positions[0].url,/0812010000/);
+  assert.match(detail(local.changes[0]),/보상 시기/);
+  assert.match(detail(local.roads.find(r=>r.id==="life-road-004")), /2027년 12월 완공 목표/);
+  assert.doesNotMatch(detail(local.roads[0]),/관련 기사/);
   assert.doesNotMatch(detail({ ...local.programs[0], url: "javascript:void(0)" }), /javascript:/);
 });
 
@@ -91,4 +95,33 @@ test("기한이 지난 지원·혜택이 없는 서비스·청년 연령 기준 
     assert.doesNotMatch(detail(item),/확인되지|적혀 있|비워 둠|신청하지 않음|2025.12/);
     assert.ok(!["life-prog-007","life-prog-009"].includes(item.id));
   }
+});
+
+test("접수 개시일과 18시 마감 기준은 KST로 일치하고 시간 없는 마감은 날을 넘겨야 종료된다", async t => {
+  const { applicationTiming } = await import("../src/lib/life-timing.ts");
+  const scholarship = event("ev-003");
+  const date = (stamp) => Date.parse(stamp + "+09:00");
+  t.mock.timers.enable({ apis: ["Date"], now: date("2027-01-19T23:59:59") });
+  assert.match(detail(scholarship), /모집 공고/);
+  t.mock.timers.setTime(date("2027-01-20T00:00:00"));
+  assert.match(detail(scholarship), /신청 안내/);
+  let blob;
+  t.mock.method(URL,"createObjectURL", data=>{ blob=data; return "blob:fixture"; });
+  globalThis.document = {createElement:()=>({click(){}})};
+  globalThis.window = {setTimeout(){}};
+  t.after(() => { delete globalThis.document; delete globalThis.window; });
+  React.Children.toArray(LifeContent({item:scholarship}).props.children).find(n=>n.type==="button").props.onClick();
+  assert.match(await blob.text(),/DTSTART:20270126T090000Z/);
+  t.mock.timers.setTime(date("2027-01-26T17:59:59"));
+  assert.match(detail(scholarship), /18:00 마감일 저장/);
+  t.mock.timers.setTime(date("2027-01-26T18:00:00"));
+  assert.doesNotMatch(detail(scholarship),/마감일 저장|신청 안내/);
+  assert.ok(!(await loadNeighborhood()).events.some(x=>x.id==="ev-003"));
+  assert.ok(!applicationTiming(event("ev-010"),new Date(date("2027-01-29T23:59:59"))).expired);
+  assert.ok(applicationTiming(event("ev-010"),new Date(date("2027-01-30T00:00:00"))).expired);
+  assert.equal(applicationTiming({...scholarship,deadline_at:"2027-01-26T18:00:00"}).at,null);
+  const {isDining}=await import("../src/lib/public-exposure.ts");
+  assert.equal(local.businesses.filter(isDining).length,17);
+  assert.match(detail(local.businesses[0]),/편의점 영업 종료를 뜻하지/);
+  assert.equal(local.businesses[0].deadline_at,"2027-01-08T18:00:00+09:00");
 });

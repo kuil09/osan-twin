@@ -9,16 +9,24 @@
     "hours": "평일 06:00~21:30, 토요일 08:00~19:00, 일요일·공휴일 10:00~17:00. 매월 첫째·셋째 일요일과 신정, 설·추석 연휴, 노동절, 부처님오신날, 성탄절, 창립기념일, 임시·대체공휴일 등은 휴관합니다.",
     "actions": [
       {
-        "label": "운영 시간표",
+        "label": "자유수영·강습 시간표",
         "url": "https://www.osansports.or.kr/fmcs/21"
-      },
-      {
-        "label": "수강 신청",
-        "url": "https://www.osansports.or.kr/fmcs/29"
       },
       {
         "label": "일일 매표",
         "url": "https://www.osansports.or.kr/fmcs/30"
+      },
+      {
+        "label": "강습 신청",
+        "url": "https://www.osansports.or.kr/fmcs/29"
+      },
+      {
+        "label": "대관 조건",
+        "url": "https://www.osansports.or.kr/fmcs/79"
+      },
+      {
+        "label": "대관 신청",
+        "url": "https://www.osansports.or.kr/fmcs/31"
       }
     ],
     "notices": [
@@ -42,7 +50,11 @@
       "https://www.osansports.or.kr/fmcs/7",
       "https://www.osansports.or.kr/fmcs/21",
       "https://www.osansports.or.kr/fmcs/34",
-      "https://www.osuc.or.kr/cms/content/view/281"
+      "https://www.osuc.or.kr/cms/content/view/281",
+      "https://www.osansports.or.kr/fmcs/30",
+      "https://www.osansports.or.kr/fmcs/29",
+      "https://www.osansports.or.kr/fmcs/79",
+      "https://www.osansports.or.kr/fmcs/31"
     ],
     "checkedAt": "2026-12-31"
   },
@@ -53,14 +65,22 @@
     "phoneLabel": "시설 문의",
     "noticeUrl": "https://www.osansports.or.kr/fmcs/34",
     "manager": "오산도시공사",
-    "hours": "종합운동장과 보조축구장은 대관 일정에 따라 이용할 수 있습니다. 토요일·공휴일은 별도 요금이 적용됩니다.",
+    "hours": "종합운동장·보조축구장은 등록 단체만 대관할 수 있어요. 단체 등록은 031-371-1914로 문의하세요.",
     "actions": [
       {
-        "label": "대관 현황",
+        "label": "종합운동장·보조축구장 대관 현황",
         "url": "https://www.osuc.or.kr/calendar/2/menu/232"
       },
       {
-        "label": "신청 방법·사용료",
+        "label": "대관 조건",
+        "url": "https://www.osansports.or.kr/fmcs/80"
+      },
+      {
+        "label": "대관 신청",
+        "url": "https://www.osansports.or.kr/fmcs/31"
+      },
+      {
+        "label": "사용료",
         "url": "https://www.osuc.or.kr/cms/content/view/230"
       }
     ],
@@ -75,7 +95,10 @@
       "https://www.osuc.or.kr/cms/content/view/229",
       "https://www.osuc.or.kr/cms/content/view/230",
       "https://www.osansports.or.kr/fmcs/34",
-      "https://www.osuc.or.kr/cms/content/view/281"
+      "https://www.osuc.or.kr/cms/content/view/281",
+      "https://www.osuc.or.kr/calendar/2/menu/232",
+      "https://www.osansports.or.kr/fmcs/80",
+      "https://www.osansports.or.kr/fmcs/31"
     ],
     "checkedAt": "2026-12-31"
   },
@@ -89,16 +112,24 @@
     "hours": "평일 06:00~21:30, 토요일 08:00~18:00, 일요일 10:00~17:00. 매월 둘째·넷째 일요일과 공휴일, 임시공휴일, 노동절 등은 휴관합니다.",
     "actions": [
       {
-        "label": "운영 시간표",
+        "label": "종목별 시간표",
         "url": "https://www.osansports.or.kr/fmcs/108"
-      },
-      {
-        "label": "수강 신청",
-        "url": "https://www.osansports.or.kr/fmcs/29"
       },
       {
         "label": "일일 매표",
         "url": "https://www.osansports.or.kr/fmcs/30"
+      },
+      {
+        "label": "강습 신청",
+        "url": "https://www.osansports.or.kr/fmcs/29"
+      },
+      {
+        "label": "대관 조건",
+        "url": "https://www.osansports.or.kr/fmcs/113"
+      },
+      {
+        "label": "대관 신청",
+        "url": "https://www.osansports.or.kr/fmcs/31"
       }
     ],
     "notices": [
@@ -119,7 +150,11 @@
       "https://www.osansports.or.kr/fmcs/34",
       "https://www.osuc.or.kr/cms/content/view/281",
       "https://www.data.go.kr/data/15013117/standard.do",
-      "https://www.osansports.or.kr/fmcs/106"
+      "https://www.osansports.or.kr/fmcs/106",
+      "https://www.osansports.or.kr/fmcs/30",
+      "https://www.osansports.or.kr/fmcs/29",
+      "https://www.osansports.or.kr/fmcs/113",
+      "https://www.osansports.or.kr/fmcs/31"
     ],
     "checkedAt": "2026-12-31",
     "lat": 37.15604347,
@@ -141,16 +176,16 @@
     "hours": "평일 06:00~21:00, 토요일 08:00~19:00, 일요일·공휴일 10:00~17:00. 매월 둘째·넷째 일요일과 신정, 설·추석 연휴, 노동절, 부처님오신날, 성탄절, 창립기념일, 임시·대체공휴일 등은 휴관합니다.",
     "actions": [
       {
-        "label": "운영 시간표",
+        "label": "자유수영·강습 시간표",
         "url": "https://www.osansports.or.kr/fmcs/23"
-      },
-      {
-        "label": "수강 신청",
-        "url": "https://www.osansports.or.kr/fmcs/29"
       },
       {
         "label": "일일 매표",
         "url": "https://www.osansports.or.kr/fmcs/30"
+      },
+      {
+        "label": "강습 신청",
+        "url": "https://www.osansports.or.kr/fmcs/29"
       }
     ],
     "notices": [
@@ -166,7 +201,9 @@
       "https://www.osansports.or.kr/fmcs/34",
       "https://www.osuc.or.kr/cms/content/view/281",
       "https://www.osansports.or.kr/fmcs/14",
-      "https://www.kkgin.com/find/gym/%EC%84%B8%EA%B5%90%EB%B3%B5%EC%A7%80%ED%83%80%EC%9A%B4-%EC%88%98%EC%98%81%EC%9E%A5_25bea6b47f/"
+      "https://www.kkgin.com/find/gym/%EC%84%B8%EA%B5%90%EB%B3%B5%EC%A7%80%ED%83%80%EC%9A%B4-%EC%88%98%EC%98%81%EC%9E%A5_25bea6b47f/",
+      "https://www.osansports.or.kr/fmcs/30",
+      "https://www.osansports.or.kr/fmcs/29"
     ],
     "checkedAt": "2026-12-31",
     "lat": 37.1777518091414,
@@ -187,16 +224,16 @@
     "hours": "평일 06:00~21:30, 토요일 08:00~19:00, 일요일·공휴일 10:00~17:00. 매월 둘째·넷째 일요일과 신정, 설·추석 연휴, 노동절, 부처님오신날, 성탄절, 창립기념일, 임시공휴일 등은 휴관합니다.",
     "actions": [
       {
-        "label": "운영 시간표",
+        "label": "자유수영·강습 시간표",
         "url": "https://www.osansports.or.kr/fmcs/22"
-      },
-      {
-        "label": "수강 신청",
-        "url": "https://www.osansports.or.kr/fmcs/29"
       },
       {
         "label": "일일 매표",
         "url": "https://www.osansports.or.kr/fmcs/30"
+      },
+      {
+        "label": "강습 신청",
+        "url": "https://www.osansports.or.kr/fmcs/29"
       }
     ],
     "notices": [
@@ -217,7 +254,9 @@
       "https://www.osansports.or.kr/fmcs/34",
       "https://www.osuc.or.kr/cms/content/view/281",
       "https://www.osansports.or.kr/fmcs/62",
-      "https://www.kkgin.com/find/gym/%EC%9B%90%EB%8F%99%EC%B4%88%EC%8A%A4%ED%8F%AC%EC%B8%A0%EC%84%BC%ED%84%B0-%EC%88%98%EC%98%81%EC%9E%A5_a75dbed835/"
+      "https://www.kkgin.com/find/gym/%EC%9B%90%EB%8F%99%EC%B4%88%EC%8A%A4%ED%8F%AC%EC%B8%A0%EC%84%BC%ED%84%B0-%EC%88%98%EC%98%81%EC%9E%A5_a75dbed835/",
+      "https://www.osansports.or.kr/fmcs/30",
+      "https://www.osansports.or.kr/fmcs/29"
     ],
     "checkedAt": "2026-12-31",
     "lat": 37.135126,
@@ -236,15 +275,23 @@
     "phoneLabel": "시설 문의",
     "noticeUrl": "https://www.osansports.or.kr/fmcs/34",
     "manager": "오산도시공사",
-    "hours": "다목적체육관과 운동장 등 시설별로 대관 시간을 확인하세요. 토요일·공휴일은 별도 요금이 적용됩니다.",
+    "hours": "다목적체육관·다목적구장·풋살장 1의 대관 일정은 시설마다 달라요.",
     "actions": [
       {
-        "label": "대관·사용료 안내",
-        "url": "https://www.osuc.or.kr/cms/content/view/240"
+        "label": "죽미체육공원 대관 현황",
+        "url": "https://www.osuc.or.kr/calendar/3/menu/242"
+      },
+      {
+        "label": "대관 조건",
+        "url": "https://www.osansports.or.kr/fmcs/139"
       },
       {
         "label": "대관 신청",
         "url": "https://www.osansports.or.kr/fmcs/31"
+      },
+      {
+        "label": "사용료",
+        "url": "https://www.osuc.or.kr/cms/content/view/240"
       }
     ],
     "notices": [
@@ -263,7 +310,10 @@
       "https://www.osansports.or.kr/fmcs/120",
       "https://www.osuc.or.kr/cms/content/view/240",
       "https://www.osansports.or.kr/fmcs/34",
-      "https://www.osuc.or.kr/cms/content/view/281"
+      "https://www.osuc.or.kr/cms/content/view/281",
+      "https://www.osuc.or.kr/calendar/3/menu/242",
+      "https://www.osansports.or.kr/fmcs/139",
+      "https://www.osansports.or.kr/fmcs/31"
     ],
     "checkedAt": "2026-12-31"
   },

@@ -31,7 +31,15 @@ export function isDataFile(name: string): name is DataFile {
 }
 
 export async function readDataText(file: DataFile) {
-  return readFile(path.join(DATA_DIR, file), "utf8");
+  const text = await readFile(path.join(DATA_DIR, file), "utf8");
+  // Do this before both raw and map/gzip serialization. MOLIT contract-date
+  // extracts used in the local audit are not official filing-date statistics.
+  if (file !== "apt_profiles.json" && file !== "city_stats.json" && file !== "dong_stats.json") return text;
+  return JSON.stringify(JSON.parse(text, (key, value) => {
+    if (file === "apt_profiles.json" && ["transactions_1y", "joined_with_molit_tx", "note"].includes(key)) return undefined;
+    if (key.startsWith("real_estate_") || key.startsWith("apt_sale_")) return undefined;
+    return value;
+  }));
 }
 
 export async function readDataJson<T>(file: DataFile): Promise<T> {

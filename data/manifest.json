@@ -3,9 +3,9 @@
   "city": "오산시 (경기도, 41370)",
   "crs": "EPSG:4326 (WGS84)",
   "file_count": 20,
-  "total_bytes": 8192953,
-  "total_mb": 8.193,
-  "max_file_mb": 3.393,
+  "total_bytes": 8233321,
+  "total_mb": 8.233,
+  "max_file_mb": 3.433,
   "limits_ok": true,
   "ko_labels": {
     "facility_types": {
@@ -67,7 +67,7 @@
       "yes": "일반 건축물"
     },
     "height_sources": {
-      "overture_measured": "실측·LiDAR/OSM 높이",
+      "overture_measured": "Overture/OSM 기재 높이",
       "floors_derived": "층수 기반 산정(Overture)",
       "floors_derived_local": "층수 기반 하한 추정(소상공인 상가·국토부 실거래 층정보)",
       "estimated_default": "건축물 용도별 기본 추정치",
@@ -90,9 +90,9 @@
     },
     {
       "file": "buildings.geojson",
-      "bytes": 3392519,
-      "size_mb": 3.393,
-      "sha256": "7110e8ce8f549c3150e8df0001ada3b20e9565e5d0b50999ec0329657a115cf3"
+      "bytes": 3432887,
+      "size_mb": 3.433,
+      "sha256": "d8ee38014c74644dc154215eecc7cd352346da86906386579313f59115696c53"
     },
     {
       "file": "bus_routes.json",

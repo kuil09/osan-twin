@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const read = (file) => JSON.parse(readFileSync(new URL("../data/" + file, import.meta.url), "utf8"));
+const changes = read("changes.json");
+const life = read("osan_life.json");
+const roads = life.constructions_and_closures;
+const shops = life.recent_business_changes;
+
+test("개발사업과 도로는 중복 없이 공식 근거, 영향, 목표 일정을 구분한다", () => {
+  const projects = [...changes.items, ...roads];
+  assert.equal(changes.items.length, changes.count);
+  assert.equal(roads.length, life.summary_counts.constructions_and_closures);
+  assert.equal(new Set(projects.map(r => r.id)).size, projects.length);
+  assert.equal(projects.filter(r => /경부선.*횡단도로/.test(r.what || r.title)).length, 1);
+  assert.ok(!projects.some(r => r.id === "chg-005"));
+  assert.match(roads.find(r => r.id === "life-road-005").status, /200m/);
+  for (const p of projects) {
+    assert.match(new URL(p.url).hostname, /(?:\.go\.kr|\.osancouncil\.go\.kr)$/);
+    assert.ok(p.impact && p.status);
+    assert.doesNotMatch(JSON.stringify(p), /적혀 있음|기사가 전함|보도:/);
+    assert.equal(Boolean(p.public_comment_deadline), Boolean(p.how_to_comment));
+  }
+});
+
+test("담배소매인 지정 신청 공고를 매장 폐업으로 집계하지 않는다", () => {
+  for (const id of ["life-biz-001", "life-biz-002"]) {
+    const row = shops.find(r => r.id === id);
+    assert.equal(row.change, "담배소매인 폐업 신고");
+    assert.match(row.title, /지정 신청/);
+    assert.match(row.status, /편의점 영업 종료를 뜻하지 않아요/);
+    assert.equal(row.deadline_at, row.deadline + "T18:00:00+09:00");
+    assert.ok(Date.parse(row.deadline_at) > Date.parse(row.date));
+  }
+});
+
+test("음식점 허가일과 개업일을 구분하고 같은 주소의 두 기록을 보존한다", () => {
+  const restaurants = shops.filter(r => new URL(r.url).hostname === "file.localdata.go.kr");
+  assert.ok(restaurants.length);
+  for (const r of restaurants) {
+    assert.ok(["일반음식점 인허가", "폐업"].includes(r.change));
+    assert.ok(r.date <= r.reference_date && r.reference_date <= r.checked_at);
+    assert.doesNotMatch(r.title, /개업/);
+  }
+  const sameBuilding = restaurants.filter(r => r.address.includes("오산천로 272,"));
+  assert.deepEqual(new Set(sameBuilding.map(r => r.change)), new Set(["일반음식점 인허가", "폐업"]));
+  assert.equal(new Set(sameBuilding.map(r => [r.lat, r.lon].join())).size, 1);
+});
+
+test("지도 좌표는 위경도 쌍과 주소 근거를 함께 보존한다", () => {
+  assert.equal(shops.length, life.summary_counts.recent_business_changes);
+  const facilities = read("facilities.geojson").features;
+  const road = s => s?.split(/[,(]/)[0].replace(/^경기도 오산시 /, "").trim();
+  for (const row of shops) {
+    if (row.lat === null && row.lon === null) continue;
+    assert.ok(row.lat > 37.1 && row.lat < 37.23 && row.lon > 126.98 && row.lon < 127.15);
+    assert.equal(row.coord_precision, "도로명주소 건물 대표점");
+    if (row.coord_source === "data/facilities.geojson") {
+      assert.ok(facilities.some(({ properties: p, geometry: g }) =>
+        p.cs === "exact_road_match" && road(p.addr) === road(row.address) &&
+        g.coordinates[0] === row.lon && g.coordinates[1] === row.lat), row.id);
+    } else {
+      assert.equal(new URL(row.coord_source).protocol, "https:");
+    }
+  }
+});

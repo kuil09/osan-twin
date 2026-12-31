@@ -1,3 +1,4 @@
+import { legacyServiceLayers } from "@/lib/map/legacy-layers";
 import libraries from "./municipal-libraries.json";
 import welfare from "./municipal-welfare.json";
 import { parks, peacePark } from "./parks";
@@ -50,6 +51,7 @@ export function neighborhoodPoints(features: Feature[], events: Events): Feature
     result.push({ properties, geometry: { type: "Point", coordinates: [lon, lat] } });
   }
   for (const { geometry, properties: p } of features) {
+    if (legacyServiceLayers.has(p.t)) continue;
     if (geometry.type !== "Point" || !p.n || p.prec !== "exact") continue;
     const [lon, lat] = geometry.coordinates;
     if (p.t === "library") {
