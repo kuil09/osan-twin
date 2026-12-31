@@ -14,6 +14,8 @@ import { useTraffic, type RoadFeed } from "./Traffic";
 import { RoadMapLegend } from "./TrafficControls";
 import { isTrafficFresh } from "@/lib/map/traffic-lines";
 import { pollJson } from "@/lib/live/client-cache";
+import { GBIS_SEARCH, positionView, selectedVehicle, type MapVehicle, type PositionFeed, type RouteInfo } from "@/lib/live/bus-positions";
+export type { MapVehicle } from "@/lib/live/bus-positions";
 import { siteActivity } from "@/lib/map/site-status";
 import { createDistrictFloor } from "@/lib/map/district-floor";
 import { buildInSlices, yieldMapTask } from "@/lib/map/build-tasks";
@@ -57,7 +59,7 @@ import {
 import { clipLine, sampleTerrain, type LonLat, type TerrainGrid } from "@/lib/map/project";
 import { formatClock } from "@/lib/format";
 import { GAUGE_NAME, observation, observationKst } from "@/lib/live/water-reading";
-import { watchWater, WaterLinks } from "./WaterLevelPanel";
+import { watchWater, WaterLinks, WaterReading, type WaterView } from "./WaterLevelPanel";
 
 const FloodGuide = lazy(() => import("./FloodGuide"));
 
@@ -77,20 +79,13 @@ function waterDetail(gauge: GaugePayload): Detail {
 
 type Detail = {
   title: string; lines: string[]; tag?: string; href?: string;
-  layer?: LayerKey; routeId?: string; retryRoute?: boolean; vehicleRoute?: string; retryLayer?: LayerKey; placeId?: string; activityText?: string; tel?: string;
+  layer?: LayerKey; routeId?: string; retryRoute?: boolean; vehicleRoute?: string; vehicleId?: string; retryLayer?: LayerKey; placeId?: string; activityText?: string; tel?: string;
 };
 
-export type MapVehicle = {
-  id: string;
-  route_id: string;
-  route_no: string;
-  is_village: boolean;
-  lat: number;
-  lon: number;
-  station_name?:string;
-  next_stop: string;
-  collected_at: string;
-};
+function vehicleLines(bus?:MapVehicle) {
+  if (!bus) return ["이 차량의 최근 위치를 확인할 수 없어요."];
+  return [bus.next_stop && "경로상 다음 정류장 · " + bus.next_stop, formatClock(bus.collected_at) + " 위치 기준"].filter(Boolean);
+}
 
 type OpenPlace = {
   source: string;
@@ -124,7 +119,6 @@ function livePlaceDetail(place: OpenPlace): Detail {
   };
 }
 
-type RouteInfo = { id: string; route_no: string; is_village: boolean; running: number; tago?: boolean };
 type RouteStop = { lat: number; lon: number; name: string; in_osan?: boolean };
 type RouteShape = {
   id: string;
@@ -362,7 +356,7 @@ export function CityMap({
   roadFeed,
   onCenterChange,
   onHomeFocus, recenter, preview,
-  onMarker, onMedical,
+  onMarker, onMedical, onVehicles,
 }: {
   baseRequest?: BaseRequest;
   onMapState?: (status:"loading"|"ready"|"failed")=>void;
@@ -379,12 +373,15 @@ export function CityMap({
   preview?: {lat:number; lon:number};
   onCenterChange?: (point: { lat: number; lon: number }) => void;
   onMarker?: (marker: HomeMarker) => void;
+  onVehicles?: (vehicles: MapVehicle[]) => void;
   onMedical?: (batch: import("@/lib/home-health").MedicalBatch|null) => void;
 } = {}) {
   const cityFeed = useTraffic(roadFeed === undefined);
   const roadsFeed = roadFeed === undefined ? cityFeed : roadFeed;
   const roadFeedRef = useRef<RoadFeed | null>(roadsFeed);
   const trafficMeshRef = useRef<ReturnType<typeof buildRoads>["traffic"] | null>(null);
+  const vehiclesRef = useRef(onVehicles);
+  vehiclesRef.current = onVehicles;
   const medicalRef = useRef(onMedical);
   medicalRef.current = onMedical;
   const homeFocusRef = useRef(onHomeFocus);
@@ -452,7 +449,7 @@ export function CityMap({
   const [routes, setRoutes] = useState<RouteInfo[]>([]);
   const [selectedRoute, setSelectedRoute] = useState("");
   const [feedTime, setFeedTime] = useState("");
-  const [feedStale, setFeedStale] = useState(false);
+  const [noPositions, setNoPositions] = useState(false);
   const selectedTago = !!selectedRoute && routes.some(route => route.id === selectedRoute && route.tago);
   const detailRef = useRef<Detail | null>(null);
   detailRef.current = detail;
@@ -462,14 +459,15 @@ export function CityMap({
   selectedRouteRef.current = selectedRoute;
   const layersRef = useRef(layers);
   layersRef.current = layers;
-  const livePayloadRef = useRef<{ buses: MapVehicle[]; places: OpenPlace[]; snapshot: boolean } | null>(null);
+  const livePayloadRef = useRef<{ buses: MapVehicle[]; places: OpenPlace[] } | null>(null);
+  const [waterView, setWaterView] = useState<WaterView>();
   const gaugePayloadRef = useRef<GaugePayload | null>(null);
   const apiRef = useRef<{
     setLayers: (next: Record<LayerKey, boolean>) => void;
     loadStores: () => void;
     reset: () => void;
     preview: (point?: {lat: number; lon: number}) => void;
-    setLive: (payload: { buses: MapVehicle[]; places: OpenPlace[]; snapshot: boolean }) => void;
+    setLive: (payload: { buses: MapVehicle[]; places: OpenPlace[] }) => void;
     setGauge: (payload: GaugePayload | null) => void;
     focusRoute: (routeId: string) => void;
     zoomBy: (factor: number) => void;
@@ -614,7 +612,7 @@ export function CityMap({
       clinics: [],
       libraries: [],
     };
-    let pendingLive: { buses: MapVehicle[]; places: OpenPlace[]; snapshot: boolean } | null = null;
+    let pendingLive: { buses: MapVehicle[]; places: OpenPlace[] } | null = null;
     let routeLine: THREE.Object3D | null = null;
     let terrainGrid: TerrainGrid | null = null;
     let projector: ReturnType<typeof createProjector> | null = null;
@@ -744,7 +742,6 @@ export function CityMap({
             village: bus.is_village ? 1 : 0,
             next_stop: bus.next_stop,
             collected_at: bus.collected_at,
-            snapshot: pendingLive?.snapshot ? 1 : 0,
           },
         })),
         terrainGrid,
@@ -1581,7 +1578,7 @@ export function CityMap({
       if (props.kind==="bus" && variantRef.current!=="city") {
         // A home bus belongs to the selected platform's feed. The route
         // selector and the separate city map inspector are hidden here.
-        const vehicle = pendingLive?.buses.find(b=>b.id===props.id);
+        const vehicle = selectedVehicle(pendingLive?.buses ?? [], {id:String(props.id),route_id:String(props.route_id)});
         if (vehicle) onMarkerRef.current?.({
           id:"vehicle:"+vehicle.id,kind:"bus",vehicle,
           label:vehicle.route_no,lat:vehicle.lat,lon:vehicle.lon,image:"",
@@ -1612,11 +1609,8 @@ export function CityMap({
         setDetail({
           layer:"buses", vehicleRoute:props.route_id ? String(props.route_id) : undefined,
           title: `${props.route_no}${props.village === 1 ? " 마을버스" : ""}`,
-          lines: [
-            `다음 정류장: ${props.next_stop || "정보 없음"}`,
-            `수집: ${formatClock(String(props.collected_at ?? ""))}`,
-          ],
-          tag: props.snapshot === 1 ? "기준" : undefined,
+          vehicleId:String(props.id),
+          lines:vehicleLines(selectedVehicle(pendingLive?.buses ?? [], {id:String(props.id),route_id:String(props.route_id)})),
         });
       } else {
         const current = pendingLive?.places.find(item => item.id === props.id);
@@ -2257,6 +2251,10 @@ export function CityMap({
         requestPresent(2);
       },
       setLive: (payload) => {
+        if (pendingLive?.buses !== payload.buses && busMotion.size) {
+          const ids = new Set(payload.buses.map(bus=>bus.id));
+          for (const id of busMotion.keys()) if (!ids.has(id)) busMotion.delete(id);
+        }
         pendingLive = payload;
         drawLive();
       },
@@ -2497,7 +2495,7 @@ export function CityMap({
 
   useEffect(() => {
     apiRef.current?.redrawLabels();
-  }, [toolsOpen, feedTime, feedStale]);
+  }, [toolsOpen, feedTime, noPositions]);
 
   const focusLat = focus?.lat, focusLon = focus?.lon;
   useEffect(() => {
@@ -2521,8 +2519,8 @@ export function CityMap({
   }, [preview?.lat, preview?.lon, status, activeId]);
 
   // Each endpoint updates only its part of the scene, even if another is offline.
-  const publishLive = (update: { places: OpenPlace[] } | { buses: MapVehicle[]; snapshot: boolean }) => {
-    const previous = livePayloadRef.current ?? { buses: [], places: [], snapshot: true };
+  const publishLive = (update: { places: OpenPlace[] } | { buses: MapVehicle[] }) => {
+    const previous = livePayloadRef.current ?? { buses: [], places: [] };
     const payload = { ...previous, ...update };
     livePayloadRef.current = payload;
     apiRef.current?.setLive(payload);
@@ -2548,7 +2546,9 @@ export function CityMap({
         return match ? livePlaceDetail(match) : {...previous, tag:undefined, activityText:undefined};
       });
     });
-    const stopWater = watchWater(({reading}) => {
+    const stopWater = watchWater(view => {
+      setWaterView(view);
+      const {reading} = view;
       const lat = reading?.gauge.latitude;
       const lon = reading?.gauge.longitude;
       const next = reading && lat != null && lon != null && Number.isFinite(lat) && Number.isFinite(lon)
@@ -2566,41 +2566,46 @@ export function CityMap({
 
   const nearbyKey = nearbyRoutes.slice(0, 3).join(",");
   useEffect(() => {
-    const empty = { buses: [], snapshot: true };
-    if (busMode === "off" || !layers.buses) {
-      setFeedTime("");
-      return publishLive(empty);
-    }
-    if (busMode === "city") publishLive(empty);
+    let latest: PositionFeed | null = null;
+    let timer = 0;
+    const update = (received = true) => {
+      window.clearTimeout(timer);
+      const view = positionView(latest);
+      if (latest) setRoutes(view.routes);
+      else setRoutes(previous => previous.map(route=>({...route,running:null})));
+      setFeedTime(view.time);
+      setNoPositions(received && !view.time);
+      publishLive({ buses:view.buses });
+      vehiclesRef.current?.(view.buses);
+      setDetail(previous => {
+        if (!previous?.vehicleId || !previous.vehicleRoute) return previous;
+        const match = selectedVehicle(view.buses,{id:previous.vehicleId,route_id:previous.vehicleRoute});
+        return {...previous, lines:vehicleLines(match)};
+      });
+      if (view.time) timer = window.setTimeout(update, Math.max(1,view.expiresAt-Date.now()));
+    };
+    update(false);
+    if (busMode === "off" || !layers.buses) return;
     const params = new URLSearchParams();
     if (busMode === "nearby") {
-      publishLive(empty);
       if (!nearbyKey) return;
       params.set("routes", nearbyKey);
     } else if (selectedRoute) params.set("routeId", selectedRoute);
     else if (villageOnly) params.set("village", "1");
-    type BusFeed = {
-      collected_at: string;
-      mode: string;
-      stale?: boolean;
-      hide_positions?: boolean;
-      buses: MapVehicle[];
-      routes: RouteInfo[];
-    };
-    return pollJson<BusFeed>(`/api/buses?${params}`, selectedTago ? 30_000 : 60_000, busFeed => {
+    // Re-age cached samples on resume even if the next network read stalls.
+    const resume = () => { if (!document.hidden) update(); };
+    document.addEventListener("visibilitychange",resume);
+    timer = window.setTimeout(() => setNoPositions(true), 15_000);
+    const stop = pollJson<PositionFeed>(`/api/buses?${params}`, selectedTago ? 30_000 : 60_000, feed => {
       if (selectedRouteRef.current !== selectedRoute || !layersRef.current.buses) return;
-      if (!busFeed) {
-        setFeedTime("");
-        return publishLive(empty);
-      }
-      setRoutes(busFeed.routes);
-      setFeedTime(busFeed.collected_at);
-      setFeedStale(Boolean(busFeed.stale || busFeed.mode === "snapshot"));
-      publishLive({
-        buses: busFeed.hide_positions || (busMode === "nearby" && (busFeed.mode === "snapshot" || busFeed.stale)) ? [] : busFeed.buses,
-        snapshot: busFeed.mode === "snapshot" || Boolean(busFeed.stale),
-      });
+      latest = feed;
+      update();
     });
+    return () => {
+      stop();
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange",resume);
+    };
   }, [selectedRoute, selectedTago, villageOnly, busMode, nearbyKey, layers.buses]);
 
   useEffect(() => {
@@ -2652,6 +2657,10 @@ export function CityMap({
                   />
                 </label>
               ))}
+              {variant === "city" && layers.water && <details className="map-river">
+                <summary>오산천 수위와 홍수특보</summary>
+                <WaterReading view={waterView} />
+              </details>}
               <button
                 className={`chip-btn map-tools-village ${villageOpen ? "on" : ""}`}
                 type="button"
@@ -2691,7 +2700,7 @@ export function CityMap({
                 aria-pressed={selectedRoute === route.id}
                 onClick={() => chooseRoute(selectedRoute === route.id ? "" : route.id)}
               >
-                {compactUi ? route.route_no : `${route.route_no} · ${route.running}`}
+                {compactUi || !route.running ? route.route_no : `${route.route_no} · ${route.running}`}
               </button>
             ))}
           </div>
@@ -2720,9 +2729,10 @@ export function CityMap({
           </option>
         ))}
       </select>
-      {(layers.buses && feedTime) || showRoadLegend ? (
+      {(layers.buses && (feedTime || noPositions)) || showRoadLegend ? (
         <p className={showRoadLegend ? "map-feed with-roads" : "map-feed"}>
-          {layers.buses && feedTime && <span>버스 {formatClock(feedTime)}{feedStale ? " 기준" : ""}</span>}
+          {layers.buses && feedTime && <span>버스 {formatClock(feedTime)} 기준</span>}
+          {layers.buses && noPositions && <span role="status">버스 위치 없음 · <a style={{pointerEvents:"auto"}} href={GBIS_SEARCH} target="_blank" rel="noopener noreferrer" aria-label="버스 위치를 확인할 수 없어요. 경기버스에서 검색하기">경기버스 ↗</a></span>}
           {showRoadLegend && <RoadMapLegend feed={roadsFeed} />}
         </p>
       ) : null}
@@ -2746,6 +2756,7 @@ export function CityMap({
           {detail.lines.map((line) => (
             <p key={line} className="small">{line}</p>
           ))}
+          {detail.vehicleId && <p><a href={GBIS_SEARCH} target="_blank" rel="noopener noreferrer">경기버스에서 노선 검색 ↗</a></p>}
           {detail.vehicleRoute && <button type="button" className="chip-btn" onClick={() => chooseRoute(detail.vehicleRoute!)}>노선·시간표</button>}
           {detail.retryRoute && <button type="button" className="chip-btn" onClick={() => chooseRoute(selectedRoute)}>다시 시도</button>}
           {detail.retryLayer && <button className="chip-btn" type="button" onClick={() => {

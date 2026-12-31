@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from "react";
-import { ALERT_URL, observationKst } from "@/lib/live/water-reading";
+import { WaterLinks } from "./WaterLevelPanel";
+import { observationKst } from "@/lib/live/water-reading";
 import "./flood-guide.css";
 
 export type FloodData = {
@@ -45,6 +46,9 @@ export default function FloodGuide({ data, onResize }: { data: FloodData | null;
       </header>
       <p><strong>실제 침수 상황, 강우 예보, 공식 위험구역을 나타내지 않습니다. 표시가 없는 곳도 안전을 뜻하지 않습니다.</strong></p>
       <p>지도 기호는 분석 지점입니다. 영역의 크기나 물의 깊이를 뜻하지 않습니다. 지도를 확대하고 기호를 누르면 해당 지점의 높이를 볼 수 있습니다.</p>
+      <h3>현재 오산천 수위와 홍수특보</h3>
+      <p>수위 자료에서 권역을 안성천으로 고르고 관측소 명에 ‘탑동대교’를 입력하세요.</p>
+      <WaterLinks />
       <h3>지형 기준</h3>
       <p>상대고도(HAND)는 지면과 가까운 하천 지형의 높이 차이입니다. 해발고도는 바다 높이를 기준으로 한 지면 높이입니다.</p>
       <p><i className="flood-high" aria-hidden="true"/><b>높음 · {count.toLocaleString("ko-KR")}개 지점</b><br/>{criteria(data.method.criteria_high)}</p>
@@ -63,7 +67,6 @@ export default function FloodGuide({ data, onResize }: { data: FloodData | null;
       <h3>자료 출처</h3>
       <p>오산트윈 분석 생성일 {observationKst(data.generated_at)} (한국시간)<br/>
         {data.method.dem}<br/>{data.method.drainage}<br/>지형과 수계의 개별 기준일은 분석 자료에 없습니다.</p>
-      <p><a href={ALERT_URL} target="_blank" rel="noopener noreferrer">한강홍수통제소 홍수특보 확인 ↗</a></p>
     </dialog>}
   </>;
 }

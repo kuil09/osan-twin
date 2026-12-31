@@ -20,6 +20,8 @@ const errors=[];page.on('pageerror',e=>errors.push(e.message));
 await page.clock.setFixedTime(now);
 await page.addInitScript(({lat,lon})=>localStorage.setItem("osan-home",JSON.stringify({name:"우리집",address:"경기도 오산시",dong:"대원1동",lat,lon})),stops[0]);
 const queries=[];
+let hold=false;
+const fallback=[];
 await page.route("**/*",async route=>{
   const req=route.request(),url=new URL(req.url()),p=url.pathname;
   if(url.origin!==base)return route.abort();
@@ -27,7 +29,13 @@ await page.route("**/*",async route=>{
   const json=value=>route.fulfill({json:value});
   if(p==="/api/nearby")return json({stop:stops[0],stops,routes:stops[0].routes.slice(0,3),places:[],open_places:[],life_places:[],events:[],local_events:[],changes:[],life:null,checked_at:now.toISOString()});
   if(p==="/api/arrivals"){
-    const id=url.searchParams.get("stationId");queries.push(id);
+    const id=url.searchParams.get("stationId");
+    if(url.searchParams.get("only")==="timetable"){
+      fallback.push(id);
+      return json({station_id:id,status:"unavailable",checked_at:null,arrivals:[],...await stationTimetable(id,now,true)});
+    }
+    queries.push(id);
+    if(hold) return;
     return json({station_id:id,status:id==="223000268"?"ok":"limited",checked_at:now.toISOString(),arrivals:id==="223000268"?[{route_name:"7",predict_min:"3",next_stop:"오산마을.한국마트"}]:[],...await stationTimetable(id,now,true)});
   }
   if(p==="/api/buses")return json({mode:"snapshot",buses:[],routes:[],stale:true,hide_positions:true});
@@ -72,5 +80,20 @@ await panel.locator('.bus-dates button[aria-pressed=true]').filter({hasText:"오
 assert.match(await panel.innerText(),/신정 공휴일/);
 assert.deepEqual(queries,["223000268","223000267"]);
 assert.deepEqual(errors,[]);
+hold=true;
+await panel.locator('.bus-picker button').first().click();
+await panel.locator('.bus-picker button').filter({hasText:"223000268"}).click();
+await panel.getByText("도착 시간을 조회하고 있어요.").waitFor();
+assert.ok(await panel.locator('.bus-check').isVisible());
+await panel.locator('h3').filter({hasText:"신정 공휴일"}).waitFor();
+await button("내일 운행표").click();
+await panel.locator('h3').filter({hasText:"토요일"}).waitFor();
+await button("오늘 도착·운행표").click();
+await panel.getByText(/도착 시간을 불러오지 못했어요/).waitFor({timeout:14000});
+assert.match(await panel.innerText(),/경기버스에서 도착 시간 보기[\s\S]*신정 공휴일/);
+assert.deepEqual(queries,["223000268","223000267","223000268"]);
+assert.deepEqual(fallback,["223000268"]);
+assert.deepEqual(errors,[]);
+console.log("PASS slow arrival deadline, stored timetable, no duplicate live requests");
 console.log("PASS tomorrow, today, limited, platform switch, midnight",queries);
 }finally{await browser.close()}

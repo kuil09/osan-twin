@@ -195,6 +195,9 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 }
 .map-tools { top: 12px; left: 12px; width: min(280px, calc(100% - 24px)); padding: 12px; max-height: calc(100% - 24px); overflow: auto; }
 .map-tools-body { min-width: 0; }
+.map-river { margin-block: 4px; line-height: 1.45; word-break: keep-all; }
+.map-river summary { cursor: pointer; min-height: 44px; padding-top: 10px; color: #19525c; font-weight: 700; }
+.map-river a, .flood-info .small a { display: inline-block; color: #19525c; padding-block: 10px; text-decoration: underline; text-underline-offset: 3px; }
 .map-detail { right: 12px; bottom: 28px; width: min(360px, calc(100% - 24px)); padding: 14px; max-height: 46%; overflow: auto; }
 .map-wrap.village-open .map-detail { right: auto; left: 12px; bottom: auto; top: 56px; }
 .map-village {

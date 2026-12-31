@@ -313,3 +313,19 @@ test("#12 한도 임박 시 유효한 예측을 보존하고 소진 시에도 �
   }
   assert.equal(calls,2);
 });
+
+test("#115 저장 운행표 전용 요청은 오늘·내일을 내려주고 GBIS 중계를 호출하지 않는다",async t=>{
+  const before={...process.env};
+  t.after(()=>{process.env=before});
+  process.env.OSAN_LIVE_BUSES="1";
+  process.env.DATA_PROXY_BASE="https://timetable-only.invalid";
+  let calls=0;
+  t.mock.method(globalThis,"fetch",async ()=>{calls++;throw Error("unexpected")});
+  const result=await getStationArrivals("223000268","osan-twin.vercel.app",true);
+  assert.equal(result.station_id,"223000268");
+  assert.ok(result.routes.some(r=>r.route_no==="7"));
+  assert.ok(result.next_schedule.date>result.schedule_date);
+  assert.equal(result.live,false);
+  assert.deepEqual(result.arrivals,[]);
+  assert.equal(calls,0);
+});

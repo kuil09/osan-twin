@@ -169,10 +169,11 @@ async function liveArrivals(stationId: string, host: string, routes: StationRout
   };
 }
 
-export async function getStationArrivals(stationId: string, host: string) {
+export async function getStationArrivals(stationId: string, host: string, timetableOnly = false) {
   if (!/^\d{6,12}$/.test(stationId)) return emptyArrivals(stationId);
   const timetable = await stationTimetable(stationId, new Date(Date.now()), true);
   if (!timetable) return emptyArrivals(stationId);
+  if (timetableOnly) return { ...emptyArrivals(stationId), ...timetable };
   const live = await liveArrivals(stationId, host, timetable.routes).catch(() => emptyArrivals(stationId));
   return { ...live, ...timetable };
 }

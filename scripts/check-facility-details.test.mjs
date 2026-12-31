@@ -264,3 +264,128 @@ test("가족시설 월간표와 달력에서 원문 하나는 배지 한 건으�
     assert.equal(facilityCount(item.place,day,[item]),facilityCount(item.place,day)-1);
   }
 });
+
+test("도서관 연말연시 안내와 청학 주차 공지는 목록 만료 뒤 배지로 되살아나지 않고 이전 공지로 남는다",async t=>{
+  const {facilityCount}=await import("../src/components/FacilityDetails.tsx");
+  const {recentBulletins}=await import("../src/lib/map/municipal.ts");
+  const {items}=JSON.parse(readFileSync("data/local_events.json","utf8"));
+  const end=items.find(item=>item.id==="ev-005").end;
+  const parking=JSON.parse(readFileSync("src/lib/live/verified-notices.json","utf8")).find(item=>item.id==="parking-cheonghak-564396");
+  const plus=(day,n)=>new Date(Date.parse(day)+n*86400000).toISOString().slice(0,10);
+  t.mock.timers.enable({apis:["Date"]});
+  for(const [post,last,count] of [["568181",end,10],["564396",plus(parking.published_at,14),1]]){
+    const match=n=>n.url.endsWith("postIdx="+post);
+    const branches=facilities.filter(f=>f.notices?.some(match));
+    assert.equal(branches.length,count);
+    for(const f of branches){
+      const row=f.notices.find(match);
+      if(post==="564396")assert.equal(row.through,undefined);
+      assert.ok(recentBulletins(f,last).includes(row));
+      assert.equal(facilityCount(f.name,last),1+facilityCount(f.name,last,[row]));
+      const next=plus(last,1);
+      assert.ok(!recentBulletins(f,next).includes(row));
+      assert.equal(facilityCount(f.name,next),facilityCount(f.name,next,[row]));
+      t.mock.timers.setTime(Date.parse(next+"T00:00:00+09:00"));
+      const [active,archive]=show(f.name).split("이전 공지");
+      assert.ok(!active.includes("postIdx="+post));
+      assert.ok(archive.includes("postIdx="+post));
+    }
+  }
+});
+
+test("일반 시설 공지는 미래 날짜를 숨기고 게시일을 포함해 30일 동안만 센다",async()=>{
+  const {recentBulletins}=await import("../src/lib/map/municipal.ts");
+  const clinic=facilities.find(f=>f.name==="오산시보건소");
+  const visible=day=>recentBulletins(clinic,day).some(n=>n.url.includes("bIdx=278988"));
+  assert.equal(visible("2026-12-10"),false);
+  assert.equal(visible("2026-12-11"),true);
+  assert.equal(visible("2027-01-09"),true);
+  assert.equal(visible("2027-01-10"),false);
+});
+
+test("시청 공지는 보이는 탭에서만 재시도하고, 갱신 실패 중에도 날짜별로 만료·중복을 적용한다",async t=>{
+  const original=globalThis.fetch;
+  const doc=Object.assign(new EventTarget(),{visibilityState:"visible"});
+  globalThis.document=doc;
+  globalThis.window=globalThis;
+  let stop;
+  t.after(()=>{stop?.();globalThis.fetch=original;delete globalThis.document;delete globalThis.window});
+  t.mock.timers.enable({apis:["Date","setTimeout"],now:Date.parse("2027-01-01T23:58:00+09:00")});
+  // Frozen public entries from the 2026-12-30 snapshot. The live file rotates.
+  const post=(id,date,title)=>({date,title,department:"",url:"https://www.osan.go.kr/portal/bbs/view.do?bIdx="+id+"&ptIdx=111&mId=0301010000"});
+  const last=post(278812,"2026-12-03","2026 오산 e스포츠 페스타 개최 및 참가자 모집");
+  const items=[last,post(279331,"2026-12-28","2026년 임업・산림 공익 직접지불금 지급 정보 공개"),
+    post(279370,"2026-12-29","2027년 산업단지 출퇴근버스 운행 안내")];
+  let calls=0;
+  globalThis.fetch=async url=>{
+    assert.equal(url,"/api/osan-notices");
+    if([1,3].includes(++calls))throw Error("offline");
+    return Response.json({source:"오산시청 공지사항",fetchedAt:null,
+      items:calls===2 ? [...items,{...last,title:"미래 게시",date:"2027-01-04",url:last.url+"#future"}] : []});
+  };
+  // Keep the same component state across renders. Use the real poller, clock,
+  // visibility listener and markup without a browser or external requests.
+  const state=[];
+  let cursor=0,subscribe;
+  const react={
+    useState(value){
+      const index=cursor++;
+      if(index>=state.length)state.push(value);
+      return [state[index],next=>{state[index]=next}];
+    },
+    useEffect(fn){subscribe=fn},
+  };
+  const {outputText}=ts.transpileModule(readFileSync("src/components/CityNotices.tsx","utf8"),{
+    fileName:"CityNotices.tsx",compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX},
+  });
+  const refs={
+    react,"react/jsx-runtime":await import("react/jsx-runtime"),
+    "@/lib/map/municipal":await import("../src/lib/map/municipal.ts"),
+    "@/lib/map/venue-news":await import("../src/lib/map/venue-news.ts"),
+    "@/lib/live/client-cache":await import("../src/lib/live/client-cache.ts"),
+    "@/lib/format":await import("../src/lib/format.ts"),
+  };
+  const component={};
+  new Function("require","exports",outputText)(id=>refs[id],component);
+  const render=()=>{
+    cursor=0;
+    const today=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+    return renderToStaticMarkup(createElement(component.CityNotices,{today,exclude:new Set(["city:279370"])}));
+  };
+  const flush=()=>new Promise(resolve=>setImmediate(resolve));
+  const visible=value=>{
+    doc.visibilityState=value?"visible":"hidden";
+    doc.dispatchEvent(new Event("visibilitychange"));
+  };
+  render();
+  stop=subscribe();
+  await flush();
+  assert.match(render(),/다시 시도/);
+  t.mock.timers.tick(60000);
+  await flush();
+  assert.match(render(),/bIdx=278812/);
+  assert.doesNotMatch(render(),/미래 게시|bIdx=279370|다시 시도/);
+  t.mock.timers.tick(120000);
+  await flush();
+  assert.equal(calls,2);
+  visible(false);
+  t.mock.timers.tick(30 * 60_000);
+  await flush();
+  assert.equal(calls,2);
+  visible(true);
+  await flush();
+  assert.equal(calls,3);
+  assert.match(render(),/갱신에 실패/);
+  assert.match(render(),/bIdx=279331/);
+  assert.doesNotMatch(render(),/bIdx=278812|미래 게시/);
+  t.mock.timers.tick(60000);
+  await flush();
+  assert.match(render(),/새 공지가 없어요/);
+  assert.doesNotMatch(render(),/갱신에 실패|bIdx=279331/);
+  stop();
+  stop=undefined;
+  visible(true);
+  t.mock.timers.tick(60000);
+  await flush();
+  assert.equal(calls,4);
+});

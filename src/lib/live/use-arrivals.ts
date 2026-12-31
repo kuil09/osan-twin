@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { seoulDay } from "../service-day";
 import type { ArrivalItem } from "./arrivals";
 import type { NextSchedule, StationRoute } from "./bus-schedule";
 
@@ -34,19 +35,51 @@ export function useArrivals(stationId?: string) {
     let expiry = 0;
     let request: AbortController | null = null;
 
+    const url = "/api/arrivals?stationId=" + encodeURIComponent(id);
+    let local: AbortController | null = null;
+    let timetableDay = "";
+    // A slow live request must not hold up today's and tomorrow's departures.
+    // This fallback reads only bundled data, never a second GBIS request.
+    async function localTimetable() {
+      if (!active || document.hidden || local || timetableDay === seoulDay(new Date()).date) return;
+      const controller = new AbortController();
+      local = controller;
+      const deadline = window.setTimeout(() => controller.abort(), 5000);
+      try {
+        const response = await fetch(url + "&only=timetable", { signal: controller.signal, cache: "no-store" });
+        if (!response.ok) return;
+        const data: Feed = await response.json();
+        if (!active || controller.signal.aborted || data.station_id !== id ||
+            data.schedule_date !== seoulDay(new Date()).date || !data.routes?.length) return;
+        timetableDay = data.schedule_date;
+        setFeed(prev => ({
+          ...data, station_id: id, status: prev?.status ?? "loading", arrivals: [], checked_at: null,
+        }));
+      } catch {
+        // The official stop search is always available in BusPanel.
+      } finally {
+        window.clearTimeout(deadline);
+        if (local === controller) local = null;
+      }
+    }
+
     const load = async () => {
       if (document.hidden || !active || request) return;
       const controller = new AbortController();
       request = controller;
+      const fallback = window.setTimeout(localTimetable, 1500);
+      const deadline = window.setTimeout(() => controller.abort(), 12_000);
       let delay = 30_000;
       try {
-        const response = await fetch("/api/arrivals?stationId=" + encodeURIComponent(id), {
+        const response = await fetch(url, {
           signal: controller.signal, cache: "no-store",
         });
         if (!response.ok) throw new Error();
         const next: Feed = await response.json();
-        if (next.station_id !== id) throw new Error();
-        if (!active || controller.signal.aborted) return;
+        if (!active || request !== controller) return;
+        if (controller.signal.aborted || next.station_id !== id || !Array.isArray(next.arrivals)) throw new Error();
+        local?.abort();
+        timetableDay = next.schedule_date ?? "";
         const age = Date.now() - Date.parse(next.checked_at ?? "");
         const fresh = next.status === "ok" && age >= -30_000 && age < validity;
         window.clearTimeout(expiry);
@@ -65,13 +98,16 @@ export function useArrivals(stationId?: string) {
           }
         }
       } catch {
-        if (!active || controller.signal.aborted) return;
+        if (!active || request !== controller) return;
+        void localTimetable();
         // Keep the local timetable through a failed refresh of this platform only.
         setFeed(prev => ({
           ...(prev?.station_id === id ? prev : {}), station_id: id,
           status: "unavailable", arrivals: [], checked_at: null,
         }));
       } finally {
+        window.clearTimeout(deadline);
+        window.clearTimeout(fallback);
         if (request === controller) {
           request = null;
           if (active && !document.hidden) timer = window.setTimeout(load, delay);
@@ -82,6 +118,8 @@ export function useArrivals(stationId?: string) {
     function pause() {
       window.clearTimeout(timer);
       window.clearTimeout(expiry);
+      local?.abort();
+      local = null;
       request?.abort();
       request = null;
     }

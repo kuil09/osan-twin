@@ -4,7 +4,9 @@ import welfare from "./municipal-welfare.json";
 import libraries from "./municipal-libraries.json";
 import { parks, peacePark } from "./parks";
 
-export type FacilityNotice = {title:string;date:string;url:string;through?:string};
+// through is an official end date. recentThrough only limits the app's
+// recent list and badge, e.g. an undated local notice for 14 days after posting.
+export type FacilityNotice = {title:string;date:string;url:string;through?:string;recentThrough?:string};
 export type Facility = {
   name:string; homepage:string; manager:string; phone:string; phoneLabel?:string; noticeUrl?:string;
   padStation?:{ placement:string; phone:string };
@@ -30,9 +32,14 @@ export function municipalEntries(name:string) {
   return { main:matches[0] as Facility|undefined, tenants, park };
 }
 
+// Both dates are Seoul calendar days. Count today as the first of 30 days.
+export function recentNotice(item:{date:string;through?:string;recentThrough?:string}, today:string) {
+  if (item.date>today) return false;
+  const until=item.through ?? item.recentThrough;
+  return until ? until>=today : Date.parse(item.date)>=Date.parse(today)-29*86400000;
+}
+
 export function recentBulletins(f:Facility, today:string) {
-  const cutoff = Date.parse(today)-30*86400000;
-  return (f.notices ?? []).filter(item => item.date <= today &&
-    (item.through ? item.through >= today : Date.parse(item.date) >= cutoff))
+  return (f.notices ?? []).filter(item => recentNotice(item,today))
     .sort((a,b)=>b.date.localeCompare(a.date));
 }

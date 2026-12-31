@@ -30,16 +30,35 @@ const sources = {
 
 // Match both the storefront and street when the public shop directory is regenerated.
 type StoreGuide = {
-  name: string; road: string; floor?: string; phone: string;
-  source: string; url: string; checked: string; note: string; featureUrl?: string;
+  name: string; road: string; floor?: string; phone?: string;
+  source: string; url: string; checked: string; note: string; feature?: { title:string; url:string };
 } & Pick<ShopWithHours, "hours" | "breaks">;
 
+const rounz = { source: "라운즈 제휴 안경원 안내", url: "https://rounz.com/find_store.php", checked: "2026-12-31" };
 const guides: Record<string, StoreGuide> = {
+  "shop-MA010120220808064521": {
+    ...rounz, name: "안경박사", road: "경기도 오산시 청학로 108", floor: "1층 101호", phone: "031-372-8777",
+    note: "라운즈렌즈를 취급하는 오산궐동점이에요. 필요한 렌즈가 있는지 전화로 확인하세요.",
+  },
+  "shop-MA010120220807149894": {
+    ...rounz, name: "잇츠안경", road: "경기도 오산시 궐리사로 65", phone: "031-376-2040",
+    note: "라운즈렌즈를 취급하는 오산궐동점이에요. 필요한 렌즈가 있는지 전화로 확인하세요.",
+  },
+  "shop-MA010120220800462575": {
+    ...rounz, name: "밝은안경콘택트", road: "경기도 오산시 누읍로 10", phone: "031-376-5110",
+    note: "탑동입구 한라그린타운아파트 앞에 있는 라운즈 제휴 안경원이에요.",
+  },
+  "shop-MA0101202411A0032526": {
+    name: "빵꾸똥꾸문구야오산점", road: "경기도 오산시 남부대로 411-13", floor: "원동푸르지오상가 102호",
+    source: "빵꾸똥꾸문구야 오산점 안내", url: "https://bbanggu.co.kr/", checked: "2026-12-31",
+    note: "직접 물건을 고르고 계산하는 무인 문구점이에요.",
+    feature: { title: "매장 위치 안내 영상", url: "https://www.youtube.com/watch?v=uO5rppEtXUw" },
+  },
   "shop-MA010120220801258985": {
     name: "경스바이크", road: "경기도 오산시 경기대로 320", floor: "1층", phone: "070-4120-7493",
     source: "경스바이크 매장 안내", url: "https://duck3312.cafe24.com/", checked: "2026-12-31",
     note: "자이언트 온라인 주문 시 이 매장에서 자전거를 받을 수 있어요. 매주 월요일은 쉬어요.",
-    featureUrl: "https://www.giant-bicycles.com/kr/clickcollect",
+    feature: { title: "자이언트 온라인 주문 매장 수령", url: "https://www.giant-bicycles.com/kr/clickcollect" },
     hours: { 1: null, 2: "1000-2000", 3: "1000-2000", 4: "1000-2000", 5: "1000-2000", 6: "1000-2000", 7: "1000-1900" },
     breaks: { 2: "1200-1300", 3: "1200-1300", 4: "1200-1300", 5: "1200-1300", 6: "1200-1300", 7: "1200-1300" },
   },
@@ -89,7 +108,7 @@ export const nearbyShops: ShopWithHours[] = shopRows.map(row => {
     id: row.id, kind: "place", title: row.name, place: row.name,
     category: row.category, address: guide?.floor ? row.road + ", " + guide.floor : row.address ?? row.road, dong: row.dong,
     phone: guide?.phone ?? row.phone ?? "", lat: row.lat, lon: row.lon,
-    source, url, extra_url: guide?.featureUrl ?? (url === market ? null : market), checked_at: guide?.checked ?? "2026-12-31",
+    source, url, extra_url: guide?.feature?.url ?? (url === market ? null : market), checked_at: guide?.checked ?? "2026-12-31",
     ...(guide?.hours && { hours: guide.hours, breaks: guide.breaks }),
     summary: description.join("\n"), profile: { category: row.category, designation, asOf, prices, description },
     traits: designation ? [row.category, designation] : [row.category],
@@ -99,11 +118,17 @@ export const nearbyShops: ShopWithHours[] = shopRows.map(row => {
 });
 
 // Include a guide only while the ID, name and public road address still match.
-export const shopReferences = nearbyShops.flatMap(shop => {
+const activeGuides = nearbyShops.flatMap(shop => {
   const guide = guides[shop.id];
-  if (!guide || shop.url !== guide.url) return [];
+  return guide && shop.url === guide.url ? [guide] : [];
+});
+
+// The partner locator is shared by several stores. Keep a single link with all matched names.
+export const shopReferences = [...new Set(activeGuides.map(guide => guide.url))].flatMap(url => {
+  const matches = activeGuides.filter(guide => guide.url === url);
+  const first = matches[0];
   return [
-    { title: guide.name + " · " + guide.source, url: guide.url, checked_at: guide.checked },
-    ...(guide.featureUrl ? [{ title: guide.name + " 자이언트 온라인 주문 매장 수령", url: guide.featureUrl, checked_at: guide.checked }] : []),
+    { title: matches.map(g => g.name).join("·") + " · " + first.source, url, checked_at: first.checked },
+    ...matches.flatMap(g => g.feature ? [{ title: g.name + " " + g.feature.title, url: g.feature.url, checked_at: g.checked }] : []),
   ];
 });

@@ -78,7 +78,7 @@ test("음식점·공공시설과 추정 영업정보를 제외하고 점포별 �
     if (s.title === "경스바이크") assert.equal(s.phone, "070-4120-7493");
     else assert.match(s.phone, /^(?:031-[1-9]\d{2,3}-\d{4})?$/);
     assert.ok(s.source && s.profile.description.length && s.summary && s.profile.asOf <= s.checked_at);
-    if (!["경스바이크","드림디포오산점","에덴바이크"].includes(s.title)) assert.match(s.url, /^https:\/\/www\.(data\.go\.kr|osuc\.or\.kr|top50glasses\.com)\//);
+    if (!shopReferences.some(ref => ref.url === s.url)) assert.match(s.url, /^https:\/\/www\.(data\.go\.kr|osuc\.or\.kr|top50glasses\.com)\//);
     if (s.profile.designation !== "착한가격업소") assert.equal(s.profile.prices.length, 0);
   }
 });
@@ -157,7 +157,8 @@ test("쿠우쿠우의 매장·놀이시설 근거를 구분하고 공휴일과 �
 });
 
 test("매장 안내와 주문 수령 안내를 출처 탭에 한 번씩 제공한다",()=>{
-  assert.equal(new Set(shopReferences.map(item=>item.url)).size,4);
+  assert.equal(new Set(shopReferences.map(item=>item.url)).size,7);
+  assert.equal(shopReferences.length,7);
   for(const name of ["경스바이크","드림디포오산점","에덴바이크"]) {
     const shop=nearbyShops.find(item=>item.title===name);
     assert.equal(shopReferences.filter(ref=>ref.url===shop.url&&ref.checked_at===shop.checked_at).length,1);
@@ -173,4 +174,64 @@ test("공공데이터 카탈로그는 출처 화면에서만 안내하고 원파
   assert.equal(sourceHref(official+"?download=1"),null);
   assert.equal(sourceHref(official.replace("www.data.go.kr","example.com")),null);
   assert.equal(sourceHref("https://open.neis.go.kr/hub/SchoolSchedule"),null);
+});
+
+test("라운즈 제휴 세 지점은 각각의 연락처와 취급 표시를 구분한다", () => {
+  const refs = shopReferences.filter(ref => ref.url === "https://rounz.com/find_store.php");
+  assert.equal(refs.length, 1);
+  for (const [name, address, tel, lenses] of [
+    ["안경박사", "청학로 108, 1층 101호", "031-372-8777", true],
+    ["잇츠안경", "궐리사로 65, 1층", "031-376-2040", true],
+    ["밝은안경콘택트", "누읍로 10", "031-376-5110", false],
+  ]) {
+    const shop = nearbyShops.find(row => row.title === name);
+    assert.equal(shop.address, "경기도 오산시 " + address);
+    assert.equal(shop.phone, tel);
+    assert.equal(shop.url, refs[0].url);
+    assert.ok(refs[0].title.includes(name));
+    assert.equal(shop.checked_at, "2026-12-31");
+    assert.equal(shop.summary.includes("라운즈렌즈"), lenses);
+    assert.equal(shopListing(shop, 0).open, null);
+  }
+});
+
+test("무인 문구점의 지점별 호수와 안내 영상만 반영한다", async () => {
+  const { sourceHref } = await import("../src/lib/incoming.ts");
+  const shop = nearbyShops.find(row => row.title === "빵꾸똥꾸문구야오산점");
+  assert.match(shop.address, /남부대로 411-13, 원동푸르지오상가 102호/);
+  assert.match(shop.summary, /무인 문구점/);
+  assert.doesNotMatch(shop.summary, /24시간|상품권|연중무휴|영업 중/);
+  assert.equal(shopListing(shop, 0).open, null);
+  assert.equal(shop.url, "https://bbanggu.co.kr/");
+  assert.equal(shop.extra_url, "https://www.youtube.com/watch?v=uO5rppEtXUw");
+  for (const url of [shop.url, shop.extra_url]) {
+    assert.ok(shopReferences.some(ref => ref.url === url && sourceHref(url) === url && ref.checked_at === shop.checked_at));
+  }
+  const other = nearbyShops.find(row => row.title === "빵꾸똥꾸문구야오산세교점");
+  assert.notEqual(other.url, shop.url);
+  assert.doesNotMatch(other.address, /102호/);
+});
+
+test("SG골드의 개점 시각과 이용 조건은 착한가격표와 별도로 보존한다", async () => {
+  const { placeProfile } = await import("../src/lib/place-format.ts");
+  const sg = read("data/places.json").items.find(r => r.id === "pl-013");
+  assert.equal(sg.url, "https://www.sggolf.com/store/detail/728");
+  assert.match(sg.hours, /평일·주말 오전 9시/);
+  assert.match(sg.hours, /마감 시각과 공휴일 영업은 매장에 문의/);
+  assert.equal(sg.kid_friendly, null);
+  assert.ok(!read("src/lib/live/restaurant-hours.json").some(r => r.id === sg.id));
+  const profile = placeProfile(sg);
+  assert.equal(profile.asOf, "2026-10-13");
+  assert.equal(profile.priceUnit, "1게임");
+  assert.deepEqual(profile.prices.map(r => r.price), ["10,000원","12,000원","15,000원"]);
+  assert.match(profile.description.join(" "), /지하주차장.*왼손 타석은 없/);
+});
+
+test("수상한감자탕은 지번과 도로명을 함께 표시하고 음식점 지도 제외를 유지한다", async () => {
+  const { roadAddress } = await import("../src/lib/place-format.ts");
+  const row = read("data/places.json").items.find(r => r.id === "pl-022");
+  assert.equal(roadAddress(row.address), "경기도 오산시 오산로198번길 28 (원동 771-7)");
+  assert.equal(row.coordinate_reference_date, "2026-09-30");
+  assert.ok(haversineM(row.lat, row.lon, 37.1448891737688, 127.071429777676) < 1);
+  assert.ok(isDining(row) && isDining({ traits: [row.category] }));
 });

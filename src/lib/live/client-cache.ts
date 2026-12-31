@@ -8,7 +8,9 @@ export function cachedJson<T>(url: string, ttlMs: number): Promise<T> {
   if (hit && (hit.finishedAt === null || Date.now() - hit.finishedAt < ttlMs)) {
     return hit.pending as Promise<T>;
   }
-  const pending = fetch(url).then(response => {
+  // Do not pin an unresolved request forever across tabs within the app.
+  const signal = typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(20_000) : undefined;
+  const pending = fetch(url, {signal}).then(response => {
     if (!response.ok) throw new Error(`Feed HTTP ${response.status}`);
     return response.json() as Promise<T>;
   }).then(value => {
@@ -32,7 +34,7 @@ export function cachedJson<T>(url: string, ttlMs: number): Promise<T> {
 }
 
 // Resume at the original expiry, even when joining another view's request.
-export function pollJson<T>(url: string, ttlMs: number, receive: (data: T | null) => void) {
+export function pollJson<T>(url: string, ttlMs: number, receive: (data: T | null) => void, retryMs = ttlMs) {
   let timer = 0;
   let stopped = false;
   let loading = false;
@@ -49,7 +51,7 @@ export function pollJson<T>(url: string, ttlMs: number, receive: (data: T | null
     void cachedJson<T>(url, ttlMs).catch(() => null).then(value => {
       if (stopped) return;
       loading = false;
-      due = (responses.get(url)?.finishedAt ?? Date.now()) + ttlMs;
+      due = value == null ? Date.now() + retryMs : (responses.get(url)?.finishedAt ?? Date.now()) + ttlMs;
       receive(value);
       refresh();
     });

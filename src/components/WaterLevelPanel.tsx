@@ -7,11 +7,11 @@ import {
 } from "@/lib/live/water-reading";
 
 type WaterFeed = { feeds: { id: string; status: string; data?: Reading }[] };
-type View = { reading: Reading | null; offline: boolean };
+export type WaterView = { reading: Reading | null; offline: boolean };
 
 // Map and today sheet use the same shared request. Re-age locally at each
 // threshold, including across sleep, without asking the provider again.
-export function watchWater(receive: (view: View) => void) {
+export function watchWater(receive: (view: WaterView) => void) {
   let previous: Reading | null = null;
   let offline = false;
   let timer = 0;
@@ -48,7 +48,7 @@ export function WaterLinks() {
   </span>;
 }
 
-export function WaterReading({view}: {view?: View}) {
+export function WaterReading({view}: {view?: WaterView}) {
   const data = view?.reading;
   return <div className="today-row">
     <strong>오산천 · 탑동대교{data && !data.stale && " 수위 "+data.currentLevel.toFixed(2)+" m"}</strong>
@@ -61,7 +61,7 @@ export function WaterReading({view}: {view?: View}) {
 }
 
 export function WaterLevelPanel() {
-  const [view,setView] = useState<View>();
+  const [view,setView] = useState<WaterView>();
   useEffect(()=>watchWater(setView),[]);
   return <WaterReading view={view}/>;
 }

@@ -52,7 +52,7 @@ export function BulletinBoard({today,items,regional}:Props) {
         <strong>{n.title} ↗</strong>
       </a>)}
     </details>}
-    <CityNotices exclude={seen}/>
+    <CityNotices today={today} exclude={seen}/>
     <CivicFeed/>
     {!!news.length && <h3>지역 소식</h3>}
     {news.map(event=>{

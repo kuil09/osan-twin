@@ -44,6 +44,7 @@ import type { WeatherView } from "@/lib/live/openmeteo";
 import { sites, type Site } from "@/lib/map/sites";
 import { pollJson } from "@/lib/live/client-cache";
 import { OpeningHours } from "./OpeningHours";
+import { GBIS_SEARCH, selectedVehicle } from "@/lib/live/bus-positions";
 import type { HomeMarker, MapVehicle } from "@/components/CityMap";
 
 const cameraMarkers: HomeMarker[] = trafficCameras.items.map(item => ({
@@ -338,7 +339,9 @@ export function HomeApp({
   const busStop = nearby?.stops?.find(s => s.station_id === stopId) ?? nearby?.stop;
   const bus = useArrivals(busStop?.station_id);
   const { arrivals, arrivalAt, arrivalStatus } = bus;
-  const [vehicle, setVehicle] = useState<MapVehicle>();
+  const [vehicle, setVehicle] = useState<Pick<MapVehicle,"id"|"route_id"|"route_no"|"is_village">>();
+  const [vehicles, setVehicles] = useState<MapVehicle[]>([]);
+  const currentVehicle = selectedVehicle(vehicles,vehicle);
   const [camera, setCamera] = useState<typeof trafficCameras.items[number]>();
   const roadFeed = useTraffic(ready);
   type Sheet = Section | "site" | "weather" | "civic" | "vehicle" | "traffic" | "cameras" | "health" | "place" | "bus" | "life" | "venue" | "venueItem";
@@ -816,7 +819,8 @@ export function HomeApp({
   }
   const onMarker = (marker: HomeMarker) => {
     if (marker.kind==="bus" && marker.vehicle) {
-      setVehicle(marker.vehicle);
+      const {id,route_id,route_no,is_village} = marker.vehicle;
+      setVehicle({id,route_id,route_no,is_village});
       setSheet("vehicle");
       return;
     }
@@ -916,7 +920,7 @@ export function HomeApp({
         roadFeed={roadFeed}
         focus={home}
         weather={weatherKind(weather)}
-        busMode="nearby"
+        busMode="nearby" onVehicles={setVehicles}
         nearbyRoutes={platformRoutes(busStop)}
         markers={sheet === "cameras" ? cameraMarkers : markers}
         activeId={site ? site.name : sheet === "cameras" && camera ? "camera:" + camera.id : sheet === "place" ? place?.id : sheet === "civic" ? civic?.label : sheet === "venue" ? venueNews?.name : undefined}
@@ -962,11 +966,14 @@ export function HomeApp({
           {sheet === "vehicle" && vehicle && <section className="vehicle-info">
             <h2><SheetIcon name={vehicle.is_village ? "village_bus" : "bus"} />
               {vehicle.route_no.replace(/번$/,"")}번 {vehicle.is_village ? "마을버스" : "버스"}</h2>
-            <p className="small muted">{formatDateTime(vehicle.collected_at)} 위치 기준</p>
-            {vehicle.station_name && <p>{vehicle.station_name} 부근</p>}
-            {vehicle.next_stop && vehicle.next_stop!==vehicle.station_name && (
-              <p>경로상 다음 정류장 · <strong>{vehicle.next_stop}</strong></p>
-            )}
+            {currentVehicle ? <>
+              <p className="small muted">{formatDateTime(currentVehicle.collected_at)} 위치 기준</p>
+              {currentVehicle.station_name && <p>{currentVehicle.station_name} 부근</p>}
+              {currentVehicle.next_stop && currentVehicle.next_stop!==currentVehicle.station_name && (
+                <p>경로상 다음 정류장 · <strong>{currentVehicle.next_stop}</strong></p>
+              )}
+            </> : <p role="status">이 차량의 최근 위치를 확인할 수 없어요.</p>}
+            <p><a href={GBIS_SEARCH} target="_blank" rel="noopener noreferrer">경기버스에서 노선 검색 ↗</a></p>
             {busStop && <button type="button" className="today-row" onClick={()=>openDaily("bus")}>
               <strong>집 앞 버스 보기 ›</strong>
               <span className="small">{busStop.name} 정류장 · 도착 정보와 운행표</span>

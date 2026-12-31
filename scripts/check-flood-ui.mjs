@@ -36,6 +36,15 @@ try{
     const flood=check("침수 취약 지형 추정");
     assert.equal(requests,0);
     if(touch)await click(toggle);
+    const river=p.locator(".map-river");
+    await click(river.locator("summary"));
+    const waterLinks=async region=>{
+      await region.locator('a[href$="/sumun/waterlevelList.do"]').waitFor();
+      await region.locator('a[href$="/flood/fldfctCurrentList.do"]').waitFor();
+      assert.match(await region.innerText(),/탑동대교/);
+    };
+    await waterLinks(river);
+    await click(river.locator("summary"));
     await click(flood);
     await click(toggle);
     const key=p.locator(".flood-key:enabled"), dialog=p.getByRole("dialog");
@@ -62,6 +71,7 @@ try{
     assert.match(await key.ariaSnapshot(),/실황 아님/);
     await click(key);
     await dialog.waitFor();
+    await waterLinks(dialog);
     const text=await dialog.innerText();
     for(const word of ["실제 침수","예보","공식 위험구역","안전","한국시간","Copernicus","OpenStreetMap","상대고도","일부"]) assert.ok(text.includes(word),word);
     await shot("dialog");

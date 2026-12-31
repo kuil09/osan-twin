@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fetchGatewayText, sanitizeError } from "@/lib/live/sanitize";
+import { currentPosition, POSITION_TTL } from "@/lib/live/bus-positions";
 import { gbisKey } from "@/lib/live/keys";
 import { busProxyBase } from "@/lib/live/proxy";
 import { dataGoKrUrl, gatewayCode } from "@/lib/live/service-key";
@@ -31,24 +32,9 @@ export type LiveBus = {
   collected_at: string;
 };
 
-type SnapshotBus = {
-  route_id: string;
-  route_no: string;
-  is_village: boolean;
-  vehicle_id: string;
-  plate_no: string;
-  lat: number;
-  lon: number;
-  station_name: string;
-  station_seq: number;
-  station_id: string;
-};
-
 const CACHE_PATH = path.join("/tmp", "osan-twin-bus-cache.json");
 const DEFAULT_ROUTE_IDS = ["GGB223000099", "GGB223000105", "GGB223000100", "GGB241363012", "GGB241489002"];
 const VILLAGE_ROUTE_IDS = ["GGB241363012", "GGB241489002"];
-const HIDE_AFTER_MS = 60 * 60 * 1000;
-const STALE_AFTER_MS = 10 * 60 * 1000;
 const TAGO_BATCH_MAX = 5;
 
 type RouteFreshness = {
@@ -215,31 +201,7 @@ async function seedSnapshot() {
   } catch {
     // No reusable live cache yet.
   }
-  const routes = await loadRoutes();
-  const sample = JSON.parse(await readFile(path.join(DATA, "live_bus_sample.json"), "utf8")) as {
-    collected_at: string;
-    buses: SnapshotBus[];
-  };
-  collectedAt = sample.collected_at;
-  if (!parseTime(collectedAt) || Date.now() - parseTime(collectedAt) >= HIDE_AFTER_MS) return;
-  const present = new Set(sample.buses.map(bus => bus.route_id));
-  const shaped = await Promise.all(routes.filter(route => present.has(route.id)).map(route => loadShape(route)));
-  const byId = new Map(shaped.map((route) => [route.id, route]));
-  buses = sample.buses
-    .filter((bus) => Number.isFinite(bus.lat) && Number.isFinite(bus.lon))
-    .map((bus) => ({
-      id: bus.vehicle_id || bus.plate_no,
-      route_id: bus.route_id,
-      route_no: bus.route_no,
-      is_village: bus.is_village,
-      plate_no: bus.plate_no,
-      lat: bus.lat,
-      lon: bus.lon,
-      station_name: bus.station_name,
-      next_stop: nextStopName(byId.get(bus.route_id), Number(bus.station_seq), bus.station_name),
-      collected_at: sample.collected_at,
-    }));
-  mode = "snapshot";
+  // A bundled demo snapshot must never supply a timestamp or running counts.
 }
 
 async function saveLiveCache() {
@@ -275,13 +237,15 @@ function fallbackRefreshSeconds(tago: boolean, selected: boolean) {
 
 function freshnessFrom(headers: Headers, queryTime: string, tago: boolean, selected: boolean): RouteFreshness {
   const fetchedHeader = headerValue(headers, "X-Fetched-At");
-  const fetchedAt = parseTime(fetchedHeader) ? new Date(parseTime(fetchedHeader)).toISOString()
-    : parseTime(queryTime) ? new Date(parseTime(queryTime)).toISOString()
-    : new Date().toISOString();
-  const ageHeader = Number(headerValue(headers, "X-Age"));
-  const ageMs = Number.isFinite(ageHeader) ? ageHeader * 1000 : Math.max(0, Date.now() - parseTime(fetchedAt));
+  const rawAge = headerValue(headers, "X-Age").trim();
+  const stamp = parseTime(fetchedHeader) || parseTime(queryTime);
+  const age = rawAge ? Number(rawAge) : NaN;
+  const estimated = Number.isFinite(age) && age >= 0 ? Date.now() - age*1000 : Infinity;
+  const time = Math.min(stamp || Infinity, estimated);
+  if (!Number.isFinite(time) || time > Date.now()+30_000) throw new Error("Invalid location timestamp");
+  const fetchedAt = new Date(time).toISOString();
   const refreshHeader = Number(headerValue(headers, tago ? "X-TAGO-Refresh-Seconds" : "X-GBIS-Refresh-Seconds"));
-  const stale = headerValue(headers, "X-Stale") === "1" || ageMs > STALE_AFTER_MS;
+  const stale = headerValue(headers, "X-Stale") === "1" || headers.get("X-Cache") === "STALE" || !currentPosition(fetchedAt);
   const floor = fallbackRefreshSeconds(tago, selected);
   return {
     fetchedAt,
@@ -455,11 +419,14 @@ async function fetchTagoBatch(routes: Route[], base: string, selected: boolean) 
   for (const item of payload.routes ?? []) {
     const route = byTago.get(item.routeId ?? "");
     if (!route || item.status !== 200 || !item.data) continue;
-    const fetchedAt = item.fetchedAt && parseTime(item.fetchedAt) ? new Date(parseTime(item.fetchedAt)).toISOString() : new Date().toISOString();
-    const ageMs = Number.isFinite(item.ageSeconds) ? Number(item.ageSeconds) * 1000 : Math.max(0, Date.now() - parseTime(fetchedAt));
+    const stamp = parseTime(item.fetchedAt ?? "");
+    if (!stamp || stamp > Date.now()+30_000) continue;
+    const ageMs = Math.max((item.ageSeconds ?? 0) * 1000, Date.now()-stamp);
+    if (!Number.isFinite(ageMs)) continue;
+    const fetchedAt = new Date(Math.min(stamp, Date.now()-ageMs)).toISOString();
     mergeRoute(route.id, await busesFromTago(route, item.data, fetchedAt), {
       fetchedAt,
-      stale: Boolean(item.stale) || ageMs > STALE_AFTER_MS,
+      stale: Boolean(item.stale) || ageMs >= POSITION_TTL,
       refreshSeconds: fallbackRefreshSeconds(true, selected),
     });
   }
@@ -571,42 +538,36 @@ export async function getBusFeed(options: { routeId?: string; village?: boolean;
   const now = Date.now();
   const shown = new Map<string, number>();
   let staleRoutes = 0;
-  let latest = 0;
   for (const route of requested) {
     const sample = routeFreshness.get(route.id);
-    const stamp = parseTime(sample?.fetchedAt ?? (mode === "snapshot" ? collectedAt : ""));
-    if (!stamp || stamp > now + 30_000) continue;
-    latest = Math.max(latest, stamp);
-    if (sample?.stale || now - stamp > STALE_AFTER_MS) {
+    if (!sample || mode !== "live") continue;
+    if (sample.stale || !currentPosition(sample.fetchedAt,now)) {
       staleRoutes++;
-      // Home has no per-line warning overlay. Never mix an old position
-      // with another line's fresh vehicles on this view.
-      if (options.routeIds || now - stamp >= HIDE_AFTER_MS) continue;
+      continue;
     }
-    shown.set(route.id, stamp);
+    shown.set(route.id, parseTime(sample.fetchedAt));
   }
-  const oldest = shown.size ? Math.min(...shown.values()) : latest;
+  const oldest = shown.size ? Math.min(...shown.values()) : 0;
   const shownAt = oldest ? new Date(oldest).toISOString() : "";
-  const ageMs = oldest ? Math.max(0, now - oldest) : HIDE_AFTER_MS;
-  const stale = mode !== "live" || !shown.size || (!options.routeIds && staleRoutes > 0);
-  const visible = buses.filter(bus => shown.has(bus.route_id));
+  const visible = buses.filter(bus => shown.has(bus.route_id) && currentPosition(bus.collected_at,now));
   const running = new Map<string, number>();
   for (const bus of visible) running.set(bus.route_id, (running.get(bus.route_id) ?? 0) + 1);
   return {
     collected_at: shownAt,
     mode,
-    tag: stale ? "기준" : null,
-    stale,
+    tag: null,
+    stale: !shown.size,
     stale_routes: staleRoutes,
-    age_seconds: Math.round(ageMs / 1000),
-    hide_positions: !shown.size || ageMs >= HIDE_AFTER_MS,
+    age_seconds: oldest ? Math.round(Math.max(0,now-oldest)/1000) : null,
+    hide_positions: !shown.size,
     buses: visible,
     routes: routes.map((route) => ({
       id: route.id,
       route_no: route.route_no,
       is_village: route.is_village,
       tago: Boolean(route.tago_route_id),
-      running: running.get(route.id) ?? 0,
+      position_at: shown.has(route.id) ? routeFreshness.get(route.id)!.fetchedAt : null,
+      running: shown.has(route.id) ? running.get(route.id) ?? 0 : null,
     })),
   };
 }

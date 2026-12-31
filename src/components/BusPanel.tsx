@@ -159,13 +159,12 @@ export function BusPanel({ data, stop, stops = [], onSelect, initialDate }: Prop
               </div>
             ))}
           </div>
-        ) : arrivalStatus === "loading" ? <p>도착 시간을 조회하고 있어요.</p> :
-          <>
+        ) : <>
+          {arrivalStatus === "loading" ? <p>도착 시간을 조회하고 있어요.</p> :
             <p>{arrivalStatus === "ok" ? "지금은 도착 예측이 없어요." :
-              arrivalStatus === "stale" ? "지난 예측은 시간이 지나 표시하지 않아요." :
-              "새 도착 시간을 확인할 수 없어요."} 경기버스에서 정류장 이름과 방향을 확인하세요.</p>
-            <a className="bus-check" href={timetableUrl} target="_blank" rel="noopener noreferrer">경기버스에서 도착 시간 보기 ↗</a>
-          </>}
+              "도착 시간을 불러오지 못했어요."} 경기버스에서 ‘{stop.name}’ 검색 후 {stop.direction ? stop.direction + " 방향" : "승차 방향"}을 확인하세요.</p>}
+          <a className="bus-check" href={timetableUrl} target="_blank" rel="noopener noreferrer">경기버스에서 도착 시간 보기 ↗</a>
+        </>}
       </div>}
 
       <h3 aria-live="polite">{date.month}월 {date.dayOfMonth}일({date.name}) {date.holiday} {scheduleDay} · 경유 노선 {routes.length || stop.routes.length}개</h3>
@@ -175,7 +174,7 @@ export function BusPanel({ data, stop, stops = [], onSelect, initialDate }: Prop
           <ul>{routes.map(r => <TimetableRow key={r.id} route={r} />)}</ul>
           <div className="bus-meta">
             <span>경기버스정보 · {scheduleAt?.slice(0, 10)} 수집</span>
-            <a href={timetableUrl} target="_blank" rel="noopener noreferrer">노선 검색 ↗</a>
+            {(planning || arrivals.length > 0) && <a href={timetableUrl} target="_blank" rel="noopener noreferrer">노선 검색 ↗</a>}
           </div>
         </>
       ) : <>

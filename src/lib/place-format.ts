@@ -38,7 +38,7 @@ export function priceRows(raw: string) {
 
 export function placeProfile(item: {
   category?: string | null; official_designations?: string[] | null;
-  specialty?: string | null; context_note?: string | null;
+  specialty?: string | null; context_note?: string | null; visit_note?: string | null;
 }): PlaceProfile {
   const category = item.category ?? "";
   const note = item.context_note ?? "";
@@ -47,6 +47,7 @@ export function placeProfile(item: {
   const date = designation && note.match(/(\d{4})년\s*(\d+)월\s*(\d+)일\s*기준/);
   const prices = designation ? priceRows(specialty) : [];
   const description = [
+    ...paragraphs(item.visit_note),
     ...(!prices.length ? paragraphs(specialty) : []),
     ...(designation ? [] : paragraphs(note)),
     ...(item.official_designations ?? []).filter(d => d!==designation),
