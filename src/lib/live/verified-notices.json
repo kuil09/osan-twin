@@ -96,7 +96,15 @@
     "place": "운암중학교",
     "lat": 37.14588,
     "lon": 127.07693,
-    "url": "https://woonam-m.goehs.kr/woonam-m/na/ntt/selectNttInfo.do?mi=13877&bbsId=7515&nttSn=1354553"
+    "url": "https://woonam-m.goehs.kr/woonam-m/na/ntt/selectNttInfo.do?mi=13877&bbsId=7515&nttSn=1354553",
+    "milestones": [
+      {
+        "day": "2027-01-06",
+        "label": "등교 시각 변경",
+        "title": "운암중 1·2학년 9시 55분, 3학년 9시 50분 등교",
+        "summary": "1·2학년은 오전 9시 55분까지, 3학년은 9시 50분까지 등교해요. 졸업장 수여식은 10시 50분에 시작해요."
+      }
+    ]
   },
   {
     "id": "class-kkumdure-567285",
@@ -263,7 +271,15 @@
     "place": "매홀중학교 (한울벗 도서관)",
     "lat": 37.168,
     "lon": 127.06885,
-    "url": "https://maehol-m.goehs.kr/maehol-m/na/ntt/selectNttInfo.do?mi=11515&bbsId=6087&nttSn=1353472"
+    "url": "https://maehol-m.goehs.kr/maehol-m/na/ntt/selectNttInfo.do?mi=11515&bbsId=6087&nttSn=1353472",
+    "milestones": [
+      {
+        "day": "2027-03-05",
+        "label": "도서 반납일",
+        "title": "매홀중 한울벗 도서관 방학 대출 도서 반납",
+        "summary": "방학 전에 빌린 책을 챙겨 주세요. 매홀중이 안내한 방학 대출 도서 반납일은 3월 5일이에요."
+      }
+    ]
   },
   {
     "id": "letter-yangs-e-1352755",
@@ -296,7 +312,16 @@
     "place": "광성초등학교",
     "lat": 37.18415,
     "lon": 127.03971,
-    "url": "https://kseong-e.goehs.kr/kseong-e/na/ntt/selectNttInfo.do?mi=3378&bbsId=1565&nttSn=1354395"
+    "url": "https://kseong-e.goehs.kr/kseong-e/na/ntt/selectNttInfo.do?mi=3378&bbsId=1565&nttSn=1354395",
+    "milestones": [
+      {
+        "day": "2027-03-02",
+        "label": "등교",
+        "title": "광성초 새 2학년 첫 등교",
+        "summary": "2026학년도 1학년 학생은 오전 9시까지 2학년 교실에 모여요. 실내화와 물병, 필통을 챙겨 주세요. 첫날은 4교시까지 수업하고 급식이 있어요.",
+        "at": "2027-03-02T09:00:00+09:00"
+      }
+    ]
   },
   {
     "id": "letter-maru-h-1354460",
@@ -313,6 +338,20 @@
     "place": "마루고등학교 (학교도서관)",
     "lat": 37.13829,
     "lon": 127.04599,
-    "url": "https://maru-h.goehs.kr/maru-h/na/ntt/selectNttInfo.do?mi=23768&bbsId=13317&nttSn=1354460"
+    "url": "https://maru-h.goehs.kr/maru-h/na/ntt/selectNttInfo.do?mi=23768&bbsId=13317&nttSn=1354460",
+    "milestones": [
+      {
+        "day": "2027-01-27",
+        "label": "도서관 휴관",
+        "title": "마루고 학교도서관 임시 휴관",
+        "summary": "1월 27일과 28일은 방학 중 도서관 개방일에서 제외돼요."
+      },
+      {
+        "day": "2027-01-28",
+        "label": "도서관 휴관",
+        "title": "마루고 학교도서관 임시 휴관",
+        "summary": "1월 27일과 28일은 방학 중 도서관 개방일에서 제외돼요."
+      }
+    ]
   }
 ]

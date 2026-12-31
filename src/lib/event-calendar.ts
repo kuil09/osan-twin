@@ -1,14 +1,21 @@
-import { applicationTiming, type ApplicationDates } from "./life-timing";
+import { applicationTiming, onMilestone, validMilestones, milestoneLabel, type DatedNotice, type ApplicationDates } from "./life-timing";
 import { DAY_MS, seoulDay } from "./service-day";
 
-export type CalendarItem = ApplicationDates & {
+export type CalendarItem = ApplicationDates & DatedNotice & {
   id:string; title:string; kind:string; category?:string;
   start?:string|null; end?:string|null; published_at?:string;
   highlights?:{day:string;label:string}[];
 };
 
 export type CalendarView = "month" | "periods" | "notices";
-export type CalendarState = { view: CalendarView; date?:string };
+export type PeriodGroup = "all" | "school" | "class" | "service";
+export type CalendarState = { view: CalendarView; date?:string; group?:PeriodGroup };
+
+export function periodGroup(item:CalendarItem):PeriodGroup {
+  if(/학교|가정통신문|학사일정/.test(item.category??""))return "school";
+  if(/강좌|교육|돌봄|공연|축제|행사/.test(item.category??""))return "class";
+  return "service";
+}
 export type AgendaEntry<T> = { item:T; day:string; labels:string[]; action:boolean; event:boolean; priority:number };
 export const week = ["일","월","화","수","목","금","토"];
 
@@ -69,15 +76,15 @@ export function agendaFor<T extends CalendarItem>(items:T[], date:string, now:Da
       notices.push(item);
       continue;
     }
-    if ((end && end<today) || (!end && start && start<today && !due)) continue;
+
     const points=item.highlights?.filter(point=>dateOnly(point.day)) ?? [];
-    if (!start && !end && !from && !due && !points.length) { notices.push(item); continue; }
-    const add=(day:string,label:string,priority:number)=>{
+
+    const add=(day:string,label:string,priority:number,origin:T=item)=>{
       if (!day || day<today) return;
       last=day>last?day:last;
       const list=byDay.get(day) ?? [];
       const existing=list.find(e=>e.item.id===item.id);
-      const entry=existing ?? {item,day,labels:[] as string[],action:false,event:false,priority};
+      const entry=existing ?? {item:origin,day,labels:[] as string[],action:false,event:false,priority};
       if (!existing) list.push(entry);
       if (!entry.labels.includes(label)) entry.labels.push(label);
       entry.action ||= priority<2;
@@ -85,6 +92,13 @@ export function agendaFor<T extends CalendarItem>(items:T[], date:string, now:Da
       entry.priority=Math.min(priority,entry.priority);
       byDay.set(day,list);
     };
+    const actions=validMilestones(item);
+    for (const point of actions) {
+      const dated=onMilestone(item,point);
+      add(point.day,milestoneLabel(dated),2,dated);
+    }
+    if ((end && end<today) || (!end && start && start<today && !due)) continue;
+    if (!start && !end && !from && !due && !points.length && !actions.length) { notices.push(item); continue; }
     if (!timed.expired) {
       if (from) add(from,action+" 시작"+(timed.opening?" "+timed.opening:""),1);
       if (due) add(due,action+" 마감"+(timed.time?" "+timed.time:""),0);
@@ -93,7 +107,7 @@ export function agendaFor<T extends CalendarItem>(items:T[], date:string, now:Da
       if (end>last) last=end;
       if (start<after && end>=first) periods.push(item);
     } else if (start) {
-      const label=booking ? "공연" : item.category?.includes("학사일정") ? "학사일정" :
+      const label=item.event_label ? milestoneLabel(item) : booking ? "공연" : item.category?.includes("학사일정") ? "학사일정" :
         !end ? "시작" : "행사";
       add(start,label,2);
       if (end && end!==start) add(end,label,2);

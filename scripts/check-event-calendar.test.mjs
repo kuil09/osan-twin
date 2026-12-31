@@ -45,7 +45,7 @@ test("장기 강좌와 3일 방학은 겹치는 월에 한 번씩만 보이고 �
   assert.deepEqual(agendaFor(items,"2026-12-31",now).periods, [vacation]);
   assert.deepEqual(agendaFor(items,"2027-04-30",now).periods, [term]);
   assert.deepEqual(agendaFor(items,"2027-05-01",now).periods, []);
-  assert.deepEqual(agendaFor(items,january,new Date("2027-01-03T00:00:00+09:00")).periods, [term,classItem]);
+  assert.deepEqual(agendaFor(items,january,new Date("2027-01-03T00:00:00+09:00")).periods, [vacation,term,classItem]);
 });
 
 test("게시일만 있는 청학도서관 주차 안내를 행사로 넣지 않고, 같은 공지는 한 번만 표시한다", () => {
@@ -139,7 +139,7 @@ test("월 이동·윤일·연도 전환은 브라우저 시간대와 무관하�
   const [newYear] = monthDays(january);
   assert.equal(newYear.name,"금");
   assert.equal(newYear.holiday,"신정");
-  assert.equal(formatRange(event("ev-016"),"2027"),"2026.12.31(목) – 1.2(토)");
+  assert.equal(formatRange(event("ev-016"),"2027"),"2026.12.31(목) – 2.28(일)");
 });
 
 test("실제 동네 API에 휴관·재개관과 강습일이 포함되고 게시일과 겹치지 않는다", async () => {
@@ -155,4 +155,55 @@ test("실제 동네 API에 휴관·재개관과 강습일이 포함되고 게시
   assert.deepEqual(summary(agenda,swimming.id),[["2027-01-04","신청 시작 06:00"],["2027-01-05","신청 마감 20:00"]]);
   assert.ok(agenda.periods.includes(swimming));
   assert.match(eventDates(swimming,now),/수업 2027.01.11 ~ 2027.02.05/);
+});
+
+test("학교 계획안으로 방학 기간을 정정하고 원동초의 등교일을 만들지 않는다",()=>{
+  const osan=event("ev-016"),wondong=event("ev-018");
+  assert.equal(osan.end,"2027-02-28");
+  assert.match(osan.url,/nttSn=1236511/);
+  assert.match(osan.source,/계획안/);
+  assert.equal(wondong.end,null);
+  assert.doesNotMatch(wondong.summary,/1월 2일/);
+  const agenda=agendaFor([osan,wondong],january,now);
+  assert.deepEqual(agenda.periods,[osan]);
+  assert.deepEqual(agenda.days,["2026-12-31"]);
+  assert.equal(agendaFor([osan,wondong],"2027-03-01",now).periods.length,0);
+});
+
+test("방학·휴관과 관련된 특정일은 원문 한 건에서 생기며 후속 일정 마지막 날까지 남는다",async()=>{
+  const original=event("letter-kseong-e-1354395");
+  const loan=event("letter-maehol-m-1353472");
+  const first=agendaFor([original,loan,loan],"2027-02-01",now);
+  assert.deepEqual(first.days,["2027-03-02","2027-03-05"]);
+  assert.deepEqual(first.periods,[original,loan]);
+  assert.equal(first.last,"2027-03-05");
+  assert.deepEqual(first.byDay.get("2027-03-02")[0].labels,["등교 09:00"]);
+  assert.equal(first.byDay.get("2027-03-02")[0].item.end,"2027-03-02");
+  assert.match(first.byDay.get("2027-03-05")[0].item.title,/반납/);
+  assert.equal(first.byDay.get("2027-03-05")[0].item.deadline,undefined);
+  for (const [date,want] of [["2027-03-01",2],["2027-03-02",2],["2027-03-03",1],["2027-03-05",1],["2027-03-06",0]]) {
+    const items=(await loadNeighborhood(date)).events.filter(n=>[original.id,loan.id].includes(n.id));
+    assert.equal(items.length,want);
+    assert.equal(new Set(items.map(n=>n.url)).size,items.length);
+    const later=agendaFor(items,date,new Date(date+"T12:00:00+09:00"));
+    assert.equal(later.periods.length,0);
+    assert.equal(later.days.length,want);
+    assert.ok(items.every(item=>item.start===item.end && item.event_label));
+  }
+  assert.equal(original.end,"2027-02-28");
+  const bad={...original,milestones:[{...original.milestones[0],day:"2027-03-03"},{...original.milestones[0],day:"2027-02-29",at:null}]};
+  assert.deepEqual(agendaFor([bad],january,now).days,[]);
+});
+
+test("기간 중의 임시 변경은 해당 날짜만 안내하고 신청 마감으로 분류하지 않는다",()=>{
+  const maru=event("letter-maru-h-1354460"), woonam=event("letter-woonam-m-1354553");
+  const jan=agendaFor([maru,woonam],january,now);
+  assert.deepEqual(jan.days,["2027-01-06","2027-01-27","2027-01-28"]);
+  assert.deepEqual(jan.periods,[woonam,maru]);
+  for (const day of jan.days) {
+    const [entry]=jan.byDay.get(day);
+    assert.equal(entry.action,false);
+    assert.equal(entry.item.start,day);
+    assert.equal(entry.item.end,day);
+  }
 });

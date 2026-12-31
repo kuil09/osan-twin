@@ -2,7 +2,7 @@
 
 import { useRef, type KeyboardEvent } from "react";
 import Image from "next/image";
-import { agendaFor, formatRange, monthDays, monthStart, offsetDate, week,
+import { agendaFor, periodGroup, type PeriodGroup, formatRange, monthDays, monthStart, offsetDate, week,
   type AgendaEntry, type CalendarState } from "@/lib/event-calendar";
 import { clayIcon, lifeIcon } from "@/lib/clay-icons";
 import { seoulDay } from "@/lib/service-day";
@@ -14,6 +14,7 @@ type Props = {
   state:CalendarState;
   items:LifeItem[];
   select:(date:string)=>void;
+  selectGroup:(group:PeriodGroup)=>void;
   open:(item:LifeItem)=>void;
   location:(item:LifeItem)=>string;
   regional?:NearbyPayload["events"];
@@ -24,7 +25,7 @@ function caption(day:string) {
   return d.month+"월 "+d.dayOfMonth+"일 ("+d.name+")";
 }
 
-export default function EventCalendar({state,items,select,open,location,regional}:Props) {
+export default function EventCalendar({state,items,select,selectGroup,open,location,regional}:Props) {
   const panel=useRef<HTMLDivElement>(null);
   const now=new Date();
   const today=seoulDay(now).date;
@@ -32,6 +33,17 @@ export default function EventCalendar({state,items,select,open,location,regional
   const view=state.view;
   const {byDay,days,first,after,notices,periods,last}=agendaFor(items,date,now);
   const month=monthDays(first);
+  const groups=[["all","전체"],["school","학교"],["class","강좌·행사"],["service","시설·교통"]] as const;
+  const group=state.group??"all";
+  const visible=periods.filter(item=>group==="all" || periodGroup(item)===group);
+  const thisMonth=first===monthStart(today);
+  // A period covering the selected month needn't be in progress today.
+  const continuing=(item:LifeItem)=>thisMonth ? item.start!<=today : item.start!<first;
+  const sections=[
+    {caption:thisMonth?"이미 시작한 일정":"지난달부터 이어지는 일정",
+      list:visible.filter(continuing).sort((a,b)=>a.end!.localeCompare(b.end!))},
+    {caption:thisMonth?"시작 예정":"이달에 시작",list:visible.filter(item=>!continuing(item))},
+  ];
   const latest=monthStart(last)>monthStart(today,1)?monthStart(last):monthStart(today,1);
   const selected=byDay.get(date) ?? [];
   const next=days.filter(day=>day>date);
@@ -69,7 +81,8 @@ export default function EventCalendar({state,items,select,open,location,regional
     if (to) { e.preventDefault();change(to,true); }
   };
   function row(item:LifeItem,labels:string[],action=false) {
-    const where=location(item);
+    // The full street address remains available in the selected notice.
+    const where=location(item).replace(/ \(경기도? 오산시 [^)]*\)/g,"");
     return <button className="today-row cal-row" key={item.id} data-entry={item.id} type="button"
       onClick={()=>open(item)}>
       <Image unoptimized alt="" width={32} height={32} src={clayIcon(lifeIcon(item))} />
@@ -97,9 +110,21 @@ export default function EventCalendar({state,items,select,open,location,regional
       <button type="button" className="cal-today" onClick={()=>change(today)}>{view==="periods"?"이번 달":"오늘"}</button>
     </div>
     {view==="periods" ? <section aria-label={monthText+" 장기 행사와 운영 기간"}>
-      <p className="cal-hint">사흘 이상 이어지는 행사와 운영 기간이에요. 수업 요일과 쉬는 날은 각 안내에서 확인하세요.</p>
-      {periods.length ? periods.map(item=>row(item,[formatRange(item,first.slice(0,4))])) :
-        <p className="cal-empty">이달에 걸친 장기 행사가 없어요.</p>}
+      <p className="cal-hint">사흘 이상 이어지는 일정이에요. 수업일과 쉬는 날은 상세에서 확인하세요.</p>
+      {!!periods.length && <div className="cal-categories" role="group" aria-label="장기 행사 유형">
+        {groups.map(([id,name])=>{
+          const count=id==="all" ? periods.length : periods.filter(item=>periodGroup(item)===id).length;
+          return <button type="button" key={id} aria-pressed={group===id} disabled={!count && group!==id}
+            aria-label={name+" "+count+"건"} onClick={()=>selectGroup(id)}>{name}<small>{count}</small></button>;
+        })}
+      </div>}
+      {sections.map(({caption,list})=>list.length ? <section className="cal-periods" key={caption}>
+        <h4>{caption}<small>{list.length}건</small></h4>
+        {list.map(item=>row(item,[formatRange(item,first.slice(0,4))]))}
+      </section> : null)}
+      {!visible.length && <p className="cal-empty" role="status">{periods.length ?
+        "이달에는 선택한 유형의 일정이 없어요. 전체를 눌러 다른 일정을 볼 수 있어요." :
+        "이달에 걸친 장기 행사가 없어요."}</p>}
     </section> : <>
       <div className="cal-grid" role="group" aria-label={monthText+" 일정 달력"}>
         {week.map((label,i)=><span className="cal-week" key={label} aria-hidden="true" data-week={i}>{label}</span>)}

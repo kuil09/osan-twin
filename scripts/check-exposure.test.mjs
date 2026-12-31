@@ -182,3 +182,30 @@ test("지역 소식은 공용 달력과 동별 목록에서 같은 게시 기간
   assert.deepEqual(regionalNews(file,"중앙동","2026-12-31").map(a=>a.title),["30일","수집일"]);
   assert.deepEqual(regionalNews(file,"","2027-01-31"),[]);
 });
+
+test("내일 준비는 반납일과 학교·도서관 예외를 지역 일정 한 건으로 연결한다",async()=>{
+  for(const [id,date,label,title] of [
+    ["letter-woonam-m-1354553","2027-01-06","등교 시각 변경",/9시 55분/],
+    ["letter-kseong-e-1354395","2027-03-02","등교 09:00",/새 2학년/],
+    ["letter-maehol-m-1353472","2027-03-05","도서 반납일",/반납/],
+    ["letter-maru-h-1354460","2027-01-28","도서관 휴관",/임시 휴관/],
+    ["ev-005","2027-01-01","도서관 휴관",/도서관/],
+  ]) {
+    const {events}=await loadNeighborhood("2026-12-31");
+    const source=events.find(e=>e.id===id);
+    const before=JSON.stringify(source);
+    const chosen=tomorrowNotice(source,[source],date);
+    assert.equal(chosen?.label,label);
+    assert.match(chosen.item.title,title);
+    assert.equal(chosen.item.url,source.url);
+    assert.equal(JSON.stringify(source),before);
+  }
+});
+
+test("같은 학교의 일반 학사일정보다 등교 시각 변경을 먼저 안내한다",async()=>{
+  const {events}=await loadNeighborhood("2027-01-05");
+  const home={lat:37.144685,lon:127.077494,dong:"중앙동"};
+  const chosen=tomorrowNotice(home,events,"2027-01-06");
+  assert.equal(chosen?.label,"등교 시각 변경");
+  assert.equal(chosen.item.id,"letter-woonam-m-1354553");
+});

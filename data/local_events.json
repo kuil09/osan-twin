@@ -88,8 +88,14 @@
     {
       "id": "ev-005",
       "highlights": [
-        { "day": "2026-12-31", "label": "도서관 18시 종료" },
-        { "day": "2027-01-01", "label": "도서관 휴관" }
+        {
+          "day": "2026-12-31",
+          "label": "도서관 18시 종료"
+        },
+        {
+          "day": "2027-01-01",
+          "label": "도서관 휴관"
+        }
       ],
       "title": "오산시 도서관 연말연시 운영시간 안내",
       "category": "도서관 운영 공지",
@@ -279,22 +285,24 @@
     {
       "id": "ev-016",
       "title": "오산초등학교 겨울방학",
-      "category": "학교 학사일정 (NEIS)",
+      "category": "학교 학사일정 (학교 계획안)",
       "start": "2026-12-31",
-      "end": "2027-01-02",
+      "end": "2027-02-28",
       "deadline": null,
       "place": "오산초등학교 (경기도 오산시 고을1길 27)",
       "audience": null,
-      "summary": "오산초등학교 학사일정에는 2026년 12월 31일부터 2027년 1월 2일까지 겨울방학으로 표시됩니다. 개학일은 학교에 확인해 주세요.",
+      "summary": "겨울방학은 12월 31일부터 2월 28일까지 60일이에요. 학교가 공개한 학사일정안 기준으로, 새 학년 등교일은 학교의 새 안내를 확인하세요.",
       "lat": 37.143876,
       "lon": 127.053604,
       "dong": "초평동(누읍동)",
-      "source": "교육부 나이스(NEIS) 교육정보 개방포털 학사일정 API",
+      "source": "오산초등학교 2026학년도 학사일정 계획안",
       "url": "https://open.neis.go.kr/hub/SchoolSchedule?Type=json&ATPT_OFCDC_SC_CODE=J10&SD_SCHUL_CODE=7679087",
       "checked_at": "2026-12-31",
       "benefit": null,
       "contact": null,
-      "url_kind": "api_query"
+      "url_kind": "api_query",
+      "notice_url": "https://osan-e.goehs.kr/osan-e/na/ntt/selectNttInfo.do?mi=5382&bbsId=2662&nttSn=1236511",
+      "published_at": "2026-02-25"
     },
     {
       "id": "ev-017",
@@ -318,14 +326,14 @@
     },
     {
       "id": "ev-018",
-      "title": "원동초등학교 겨울방학",
+      "title": "원동초등학교 겨울방학 시작",
       "category": "학교 학사일정 (NEIS)",
       "start": "2026-12-31",
-      "end": "2027-01-02",
+      "end": null,
       "deadline": null,
       "place": "원동초등학교 (경기도 오산시 오산로 92)",
       "audience": null,
-      "summary": "원동초등학교 학사일정에는 2026년 12월 31일부터 2027년 1월 2일까지 겨울방학으로 표시됩니다. 개학일은 학교에 확인해 주세요.",
+      "summary": "12월 30일 종업식과 졸업식을 마치고 31일부터 겨울방학에 들어가요. 새 학년 등교일은 원동초 학사일정에서 확인하세요.",
       "lat": 37.13553,
       "lon": 127.06972,
       "dong": "대원1동(원동)",

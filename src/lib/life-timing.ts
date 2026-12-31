@@ -1,5 +1,12 @@
 import { seoulDay } from "@/lib/service-day";
 
+export type Milestone = { day:string; label:string; title:string; summary:string; at?:string };
+export type DatedNotice = {
+  milestones?:Milestone[];
+  event_label?:string;
+  event_at?:string;
+};
+
 export type ApplicationDates = {
   apply_at?: string | null;
   apply_from?: string | null;
@@ -16,6 +23,30 @@ function confirmedTime(day:string|undefined, stamp?:string|null) {
 
 function localTime(stamp:number|null) {
   return stamp == null ? "" : new Date(stamp + 9 * 3600000).toISOString().slice(11,16);
+}
+
+// An explicitly dated action can be outside a longer term, for example
+// returning a loan after a library closure. Keep the source and facility ID.
+export function onMilestone<T extends DatedNotice>(item:T, point:Milestone) {
+  return {
+    ...item, title:point.title, summary:point.summary, start:point.day, end:point.day,
+    event_label:point.label, event_at:point.at, highlights:undefined,
+    milestones:item.milestones?.filter(other=>other.day>point.day),
+    apply_from:undefined,apply_at:undefined,deadline:undefined,deadline_at:undefined,
+  } as T;
+}
+
+export function validMilestones(item:DatedNotice) {
+  return (item.milestones??[]).filter(m=>{
+    const time=Date.parse(m.day);
+    return /^\d{4}-\d\d-\d\d$/.test(m.day) && Number.isFinite(time) && new Date(time).toISOString().startsWith(m.day)
+      && (!m.at || confirmedTime(m.day,m.at)!==null) && m.title && m.label;
+  }).sort((a,b)=>a.day.localeCompare(b.day));
+}
+
+export function milestoneLabel(item:DatedNotice & {start?:string|null}) {
+  const time=localTime(confirmedTime(item.start??undefined,item.event_at));
+  return [item.event_label,time].filter(Boolean).join(" ");
 }
 
 export function applicationTiming(item: ApplicationDates, now = new Date()) {
@@ -36,7 +67,7 @@ export function changeIsCurrent(item:ChangeDates, now=new Date()) {
     (!item.visible_until || item.visible_until >= seoulDay(now).date);
 }
 
-type EventInfo = ApplicationDates & ChangeDates & {
+type EventInfo = ApplicationDates & DatedNotice & ChangeDates & {
   highlights?: {day:string;label:string}[];
   title: string; category?: string; start?:string|null; end?:string|null; published_at?:string;
 };
@@ -74,7 +105,7 @@ export function eventDates(item:EventInfo & {kind?:string}, now = new Date()) {
   else if (item.apply_from && isApplication(item,now)) {
     labels.push(upcoming ? "신청 시작 "+start : start+"부터 신청 · 잔여 자리 문의");
   }
-  if (period) labels.push(when+period);
+  if (period) labels.push(item.event_label ? period+" · "+milestoneLabel(item) : when+period);
   if (!period && item.highlights?.length) {
     const dates = new Map<string, Set<string>>();
     for (const point of item.highlights) {

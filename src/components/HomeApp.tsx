@@ -34,7 +34,7 @@ import { homeHealth, type MedicalBatch } from "@/lib/home-health";
 import { DailyBrief } from "./DailyBrief";
 import { pollNearby } from "@/lib/live/poll-nearby";
 import { Traffic, TrafficBar, useTraffic, IncidentRows } from "./Traffic";
-import { applicationTiming, changeIsCurrent, isApplication, eventDates as lifeWhen, referenceLabel, type ApplicationDates } from "@/lib/life-timing";
+import { applicationTiming, changeIsCurrent, isApplication, eventDates as lifeWhen, referenceLabel, type DatedNotice, type ApplicationDates } from "@/lib/life-timing";
 import { LifeContent } from "./LifeContent";
 import type { Activity, HoursMap } from "@/lib/live/hours";
 import type { WeatherView } from "@/lib/live/openmeteo";
@@ -85,7 +85,7 @@ const EventCalendar=dynamic(()=>import("./EventCalendar"), {
   loading:()=> <p role="status">일정을 준비하고 있어요.</p>,
 });
 
-export type LifeItem = ApplicationDates & {
+export type LifeItem = ApplicationDates & DatedNotice & {
   bid_closes_at?:string;
   visible_until?:string;
   highlights?: LifeRecord["highlights"];
@@ -533,6 +533,7 @@ export function HomeApp({
         items={home && !editing ? orderForHome(home,scheduleItems ?? []) : scheduleItems ?? []}
         regional={scheduleData?.events}
         select={date=>setCalendar(current=>({...current,date}))}
+        selectGroup={group=>setCalendar(current=>({...current,group}))}
         open={item=>{setLife(item);setSheet("life")}} location={feedPlace}/>
     : publicOpen && publicSchedule===null
       ? <div className="nearby-outage" role="status">일정을 불러오지 못했어요.

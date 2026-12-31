@@ -1,6 +1,6 @@
 import type { EventsFile } from "@/lib/data";
 import { municipalCalendar } from "@/lib/municipal-calendar";
-import { applicationTiming } from "@/lib/life-timing";
+import { applicationTiming, onMilestone, validMilestones, type DatedNotice } from "@/lib/life-timing";
 import { currentNotices, manualNotices, noticeKey, type Notice } from "@/lib/live/notice-feed";
 import civicLinks from "@/lib/map/civic-links.json";
 import { placeProfile, roadAddress, type PlaceProfile } from "./place-format";
@@ -23,7 +23,7 @@ export type LifePosition = {
   url: string | null;
 };
 
-export type LifeRecord = {
+export type LifeRecord = DatedNotice & {
   bid_closes_at?: string;
   visible_until?: string;
   highlights?: {day:string;label:string}[];
@@ -65,7 +65,7 @@ export type LifeRecord = {
   positions: LifePosition[];
 };
 
-type RawEvent = {
+type RawEvent = DatedNotice & {
   highlights?: LifeRecord["highlights"];
   notice_url?: string;
   published_at?: string;
@@ -243,7 +243,14 @@ export async function loadNeighborhood(today = seoulToday(), notices: Notice[] =
   const municipal = municipalCalendar(today);
   const urls = new Set(snapshot.flatMap(item => [noticeKey(item.url), noticeKey(item.notice_url)]));
   for (const item of municipal) urls.add(noticeKey(item.url));
-  const additions = currentNotices([...manualNotices, ...notices], today).filter(item => !urls.has(noticeKey(item.url)));
+  // Once a term ends, its remaining action replaces it instead of producing
+  // a second notice for the same school or another month of the old term.
+  const reviewed = manualNotices.map(item=>{
+    if(!item.end || item.end>=today) return item;
+    const next=validMilestones(item).find(m=>m.day>=today);
+    return next ? onMilestone(item,next) : item;
+  });
+  const additions = currentNotices([...reviewed, ...notices], today).filter(item => !urls.has(noticeKey(item.url)));
   const events = [...additions, ...snapshot] as RawEvent[];
   const activeEvents = events
     .filter((item) => scheduleCurrent(item, today) &&
@@ -256,6 +263,9 @@ export async function loadNeighborhood(today = seoulToday(), notices: Notice[] =
         kind: "event",
         published_at: item.published_at,
         highlights:item.highlights,
+        milestones:item.milestones,
+        event_label:item.event_label,
+        event_at:item.event_at,
         category: item.category,
         title: item.title,
         summary: item.summary ?? "",

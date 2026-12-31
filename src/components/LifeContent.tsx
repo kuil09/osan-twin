@@ -1,8 +1,8 @@
-import { applicationTiming, isApplication, referenceLabel, type ApplicationDates } from "@/lib/life-timing";
+import { applicationTiming, isApplication, referenceLabel, type DatedNotice, type ApplicationDates } from "@/lib/life-timing";
 import { safeHttpUrl } from "@/lib/format";
 import { seoulDay } from "@/lib/service-day";
 import { paragraphs } from "@/lib/place-format";
-type Content = ApplicationDates & {
+type Content = ApplicationDates & DatedNotice & {
   id: string;
   title: string;
   summary: string;
@@ -29,7 +29,8 @@ function addSchedule(item: Content, day: string, purpose: 'schedule'|'deadline'|
   const escapeText = (s: string) => s.replace(/[\\;,]/g, "\\$&").replace(/\r?\n/g, "\\n");
   const end = new Date((purpose === 'schedule' ? item.end || day : day).slice(0, 10) + "T00:00:00Z");
   end.setUTCDate(end.getUTCDate() + 1);
-  const timed = deadline ? applicationTiming(item).at : purpose === "opening" ? applicationTiming(item).opens : null;
+  const timed = deadline ? applicationTiming(item).at : purpose === "opening" ? applicationTiming(item).opens :
+    item.event_at && Number.isFinite(Date.parse(item.event_at)) && seoulDay(new Date(item.event_at)).date===day ? Date.parse(item.event_at) : null;
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -66,11 +67,11 @@ export function LifeContent({ item }: { item: Content }) {
   const today = seoulDay(new Date()).date;
   const deadline = item.deadline;
   const { expired, time, upcoming, opening } = applicationTiming(item);
-  const date = (school || show) && (item.end || item.start || "") >= today ? item.start : null;
+  const date = (school || show || item.event_label) && (item.end || item.start || "") >= today ? item.start : null;
   const url = safeHttpUrl(item.url);
   const extra = safeHttpUrl(item.extra_url);
   const accepting = isApplication(item);
-  const label = school ? (url?.includes("selectNttInfo.do") ? "학교 가정통신문" : "학교 홈페이지") : show ? expired ? "공연 안내" : "예매 안내"
+  const label = school ? (url?.includes("selectNttInfo.do") ? item.source?.includes("계획안") ? "학교 학사일정안" : "학교 가정통신문" : "학교 홈페이지") : show ? expired ? "공연 안내" : "예매 안내"
     : program ? "지원 사업 안내" : item.kind === "road" || item.kind === "change" ? referenceLabel(url)
     : upcoming && accepting ? "모집 공고"
     : item.kind === "business" ? "공고 읽기" : item.id === "ev-008" ? "설문 참여 안내"
@@ -111,7 +112,7 @@ export function LifeContent({ item }: { item: Content }) {
       {url && <a href={url} target="_blank" rel="noreferrer">{label} ↗</a>}
       {extra && extra !== url && <a href={extra} target="_blank" rel="noreferrer">{school || item.category==="가정통신문" ? "학사일정" : program ? item.extra_label || "지원 기준" : referenceLabel(extra)} ↗</a>}
       {item.checked_at && <p className="small muted">
-        {school ? "나이스 학사일정" : program ? (item.payments ? "오산시 조례 · 아이사랑" : "오산시청") : item.source?.split(" (file.")[0]} · {item.checked_at.slice(0, 10).replaceAll("-", ".")} 확인
+        {school ? item.source?.includes("계획안") ? item.source : "나이스 학사일정" : program ? (item.payments ? "오산시 조례 · 아이사랑" : "오산시청") : item.source?.split(" (file.")[0]} · {item.checked_at.slice(0, 10).replaceAll("-", ".")} 확인
       </p>}
     </div>
   );

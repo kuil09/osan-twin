@@ -1,5 +1,5 @@
 import { haversineM } from "./format";
-import { applicationTiming } from "./life-timing";
+import { applicationTiming,onMilestone,validMilestones,milestoneLabel,type DatedNotice } from "./life-timing";
 import type { LifeRecord } from "./local-data";
 import type { NearbyPlace } from "./nearby";
 
@@ -38,7 +38,7 @@ export function shopDirectory(home:Point, primary:NearbyPlace[], extra:readonly 
   return [...items.values()].sort((a,b)=>a.dist_m!-b.dist_m! || a.name.localeCompare(b.name,"ko"));
 }
 
-type LocalItem = Located & {dong:string; kind:string; title:string; category?:string; start:string|null;
+type LocalItem = Located & DatedNotice & {highlights?:{day:string;label:string}[]; end?:string|null;dong:string; kind:string; title:string; category?:string; start:string|null;
   deadline:string|null; apply_from?:string|null; apply_at?:string|null; deadline_at?:string|null};
 
 export function locationMatch(home:Home,item:Located & {dong:string}) {
@@ -55,18 +55,23 @@ export function orderForHome<T extends LocalItem>(home:Home, events:T[]) {
 }
 
 export function tomorrowNotice<T extends LocalItem>(home:Home, events:T[], date:string) {
-  const candidates=events.flatMap(item=>{
+  const candidates=events.flatMap(source=>{
+    const point=validMilestones(source).find(m=>m.day===date);
+    const item=point ? onMilestone(source,point) : source;
     if (!["event","program","change","road"].includes(item.kind)) return [];
     const {rank,distance}=locationMatch(home,item);
     if (rank===3) return [];
     const due=item.deadline?.slice(0,10)===date;
     const opening=item.apply_from?.slice(0,10)===date;
-    if (!due && !opening && item.start?.slice(0,10)!==date) return [];
+    const special=item.highlights?.find(h=>h.day===date && (!item.start || date>=item.start) && (!item.end || date<=item.end));
+    if (!due && !opening && !special && item.start?.slice(0,10)!==date) return [];
     const times=applicationTiming(item);
     const action=item.category?.includes("공연") ? "예매" : item.kind==="change" ? "의견" : "신청";
     const label=due ? [action+" 마감",times.time] : opening ? [action+" 시작",times.opening] :
+      item.event_label ? [milestoneLabel(item)] : special ? [special.label] :
       [item.kind==="road" ? "통제 시작" : item.category?.includes("학사일정") ? "학교 일정" : "내일 일정"];
-    return [{item,rank,distance,priority:due?0:opening?1:2, label:label.filter(Boolean).join(" ")}];
+    // Within the same area a precise change of hours outranks a generic schedule.
+    return [{item,rank,distance,exact:!!(item.event_label || special),priority:due?0:opening?1:2, label:label.filter(Boolean).join(" ")}];
   });
-  return candidates.sort((a,b)=>a.priority-b.priority || a.rank-b.rank || a.distance-b.distance)[0];
+  return candidates.sort((a,b)=>a.priority-b.priority || a.rank-b.rank || Number(b.exact)-Number(a.exact) || a.distance-b.distance)[0];
 }

@@ -1,7 +1,8 @@
+import type { DatedNotice } from "@/lib/life-timing";
 import { scheduleCurrent, shiftSeoulDate } from "@/lib/incoming";
 import verified from "./verified-notices.json";
 
-export type Notice = {
+export type Notice = DatedNotice & {
   id:string; title:string; source:string; category:string; url:string;
   published_at:string; checked_at:string; summary:string; place?:string;
   dong?:string; audience?:string; benefit?:string; contact?:string;
