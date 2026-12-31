@@ -36,6 +36,9 @@ try {
       if(streams===2) await new Promise(resolve=>setTimeout(resolve,700));
       return r.fulfill({json:{url:null}});
     });
+    const official="https://gits.gg.go.kr/web/trafficInfo/webMapInfo.do?opt=3";
+    await page.route("https://gits.gg.go.kr/**",r=>r.request().url()===official
+      ? r.fulfill({contentType:"text/html",body:"<p>Search</p>"}) : r.abort());
     const goto=path=>page.goto(base+path,{waitUntil:"domcontentloaded"});
     await goto("/");
     await page.locator(".home-clay-marker.home").waitFor();
@@ -55,10 +58,27 @@ try {
       await click(a);
       if(!repeat) await page.locator(".traffic-view [role=status]").filter({hasText:"열지 못했어요"}).waitFor();
       else await page.locator(".traffic-view [role=status]").filter({hasText:"불러오고"}).waitFor();
+      assert.match(await page.locator(".camera-player figcaption").innerText(),/테스트 A.*국가교통정보센터/);
+      assert.equal(await current.locator("b").innerText(),"테스트 A");
+      if (!repeat) {
+        await click(page.locator(".camera-open"));
+        const dialog=page.locator(".camera-dialog");
+        await dialog.waitFor();
+        assert.equal(await dialog.locator("iframe").getAttribute("src"),official);
+        assert.equal(await dialog.locator("b").innerText(),"테스트 A");
+        assert.match(await dialog.locator("header small").innerText(),/국가교통정보센터.*같은 지점이 없을 수/);
+        await click(dialog.getByRole("button",{name:"닫기"}));
+        await dialog.waitFor({state:"detached"});
+        await page.waitForFunction(()=>!history.state?.osanCameraViewer);
+        assert.equal(await current.locator("b").innerText(),"테스트 A");
+        assert.equal(await page.locator(".camera-player").count(),0);
+        assert.equal(streams,1);
+      }
       await click(marker);
       await current.waitFor();
       await page.waitForTimeout(repeat?900:300);
       assert.match(await current.innerText(),/오산IC/);
+      assert.match(await current.locator("small").innerText(),/대원1동.*북오산IC와 구분/);
       assert.equal(await a.getAttribute("aria-pressed"),"false");
       assert.equal(await page.locator(".traffic-view :is([role=status],video)").count(),0);
     }

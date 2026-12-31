@@ -54,8 +54,8 @@ function CameraPlayer({selected,name}:{selected:string;name:string}) {
     void load();
     return () => controller.abort();
   }, [selected]);
-  if (failed) return <p role="status">{name} 영상을 열지 못했어요. 아래 경기도 교통지도에서 지점을 찾아보세요.</p>;
-  if (!src) return <p role="status">{name} 영상을 불러오고 있어요.</p>;
+  if (failed) return <p role="status">영상을 열지 못했어요. 경기도 지도에서 주변 지점을 찾아보세요.</p>;
+  if (!src) return <p role="status">영상을 불러오고 있어요.</p>;
   return <video controls autoPlay muted playsInline src={src} aria-label={name} onError={() => setFailed(true)} />;
 }
 
@@ -67,7 +67,28 @@ function CopyKeyword({keyword}:{keyword:string}) {
   }}>{message || "검색어 복사"}</button>;
 }
 
-function OfficialViewer({keyword,onClose}:{keyword:string;onClose:()=>void}) {
+// The GITS page has no public point-level link. A keyword alone cannot
+// distinguish the city-wide search from the camera literally named 오산.
+function cameraSearch(camera?: LocalCamera, direct?: Camera) {
+  if (camera) {
+    const provider = camera.provider.replace("민자고속도로-", "").replace("경기도교통정보센터-경기도", "경기도교통정보센터");
+    const other = camera.name === "오산IC" ? "북오산IC" : camera.name === "북오산IC" ? "오산IC" : "";
+    return {
+      key: "local-" + camera.id, keyword: camera.name,
+      detail: camera.dong + " · " + provider + (other ? " · " + other + "와 구분" : ""),
+      action: "검색 후 같은 이름 선택",
+    };
+  }
+  if (direct) return {
+    key: "direct-" + direct.id, keyword: direct.name,
+    detail: direct.provider + " · 경기도 지도에 같은 지점이 없을 수 있어요.",
+    action: "검색 후 주변 지점 선택",
+  };
+  return {key: "all", keyword: "오산", detail: "전체 지점 검색", action: "검색 후 지점 선택"};
+}
+
+function OfficialViewer({search,onClose}:{search:ReturnType<typeof cameraSearch>;onClose:()=>void}) {
+  const {keyword,detail,action} = search;
   const modal = useRef<HTMLDialogElement>(null);
   useLayoutEffect(()=>{
     const dialog = modal.current!;
@@ -98,7 +119,7 @@ function OfficialViewer({keyword,onClose}:{keyword:string;onClose:()=>void}) {
         <a href={official} target="_blank" rel="noopener noreferrer">새 창 ↗</a>
         <button type="button" onClick={onClose}>닫기</button>
       </div>
-      <div><span>‘<b>{keyword}</b>’ 검색 후 지점 선택</span><CopyKeyword keyword={keyword}/></div>
+      <div><span>‘<b>{keyword}</b>’ {action}<small>{detail}</small></span><CopyKeyword keyword={keyword}/></div>
     </header>
     <div className="camera-viewport">
       <iframe title="경기도교통정보센터 공식 CCTV 검색 및 재생" src={official}
@@ -110,12 +131,14 @@ function OfficialViewer({keyword,onClose}:{keyword:string;onClose:()=>void}) {
 function Cameras({camera, onCamera}:CameraProps) {
   const [list, setList] = useState<Camera[]>([]);
   const [requested, select] = useState("");
+  const [playing, setPlaying] = useState(false);
   // A map selection comes from the parent. Immediately unmount the old
   // player, including pending requests, on either route to a GITS point.
   const selected = camera ? "" : requested;
   const active = list.find(item => item.id === selected);
 
-  const keyword = camera?.name ?? "오산";
+  const search = cameraSearch(camera, active);
+  const {keyword, key, detail, action} = search;
   const [viewer,setViewer] = useState<string>();
   const openButton = useRef<HTMLButtonElement>(null);
   const viewing = useRef(false);
@@ -129,15 +152,17 @@ function Cameras({camera, onCamera}:CameraProps) {
   function openViewer() {
     if (viewing.current) return;
     viewing.current=true;
-    select("");
+    // Keep the ITS label for manual search but release the player. Closing
+    // the official map must not start another stream.
+    setPlaying(false);
     // Preserve the sheet's level. A back gesture closes only the viewer.
     const {osanStack,level}=history.state ?? {};
     if (!history.state?.osanCameraViewer) history.pushState({osanStack,level,osanCameraViewer:true},"");
-    setViewer(keyword);
+    setViewer(key);
   }
   useLayoutEffect(()=>{
-    if (viewer && viewer!==keyword) closeViewer();
-  },[viewer,keyword,closeViewer]);
+    if (viewer && viewer!==key) closeViewer();
+  },[viewer,key,closeViewer]);
   const choice = useRef<HTMLDivElement>(null);
   function revealSelection() {
     const result = choice.current;
@@ -164,18 +189,19 @@ function Cameras({camera, onCamera}:CameraProps) {
   return <>
     <h2>오산 교통 CCTV</h2>
     {list.map(camera => <button type="button" className="today-row" key={camera.id}
-      aria-pressed={selected === camera.id} onClick={() => { onCamera?.(undefined); select(camera.id); }}>{camera.name}</button>)}
-    {active && <CameraPlayer key={active.id} selected={active.id} name={active.name} />}
+      aria-pressed={selected === camera.id} onClick={() => { onCamera?.(undefined); select(camera.id); setPlaying(true); }}>{camera.name}</button>)}
+    {active && playing && <figure className="camera-player">
+      <figcaption>{active.name} · 영상 제공 {active.provider}</figcaption>
+      <CameraPlayer key={active.id} selected={active.id} name={active.name} />
+    </figure>}
     <div className="camera-choice" ref={choice} tabIndex={-1} role="group" aria-label={keyword + " CCTV 보기"}>
-      <span><b>{keyword}</b><small>{camera?.dong ?? "전체 지점 검색"}</small></span>
-      <CopyKeyword key={keyword} keyword={keyword}/>
+      <span><b>{keyword}</b><small>{detail}</small></span>
+      <CopyKeyword key={key} keyword={keyword}/>
     </div>
     <button type="button" ref={openButton} className="camera-open" aria-haspopup="dialog" onClick={openViewer}>이 화면에서 CCTV 보기</button>
     <a className="traffic-external" href={official} target="_blank" rel="noopener noreferrer">경기도 CCTV 새 창에서 열기 ↗</a>
-    {viewer && <OfficialViewer keyword={viewer} onClose={closeViewer}/>}
-    <p>경기도 지도에서 <b>‘{keyword}’</b> 검색 후 {camera ?
-      <>이름이 정확히 <b>‘{camera.name}’</b>인 지점을 선택하세요.</> : "CCTV 지점을 선택하세요."}
-      {camera?.name === "오산IC" && " 북오산IC는 다른 지점입니다."}</p>
+    {viewer && <OfficialViewer search={search} onClose={closeViewer}/>}
+    <p>경기도 지도에서 ‘{keyword}’ {action}</p>
     <div className="camera-list" aria-label="오산시 교통 CCTV 지점">
       {trafficCameras.items.map(item => <button key={item.id} type="button"
         aria-pressed={item.id === camera?.id} onClick={() => {

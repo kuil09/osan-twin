@@ -44,13 +44,17 @@ try {
     const save=async stage=>{
       if (out) await page.screenshot({path:out+"/camera-"+width+"-"+stage+".png"});
     };
-    const show=async keyword=>{
+    const show=async (keyword,detail)=>{
       const before=requests.length;
       await click(open);
       await dialog.waitFor();
       await frame.getByText("Search").waitFor();
       assert.deepEqual(requests.slice(before),[official]);
       assert.equal(await dialog.locator("b").innerText(),keyword);
+      assert.match(await dialog.locator("header small").innerText(),detail);
+      assert.match(await dialog.locator("header span").innerText(),/검색 후 .*선택/);
+      assert.ok(await dialog.evaluate(el=>el.querySelector("header").getBoundingClientRect().bottom
+        <=el.querySelector("iframe").getBoundingClientRect().top + 1));
       assert.equal(await dialog.locator("a").getAttribute("href"),official);
       assert.equal(await dialog.locator("iframe").getAttribute("sandbox"),"allow-forms allow-scripts allow-same-origin");
       assert.equal(await dialog.locator("iframe").getAttribute("referrerpolicy"),"no-referrer");
@@ -67,26 +71,31 @@ try {
     };
     await open.waitFor();
     assert.deepEqual(requests,[]);
-    await show("오산");
+    await show("오산",/전체 지점 검색/);
     await save("search");
+    await click(dialog.getByRole("button",{name:"닫기"}));
+    await closed();
+    await click(locations.filter({hasText:"대원2동"}).filter({has:page.locator("b",{hasText:/^오산$/})}));
+    await page.locator(".camera-choice small").filter({hasText:"한국도로공사"}).waitFor();
+    await show("오산",/대원2동.*한국도로공사/);
     await click(dialog.getByRole("button",{name:"닫기"}));
     await closed();
     await click(locations.first());
     await page.locator(".camera-choice b").filter({hasText:"오산IC"}).waitFor();
     await save("point");
-    await show("오산IC");
+    await show("오산IC",/대원1동.*경기도교통정보센터.*북오산IC와 구분/);
     // The parent cannot receive keystrokes from the provider's origin.
     // Exercise Escape from the dialog controls, then Back inside the frame.
     await dialog.getByRole("button",{name:"닫기"}).focus();
     await page.keyboard.press("Escape");
     await closed();
-    await show("오산IC");
+    await show("오산IC",/대원1동.*경기도교통정보센터.*북오산IC와 구분/);
     await click(frame.getByText("Search"));
     await page.goBack();
     await closed();
     await page.goForward();
     assert.equal(await page.locator(".camera-dialog").count(),0);
-    await show("오산IC");
+    await show("오산IC",/대원1동.*경기도교통정보센터.*북오산IC와 구분/);
     await page.evaluate(()=>{
       Object.defineProperty(document,"hidden",{value:true,configurable:true});
       document.dispatchEvent(new Event("visibilitychange"));
@@ -98,13 +107,13 @@ try {
     await click(locations.last());
     const last=await locations.last().locator("b").innerText();
     await page.locator(".camera-choice b").filter({hasText:last}).waitFor();
-    await show(last);
+    await show(last,/신장2동.*경기고속도로.*오산IC와 구분/);
     await click(dialog.getByRole("button",{name:"닫기"}));
     await closed();
     await page.goBack();
     await sheet.waitFor({state:"hidden"});
     assert.deepEqual(errors,[]);
-    console.log(width,"공식 화면 5회 명시적 열기·닫기, Escape, 뒤로/앞으로, 숨김·복귀 통과");
+    console.log(width,"공식 화면 6회 명시적 열기·닫기, Escape, 뒤로/앞으로, 숨김·복귀 통과");
     await page.close();
   }
 } finally {await browser.close();}
