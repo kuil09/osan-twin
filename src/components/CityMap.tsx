@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import type { FloodData } from "./FloodGuide";
 import type { FeatureCollection } from "geojson";
 import { markerCaption, markerDetail, officialMapUrl } from "@/lib/map/city-markers";
 import { municipalEntries } from "@/lib/map/municipal";
@@ -54,8 +55,10 @@ import {
 } from "@/lib/map/meshes";
 import { clipLine, sampleTerrain, type LonLat, type TerrainGrid } from "@/lib/map/project";
 import { formatClock } from "@/lib/format";
-import { GAUGE_NAME, observationKst } from "@/lib/live/water-reading";
+import { GAUGE_NAME, observation, observationKst } from "@/lib/live/water-reading";
 import { watchWater, WaterLinks } from "./WaterLevelPanel";
+
+const FloodGuide = lazy(() => import("./FloodGuide"));
 
 type GaugePayload = { lat: number; lon: number; level: string; observedAt: string; stale: boolean };
 
@@ -73,7 +76,7 @@ function waterDetail(gauge: GaugePayload): Detail {
 
 type Detail = {
   title: string; lines: string[]; tag?: string; href?: string;
-  layer?: LayerKey; placeId?: string; activityText?: string; tel?: string;
+  layer?: LayerKey; retryLayer?: LayerKey; placeId?: string; activityText?: string; tel?: string;
 };
 
 export type MapVehicle = {
@@ -204,7 +207,7 @@ const LAYER_LABELS: Array<[LayerKey, string]> = [
   ["facilities", "기타 시설"],
   ["stores", "생활 상가"],
   ["accidents", "사고다발지역"],
-  ["flood", "침수 참고"],
+  ["flood", "침수 취약 지형 추정"],
 ];
 
 async function loadJson<T>(file: string) {
@@ -366,6 +369,7 @@ export function CityMap({
   onMarkerRef.current = onMarker;
   const [status, setStatus] = useState("지도를 불러오는 중");
   const [detail, setDetail] = useState<Detail | null>(null);
+  const [floodData, setFloodData] = useState<FloodData | null>(null);
   const [toolsOpen, setToolsOpen] = useState(() => (typeof window === "undefined" ? true : window.innerWidth >= 860));
   const [layers, setLayers] = useState<Record<LayerKey, boolean>>({
     buildings: true,
@@ -414,6 +418,8 @@ export function CityMap({
     redraw: () => void;
     redrawLabels: () => void;
   } | null>(null);
+
+  const redrawGuide = useCallback(() => apiRef.current?.redrawLabels(), []);
 
   useEffect(() => {
     const compact = window.innerWidth < 860;
@@ -1687,6 +1693,26 @@ export function CityMap({
           }
         }
       }
+      // Prefer visible structures, vehicles and facilities to a ground sample.
+      if (visible("flood") && groups.flood instanceof THREE.Mesh) {
+        const mesh = groups.flood;
+        const hit = raycaster.intersectObject(mesh,false)[0];
+        if (hit?.faceIndex != null) {
+          const cell = mesh.userData.cells[mesh.geometry.userData.samples[hit.faceIndex]];
+          if (cell) {
+            const [lat,lon,level,elevation,hand] = cell;
+            setDetail({
+              layer:"flood", title:"지형 취약성 추정 · " + (level === 2 ? "높음" : "중간"),
+              lines:[
+                "해발고도 " + elevation + " m · 하천 대비 상대고도 " + hand + " m",
+                "지형 높이이며 실제 물의 깊이를 뜻하지 않습니다.",
+                "분석 지점 " + lat.toFixed(5) + ", " + lon.toFixed(5),
+              ],
+            });
+            return;
+          }
+        }
+      }
       if (terrainGrid && projector && groups.terrain) {
         const hit = raycaster.intersectObject(groups.terrain, false)[0];
         if (hit) {
@@ -1694,7 +1720,7 @@ export function CityMap({
           const dong = dongAt(dongRecords, hit.point.x, hit.point.z);
           if (dong && layersRef.current.dong) {
             setDetail({
-              title: dong.name,
+              layer: "dong", title: dong.name,
               lines: [
                 `인구: ${dong.population.toLocaleString("ko-KR")}명 (2026-11)`,
                 `세대: ${dong.households.toLocaleString("ko-KR")}세대`,
@@ -2047,28 +2073,34 @@ export function CityMap({
           root.add(accidentMesh);
           groups.accidents = accidentMesh;
         } else {
-          const flood = await loadJson<{ cells_lat_lon_lvl_elev_hand: number[][] }>("scenario_flood.json");
+          const flood = await loadJson<FloodData>("scenario_flood.json");
           if (disposed) return;
+          const cells = flood.cells_lat_lon_lvl_elev_hand;
+          if (flood.is_official_flood_map !== false || !observation(flood.generated_at) ||
+              !flood.method?.criteria_high || !flood.method.criteria_medium || !Array.isArray(flood.by_dong) ||
+              !Array.isArray(cells) || !cells.length || cells.some(row => !Array.isArray(row) ||
+                row.length !== 5 || !row.every(Number.isFinite) || ![1,2].includes(row[2]))) {
+            throw new Error("침수 취약 지형 자료의 분석 기준을 확인할 수 없습니다.");
+          }
           const floodMesh = new THREE.Mesh(
-            buildFlood(flood.cells_lat_lon_lvl_elev_hand, terrain, projection),
-            new THREE.MeshPhysicalMaterial({
-              vertexColors: true,
-              transparent: true,
-              opacity: 0.55,
-              roughness: 0.7,
-              side: THREE.DoubleSide,
-              depthWrite: false,
+            buildFlood(cells, terrain, projection),
+            new THREE.MeshBasicMaterial({
+              vertexColors: true, side: THREE.DoubleSide, transparent: true, opacity: .86, depthWrite: false,
             }),
           );
+          floodMesh.userData.cells = cells;
+          setFloodData(flood);
           floodMesh.visible = false;
           root.add(floodMesh);
           groups.flood = floodMesh;
         }
         applyLayers(layersRef.current);
-      } catch (error) {
+      } catch {
         if (!disposed && layersRef.current[key]) {
           setLayers((current) => ({ ...current, [key]: false }));
-          setDetail({ title: "레이어를 불러오지 못했습니다", lines: [error instanceof Error ? error.message : "다시 시도해 주세요."] });
+          const name = LAYER_LABELS.find(([id]) => id === key)?.[1] ?? "지도";
+          setDetail({ title: name + " 자료를 열 수 없어요", retryLayer: key,
+            lines: ["다른 지도 정보는 계속 이용할 수 있어요."] });
         }
       } finally {
         pendingLayers.delete(key);
@@ -2325,6 +2357,10 @@ export function CityMap({
       renderer.domElement.removeEventListener("contextmenu", onContext);
       renderer.domElement.removeEventListener("keydown", onKey);
       previewObserver.disconnect();
+      if (groups.flood instanceof THREE.Mesh) {
+        groups.flood.geometry.dispose();
+        groups.flood.material.dispose();
+      }
       districtFloor?.dispose();
       window.clearTimeout(wheelTimer);
       trafficMeshRef.current?.dispose();
@@ -2362,7 +2398,8 @@ export function CityMap({
 
   useEffect(() => {
     apiRef.current?.setLayers(layers);
-    setDetail(previous => previous?.layer && !layers[previous.layer] ? null : previous);
+    setDetail(previous => (previous?.layer && !layers[previous.layer]) ||
+      (previous?.retryLayer && layers[previous.retryLayer]) ? null : previous);
   }, [layers]);
 
   useEffect(() => {
@@ -2489,7 +2526,7 @@ export function CityMap({
       <div ref={labelRef} className="map-labels" />
       {status ? <p className="map-status">{status}</p> : null}
       <button
-        className={`chip-btn map-layer-toggle ${toolsOpen ? "on" : ""}`}
+        className={`chip-btn map-layer-toggle ${toolsOpen ? "on" : ""}`} aria-expanded={toolsOpen}
         type="button"
         onClick={() => setToolsOpen((open) => !open)}
       >
@@ -2600,6 +2637,9 @@ export function CityMap({
           {showRoadLegend && <RoadMapLegend feed={roadsFeed} />}
         </p>
       ) : null}
+      {layers.flood && <Suspense fallback={null}>
+        <FloodGuide data={floodData} onResize={redrawGuide}/>
+      </Suspense>}
       <button className="chip-btn map-reset" type="button" onClick={() => apiRef.current?.reset()}>전체 보기</button>
       <div className="map-zoom">
         <button className="chip-btn" type="button" aria-label="확대" onClick={() => apiRef.current?.zoomBy(0.82)}>+</button>
@@ -2617,6 +2657,10 @@ export function CityMap({
           {detail.lines.map((line) => (
             <p key={line} className="small">{line}</p>
           ))}
+          {detail.retryLayer && <button className="chip-btn" type="button" onClick={() => {
+            const key = detail.retryLayer;
+            if (key) setLayers(current => ({...current,[key]:true}));
+          }}>다시 시도</button>}
           {detail.title === "오산천 수위" && <WaterLinks/>}
           {detail.tel && <p><a href={"tel:" + detail.tel}>전화 {detail.tel}</a></p>}
           {detail.href && officialMapUrl(detail.href) &&

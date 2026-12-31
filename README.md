@@ -2,56 +2,39 @@
 
 오산시 공개 데이터로 만든 독립 디지털 트윈입니다. 오산시청 공식 서비스가 아닙니다.
 
-3D 지도는 공개 자료의 실제 건물 윤곽과 높이를 점토 모형처럼 보여 줍니다. 점토 재질은 [claymation](https://github.com/fournarin/claymation) (MIT, Copyright (c) 2026 Narinthon Yangngam)을 사용합니다. 약 9,100동 건물은 키트로 하나씩 빚지 않고, 실제 발자국을 압출한 뒤 같은 점토 재질을 입힙니다.
+3D 지도는 공개 자료의 건물 윤곽과 높이 정보를 바탕으로 오산을 점토 모형처럼 보여 줍니다. 점토 재질은 [claymation](https://github.com/fournarin/claymation) (MIT, Copyright (c) 2026 Narinthon Yangngam)을 사용합니다. [건물 높이 자료와 추정 기준](docs/building-heights.md)에서 표현 범위를 확인할 수 있습니다.
 
-## 실행
+## 바로 보기
 
-```bash
-npm install
-npm run dev
-```
+[오산 트윈](https://osan-twin.vercel.app/)에서 지도를 움직여 시설을 누르면 운영시간과 공지를 볼 수 있습니다. [행사·공지](https://osan-twin.vercel.app/#calendar)는 집을 등록하지 않아도 열립니다.
 
-날씨는 기상청 초단기실황, 초단기예보, 단기예보를 서버에서 갱신합니다. 소식은 공개 게시판·뉴스 피드를 갱신합니다. 실패하면 Open-Meteo와 `data/`의 저장된 자료를 보여 줍니다.
+- **일정 달력**에서 날짜와 신청 시각을 고릅니다. 이틀 이내 행사, 접수 시작과 마감, 휴관·재개관처럼 날짜가 확인된 일정을 표시합니다.
+- **장기 행사**에는 사흘 이상 이어지는 행사를 해당 월마다 한 번만 표시합니다. 방학과 강좌를 매일 열리는 행사처럼 세지 않습니다.
+- **공지·소식**은 행사 날짜가 없는 자료와 기관별 게시물입니다. [시청 연관 메뉴 조사](docs/osan-portal-inventory.md)에서 앱과 연결된 범위를 확인할 수 있습니다.
+- 지도 위 **교통 CCTV**에서 지점을 고른 뒤 ‘이 화면에서 CCTV 보기’를 누릅니다. 경기도교통정보센터 화면에서 같은 지점명을 검색해 선택하세요. 화면을 닫으면 재생도 끝납니다.
 
-외부 자료는 `DATA_PROXY_BASE`에 적은 중계 서버에서 받습니다. 앱은 사용자에게 API 키를 요청하지 않습니다.
+## 로컬 실행
 
-- 버스 위치·도착: `/gbis/location`, `/gbis/arrival`
-- 교통: `/its/traffic`, `/its/events`
-- 날씨·대기·수위·약국: 기존 중계 경로
-- 재난문자: 중계 경로가 열리면 붙입니다.
-
-`DATA_PROXY_BASE`가 비어 있으면 중계를 끕니다. 중계가 켜져 있으면 `GBIS_API_KEY`, `ITS_API_KEY` 같은 키가 있어도 중계만 호출합니다. 중계 쪽 호출 한도를 지키기 위해서입니다.
-
-커뮤니티 기능(글, 댓글, 계정)은 `src/features/community`에 이후 추가할 자리만 두었습니다.
-
-## 로컬에서 실행
-
-Node.js 20 이상이 필요합니다.
+검증 환경은 Node.js 22.17과 npm입니다. 저장소 루트에서 실행하고 [로컬 홈](http://127.0.0.1:3000)을 엽니다.
 
 ```bash
-cp .env.example .env.local
-npm install
-npm run dev
+npm ci
+npm run dev -- --hostname 127.0.0.1
 ```
 
-브라우저에서 `http://localhost:3000`을 엽니다. `DATABASE_URL`이 없으면 내장 PGlite(`.pglite/`)를 씁니다.
+운영 비밀 없이 시작할 수 있습니다. 개발 모드에서 `DATABASE_URL`이 없으면 PGlite가 `.pglite/`에 저장되고 로컬 검토 기능이 열립니다. 개발 서버를 외부에 공개하지 마세요. 운영 빌드를 DB 없이 실행하면 PGlite 데이터가 프로세스 종료 시 사라집니다.
 
-실시간 버스·날씨·대기·수위·교통을 쓰려면 `.env.local`에 중계 주소 `DATA_PROXY_BASE`를 넣습니다. 로컬(`localhost`)에서는 실시간 버스가 기본으로 꺼져 있으니, 확인할 때만 `OSAN_LIVE_BUSES=1`을 넣습니다. 끄려면 `OSAN_DISABLE_LIVE_BUSES=1`입니다.
+## 운영과 검증
 
-중계 없이 공공 API를 직접 부를 때만 아래 키를 넣습니다. 중계가 있으면 키는 사용하지 않습니다.
+- 운영 기준은 Vercel Production의 Next.js와 Neon Postgres 17입니다. 운영 앱은 제한된 역할로 풀링된 연결을 쓰고 `OSAN_DB_VERIFY_ONLY=1`에서 마이그레이션 이력을 확인합니다. `npm run build`는 Next.js 빌드 뒤 DB 스크립트도 실행합니다. DB 변경 전 [운영 절차](docs/production.md)를 확인하세요.
+- 지도와 공개 정보는 로그인 없이 이용합니다. [가게 제보와 게시](src/features/community/README.md)는 운영에서 닫아 둡니다. [익명 통계와 광고](docs/usage-privacy.md)에서 선택·철회·보관 기준을 설명합니다. 광고는 기본 차단합니다.
+- [출처 및 이용 조건](src/app/sources/page.tsx)과 [공개 소식 갱신](docs/local-notices.md)을 함께 관리합니다. 날씨는 기상청을 우선하고 Open-Meteo 추정값을 구분합니다. 오래된 저장값은 현재 날씨로 쓰지 않습니다.
 
-- `DATA_GO_KR_KEY`, `GBIS_API_KEY`, `AIRKOREA_API_KEY`
-- `KMA_APIHUB_KEY`, `KMA_AUTHKEY`
-- `ITS_API_KEY`, `HRFCO_API_KEY`, `SAFEKOREA_API_KEY`
+## 외부 자료 연결
 
-키 값은 저장소에 올리지 말고, GitHub Actions에서는 같은 이름의 시크릿으로 등록합니다.
+`DATA_PROXY_BASE`는 [중계기](relay/README.md) 주소입니다. 미설정 시 지정 운영 도메인의 버스와 일부 교통 조회는 기본 중계기를 사용합니다. 명시적인 빈 값은 해당 기본 경로를 끕니다. 직접 키가 있는 API와 공개 예보·게시판 요청은 별도로 동작할 수 있습니다. 오프라인 검증은 모의 응답을 쓰세요.
 
-프로덕션 빌드:
-
-```bash
-npm run build
-npm start
-```
+로컬 실시간 버스는 기본으로 꺼져 있습니다. 승인된 중계 경로에서만 `OSAN_LIVE_BUSES=1`을 사용하고 차단할 때는 `OSAN_DISABLE_LIVE_BUSES=1`을 설정합니다. 재난문자는 승인 전 [국민안전24](https://www.safekorea.go.kr/safekorea-kor/ctim/cmsg/calamitySms.do?menuSn=34&firstYn=Y)에서 직접 확인합니다.
 
 ## 데이터와 지도 성능 검증
 

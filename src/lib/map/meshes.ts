@@ -1110,21 +1110,28 @@ export function buildFlood(
 ) {
   const builder = new Builder();
   const fallback = terrain.elevation_stats_m.min;
-  const dLat = 60 / 111320;
-  for (const cell of cells) {
-    const [lat, lon, level] = cell;
-    const dLon = 60 / (111320 * Math.cos((lat * Math.PI) / 180));
-    const color: [number, number, number] = level === 2 ? [0.06, 0.22, 0.75] : [0.16, 0.62, 0.9];
-    const ring: Ring = [
-      [lon - dLon / 2, lat - dLat / 2],
-      [lon + dLon / 2, lat - dLat / 2],
-      [lon + dLon / 2, lat + dLat / 2],
-      [lon - dLon / 2, lat + dLat / 2],
-      [lon - dLon / 2, lat - dLat / 2],
-    ];
-    addDrapedPolygon(builder, { outer: ring, holes: [] }, projector, terrain, 1.1, color, fallback);
+  // Samples are incomplete (especially the medium class). Avoid filling
+  // nominal 60 m squares: the actual east/west pitch is only about 49 m.
+  // A single batch of individual symbols, with no implied area or depth.
+  const high = new THREE.Color(0x783b96).toArray() as ClayTone;
+  const medium = new THREE.Color(0x168375).toArray() as ClayTone;
+  for (const [id, [lat, lon, level]] of cells.entries()) {
+    const point = (dx: number, dz: number) => drapePoint(
+      projector, terrain, lon + dx / (111320 * Math.cos(lat * Math.PI / 180)),
+      lat - dz / 111320, 1.1, fallback,
+    );
+    if (level === 2) {
+      builder.addTri(point(0,-23),point(-22,17),point(22,17),high,id);
+    } else if (level === 1) {
+      const center = point(0,0);
+      const rim = Array.from({length:8}, (_, i) =>
+        point(16*Math.cos(i*Math.PI/4),16*Math.sin(i*Math.PI/4)));
+      rim.forEach((a,i) => builder.addTri(center,rim[(i+1)%8],a,medium,id));
+    }
   }
-  return builder.geometry();
+  const geometry = builder.geometry();
+  geometry.userData.samples = Uint32Array.from(builder.tri);
+  return geometry;
 }
 
 export function markersFromPoints(
