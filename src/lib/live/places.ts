@@ -1,5 +1,3 @@
-import schedules from "./restaurant-hours.json";
-import { loadNeighborhood } from "@/lib/local-data";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fetchGatewayText, sanitizeError } from "@/lib/live/sanitize";
@@ -218,18 +216,6 @@ export async function getOpenPlaces() {
   const events = JSON.parse(await readFile(path.join(DATA, "events.json"), "utf8")) as {
     verified_services: { libraries: Library[] };
   };
-  const { places } = await loadNeighborhood();
-  const restaurants = schedules.flatMap(schedule => {
-    const item = places.find(place => place.id === schedule.id);
-    if (item?.lat == null || item.lon == null) return [];
-    const state = openState(schedule.hours, now, schedule.breaks);
-    return [{
-      id: item.id, kind: "restaurant", category: "음식점", name: item.title,
-      addr: item.address, tel: item.phone, lat: item.lat, lon: item.lon,
-      activity: activity(state,"shop"), hours:schedule.hours, breaks:schedule.breaks,
-      open: state.open, closing_soon: state.closingSoon, closes_at: state.closesAt,
-    }];
-  });
   const pharmacyRows = (pharmacies?.items ?? []).map((item) => decorate(item, now, "pharmacy"));
   const clinicRows = (clinics?.items ?? []).map((item) => decorate(item, now, "clinic"));
   const libraryRows = events.verified_services.libraries
@@ -254,8 +240,7 @@ export async function getOpenPlaces() {
     });
   return {
     generated_at: new Date().toISOString(),
-    restaurants: restaurants.filter((item) => item.open),
-    others: [...restaurants, ...pharmacyRows, ...clinicRows, ...libraryRows].filter(item => !item.open),
+    others: [...pharmacyRows, ...clinicRows, ...libraryRows].filter(item => !item.open),
     pharmacies: pharmacyRows.filter((item) => item.open),
     clinics: clinicRows.filter((item) => item.open),
     libraries: libraryRows.filter((item) => item.open),

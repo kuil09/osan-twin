@@ -1,0 +1,350 @@
+[
+  {
+    "name": "가수초등학교",
+    "url": "https://gasu-e.goehs.kr/gasu-e/main.do",
+    "menu": "https://gasu-e.goehs.kr/gasu-e/ad/fm/foodmenu/selectFoodMenuView.do?mi=2388",
+    "label": "급식 안내"
+  },
+  {
+    "name": "금암초등학교",
+    "url": "https://geumam-e.goehs.kr/geumam-e/main.do",
+    "menu": "https://geumam-e.goehs.kr/geumam-e/na/ntt/selectNttList.do?bbsId=1735&mi=3699",
+    "label": "학교 안내"
+  },
+  {
+    "name": "대호초등학교",
+    "url": "https://dho-e.goehs.kr/dho-e/main.do",
+    "menu": "https://dho-e.goehs.kr/dho-e/ad/fm/foodmenu/selectFoodMenuView.do?mi=4953",
+    "label": "급식 안내"
+  },
+  {
+    "name": "문시초등학교",
+    "url": "https://munsi-e.goehs.kr/munsi-e/main.do",
+    "menu": "https://munsi-e.goehs.kr/munsi-e/ad/fm/foodmenu/selectFoodMenuView.do?mi=6171",
+    "label": "급식 안내"
+  },
+  {
+    "name": "성산초등학교",
+    "url": "https://sungsan-e.goehs.kr/sungsan-e/main.do",
+    "menu": "https://sungsan-e.goehs.kr/sungsan-e/cm/cntnts/cntntsView.do?cntntsId=3289&mi=8828",
+    "label": "학교 안내"
+  },
+  {
+    "name": "세마초등학교",
+    "url": "https://sema-e.goehs.kr/sema-e/main.do",
+    "menu": "https://sema-e.goehs.kr/sema-e/ps/schdul/selectSchdulMainList.do?mi=8944",
+    "label": "학사일정"
+  },
+  {
+    "name": "수청초등학교",
+    "url": "https://sucheong-e.goehs.kr/sucheong-e/main.do",
+    "menu": "https://sucheong-e.goehs.kr/sucheong-e/ps/schdul/selectSchdulMainList.do?mi=1712",
+    "label": "학사일정"
+  },
+  {
+    "name": "오산초등학교",
+    "url": "https://osan-e.goehs.kr/osan-e/main.do",
+    "menu": "https://osan-e.goehs.kr/osan-e/ad/fm/foodmenu/selectFoodMenuView.do?mi=5392",
+    "label": "급식 안내"
+  },
+  {
+    "name": "오산대원초등학교",
+    "url": "https://osdaewon1-e.goehs.kr/osdaewon1-e/main.do",
+    "menu": "https://osdaewon1-e.goehs.kr/osdaewon1-e/ad/fm/foodmenu/selectFoodMenuView.do?mi=4086",
+    "label": "급식 안내"
+  },
+  {
+    "name": "오산원일초등학교",
+    "url": "https://osanwonil-e.goehs.kr/osanwonil-e/main.do",
+    "menu": "https://osanwonil-e.goehs.kr/osanwonil-e/na/ntt/selectNttList.do?bbsId=2229&mi=4602",
+    "label": "학교 안내"
+  },
+  {
+    "name": "운암초등학교",
+    "url": "https://unam-e.goehs.kr/unam-e/main.do",
+    "menu": "https://unam-e.goehs.kr/unam-e/ps/schdul/selectSchdulMainList.do?mi=6384",
+    "label": "학사일정"
+  },
+  {
+    "name": "원동초등학교",
+    "url": "https://won-dong-e.goehs.kr/won-dong-e/main.do",
+    "menu": "https://won-dong-e.goehs.kr/won-dong-e/ad/fm/foodmenu/selectFoodMenuView.do?mi=6931",
+    "label": "급식 안내"
+  },
+  {
+    "name": "화성초등학교",
+    "url": "https://hwaseong-e.goehs.kr/hwaseong-e/main.do",
+    "menu": "https://hwaseong-e.goehs.kr/hwaseong-e/ad/fm/foodmenu/selectFoodMenuView.do?mi=13683",
+    "label": "급식 안내"
+  },
+  {
+    "name": "광성초등학교",
+    "url": "https://kseong-e.goehs.kr/kseong-e/main.do",
+    "menu": "https://kseong-e.goehs.kr/kseong-e/ad/fm/foodmenu/selectFoodMenuView.do?mi=3382",
+    "label": "급식 안내"
+  },
+  {
+    "name": "다온초등학교",
+    "url": "https://daon-e.goehs.kr/daon-e/main.do",
+    "menu": "https://daon-e.goehs.kr/daon-e/na/ntt/selectNttList.do?bbsId=2270&mi=4665",
+    "label": "학교 안내"
+  },
+  {
+    "name": "매홀초등학교",
+    "url": "https://maehol-e.goehs.kr/maehol-e/main.do",
+    "menu": "https://maehol-e.goehs.kr/maehol-e/ad/fm/foodmenu/selectFoodMenuView.do?mi=5860",
+    "label": "급식 안내"
+  },
+  {
+    "name": "삼미초등학교",
+    "url": "https://sammi-e.goehs.kr/sammi-e/main.do",
+    "menu": "https://sammi-e.goehs.kr/sammi-e/ad/fm/foodmenu/selectFoodMenuView.do?mi=7492",
+    "label": "급식 안내"
+  },
+  {
+    "name": "성호초등학교",
+    "url": "https://sungho-e.goehs.kr/sungho-e/main.do",
+    "menu": "https://sungho-e.goehs.kr/sungho-e/ad/fm/foodmenu/selectFoodMenuView.do?mi=17318",
+    "label": "급식 안내"
+  },
+  {
+    "name": "세미초등학교",
+    "url": "https://semi-e.goehs.kr/semi-e/main.do",
+    "menu": "https://semi-e.goehs.kr/semi-e/ad/fm/foodmenu/selectFoodMenuView.do?mi=9064",
+    "label": "급식 안내"
+  },
+  {
+    "name": "양산초등학교",
+    "url": "https://yangs-e.goehs.kr/yangs-e/main.do",
+    "menu": "https://yangs-e.goehs.kr/yangs-e/ad/fm/foodmenu/selectFoodMenuView.do?mi=3040",
+    "label": "급식 안내"
+  },
+  {
+    "name": "세담초등학교",
+    "url": "https://sedam-e.goehs.kr/sedam-e/main.do",
+    "menu": "https://sedam-e.goehs.kr/sedam-e/ad/fm/foodmenu/selectFoodMenuView.do?mi=19786",
+    "label": "급식 안내"
+  },
+  {
+    "name": "오산고현초등학교",
+    "url": "https://osgh-e.goehs.kr/osgh-e/main.do",
+    "menu": "https://osgh-e.goehs.kr/osgh-e/na/ntt/selectNttList.do?bbsId=1859&mi=3954",
+    "label": "학교 안내"
+  },
+  {
+    "name": "오산원당초등학교",
+    "url": "https://o-dang-e.goehs.kr/o-dang-e/main.do",
+    "menu": "https://o-dang-e.goehs.kr/o-dang-e/na/ntt/selectNttList.do?bbsId=2073&mi=4460",
+    "label": "학교 안내"
+  },
+  {
+    "name": "운산초등학교",
+    "url": "https://woonsan-e.goehs.kr/woonsan-e/main.do",
+    "menu": "https://woonsan-e.goehs.kr/woonsan-e/ad/fm/foodmenu/selectFoodMenuView.do?mi=6085",
+    "label": "급식 안내"
+  },
+  {
+    "name": "운천초등학교",
+    "url": "https://uncheon-e.goehs.kr/uncheon-e/main.do",
+    "menu": "https://uncheon-e.goehs.kr/uncheon-e/ps/schdul/selectSchdulMainList.do?mi=6687",
+    "label": "학사일정"
+  },
+  {
+    "name": "필봉초등학교",
+    "url": "https://philbong-e.goehs.kr/philbong-e/main.do",
+    "menu": "https://philbong-e.goehs.kr/philbong-e/ad/fm/foodmenu/selectFoodMenuView.do?mi=10367",
+    "label": "급식 안내"
+  },
+  {
+    "name": "대호중학교",
+    "url": "https://daeho-m.goehs.kr/daeho-m/main.do",
+    "menu": "https://daeho-m.goehs.kr/daeho-m/ad/fm/foodmenu/selectFoodMenuView.do?mi=10868",
+    "label": "급식 안내"
+  },
+  {
+    "name": "문시중학교",
+    "url": "https://munsi-m.goehs.kr/",
+    "menu": "https://munsi-m.goehs.kr/munsi-m/ps/schdul/selectSchdulMainList.do?mi=11590",
+    "label": "학사일정"
+  },
+  {
+    "name": "세마중학교",
+    "url": "https://sema-m.goehs.kr/sema-m/main.do",
+    "menu": "https://sema-m.goehs.kr/sema-m/ad/fm/foodmenu/selectFoodMenuView.do?mi=12697",
+    "label": "급식 안내"
+  },
+  {
+    "name": "오산원일중학교",
+    "url": "https://osw-m.goehs.kr/osw-m/main.do",
+    "menu": "https://osw-m.goehs.kr/osw-m/ad/fm/foodmenu/selectFoodMenuView.do?mi=17822",
+    "label": "급식 안내"
+  },
+  {
+    "name": "운천중학교",
+    "url": "https://uncheon-m.goehs.kr/uncheon-m/main.do",
+    "menu": "https://uncheon-m.goehs.kr/uncheon-m/ad/fm/foodmenu/selectFoodMenuView.do?mi=13964",
+    "label": "급식 안내"
+  },
+  {
+    "name": "매홀중학교",
+    "url": "https://maehol-m.goehs.kr/maehol-m/main.do",
+    "menu": "https://maehol-m.goehs.kr/maehol-m/na/ntt/selectNttList.do?mi=11514&bbsId=6086",
+    "label": "학교 안내"
+  },
+  {
+    "name": "성호중학교",
+    "url": "https://seongho-m.goehs.kr/seongho-m/main.do",
+    "menu": "https://seongho-m.goehs.kr/seongho-m/ad/fm/foodmenu/selectFoodMenuView.do?mi=12534",
+    "label": "급식 안내"
+  },
+  {
+    "name": "오산중학교",
+    "url": "https://osan-m.goehs.kr/osan-m/main.do",
+    "menu": "https://osan-m.goehs.kr/osan-m/ad/fm/foodmenu/selectFoodMenuView.do?mi=15485",
+    "label": "급식 안내"
+  },
+  {
+    "name": "운암중학교",
+    "url": "https://woonam-m.goehs.kr/woonam-m/main.do",
+    "menu": "https://woonam-m.goehs.kr/woonam-m/ad/fm/foodmenu/selectFoodMenuView.do?mi=13903",
+    "label": "급식 안내"
+  },
+  {
+    "name": "매홀고등학교",
+    "url": "https://maehol-h.goehs.kr/maehol-h/main.do",
+    "menu": "https://maehol-h.goehs.kr/maehol-h/ad/fm/foodmenu/selectFoodMenuView.do?mi=16246",
+    "label": "급식 안내"
+  },
+  {
+    "name": "세교고등학교",
+    "url": "https://segyo-h.goehs.kr/segyo-h/main.do",
+    "menu": "https://segyo-h.goehs.kr/segyo-h/ad/fm/foodmenu/selectFoodMenuView.do?mi=11080",
+    "label": "급식 안내"
+  },
+  {
+    "name": "오산고등학교",
+    "url": "https://osan-h.goehs.kr/osan-h/main.do",
+    "menu": "https://osan-h.goehs.kr/osan-h/ad/fm/foodmenu/selectFoodMenuView.do?mi=4810",
+    "label": "급식 안내"
+  },
+  {
+    "name": "운암고등학교",
+    "url": "https://unam-h.goehs.kr/unam-h/main.do",
+    "menu": "https://unam-h.goehs.kr/unam-h/ad/fm/foodmenu/selectFoodMenuView.do?mi=9287",
+    "label": "급식 안내"
+  },
+  {
+    "name": "성호고등학교",
+    "url": "https://sungho-h.goehs.kr/sungho-h/main.do",
+    "menu": "https://sungho-h.goehs.kr/sungho-h/ad/fm/foodmenu/selectFoodMenuView.do?mi=12347",
+    "label": "급식 안내"
+  },
+  {
+    "name": "세마고등학교",
+    "url": "https://sema-h.goehs.kr/sema-h/main.do",
+    "menu": "https://sema-h.goehs.kr/sema-h/ps/schdul/selectSchdulMainList.do?mi=10813",
+    "label": "학사일정"
+  },
+  {
+    "name": "오산정보고등학교",
+    "url": "https://osani-h.goehs.kr/osani-h/main.do",
+    "menu": "https://osani-h.goehs.kr/osani-h/ad/fm/foodmenu/selectFoodMenuView.do?mi=9699",
+    "label": "급식 안내"
+  },
+  {
+    "name": "운천고등학교",
+    "url": "https://uncheon-h.goehs.kr/uncheon-h/main.do",
+    "menu": "https://uncheon-h.goehs.kr/uncheon-h/ad/fm/foodmenu/selectFoodMenuView.do?mi=8525",
+    "label": "급식 안내"
+  },
+  {
+    "name": "성심학교",
+    "url": "https://seongsim-s.goehs.kr/seongsim-s/main.do",
+    "menu": "https://seongsim-s.goehs.kr/seongsim-s/ad/fm/foodmenu/selectFoodMenuView.do?mi=3585",
+    "label": "급식 안내"
+  },
+  {
+    "name": "오산대학교",
+    "url": "https://www.osan.ac.kr/?menuno=127",
+    "menu": "https://www.osan.ac.kr/?menuno=824",
+    "label": "학교 안내"
+  },
+  {
+    "name": "한신대학교",
+    "url": "https://www.hs.ac.kr/sites/kor/index.do",
+    "menu": "https://www.hs.ac.kr/kor/4837/subview.do",
+    "label": "학교 안내"
+  },
+  {
+    "name": "경기오산소프트웨어고등학교",
+    "url": "https://ggosansw-h.goehs.kr/ggosansw-h/main.do",
+    "menu": "https://ggosansw-h.goehs.kr/ggosansw-h/ad/fm/foodmenu/selectFoodMenuView.do?mi=23682",
+    "label": "급식 안내"
+  },
+  {
+    "name": "가수중학교",
+    "url": "https://gasu-m.goehs.kr/gasu-m/main.do",
+    "menu": "https://gasu-m.goehs.kr/gasu-m/ad/fm/foodmenu/selectFoodMenuView.do?mi=21779",
+    "label": "급식 안내"
+  },
+  {
+    "name": "마루초등학교",
+    "url": "https://maru-e.goehs.kr/maru-e/main.do",
+    "menu": "https://maru-e.goehs.kr/maru-e/ad/fm/foodmenu/selectFoodMenuView.do?mi=22886",
+    "label": "급식 안내"
+  },
+  {
+    "name": "마루고등학교",
+    "url": "https://maru-h.goehs.kr/maru-h/main.do",
+    "menu": "https://maru-h.goehs.kr/maru-h/ad/fm/foodmenu/selectFoodMenuView.do?mi=23775",
+    "label": "급식 안내"
+  },
+  {
+    "name": "중앙동 행정복지센터",
+    "url": "https://www.osan.go.kr/csc/contents.do?mId=0101010000",
+    "menu": "",
+    "label": "행정복지센터 안내"
+  },
+  {
+    "name": "대원1동 행정복지센터",
+    "url": "https://www.osan.go.kr/csc/contents.do?mId=0102010000",
+    "menu": "",
+    "label": "행정복지센터 안내"
+  },
+  {
+    "name": "대원2동 행정복지센터",
+    "url": "https://www.osan.go.kr/csc/contents.do?mId=0107010000",
+    "menu": "",
+    "label": "행정복지센터 안내"
+  },
+  {
+    "name": "남촌동 행정복지센터",
+    "url": "https://www.osan.go.kr/csc/contents.do?mId=0103010000",
+    "menu": "",
+    "label": "행정복지센터 안내"
+  },
+  {
+    "name": "신장1동 행정복지센터",
+    "url": "https://www.osan.go.kr/csc/contents.do?mId=0104010000",
+    "menu": "",
+    "label": "행정복지센터 안내"
+  },
+  {
+    "name": "신장2동 행정복지센터",
+    "url": "https://www.osan.go.kr/csc/contents.do?mId=0108010000",
+    "menu": "",
+    "label": "행정복지센터 안내"
+  },
+  {
+    "name": "세마동 행정복지센터",
+    "url": "https://www.osan.go.kr/csc/contents.do?mId=0105010000",
+    "menu": "",
+    "label": "행정복지센터 안내"
+  },
+  {
+    "name": "초평동 행정복지센터",
+    "url": "https://www.osan.go.kr/csc/contents.do?mId=0106010000",
+    "menu": "",
+    "label": "행정복지센터 안내"
+  }
+]

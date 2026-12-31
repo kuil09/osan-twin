@@ -7,6 +7,7 @@ import { sites } from "@/lib/map/sites";
 import { speedTone, useTraffic, type RoadFeed } from "./Traffic";
 import { pollJson } from "@/lib/live/client-cache";
 import { siteActivity } from "@/lib/map/site-status";
+import { createDistrictFloor } from "@/lib/map/district-floor";
 import { hostBuildingMask } from "@/lib/map/host-buildings";
 import { layoutFacilities } from "@/lib/map/facility-layout";
 import type { Activity, HoursMap } from "@/lib/live/hours";
@@ -77,7 +78,7 @@ type OpenPlace = {
   hours?: HoursMap;
   breaks?: HoursMap;
   id: string;
-  kind: "restaurant" | "pharmacy" | "clinic" | "library";
+  kind: "pharmacy" | "clinic" | "library";
   name: string;
   addr: string;
   tel: string;
@@ -123,7 +124,7 @@ function scheduleLines(route: RouteShape) {
 
 export type HomeMarker = {
   id: string;
-  kind: "home" | "restaurant" | "pharmacy" | "clinic" | "library" | "shop" | "bus" | "stop" | "event" | "life";
+  kind: "home" | "pharmacy" | "clinic" | "library" | "shop" | "bus" | "stop" | "event" | "life";
   lat: number;
   lon: number;
   label: string;
@@ -139,7 +140,6 @@ export type HomeMarker = {
 };
 const placeIcons = {
   pharmacies: "pharmacy",
-  restaurants: "restaurant",
   clinics: "clinic",
   libraries: "library",
 } as const;
@@ -163,7 +163,6 @@ type LayerKey =
 const LAYER_LABELS: Array<[LayerKey, string]> = [
   ["buses", "버스"],
   ["pharmacies", "약국"],
-  ["restaurants", "음식점"],
   ["clinics", "병의원"],
   ["libraries", "도서관"],
   ["buildings", "건물"],
@@ -322,7 +321,6 @@ export function CityMap({
     flood: false,
     buses: true,
     pharmacies: true,
-    restaurants: true,
     clinics: true,
     libraries: true,
   });
@@ -435,6 +433,7 @@ export function CityMap({
     let buildingPick = new Uint32Array();
     let buildingRecords: BuildingRecord[] = [];
     let dongRecords: DongRecord[] = [];
+    let districtFloor: ReturnType<typeof createDistrictFloor> | undefined;
     let civicRecords: MarkerRecord[] = [];
     let facilityRecords: MarkerRecord[] = [];
     let accidentRecords: MarkerRecord[] = [];
@@ -442,7 +441,6 @@ export function CityMap({
     let busRecords: MarkerRecord[] = [];
     const placeRecords: Record<PlaceLayer, MarkerRecord[]> = {
       pharmacies: [],
-      restaurants: [],
       clinics: [],
       libraries: [],
     };
@@ -479,6 +477,7 @@ export function CityMap({
         const object = groups[keyName];
         if (object) object.visible = next[keyName];
       });
+      districtFloor?.setVisible(next.dong);
       if (groups.rail) groups.rail.visible = next.roads;
       if (gaugeMesh) gaugeMesh.visible = next.water;
       requestPresent(1);
@@ -624,7 +623,7 @@ export function CityMap({
         return;
       }
       drawnPlaces = pendingLive.places;
-      const placeColor = { restaurants: 0xf08845, pharmacies: mobile ? 0xe0a03a : 0xd7a15a, clinics: 0xa34a38, libraries: 0x4f8eaa } as const;
+      const placeColor = { pharmacies: mobile ? 0xe0a03a : 0xd7a15a, clinics: 0xa34a38, libraries: 0x4f8eaa } as const;
       placeLayers.forEach((kind) => {
         const source = pendingLive!.places.filter((place) => place.kind === placeIcons[kind] && place.name !== "오산시보건소");
         const records = markersFromPoints(
@@ -653,7 +652,7 @@ export function CityMap({
         placeRecords[kind] = [...open, ...closing];
         updatePair(kind, [open, closing], scale.place, (items, index) =>
           markerMesh(items, index ? 0xc45c4a : placeColor[kind],
-            kind === "libraries" ? 29 : kind === "restaurants" ? 19 : 20, mobile, scale.place, kind));
+            kind === "libraries" ? 29 : 20, mobile, scale.place, kind));
       });
       lastLifeScale = "";
       requestPresent(1);
@@ -810,7 +809,7 @@ export function CityMap({
           // The saved home has a single anchored icon. Keep the 3D preview
           // only while choosing a home in registration mode.
           if (marker.kind === "home") continue;
-          if (marker.venue || marker.id.startsWith("civic:") || ["pharmacy","clinic","library","bus","restaurant"].includes(marker.kind)) continue;
+          if (marker.venue || marker.id.startsWith("civic:") || ["pharmacy","clinic","library","bus"].includes(marker.kind)) continue;
           if (/\/(school|community_center|library|market|pharmacy|clinic)\.png$/.test(marker.image)) continue;
           if (marker.kind === "shop" && marker.activity) continue;
           const kind = marker.kind === "life" ? "event" : marker.kind;
@@ -1256,7 +1255,7 @@ export function CityMap({
       if (onMarkerRef.current && placeLayers.includes(props.kind as PlaceLayer)) {
         const data = pendingLive?.places.find(p=>p.id===props.id);
         if (data) {
-          const kind = data.kind === "restaurant" ? "shop" : data.kind;
+          const kind = data.kind;
           onMarkerRef.current({ id:data.id, kind, label:data.name, image:"",lat:data.lat,lon:data.lon,
             place:{ ...data,kind,dist_m:null,source:"",checked_at:"" } });
           return;
@@ -1309,7 +1308,7 @@ export function CityMap({
       }
       if (visible("buildings") && scenery) {
         const siteMeshes = scenery.models.filter(mesh => mesh.userData.siteIds);
-        const hit = raycaster.intersectObjects(siteMeshes, false)[0];
+        const hit = raycaster.intersectObjects(siteMeshes, false).find(h=>h.instanceId != null && h.object.userData.siteIds[h.instanceId]);
         const id = hit?.instanceId != null && hit.object.userData.siteIds[hit.instanceId];
         if (id) { location.href = "/#site-" + id; return; }
       }
@@ -1966,9 +1965,7 @@ export function CityMap({
 
         const dongBuilt = buildDongs(dongs, terrain, projector);
         dongRecords = dongBuilt.records;
-        const dongMesh = new THREE.Mesh(dongBuilt.geometry, clayMat(0xffffff, { detail: 0.25, scale: 0.08, mobile, shine: 0.3 }));
-        root.add(dongMesh);
-        groups.dong = dongMesh;
+        districtFloor = createDistrictFloor(dongs,terrain,projector,terrainMesh,landuseMesh);
         if (mobile && buildings) {
           const position = buildings.geometry.getAttribute("position");
           let sx = 0;
@@ -2030,6 +2027,7 @@ export function CityMap({
       renderer.domElement.removeEventListener("wheel", onWheel);
       renderer.domElement.removeEventListener("contextmenu", onContext);
       window.removeEventListener("keydown", onKey);
+      districtFloor?.dispose();
       lens?.composer.dispose();
       if (gaugeMesh) {
         gaugeMesh.geometry.dispose();

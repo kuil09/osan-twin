@@ -1,3 +1,4 @@
+import { isPublicListing } from "@/lib/public-exposure";
 import {
   articleTime,
   publicHref,
@@ -264,6 +265,7 @@ export async function loadNeighborhood(today = seoulToday()) {
   );
 
   const businesses = (lifeFile?.recent_business_changes ?? [])
+    .filter(isPublicListing)
     .filter((item) => recentBusiness({ date: text(item.date) || null, deadline: text(item.deadline) || null }, today))
     .map((item) =>
       blankRecord({
@@ -284,7 +286,7 @@ export async function loadNeighborhood(today = seoulToday()) {
       }),
     );
 
-  const places = (placesFile?.items ?? []).map((item) =>
+  const places = (placesFile?.items ?? []).filter(isPublicListing).map((item) =>
     blankRecord({
       id: item.id,
       kind: "place",
@@ -340,7 +342,7 @@ export async function loadNeighborhood(today = seoulToday()) {
     businesses,
     places,
     changes,
-    sources: sourcesFile?.items ?? [],
+    sources: (sourcesFile?.items ?? []).filter(isPublicListing),
     generated_at: eventsFile?.generated_at ?? lifeFile?.generated_at ?? "",
   };
 }

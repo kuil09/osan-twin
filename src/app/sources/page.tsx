@@ -1,3 +1,5 @@
+import { publicCatalog } from "@/lib/public-exposure";
+import civicLinks from "@/lib/map/civic-links.json";
 import catalog from "@/lib/osan-catalog.json";
 import parking from "@/lib/map/parking.json";
 import stores from "@/lib/bag-stores.json";
@@ -6,7 +8,6 @@ import metro from "@/lib/map/osan-metro.json";
 import rail from "@/lib/map/osan-rail.json";
 import civic from "@/lib/civic.json";
 import { sites } from "@/lib/map/sites";
-import schedules from "@/lib/live/restaurant-hours.json";
 import { readDataJson } from "@/lib/data";
 import { publicHref } from "@/lib/incoming";
 import { loadNeighborhood, type LifeRecord } from "@/lib/local-data";
@@ -50,7 +51,8 @@ export default async function SourcesPage() {
       {title:"도서관 명절·정기 휴관 안내",url:"https://www.osanlibrary.go.kr/jungang/menu/10120/contents/40038/contents.do"},
       {title:"도서관 운영 변경 공지",url:"https://www.osanlibrary.go.kr/intro/menu/10050/bbs/20001/bbsPostList.do"},
     ]],
-    ["오산시 생활정보", catalog.items.map(i=>({title:i.name,url:i.url,checked_at:catalog.asOf}))],
+    ["학교와 행정복지센터", civicLinks.map(place=>({title:place.name,url:place.url,checked_at:"2026-12-31"}))],
+    ["오산시 생활정보", publicCatalog(catalog.items).map(i=>({title:i.name,url:i.url,checked_at:catalog.asOf}))],
     ["시청 공지와 공개 활동", [{title:"오산시청 공지사항",url:"https://www.osan.go.kr/portal/bbs/list.do?ptIdx=111&mId=0301010000"}, ...civic.map(i=>({title:i.role+" · "+i.title,url:i.url}))]],
     ["지도에서 찾을 수 있는 장소", sites.flatMap(site => [
       { title: site.name + (site.referenceDate ? " · "+site.referenceDate+" 기준" : ""), url: site.url, checked_at: site.checkedAt ?? "2026-12-31" },
@@ -63,9 +65,6 @@ export default async function SourcesPage() {
       {title:"롯데마트 오산점 정기휴점", url:"https://m.culture.lottemart.com/cu/gus/course/courseinfo/courseview.do?cls_cd=20260441011056"},
       {title:"마켓다원 업종과 사업 내용", url:"https://m.jobkorea.co.kr/company/44790419"},
     ]],
-    ["음식점 영업시간", schedules.map(item => ({
-      ...item, title: local.places.find(place => place.id === item.id)?.title ?? item.id,
-    }))],
     ["지도 속 주요 시설과 문화유산", [
       {title:"오산종합운동장 시설 규격",url:"https://www.osuc.or.kr/cms/content/view/229"},
       {title:"오산종합운동장 위치",url:"https://www.kkgin.com/find/gym/오산시종합운동장_ecfe1b04b0/"},
@@ -75,7 +74,9 @@ export default async function SourcesPage() {
       {title:"금암리 지석묘군과 고인돌공원",url:"https://access.visitkorea.or.kr/ms/detail.do?cotId=7326c965-c984-480d-bb09-df3282c5cc0b"},
       {title:"오산소방서",url:"https://119.gg.go.kr/osan/prog/direction/dirct.do?menuId=os_006_007"},
       {title:"오산경찰서",url:"https://ggpolice.go.kr/os/index.do"},
-      {title:"맑음터공원 캠핑장",url:"https://ffw.purpleo.co.kr/view/24498"},
+      {title:"맑음터공원 캠핑장 예약·요금 · 오산시 공공누리 제1유형",url:"https://www.osan.go.kr/camping/contents.do?mId=0302000000"},
+      {title:"맑음터공원 캠핑장 이용 수칙",url:"https://www.osan.go.kr/camping/contents.do?mId=0203000000"},
+      {title:"남촌동 복합청사 이전 · 오산시의회",url:"https://www.osancouncil.go.kr/council/viewer/minutes/2745.do"},
     ]],
     ["전철역 위치", [
       {title:"오산역", url:"https://k-raildex.com/stations/stn-osan/"},

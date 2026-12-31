@@ -25,11 +25,10 @@ export function CivicFeed(){
       <button type="button" key={r} className={role===r?"chip-btn on":"chip-btn"} aria-pressed={role===r} onClick={()=>setRole(r)}>{r}</button>)}
     {feed ? <>
       <p className="small muted">시장 보도 2026.12.31 편집 · 의원 영상 {feed.refreshed?"연동":"저장본"} · 시의회 보도 {feed.councilRefreshed?"연동":"저장본"}</p>
-      <input type="search" aria-label="활동 주제나 동 이름 검색" placeholder="주제나 동 이름으로 찾기" value={query} onChange={e=>setQuery(e.target.value)}/>
       {["예산","교통","교육"].map(topic=>
         <button className="chip-btn" type="button" key={topic} onClick={()=>{setRole("전체");setQuery(topic)}}>{topic} 비교</button>)}
-      {query && <button className="chip-btn" type="button" onClick={()=>setQuery("")}>검색 지우기</button>}
-      {!filtered?.length && <p>게시물에 해당 표현이 없어요. 다른 주제나 지역으로 검색해 보세요.</p>}
+      {query && <button className="chip-btn" type="button" onClick={()=>setQuery("")}>모든 주제</button>}
+      {!filtered?.length && <p>이 주제에 해당하는 활동이 아직 없어요.</p>}
       {filtered?.map(i=>
         <article key={i.url} className="today-row">
           <small>{i.role} · {i.date} 게시</small>

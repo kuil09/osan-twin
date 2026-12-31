@@ -14,7 +14,7 @@ export function Neighborhood({ lat, lon }: { lat: number; lon: number }) {
   const [expanded, setExpanded] = useState(false);
   return (
     <details className="city-list" onToggle={event => setExpanded(event.currentTarget.open)}>
-      <summary>가까운 생활시설 찾기 · 주차장, 공원, 화장실 등</summary>
+      <summary>가까운 생활시설 · 주차장, 공원, 화장실 등</summary>
       {expanded && <NearbyList key={`${lat},${lon}`} lat={lat} lon={lon} />}
     </details>
   );

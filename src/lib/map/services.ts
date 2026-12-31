@@ -1,8 +1,9 @@
+import { campsite } from "./sites";
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { sampleTerrain, type TerrainGrid, type Projector } from "./project";
 
-type Part = [number, number, number, number, number, number, number, number];
+type Part = [number, number, number, number, number, number, number, number, string];
 type Pin = { name: string; point: THREE.Vector3; kind: "civic" };
 
 // Site anchors, not building footprints. Fire HQ moved from the old charger
@@ -11,7 +12,7 @@ type Pin = { name: string; point: THREE.Vector3; kind: "civic" };
 const sites = [
   ["오산소방서", 127.053823, 37.1753074],
   ["오산경찰서", 127.082252, 37.153602], // events.json, OSM civic_police
-  ["맑음터공원 캠핑장", 127.0629601, 37.136722], // facilities.geojson, 2020-03-10
+  [campsite.name, campsite.lon, campsite.lat],
 ] as const;
 
 export function services(terrain: TerrainGrid, project: Projector) {
@@ -25,9 +26,9 @@ export function services(terrain: TerrainGrid, project: Projector) {
     if (y == null) continue;
     const add = (parts: Part[]) =>
       (dx: number, dy: number, dz: number, w: number, h: number, d: number, paint: number, tilt = 0) =>
-        parts.push([x + dx, y + dy, z + dz, w, h, d, paint, tilt]);
+        parts.push([x + dx, y + dy, z + dz, w, h, d, paint, tilt, name === campsite.name ? campsite.id : ""]);
     const box = add(boxes), bead = add(beads), cone = add(cones);
-    const camp = name === "맑음터공원 캠핑장";
+    const camp = name === campsite.name;
     const fire = name === "오산소방서";
     pins.push({ name, point: new THREE.Vector3(x, y + (camp ? 123 : 156), z), kind: "civic" });
 
@@ -118,6 +119,7 @@ export function services(terrain: TerrainGrid, project: Projector) {
 
   function batch(parts: Part[], geometry: THREE.BufferGeometry) {
     const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshStandardMaterial({ roughness: .79 }), parts.length);
+    mesh.userData.siteIds = parts.map(part=>part[8]);
     const matrix = new THREE.Matrix4(), size = new THREE.Vector3(), color = new THREE.Color();
     parts.forEach(([x, y, z, w, h, d, paint, angle], i) => {
       mesh.setMatrixAt(i, matrix.makeRotationZ(angle).scale(size.set(w, h, d)).setPosition(x, y, z));

@@ -15,24 +15,17 @@ type Program = {
 };
 
 export function WelfareView({
-  initialQuery,
   source,
   programs,
   localPrograms = [],
 }: {
-  initialQuery: string;
   source: string;
   programs: Program[];
   localPrograms?: Array<{ id: string; title: string; summary: string; url: string | null; source: string }>;
 }) {
-  const [query, setQuery] = useState(initialQuery);
   const [ministry, setMinistry] = useState("");
   const ministries = useMemo(() => [...new Set(programs.map((program) => program.ministry))].sort(), [programs]);
-  const filtered = programs.filter((program) => {
-    if (ministry && program.ministry !== ministry) return false;
-    if (!query.trim()) return true;
-    return `${program.title} ${program.summary} ${program.ministry}`.includes(query.trim());
-  });
+  const filtered = programs.filter(program => !ministry || program.ministry === ministry);
 
   return (
     <main className="page">
@@ -40,7 +33,6 @@ export function WelfareView({
       <p className="lede"><span className="tag">오산시</span> 자체 지원을 먼저 보고, 전국 공통 복지는 따로 표시합니다.</p>
       <div className="list" style={{ marginTop: 12 }}>
         {localPrograms
-          .filter((program) => !query.trim() || `${program.title} ${program.summary}`.includes(query.trim()))
           .map((program) => (
             <article className="card" key={program.id}>
               {program.url ? <a href={program.url} target="_blank" rel="noreferrer"><strong>{program.title}</strong></a> : <strong>{program.title}</strong>}
@@ -51,8 +43,7 @@ export function WelfareView({
       </div>
       <p className="lede" style={{ marginTop: 18 }}><span className="tag">전국 공통</span> 중앙부처 복지서비스</p>
       <div className="row" style={{ margin: "14px 0" }}>
-        <input className="search-input" style={{ flex: 1 }} value={query} onChange={(event) => setQuery(event.target.value)} placeholder="사업명이나 내용 검색" />
-        <select value={ministry} onChange={(event) => setMinistry(event.target.value)}>
+        <select aria-label="담당 부처" value={ministry} onChange={(event) => setMinistry(event.target.value)}>
           <option value="">모든 부처</option>
           {ministries.map((name) => <option key={name} value={name}>{name}</option>)}
         </select>

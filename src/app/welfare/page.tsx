@@ -2,8 +2,7 @@ import { WelfareView } from "@/components/WelfareView";
 import { loadNeighborhood } from "@/lib/local-data";
 import { readDataJson } from "@/lib/data";
 
-export default async function WelfarePage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  const { q } = await searchParams;
+export default async function WelfarePage() {
   const [data, life] = await Promise.all([
     readDataJson<{
       source: string;
@@ -25,7 +24,6 @@ export default async function WelfarePage({ searchParams }: { searchParams: Prom
 
   return (
     <WelfareView
-      initialQuery={q ?? ""}
       source={data.source}
       programs={data.programs}
       localPrograms={life.programs.map((item) => ({

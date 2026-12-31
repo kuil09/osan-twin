@@ -34,7 +34,17 @@ export type Site = {
 
 // Parks use representative points. A seasonal schedule or a building with
 // multiple counters cannot be accurately represented by one daily time range.
+export const campsite: Site = {
+  id: "malgeumteo-camping", name: "맑음터공원 캠핑장", model: "camping", category: "캠핑장",
+  address: "경기도 오산시 오산천로 52", phone: "031-8036-6891",
+  // Representative interior point at the campsite's public restroom, not the car park.
+  lat: 37.136722, lon: 127.0629601, referenceDate: "2020-03-10", checkedAt: "2026-12-31",
+  url: "https://www.osan.go.kr/camping/contents.do?mId=0302000000",
+  coordSource: "https://www.data.go.kr/data/15012892/standard.do", note: "",
+};
+
 export const sites: Site[] = [
+  campsite,
   {
     id: "mulhyanggi-arboretum", model: "arboretum", category: "수목원",
     name: "물향기수목원", address: "경기도 오산시 청학로 211",

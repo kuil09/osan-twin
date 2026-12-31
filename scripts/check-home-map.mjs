@@ -36,7 +36,7 @@ try {
   await page.waitForTimeout(350);
   await shot("news");
   await label.click();
-  await page.getByText("생활정보 검색",{exact:false}).first().waitFor();
+  await page.getByText("생활정보 ·",{exact:false}).first().waitFor();
   await page.locator(".sheet-close").click();
   await page.emulateMedia({reducedMotion:"reduce"});
   assert.equal(await home.evaluate(el=>getComputedStyle(el).animationName),"none");
@@ -46,17 +46,11 @@ try {
   assert.equal(await page.locator(".life-content details").count(),0);
   await page.locator(".sheet-close").click();
   console.log("Home overlay, reduced motion, drag, count and detail OK");
-  await page.locator(".open-search").click();
-  const query=page.locator(".home-search input");
-  await query.fill("N마트");
-  await page.locator(".site-hit").first().waitFor();
-  assert.equal(await page.locator(".site-hit").count(),4);
-  await query.fill("동물병원");
-  assert.equal(await page.locator(".site-hit").count(),19);
-  await query.fill("마켓다원");
-  await page.locator(".site-hit").first().click();
-  await page.locator(".site-panel").waitFor();
-  assert.doesNotMatch(await page.locator(".site-panel").innerText(),/미확인|영업 중|휴점일/);
+  assert.equal(await page.locator(".open-search,input[type=search]").count(),0);
+  await go("malgeumteo-camping");
+  await page.getByRole("link",{name:/예약/}).first().waitFor();
+  assert.equal(await page.locator(".camping-actions a").first().getAttribute("href"),"https://forest.maketicket.co.kr/ticket/GD82");
+  await shot("camp");
   await page.clock.setFixedTime(new Date("2027-01-01T10:13:00+09:00"));
   await go("osan-station");
   await page.locator(".station-week").waitFor();
@@ -79,7 +73,7 @@ try {
   assert.match(await page.locator(".opening-state").first().innerText(),/진료/);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   assert.deepEqual(errors,[]);
-  console.log("N mart, veterinary search, KST holiday, closures and exception rules OK");
+  console.log("Camping, vet, KST holiday, closures and exception rules OK");
 } finally {
   await browser.close();
 }

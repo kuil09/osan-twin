@@ -1,3 +1,4 @@
+import { publicCatalog } from "@/lib/public-exposure";
 import data from "@/lib/osan-catalog.json";
 import stores from "@/lib/bag-stores.json";
 import parking from "@/lib/map/parking.json";
@@ -15,7 +16,7 @@ const items = [
     updated: parking.asOf, count: parking.rows.length,
     rows: parking.rows.map(p => [p.name, p.address, "", p.free, p.fee, p.hours, String(p.spaces)]),
   },
-  ...data.items.filter(item => item.id !== "15139670"),
+  ...publicCatalog(data.items),
 ];
 
 export function GET(){

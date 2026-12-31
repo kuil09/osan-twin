@@ -1,0 +1,19 @@
+.camping { max-width: 38rem; margin: 10px auto; font-size: .875rem; word-break: keep-all; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.camping-actions, .camping-links, .camping-date { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.camping-actions a, .camping-links a { display: grid; place-items: center; min-height: 42px; flex: 1 0 auto; padding: 6px 10px; border-radius: 14px; color: #385949; background: #e0ecdc; font-weight: 700; }
+.camping-actions a:first-child { flex-grow: 2; background: #25594d; color: white; box-shadow: inset 0 -3px #143a3359; }
+.camping-note { color: var(--muted); font-size: .81rem; }
+.camping-prices { padding: 9px 12px; border: 1px solid var(--line); border-radius: 17px; background: #fffaf1; margin: 10px 0; }
+.camping-date { justify-content: space-between; }
+.camping-date label { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; font-weight: 700; }
+.camping-date input { min-width: 0; max-width: 100%; min-height: 38px; border: 1px solid var(--line); border-radius: 10px; background: white; padding: 3px 7px; font-size: 1rem; }
+.camping-date button { background: none; color: var(--clay-deep); padding: 6px; min-height: 38px; border: none; text-decoration: underline; }
+.camping table { width: 100%; border-collapse: collapse; }
+.camping caption { text-align: left; color: #26594e; font-weight: 700; padding: 7px 0 3px; }
+.camping th, .camping td { text-align: right; padding: 5px 0; }
+.camping th:first-child { text-align: left; }
+.camping thead th { color: var(--muted); font-size: .79rem; }
+.camping tbody tr { border-top: 1px solid #edddcb; }
+.camping tr > :last-child { color: #23584a; font-weight: 700; }
+.camping summary { padding: 8px 0; cursor: pointer; font-weight: 700; }
+.camping-links a { color: var(--clay-deep); background: var(--card); padding: 5px 7px; font-size: .8rem; min-height: 38px; }

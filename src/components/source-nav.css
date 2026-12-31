@@ -2,12 +2,10 @@
 .shell .desktop-nav { display: flex; align-items: center; flex-wrap: nowrap; gap: 4px; }
 .shell .topbar { flex: none; gap: 4px; }
 .shell .brand strong, .shell .desktop-nav a { white-space: nowrap; }
-.shell .desktop-nav a, .open-search {
+.shell .desktop-nav a {
   display: inline-flex; align-items: center; gap: 5px;
   padding: 8px 10px; min-height: 40px; font-size: .9rem;
 }
-.open-search { border: 1px solid var(--line); border-radius: 20px; background: var(--card); color: var(--ink); }
-.open-search svg { width: 17px; height: 17px; }
 .shell .desktop-nav a[href="/sources"] { color: var(--muted); font-size: .82rem; }
 .shell.home-shell { height: 100dvh; display: flex; flex-direction: column; padding: 0; overflow: hidden; }
 .home-shell .home-page { flex: 1; min-height: 0; }
@@ -15,18 +13,8 @@
 .home-shell .home-dock { bottom: calc(10px + env(safe-area-inset-bottom)); }
 .home-shell .dock-sheet { bottom: calc(94px + env(safe-area-inset-bottom)); }
 .home-shell .register-sheet { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
-.home-search {
-  width: min(680px, 96vw); height: min(84dvh, 820px); padding: 0 16px 16px;
-  background: var(--card); color: var(--ink); border: 0; border-radius: 22px;
-  box-shadow: var(--shadow); overscroll-behavior: contain;
-}
-.home-search::backdrop { background: rgba(53, 35, 26, .4); }
-.home-search .page { width: 100%; margin: 0; }
-.home-search .item { overflow-wrap: anywhere; }
-.search-actions { position: sticky; top: 0; padding-top: 10px; display: flex; justify-content: flex-end; background: var(--card); }
-.search-actions button { border-radius: 16px; border: 1px solid var(--line); padding: 8px 14px; background: #fff; color: inherit; }
 @media (max-width: 355px) {
-  .shell .desktop-nav a, .open-search { padding-inline: 6px; }
+  .shell .desktop-nav a { padding-inline: 6px; }
 }
 .source-groups { margin-bottom: 16px; }
 .source-groups details + details { border-top: 1px solid var(--line); }
@@ -34,9 +22,6 @@
 .source-groups ul { list-style: none; margin: 0; padding: 0 0 12px 18px; }
 .source-groups li { padding: 6px 0; overflow-wrap: anywhere; }
 .source-groups li span { display: block; margin-top: 3px; }
-.site-hit { display: grid; gap: 3px; text-decoration: none; color: var(--ink); }
-.site-hit strong { color: var(--clay-deep); }
-.site-hit:is(:hover, :focus-visible) strong { text-decoration: underline; }
 .home-shell .site-panel { max-height: 41%; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
 .site-panel .home-title h2 { margin: 4px 0; }
 .site-panel .home-title button { flex-shrink: 0; background: var(--card); color: var(--ink); border-radius: 18px; border: 1px solid var(--line); padding: 10px 14px; }

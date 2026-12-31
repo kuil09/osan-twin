@@ -288,7 +288,7 @@ function orientLonLat(ring: Ring, projector: Projector, wantPositive: boolean) {
   return clean.slice().reverse();
 }
 
-type RibbonStyle = "motorway" | "express" | "avenue" | "rail" | "stream" | "boundary" | "plain";
+type RibbonStyle = "motorway" | "express" | "avenue" | "rail" | "stream" | "plain";
 type RibbonPoint = [number, number, number];
 
 function addRibbon(
@@ -381,7 +381,6 @@ function addRibbon(
     } else {
       strip(1, -1, 0, 0, color);
       if (style === "stream") stitch(68, 21, 0.21, [0.53, 0.88, 0.94]);
-      if (style === "boundary") stitch(54, 32, 0.42, [1, 0.75, 0.55]);
     }
     distance += len;
   }
@@ -939,20 +938,13 @@ export function buildDongs(
   terrain: TerrainGrid,
   projector: Projector,
 ) {
-  const builder = new Builder();
   const records: DongRecord[] = [];
-  const color: [number, number, number] = [0.72, 0.42, 0.32];
   const fallback = terrain.elevation_stats_m.min;
   for (const feature of collection.features) {
     const props = feature.properties ?? {};
     const rings: XZ[][] = [];
     for (const poly of asPolys(feature.geometry)) {
       rings.push(projectRing(poly.outer, projector));
-      for (const line of [poly.outer]) {
-        for (const part of clipLine(line, expandBounds(terrain.bounds, 0.01))) {
-          addRibbon(builder, part, 9, 1.4, color, projector, terrain, fallback, "boundary");
-        }
-      }
     }
     const center = props.center as [number, number] | undefined;
     const lon = center?.[1] ?? projector.lon0;
@@ -968,16 +960,7 @@ export function buildDongs(
       rings,
     });
   }
-  return { geometry: builder.geometry(), records };
-}
-
-function expandBounds(bounds: TerrainGrid["bounds"], pad: number) {
-  return {
-    west: bounds.west - pad,
-    east: bounds.east + pad,
-    south: bounds.south - pad,
-    north: bounds.north + pad,
-  };
+  return { records };
 }
 
 export function buildFlood(
