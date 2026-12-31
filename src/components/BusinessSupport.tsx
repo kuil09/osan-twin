@@ -3,13 +3,19 @@
 import { useSyncExternalStore } from "react";
 import "./business-support.css";
 
-// 중소벤처기업부 공고 제2026-700호, 4. 신청기간 및 신청방법
-const opens = Date.parse("2026-12-30T00:00:00+09:00");
-const closes = Date.parse("2027-01-15T17:00:00+09:00");
+// KST. The insurance cutoff retires the 2027 notice, not a promised funding period.
+const factory = [Date.parse("2026-12-07T00:00:00+09:00"), Date.parse("2027-01-06T17:00:00+09:00")];
+const voucher = [Date.parse("2026-12-30T00:00:00+09:00"), Date.parse("2027-01-15T17:00:00+09:00")];
+const insurance = [Date.parse("2027-01-01T00:00:00+09:00"), Date.parse("2028-01-01T00:00:00+09:00")];
+const boundaries = [...factory, ...voucher, ...insurance].sort((a,b) => a-b);
 
-function accepting() {
+function period() {
   const now = Date.now();
-  return now >= opens && now < closes;
+  return boundaries.reduce((last,at) => at <= now ? at : last, 0);
+}
+
+function visible([start,end]:number[], at:number) {
+  return start <= at && at < end;
 }
 
 function subscribe(notify: () => void) {
@@ -18,8 +24,8 @@ function subscribe(notify: () => void) {
     window.clearTimeout(timer);
     notify();
     const now = Date.now();
-    const next = now < opens ? opens : closes;
-    if (now < next) timer = window.setTimeout(update, Math.min(next - now, 2_147_483_647));
+    const next = boundaries.find(at => at > now);
+    if (next !== undefined) timer = window.setTimeout(update, Math.min(next - now, 2_147_483_647));
   }
   update();
   window.addEventListener("pageshow", update);
@@ -33,6 +39,45 @@ function subscribe(notify: () => void) {
 
 function Web({href,children}:{href:string;children:string}) {
   return <a href={href} target="_blank" rel="noopener noreferrer">{children} <span aria-hidden>↗</span></a>;
+}
+
+function SmartFactory() {
+  return <details>
+    <summary>스마트공장 구축 지원 · 정부일반형 <small>2027년 1월 6일 17시 마감</small></summary>
+    <p>국내 중소·중견 제조기업의 생산 공정 고도화를 지원하는 전국 사업입니다. 주관기관별 업종 요건과 기업 부담금, 공급기업 등록 조건을 수정 공고에서 확인하세요.</p>
+    <p><b>2026년 12월 7일~2027년 1월 6일 17시</b>에 사업관리시스템에서 로그인한 뒤 ‘과제신청’에서 분야와 주관기관, 사업을 선택하세요.</p>
+    <p>사업계획서와 증빙을 내고 마이페이지의 ‘나의 담당과제 현황’에 <b>제출완료</b>가 뜨는지 확인하세요. 마감 뒤에는 제출·수정할 수 없어요.</p>
+    <div>
+      <Web href="https://www.smart-factory.kr/">스마트공장 사업관리시스템</Web>
+      <Web href="https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128526">중기부 제조혁신과 수정 공고·제출 서류</Web>
+      <a href="tel:044-998-0418">시스템 문의 044-998-0418</a>
+    </div>
+  </details>;
+}
+
+function EmploymentInsurance() {
+  return <details>
+    <summary>소상공인 고용보험료 지원 <small>2027년 1월 1일부터 예산 소진 시까지</small></summary>
+    <p>자영업자 고용보험에 가입한 소상공인 사업주가 대상입니다. 전국 사업으로 납부한 보험료의 50~80%를 최대 5년간 환급해요.</p>
+    <p><b>예산이 소진되면 접수가 끝나요.</b> 신청 전에 아래 기관에서 접수 여부를 확인하세요.</p>
+    <div className="insurance-routes">
+      <div>
+        <b>고용보험에 새로 가입할 때</b>
+        <Web href="https://total.comwel.or.kr/">고용·산재보험 토탈서비스</Web>
+        <a href="tel:1588-0075">근로복지공단 1588-0075</a>
+      </div>
+      <div>
+        <b>이미 가입했다면</b>
+        <Web href="https://www.sbiz24.kr/">소상공인24</Web>
+        <a href="tel:1533-0100">소상공인24 문의 1533-0100</a>
+      </div>
+    </div>
+    <div>
+      <Web href="https://www.mss.go.kr/site/smba/ex/bbs/View.do?cbIdx=310&bcIdx=1073854">중소벤처기업부 2027년 공고문</Web>
+      <Web href="https://bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128605">기업마당 지원 조건·신청 방법</Web>
+      <a href="tel:1357">중소기업 통합상담 1357</a>
+    </div>
+  </details>;
 }
 
 function ExportVoucher() {
@@ -53,10 +98,12 @@ function ExportVoucher() {
 const resource = "https://www.osansesc.or.kr/board/resource/boardView.do?boardNo=";
 
 export function BusinessSupport() {
-  const open = useSyncExternalStore(subscribe, accepting, accepting);
+  const at = useSyncExternalStore(subscribe, period, period);
   return <section className="business-support" aria-label="기업·협동조합 지원">
     <h3>기업·협동조합 지원</h3>
-    {open && <ExportVoucher />}
+    {visible(factory, at) && <SmartFactory />}
+    {visible(voucher, at) && <ExportVoucher />}
+    {visible(insurance, at) && <EmploymentInsurance />}
     <details>
       <summary>오산시 협동조합 설립·변경 신고 서식</summary>
       <p>처음 설립한다면 정관 사본, 창립총회 공고문·의사록, 사업계획서 등 9종의 준비 서류를 확인하세요. 이사장 외에 다른 사람이 신고할 때는 위임장이 필요해요.</p>
