@@ -1,6 +1,6 @@
 # 오산 트윈 공공데이터포털 검토
 
-2027년 1월 2일 한국시간 조회. [이슈 #184](https://github.com/kuil09/osan-twin/issues/184)에 미해결 범위를 이어서 기록한다. [도입 판단 25건](../tools/portal-review/decisions.psv)에 판단별 원문 ID, 주민 동선, 오산 근거, 시점, 갱신 제안과 제한을 적었다. [선별 규칙](../tools/portal-review/screen.py)에 시청 29건·도시공사 4건·화성오산교육지원청 3건의 개별 판단이 있다. [건수와 해시](../tools/portal-review/baseline.json) 및 [결과 파일 읽는 법](../tools/portal-review/guide.md)을 함께 확인한다.
+2027년 1월 2일 한국시간 조회. [이슈 #184](https://github.com/kuil09/osan-twin/issues/184)에 미해결 범위를 이어서 기록한다. [도입 판단 25건](https://github.com/kuil09/osan-twin/blob/f5edcf2ea42f110f6ba48cf00691931ed973607b/tools/portal-review/decisions.psv)에 판단별 원문 ID, 주민 동선, 오산 근거, 시점, 갱신 제안과 제한을 적었다. [선별 규칙](https://github.com/kuil09/osan-twin/blob/f5edcf2ea42f110f6ba48cf00691931ed973607b/tools/portal-review/screen.py)에 시청 29건·도시공사 4건·화성오산교육지원청 3건의 개별 판단이 있다. [건수와 해시](https://github.com/kuil09/osan-twin/blob/f5edcf2ea42f110f6ba48cf00691931ed973607b/tools/portal-review/baseline.json) 및 [결과 파일 읽는 법](https://github.com/kuil09/osan-twin/blob/f5edcf2ea42f110f6ba48cf00691931ed973607b/tools/portal-review/guide.md)을 함께 확인한다.
 
 이 조사는 목록 단위의 선별과 우선 후보의 원문 검증이다. 검색서비스에 명세된 세 유형의 목록 ID를 모두 대조했다. **연계 원장과 최신 표준 발행기관 명부는 일부만 확보했다.** 포털의 모든 파일 본문을 검토했거나 모든 API를 호출했다고 해석할 수 없다. 운영에 반영한 변경은 [가격표의 마대 규격 정정](https://github.com/kuil09/osan-twin/commit/0f24e61)이다. 나머지 제안은 도입 결정 전 단계다.
 
@@ -44,7 +44,7 @@
 | [제공 표준 현황](https://mois.go.kr/frt/sub/a06/b02/openData_3/screen.do) | [20차 전문](https://www.data.go.kr/cmm/cmm/fileDownload.do?atchFileId=FILE_000000003528776&fileDetailSn=1&insertDataPrcus=N)과 [요약](https://www.data.go.kr/cmm/cmm/fileDownload.do?atchFileId=FILE_000000003528776&fileDetailSn=2&insertDataPrcus=N) 300종, 항목 6,555개 | 142·296·297·300번의 갱신주기가 달라 전문 우선. 지역화폐 가맹점도 그중 하나다. |
 | 연계 검색 응답 | 수정월 합계 269,025, 발행기관·제목·제공처 URL 기준 153,620개 조합. 차이 115,405 | 문서에 열거된 유형은 FILE·API·STD다. 관측된 LINKED 유형의 원장 공개 여부는 미확정이다. |
 
-검색 결과와 월간 자료 월을 분리하고 발행기관·분류·키워드·설명·항목명에서 단서를 찾았다. 지역과 주제 선별은 [screen.py](../tools/portal-review/screen.py)의 휴리스틱이다. 명칭만으로는 오산 수록, 권리, 비용, 접근 가능 여부를 판단할 수 없다. ID가 있는 자료는 자료 유형을 함께 대조한다. 파일·API의 링크형 제공과 독립 연계자료는 서로 다른 분류다.
+검색 결과와 월간 자료 월을 분리하고 발행기관·분류·키워드·설명·항목명에서 단서를 찾았다. 지역과 주제 선별은 [screen.py](https://github.com/kuil09/osan-twin/blob/f5edcf2ea42f110f6ba48cf00691931ed973607b/tools/portal-review/screen.py)의 휴리스틱이다. 명칭만으로는 오산 수록, 권리, 비용, 접근 가능 여부를 판단할 수 없다. ID가 있는 자료는 자료 유형을 함께 대조한다. 파일·API의 링크형 제공과 독립 연계자료는 서로 다른 분류다.
 
 표준 통합 파일 대조 결과는 226종 2,110,580행이다. 11종은 0행, 18종은 5만 행 상한에 닿았다. 다른 74종은 기관 링크다. 102종 11,464행은 시군구명·주소가 명시적이고 충돌하지 않은 1차 결과다. 좌표는 [오산 8개 행정동](../src/lib/map/district-boundaries.json) 경계와 별도 검증했다. 제공기관만 일치한 43행, 소재 충돌 42행, 좌표만 일치한 63행을 이 수치에서 제외했다. 63행 중 사고 55행, 가로수길 6행은 별도로 위치명과 관리 주체를 확인했다. 기관코드만으로 위치를 추정하지 않는다.
 
@@ -54,15 +54,15 @@
 - 연계의 전체는 2026년 각 월과 그 전후 기간을 `gte`, `lt`로 나눴다. 광주광역시 빅데이터 통합플랫폼의 16개 분류 합계 164,313 중 수신 조합 64,988, 한국법제연구원 64,602 중 64,602, 나머지 40,110 중 24,030이다. 조회 한도 준수를 위해 실행할 때마다 이 과거 질의들을 재전송하지 않는다.
 - 포털 ID가 없는 연계 응답을 서로 겹치는 조회에서 합쳤다. 세 값의 JSON 배열을 UTF-8로 인코딩해 만든 SHA-256 앞 26자리는 이 자료 안에서만 쓰는 비교키다. 별도 원문 18개 중 15개는 세 값이 일치했다. [79899](https://www.data.go.kr/data/79899/linkedData.do), [160723](https://www.data.go.kr/data/160723/linkedData.do), [252477](https://www.data.go.kr/data/252477/linkedData.do)는 원문만 확인했고 합계에서 뺐다.
 - 1,200회 중 정상 943회, 오류 코드 04는 257회였다. 오류 중 1회는 비JSON 응답으로 코드만 기록했다. HTTP 200이어도 본문의 오류를 검사해야 한다. 단일 행 요청에서도 같은 코드가 나와 빈 페이지로 처리하지 않았다. [목록조회서비스](https://www.data.go.kr/data/15077093/openapi.do)는 파일·API 중심이며 [제공표준 조회](https://www.data.go.kr/data/15156266/openapi.do)는 표준의 정의를 제공한다. 두 서비스에서 별도 연계 원장을 확인하지 못했다.
-- [제공신청 문안](../tools/portal-review/request.txt)은 초안이다. [정부 제공신청](https://www.data.go.kr/tcs/dor/insertDataOfferReqstProcssView.do)을 통해 목록 ID와 기준시각이 있는 자료를 받으면 공개 ID 기준으로 누락과 같은 조합의 중복을 분리해 이슈를 갱신한다. 이 차이에는 동일한 조합의 중복이 포함될 수 있다.
+- [제공신청 문안](https://github.com/kuil09/osan-twin/blob/f5edcf2ea42f110f6ba48cf00691931ed973607b/tools/portal-review/request.txt)은 초안이다. [정부 제공신청](https://www.data.go.kr/tcs/dor/insertDataOfferReqstProcssView.do)을 통해 목록 ID와 기준시각이 있는 자료를 받으면 공개 ID 기준으로 누락과 같은 조합의 중복을 분리해 이슈를 갱신한다. 이 차이에는 동일한 조합의 중복이 포함될 수 있다.
 
 ### 실행 방법
 
-조사 도구는 [tools/portal-review](../tools/portal-review)에 있다. 앱의 JS·API 경로, 빌드와 분리했다. 입력 보관본은 작업 기기의 `~/Library/Application Support/osan-twin/reviews/20270102-public-data/inputs`에 있다. 공개 배포본의 취득 조건이 제각각이므로 원본·대량 목록·엑셀과 검토용 HTML은 Git 및 웹 배포 대상에서 제외한다. 목록 검토에 대한 계정의 개별 승인을 실제 서비스의 데이터 활용 승인으로 확장하지 않는다.
+조사 도구는 [tools/portal-review](https://github.com/kuil09/osan-twin/tree/f5edcf2ea42f110f6ba48cf00691931ed973607b/tools/portal-review)에 있다. 앱의 JS·API 경로, 빌드와 분리했다. 입력 보관본은 작업 기기의 `~/Library/Application Support/osan-twin/reviews/20270102-public-data/inputs`에 있다. 공개 배포본의 취득 조건이 제각각이므로 원본·대량 목록·엑셀과 검토용 HTML은 Git 및 웹 배포 대상에서 제외한다. 목록 검토에 대한 계정의 개별 승인을 실제 서비스의 데이터 활용 승인으로 확장하지 않는다.
 
 - `portal-main/search`에는 매개변수와 해시만 남긴 `activity.ndjson`, 응답별 `.json.gz`, `live.sqlite`, `links.sqlite`, `records.csv`가 있다. 비JSON 오류 1회는 기록만 있다. `portal-main/browse.sqlite`는 `portal-linked/15062804.csv`의 필요 열을 추린 월간 표다. 두 공식 CSV는 CP949다. 응답을 재수신하지 않고 `replay.py`로 빈 경로에 SQLite를 복원할 수 있다.
 - `portal-standard`의 HWPX 두 파일, `portal-main/15121937.csv`와 월간 CSV를 `definitions.py`로 대조했다. `portal-main/allstd/reports`에는 통합 표준 조회의 지역별 집계·기준일·조각별 해시만 있다. 자료 시점의 차이를 없애려는 목적으로 과거 파일을 변경하지 않는다.
-- `portal-existing`의 기존 서비스 대조·현행 배포본·좌표·동일 업소·내용 검증은 수작업 근거도 포함한다. `portal-linked`의 개별 원문 및 보완 검증과 함께 [catalog.py](../tools/portal-review/catalog.py)의 `EVIDENCE` 및 `linked_checks`에 입력 경로가 정의돼 있다. 같은 보관본이 없는 환경에서는 아래 단위 테스트와 공개 근거 점검부터 시작한다. 원본을 새로 받는다면 새 기준일과 별도 디렉터리를 사용한다.
+- `portal-existing`의 기존 서비스 대조·현행 배포본·좌표·동일 업소·내용 검증은 수작업 근거도 포함한다. `portal-linked`의 개별 원문 및 보완 검증과 함께 [catalog.py](https://github.com/kuil09/osan-twin/blob/f5edcf2ea42f110f6ba48cf00691931ed973607b/tools/portal-review/catalog.py)의 `EVIDENCE` 및 `linked_checks`에 입력 경로가 정의돼 있다. 같은 보관본이 없는 환경에서는 아래 단위 테스트와 공개 근거 점검부터 시작한다. 원본을 새로 받는다면 새 기준일과 별도 디렉터리를 사용한다.
 - 표준 재조회는 명시한 키 하나의 공개 다운로드만 허용한다. 예시는 `python3 -B tools/portal-review/recheck.py --root "$root/inputs" --fetch 15025538 --out "$root/price-new.json"`이다. 기존 경로에 덮어쓰지 않고 반환 수, 기준일과 자료 해시를 비교한다. 고유 ID 경계, 원문 해시, 단위가 달라지면 원인 확인 뒤 버전과 검증 기준을 함께 바꾼다. 과거 판정과 새 수신분을 섞지 않는다.
 
 ```sh
