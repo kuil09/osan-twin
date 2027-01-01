@@ -6,10 +6,10 @@ export const terms = {
 } as const;
 export type Entry = {
   role: string; title: string; date: string; source: string; url: string; summary: string;
-  stage: string; meeting?: boolean; time?: string; also?: string; areas?: string[]; topics?: string[];
+  quote?: string; stage: string; meeting?: boolean; time?: string; also?: string; areas?: string[]; topics?: string[];
   relatedUrl?: string; relatedLabel?: string;
 };
-export type Feed = { partial?:boolean; mayorRefreshed?:boolean; items: Entry[]; refreshed: boolean; councilRefreshed: boolean; checkedAt: string };
+export type Feed = { refreshAt?:number; mpBlog?:Entry[]; partial?:boolean; mayorRefreshed?:boolean; items: Entry[]; refreshed: boolean; councilRefreshed: boolean; checkedAt: string };
 
 export function duringTerm(role: string, date: string) {
   const term = terms[role as keyof typeof terms];

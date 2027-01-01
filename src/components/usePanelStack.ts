@@ -57,6 +57,7 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
     delete state.osanStack;
     delete state.level;
     delete state.osanVideoViewer;
+    delete state.osanPageViewer;
     history.replaceState(state,"",location.pathname+location.search);
     visit(0);
     session.current="";
@@ -92,6 +93,7 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
     // metadata so Back restores the panel without a document reload.
     const state = {...history.state,osanStack:session.current,level:index};
     delete state.osanVideoViewer;
+    delete state.osanPageViewer;
     const url = location.pathname + location.search + hash;
     if (replace || adopt) history.replaceState(state, "", url);
     else history.pushState(state, "", url);
@@ -110,7 +112,7 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
       // Forward can revisit a viewer history entry after its iframe has
       // been destroyed. Return to the still-open sheet. Never create
       // another viewer or retain an extra step that swallows Back.
-      if (event.state?.osanVideoViewer && event.state.osanStack===session.current) {
+      if ((event.state?.osanVideoViewer || event.state?.osanPageViewer) && event.state.osanStack===session.current) {
         history.back();
         return;
       }

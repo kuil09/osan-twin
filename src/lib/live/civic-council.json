@@ -34,7 +34,8 @@
     "channels": [
       {
         "label": "페이스북",
-        "url": "https://www.facebook.com/osan.chomisun"
+        "url": "https://www.facebook.com/osan.chomisun",
+        "timeline": true
       },
       {
         "label": "인스타그램",
@@ -83,7 +84,8 @@
     "channels": [
       {
         "label": "페이스북",
-        "url": "https://www.facebook.com/profile.php?id=100009457615072"
+        "url": "https://www.facebook.com/profile.php?id=100009457615072",
+        "timeline": true
       }
     ]
   },

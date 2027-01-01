@@ -1,9 +1,9 @@
-import { mayorFeed } from "@/lib/live/civic-posts";
+import { mayorFeed, mpBlogFeed } from "@/lib/live/civic-posts";
 import { combine, duringTerm, type Entry as Item, type Feed } from "@/lib/civic-feed";
 import type { TwinEvent } from "@/lib/data";
 import { fetchCouncilPress, getSnapshotEvents } from "@/lib/live/events";
 import civic from "@/lib/civic.json";
-import { cached, peekCache } from "@/lib/live/cache";
+import { cached, cachedAt, peekCache } from "@/lib/live/cache";
 
 export const dynamic = "force-dynamic";
 
@@ -79,13 +79,14 @@ function councilNews(rows: TwinEvent[]): Item[] {
 export async function GET() {
   // Keep successful sources warm when a single publisher is unavailable.
   // Coalesce the combined response for only a minute during recovery.
-  const ttl = peekCache<Feed>(key)?.partial ? retryTtl : fullTtl;
+  const previousFeed=peekCache<Feed>(key);
+  const ttl=previousFeed?.refreshAt && previousFeed.refreshAt<=Date.now() ? 0 : fullTtl;
   const result = await cached<Feed>(key, ttl, async () => {
     const checkedAt = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 16).replace("T", " ");
     const today = checkedAt.slice(0, 10);
     const mpActive = duringTerm("국회의원", today);
     const mayorActive = duringTerm("오산시장", today);
-    const [videos, press, mayor] = await Promise.all([
+    const [videos, press, mayor, mpBlog] = await Promise.all([
       mpActive ? cached("civic:videos:" + channel, fullTtl, latestVideos).catch(() => null) : null,
       cached("civic:press", fullTtl, async () => {
         const board = await fetchCouncilPress(4200);
@@ -94,13 +95,15 @@ export async function GET() {
         return articles;
       }).catch(() => null),
       mayorActive ? mayorFeed().catch(()=>null) : null,
+      mpActive ? mpBlogFeed().catch(()=>null) : null,
     ]);
     const previous = peekCache<Feed>(key)?.items ?? [];
-    const blog=mayor ?? previous.filter(row=>row.role==="오산시장" && row.url.startsWith("https://blog.naver.com/yooa0618/"));
+    // Do not keep returning a withdrawn personal text during an outage.
+    const blog=mayor ?? [];
     const updates = [
       ...blog.filter(post=>Date.parse(today)-Date.parse(post.date)<30*86400000).map(post=>{
         const item:Item={role:post.role, date:post.date, time:post.time, title:post.title, source:post.source,
-          url:post.url, summary:"", stage:post.stage};
+          url:post.url, summary:post.summary ?? "", quote:post.quote, stage:post.stage};
         if (/교통|철도|정류장|도로|버스|주차장/.test(post.title)) item.topics=["교통"];
         return item;
       }),
@@ -111,12 +114,20 @@ export async function GET() {
       const snapshot = await getSnapshotEvents().catch(() => null);
       if (snapshot) updates.push(...councilNews(snapshot.events));
     }
-    const partial = (mayorActive && !mayor) || (mpActive && !videos) || !press;
-    return { checkedAt, partial, items: combine(updates, today, civic),
+    const partial = (mayorActive && !mayor) || (mpActive && (!videos || !mpBlog)) || !press;
+    const now=Date.now();
+    const sources=["civic:press",...(mpActive ? ["civic:videos:"+channel,"civic:blog:mp"] : []),
+      ...(mayorActive ? ["civic:blog:mayor"] : [])];
+    const refreshAt=partial ? now+retryTtl : Math.min(...sources.map(k=>(cachedAt(k) ?? now)+fullTtl));
+    // Always the same public payload. The selected person never leaves the browser.
+    return { checkedAt, partial, refreshAt, mpBlog:mpBlog?.slice(0,6), items: combine(updates, today, civic),
       mayorRefreshed: mayor !== null, refreshed: videos !== null, councilRefreshed: press !== null };
   });
   const current = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
-  return Response.json({ ...result, items: result.items.filter(item => duringTerm(item.role, current)) }, {
-    headers: { "Cache-Control": result.partial ? "public, max-age=15, s-maxage=60" : "public, max-age=60, s-maxage=1800" },
+  const seconds=Math.max(0,Math.floor(((result.refreshAt ?? 0)-Date.now())/1000));
+  const browserTtl=Math.min(result.partial ? 15 : 60,seconds);
+  return Response.json({ ...result, mpBlog:duringTerm("국회의원",current) ? result.mpBlog : undefined,
+    items: result.items.filter(item => duringTerm(item.role, current)) }, {
+    headers: { "Cache-Control": `public, max-age=${browserTtl}, s-maxage=${seconds}` },
   });
 }

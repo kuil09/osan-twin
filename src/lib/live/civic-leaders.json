@@ -15,7 +15,8 @@
       {
         "label": "페이스북",
         "url": "https://www.facebook.com/profile.php?id=100079506165317",
-        "source": "https://m.site.naver.com/2aUZX"
+        "source": "https://m.site.naver.com/2aUZX",
+        "timeline": true
       },
       {
         "label": "인스타그램",
@@ -50,7 +51,8 @@
       },
       {
         "label": "페이스북",
-        "url": "https://www.facebook.com/osanchajiho"
+        "url": "https://www.facebook.com/osanchajiho",
+        "timeline": true
       },
       {
         "label": "인스타그램",

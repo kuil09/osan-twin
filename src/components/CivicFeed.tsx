@@ -13,7 +13,7 @@ const roles=["전체","오산시장","국회의원","시의회"];
 function References({feed,today}:{feed:Feed;today:string}) {
   return <footer className="civic-references">
     <p>회의는 개최일, 보도와 영상은 게시일 기준입니다. 임시회의록은 교정 전이고 제안은 확정된 사업과 다를 수 있어요.</p>
-    <p>{feed.checkedAt && <>{feed.checkedAt} 한국시간 조회 · </>}
+    <p>{feed.checkedAt && <>{feed.checkedAt} 한국시간 목록 갱신 · </>}
       {duringTerm("오산시장",today) && <>시장 블로그 {feed.mayorRefreshed?"최신 목록":feed.items.some(i=>i.role==="오산시장" && publication(i))?"저장본":feed.checkedAt?"일시적으로 읽을 수 없음":"불러오는 중"} · </>}
       {duringTerm("국회의원",today) && <>의원 영상 {feed.refreshed?"최신 목록":"저장본"} · </>}
       시의회 보도 {feed.councilRefreshed?"최신 목록":"저장본"}<br/>
@@ -24,7 +24,7 @@ function References({feed,today}:{feed:Feed;today:string}) {
       {duringTerm("오산시장",today) && <a href="https://www.osancouncil.go.kr/council/viewer/minutes/4120.do" target="_blank" rel="noopener noreferrer">민선 9기 조용호 시장 발언 ↗</a>}
       {duringTerm("국회의원",today) && <a href="https://ampos.nanet.go.kr/activityCongressDetail.do?congress_no=G1900002" target="_blank" rel="noopener noreferrer">제22대 오산시 차지호 의원 · 국회도서관 ↗</a>}
       <a href="https://www.osancouncil.go.kr/council/kr/member/name.do" target="_blank" rel="noopener noreferrer">오산시의회 현역 의원별 홈페이지·SNS ↗</a>
-      <p>인물별 SNS는 각 인물의 외부 채널입니다. 일부 서비스는 로그인이 필요해요. 시장 블로그 글은 시청 공식 공지와 별도로 실어요.</p>
+      <p>인물별 SNS에는 본인의 공개 글과 채널을 안내합니다. 발언 요약과 발의안은 오산시의회 기록을 바탕으로 정리했습니다.</p>
     </details>
   </footer>;
 }
@@ -65,58 +65,59 @@ export function CivicActivities({feed,feedback}:{feed:Feed;feedback?:ReactNode})
     <div className="civic-roles" role="group" aria-label="활동 주체">
       {roles.filter(r=>r==="전체" || duringTerm(r,today)).map(r=><button type="button" key={r} aria-pressed={role===r} onClick={()=>setRole(r)}>{r}</button>)}
     </div>
-    <CivicPeople key={role} role={role} today={today}/>
-    <div className="civic-topics" role="group" aria-label="주제와 지역">
-      {["예산","교통","교육"].map(t=>
-        <button key={t} type="button" aria-pressed={topic===t} onClick={()=>setTopic(topic===t?"":t)}>{t} 비교</button>)}
-      {areas.length>0 && <select aria-label="원문에서 확인한 관련 동" value={district} onChange={e=>setArea(e.target.value)}>
-        <option value="">지역 전체</option>
-        {areas.map(a=><option key={a}>{a}</option>)}
-      </select>}
-    </div>
-    {feedback}
-    <div className="civic-count">
-      <span role="status">{[role==="시의회" ? "시의회 전체 활동" : role+" 활동",topic,district].filter(Boolean).join(" · ")} {filtered.length}건 · 최신순</span>
-      {(topic||district||role!=="전체") && <button type="button" onClick={clear}>필터 해제</button>}
-    </div>
-    {!filtered.length && <p>선택한 조건으로 확인된 활동이 없어요.</p>}
-    {filtered.map(i=>{
-      const personal=publication(i);
-      return <article key={i.url} className="today-row civic-story">
-        <small><b>{i.role}{i.also && " · "+i.also}</b> · {i.date}{i.time && " "+i.time} {i.meeting?"회의":"게시"}</small>
-        <a href={i.url} className="civic-original" target="_blank" rel="noopener noreferrer">
-          <strong>{i.title}{!personal && " ↗"}</strong>
-          {personal && <span className="civic-origin">{personal} 보기 ↗</span>}
-        </a>
-        {i.summary && <p>{i.summary}</p>}
-        {!personal && <span>{i.stage} · {i.source}</span>}
-        {i.relatedUrl && <a href={i.relatedUrl} target="_blank" rel="noopener noreferrer">{i.relatedLabel} ↗</a>}
-      </article>;
-    })}
-    <References feed={feed} today={today}/>
+    <CivicPeople key={role} role={role} today={today} feed={feed} feedback={feedback} preferList={Boolean(topic||district)}>
+      <div className="civic-topics" role="group" aria-label="주제와 지역">
+        {["예산","교통","교육"].map(t=>
+          <button key={t} type="button" aria-pressed={topic===t} onClick={()=>setTopic(topic===t?"":t)}>{t} 비교</button>)}
+        {areas.length>0 && <select aria-label="원문에서 확인한 관련 동" value={district} onChange={e=>setArea(e.target.value)}>
+          <option value="">지역 전체</option>
+          {areas.map(a=><option key={a}>{a}</option>)}
+        </select>}
+      </div>
+      <div className="civic-count">
+        <span role="status">{[role==="시의회" ? "시의회 전체 활동" : role+" 활동",topic,district].filter(Boolean).join(" · ")} {filtered.length}건 · 최신순</span>
+        {(topic||district||role!=="전체") && <button type="button" onClick={clear}>필터 해제</button>}
+      </div>
+      {!filtered.length && <p>선택한 조건으로 확인된 활동이 없어요.</p>}
+      {filtered.map(i=>{
+        const personal=publication(i);
+        return <article key={i.url} className="today-row civic-story">
+          <small><b>{i.role}{i.also && " · "+i.also}</b> · {i.date}{i.time && " "+i.time} {i.meeting?"회의":"게시"}</small>
+          <a href={i.url} className="civic-original" target="_blank" rel="noopener noreferrer">
+            <strong>{i.title}{!personal && " ↗"}</strong>
+            {personal && <span className="civic-origin">{personal} 보기 ↗</span>}
+          </a>
+          {i.summary && <p>{i.summary}</p>}
+          {!personal && <span>{i.stage} · {i.source}</span>}
+          {i.relatedUrl && <a href={i.relatedUrl} target="_blank" rel="noopener noreferrer">{i.relatedLabel} ↗</a>}
+        </article>;
+      })}
+      <References feed={feed} today={today}/>
+    </CivicPeople>
   </>;
 }
 
 export function CivicFeed() {
   // The reviewed selection is usable even before the first response. Never
   // present the device's clock as the time a remote channel was checked.
-  const [feed,setFeed]=useState<Feed>(()=>({
+  const [reviewedFeed]=useState<Feed>(()=>({
     items:combine([],seoulDay(new Date()).date,selection),
     checkedAt:"", refreshed:false, councilRefreshed:false,
   }));
+  const [feed,setFeed]=useState(reviewedFeed);
   const [failed,setFailed]=useState(false);
   const [retry,setRetry]=useState(0);
   useEffect(()=>pollJson<Feed>("/api/civic-feed",30*60_000,value=>{
-    if (!value || !Array.isArray(value.items)) {setFailed(true);return}
+    if (!value || !Array.isArray(value.items)) {setFeed(reviewedFeed);setFailed(true);return}
     setFeed(value);
     setFailed(false);
-  },60_000,result=>result.partial===true),[retry]);
+  },60_000,result=>result.partial===true,result=>result.refreshAt ?? Infinity),[retry,reviewedFeed]);
 
   return <section className="civic-feed" aria-label="시장·국회의원·시의회 활동">
     <h2>시장·국회의원·시의회 활동</h2>
     <CivicActivities feed={feed} feedback={failed &&
       <div className="civic-retry" role="status">
-        <span>최근 활동을 불러오지 못해 저장본을 보여드려요.</span>
+        <span>새 글을 불러오지 못했어요.</span>
         <button type="button" onClick={()=>{setFailed(false);setRetry(n=>n+1)}}>다시 시도</button>
       </div>
     }/>

@@ -11,7 +11,8 @@ import rows from "../src/lib/civic.json" with {type:"json"};
 
 registerHooks({
   resolve(id, ctx, next) {
-    if (id==="./CivicPeople") return next(new URL("../src/components/CivicPeople.tsx",import.meta.url).href,ctx);
+    if (["./CivicPeople","./CivicFacebook","./useMediaDialog"].includes(id))
+      return next(new URL("../src/components/"+id.slice(2)+(id==="./useMediaDialog"?".ts":".tsx"),import.meta.url).href,ctx);
     if (id.endsWith(".css")) return {url:"data:text/javascript,export default null",shortCircuit:true};
     if (id.endsWith(".json")) {
       const path=id.startsWith("@/") ? new URL("../src/"+id.slice(2),import.meta.url).href : id;
@@ -86,8 +87,9 @@ test("공개 원본 이외의 출처와 광고를 제외하고 자동 조회 실
   let connected=true;
   const get=runInNewContext(script.replace(/^import .*$/gm,"").replace(/^export /gm,"")+"\nGET", {
     AbortSignal, URL, Response, Date, combine, duringTerm, civic:rows, cached:(_key,_time,loader)=>loader(),
+    mpBlogFeed:async()=>[],
     mayorFeed:async()=>{if(!connected) throw Error("offline");return [{role:"오산시장",title:"버스 소식",date:"2026-12-31",time:"16:30",source:"시장 블로그",stage:"블로그 게시",url:"https://blog.naver.com/yooa0618/111",mentions:["오산역"]}]},
-    peekCache:()=>null, getSnapshotEvents:async()=>null,
+    cachedAt:()=>undefined,peekCache:()=>null, getSnapshotEvents:async()=>null,
     fetch:async()=>new Response(connected?xml:xml.replace("미남 차지호","다른 채널")),
     fetchCouncilPress:async()=>({items:connected?[news("www.osancouncil.go.kr"),news("example.com"),news("www.osancouncil.go.kr","2021-01-01")]:[]}),
   });
@@ -156,7 +158,7 @@ test("시장 블로그 게시물과 시의회 공식 회의록은 서로 구분�
 
 test("#138 시의회 지연 중에는 새 영상과 기존 기록을 함께 보내고 누락된 제공처만 다시 읽는다",async t=>{
   const {runInNewContext}=await import("node:vm");
-  const {cached,peekCache}=await import("../src/lib/live/cache.ts");
+  const {cached,cachedAt,peekCache}=await import("../src/lib/live/cache.ts");
   const source=readFileSync(new URL("../src/app/api/civic-feed/route.ts",import.meta.url),"utf8");
   const script=ts.transpileModule(source,{
     compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext},
@@ -167,7 +169,8 @@ test("#138 시의회 지연 중에는 새 영상과 기존 기록을 함께 보�
   const xml="<feed><name>미남 차지호</name><uri>https://www.youtube.com/channel/"+channel+
     "</uri><entry><yt:channelId>"+channel+"</yt:channelId><yt:videoId>12345678901</yt:videoId><title>오산시 교통 소식</title><published>2026-12-31T15:12:00Z</published></entry></feed>";
   const get=runInNewContext(script.replace(/^import .*$/gm,"").replace(/^export /gm,"")+"\nGET",{
-    AbortSignal,URL,Response,Date,combine,duringTerm,civic:rows,cached,peekCache,
+    AbortSignal,URL,Response,Date,combine,duringTerm,civic:rows,cached,cachedAt,peekCache,
+    mpBlogFeed:async()=>[],
     mayorFeed:()=>cached("civic:blog:mayor",1800_000,async()=>{blog++;return []}),
     getSnapshotEvents:async()=>null,
     fetch:async()=>{videos++;return new Response(xml)},
@@ -187,6 +190,40 @@ test("#138 시의회 지연 중에는 새 영상과 기존 기록을 함께 보�
   const [next,other]=await Promise.all([get(),get()]);
   assert.equal((await next.json()).partial,false);
   assert.ok((await other.json()).items.some(i=>i.title==="시의회 새 보도"));
-  assert.match(next.headers.get("Cache-Control"),/s-maxage=1800$/);
+  // Recovering press must not reset the age of the other feeds.
+  assert.match(next.headers.get("Cache-Control"),/s-maxage=1740$/);
+  now+=1_739_000;
+  assert.match((await get()).headers.get("Cache-Control"),/max-age=1, s-maxage=1$/);
   assert.deepEqual([press,videos,blog],[2,1,1]);
+});
+
+test("#156 직접 인용·글은 본인 계정에만 표시하고 모양이 비슷한 주소와 타인의 글은 뺀다",()=>{
+  const blog={role:"오산시장",url:"https://blog.naver.com/yooa0618/134",date:"2026-12-31",title:"새해의 시정",
+    summary:"시정 목표에 대한 요약",quote:"인용한 한 문장",stage:"블로그 게시"};
+  const feed={items:[blog,...rows,...[blog.url+"?param=1",blog.url.replace("com","com.example.org"),
+    blog.url.replace("yooa0618","osan_si")].map(url=>({...blog,title:"타 계정",url}))]};
+  const html=renderToStaticMarkup(createElement(CivicPeople,{role:"오산시장",today:"2027-01-01",feed}));
+  assert.match(html,/새해의 시정.*<blockquote.*인용한 한 문장.*시정 목표에 대한 요약/);
+  assert.match(html,/조용호 페이스북 글과 사진을 여기서 보기/);
+  assert.doesNotMatch(html,/타 계정|차지호|<iframe|plugins\/page/);
+  const filtered=renderToStaticMarkup(createElement(CivicPeople,{role:"오산시장",today:"2027-01-01",feed,preferList:true},"기존 주제"));
+  assert.match(filtered,/기존 주제/);
+  assert.doesNotMatch(filtered,/새해의 시정/);
+});
+
+test("#156 의원 여덟 명의 의안과 회의록은 검증한 개인 경로에 연결한다",async()=>{
+  const {councilRecords}=await import("../src/lib/civic-records.ts");
+  const people=JSON.parse(readFileSync(new URL("../src/lib/live/civic-council.json",import.meta.url),"utf8"));
+  const bills=new Set();
+  for (const member of people) {
+    const [statement,bill]=councilRecords(member.name,member.profile,"2027-01-01");
+    assert.equal(new URL(statement.url).searchParams.get("mem_sch"),member.profile.split("/").at(-2));
+    assert.match(statement.kind,/시의회 발언/);
+    assert.match(bill.kind,/발의/);
+    assert.equal(new URL(bill.url).hostname,"www.osancouncil.go.kr");
+    assert.deepEqual(councilRecords(member.name,member.profile,"2026-07-01"),[]);
+    bills.add(bill.url);
+  }
+  assert.equal(bills.size,8);
+  assert.deepEqual(councilRecords("조용호",people[0].profile,"2027-01-01"),[]);
 });

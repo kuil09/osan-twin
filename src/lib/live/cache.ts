@@ -48,3 +48,9 @@ export function peekCache<T>(key: string): T | null {
   const hit = store.get(key) as Entry<T> | undefined;
   return hit ? hit.value : null;
 }
+
+// A response assembled from several cached feeds expires with its oldest
+// contributing feed, even when another source has just recovered.
+export function cachedAt(key:string) {
+  return store.get(key)?.at;
+}

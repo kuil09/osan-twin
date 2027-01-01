@@ -2,12 +2,22 @@
   {
     "role": "국회의원",
     "date": "2026-12-31",
+    "time": "16:45",
+    "stage": "영상 게시",
+    "title": "차지호 의원의 연말 인사",
+    "url": "https://www.youtube.com/watch?v=sk0TsKbu70E",
+    "source": "차지호 의원 공식 유튜브",
+    "summary": "차지호 의원은 한 해를 마무리하며 2027년에도 함께 뛰겠다는 인사를 전했습니다."
+  },
+  {
+    "role": "국회의원",
+    "date": "2026-12-31",
     "time": "11:39",
     "stage": "영상 게시",
     "title": "차지호 의원의 2026년 활동 회고 영상",
     "url": "https://www.youtube.com/watch?v=awloSRLOcGM",
     "source": "차지호 의원 공식 유튜브",
-    "summary": ""
+    "summary": "지난 한 해의 활동을 77초로 압축해 소개한 영상입니다."
   },
   {
     "role": "시의회",

@@ -93,3 +93,23 @@ test("단순한 본문 언급과 주간 모음은 제외하고 경유지로 명�
   const [route]=parse(item({title:"2027년 산업단지 출퇴근버스 운행",desc:"오산역에서 출발하는 1노선, 세마역에서 출발하는 2노선. 오산대역 인근은 미운행."}));
   assert.deepEqual(route.mentions,["오산역","세마역"]);
 });
+
+test("#156 의원 본인의 공개 글과 회의록을 구별하고 임기·수정·삭제를 반영한다",()=>{
+  const id="chajiho5301";
+  const ch=body=>feed(body,id).replace("오산시 블로그","경기도 오산시 국회의원 차지호");
+  const text="지금 가장 시급한 과제는 기후적응입니다.";
+  const parseMP=(params={},date=now)=>parseCivicPosts(ch(item({
+    id,num:"224347738444",category:"국회 활동",title:"기후특위",date:"Wed, 15 Jul 2026 19:55:00 +0900",
+    desc:text+" 외부 전송 금지 연락처",...params})),"국회의원",date);
+  const posts=parseMP();
+  assert.equal(posts.length,1);
+  assert.equal(posts[0].quote,text);
+  assert.match(posts[0].summary,/폭염/);
+  assert.ok(!JSON.stringify(posts).includes("외부 전송 금지"));
+  assert.equal(parseMP({desc:"수정"})[0].quote,undefined);
+  for (const bad of [{author:"osan_si"},{category:"개인 글"},{desc:"당원 모임"},{desc:"후원 요청"}])
+    assert.deepEqual(parseMP(bad),[]);
+  assert.deepEqual(parseMP({},new Date("2028-06-01T00:00:00+09:00")),[]);
+  assert.deepEqual(parseCivicPosts(ch(""),"국회의원",now),[]);
+  assert.throws(()=>parseCivicPosts(ch(""),"오산시장",now));
+});

@@ -59,8 +59,10 @@ export default async function SourcesPage() {
     ["시장·국회의원·시의회 활동과 지도 글",[
       {title:"오산시 공식 블로그",url:"https://blog.naver.com/osan_si"},
       {title:"조용호 시장 블로그",url:"https://blog.naver.com/yooa0618"},
+      {title:"차지호 의원 블로그",url:"https://blog.naver.com/chajiho5301"},
       {title:"차지호 의원 유튜브",url:"https://www.youtube.com/@future_chajiho"},
       {title:"오산시의회 의원 명단과 개인 SNS",url:"https://www.osancouncil.go.kr/council/kr/member/name.do"},
+      {title:"오산시의회 회의록·발의 의안",url:"https://www.osancouncil.go.kr/council/assembly/main.do"},
       {title:"오산시의회 언론보도",url:"https://www.osancouncil.go.kr/council/kr/pressBBS.do"},
     ]],
     ["장소별 YouTube 영상", [
@@ -260,6 +262,18 @@ export default async function SourcesPage() {
         <p>화면에는 제공처의 광고가 포함될 수 있고, IP 주소와 선택한 지점이 제공처에 전달될 수 있습니다.
           오산 트윈은 집 좌표를 전달하거나 영상을 녹화·저장하지 않습니다.
           <a href="https://mylink.kr/cctv/terms.php">모두의 CCTV 이용약관</a></p>
+      </section>
+      <section id="facebook" className="card" style={{scrollMarginTop:84}}>
+        <h2>인물별 SNS와 개인정보</h2>
+        <p><Link href="/#civic" prefetch={false}>시장·의원</Link>에서 이름을 고르면 이 기기에서 해당 인물의 자료를 골라 보여줍니다.
+          공개 블로그 글은 작성자가 배포한 RSS에 근거하며 따옴표 안의 짧은 문장은 직접 인용입니다.
+          발언 요약과 발의안은 오산시의회 회의록과 의안에서 정리했습니다. 발의일과 시행일은 다릅니다.</p>
+        <p>‘페이스북 글·사진’을 열 때만 이 화면에서 <a href="https://developers.facebook.com/docs/plugins/page-plugin/">Meta의 페이지 플러그인</a>에 연결합니다.
+          해당 페이스북 페이지 주소와 IP 주소, 브라우저·기기 정보가 Meta에 전달될 수 있습니다.
+          로그인 상태와 쿠키 설정에 따라 방문이 계정과 연결될 수 있습니다.</p>
+        <p>오산 트윈은 페이스북에 집 위치를 전달하거나 게시물과 열람 이력을 저장하지 않습니다.
+          원문 링크를 누르면 해당 외부 서비스로 이동합니다. 자세한 내용은 <a href="https://www.facebook.com/privacy/policy/">Meta 개인정보처리방침</a>과{" "}
+          <a href="https://www.facebook.com/policies/cookies/">쿠키 정책</a>에서 확인하세요.</p>
       </section>
       <section id="youtube" className="card" style={{scrollMarginTop:84}}>
         <h2>영상 이용 및 개인정보 처리방침</h2>

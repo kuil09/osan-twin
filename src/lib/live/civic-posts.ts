@@ -1,3 +1,4 @@
+import { blogQuote, blogSummary } from "./civic-reading";
 import { field } from "./feed-field";
 import { duringTerm, type Entry } from "../civic-feed";
 import { sites } from "../map/sites";
@@ -12,6 +13,10 @@ const feeds = {
   "오산시장": {
     id:"yooa0618", name:"오산시장 조용호", source:"조용호 시장 블로그",
     categories:["오산 소식","조용호의 현장노트","열린 뉴스"],
+  },
+  "국회의원": {
+    id:"chajiho5301", name:"경기도 오산시 국회의원 차지호", source:"차지호 의원 블로그",
+    categories:["국회 활동","오산 활동"],
   },
   // https://m.blog.naver.com/osan_si displays Naver's official account mark.
   "오산시청": {
@@ -92,13 +97,16 @@ export function parseCivicPosts(xml:string,role:Role,now:Date):Post[] {
   if (!channel || !header || field(header,"title")!==name ||
       !new RegExp("^"+base+tracking+"$").test(field(header,"link"))) throw new Error("Unexpected civic RSS channel");
   const today=seoulDay(now).date;
-  const cutoff=seoulDay(new Date(now.getTime()-29*DAY_MS)).date;
+  // The MP's blog is less frequent than the daily city and mayor feeds.
+  // The older posts are dated and confined to the individual's reading view.
+  const days=role==="국회의원" ? 180 : 30;
+  const cutoff=seoulDay(new Date(now.getTime()-(days-1)*DAY_MS)).date;
   const link=new RegExp("^("+base+"/[1-9]\\d{0,14})"+tracking+"$");
   const result=new Map<string,Post>();
   for (const [,item] of channel.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
     const post=published(field(item,"pubDate"));
     if (!post || post.stamp>now.getTime() || post.date<cutoff ||
-        (role==="오산시장" && (!duringTerm(role,post.date) || !duringTerm(role,today)))) continue;
+        (role!=="오산시청" && (!duringTerm(role,post.date) || !duringTerm(role,today)))) continue;
     const url=link.exec(field(item,"link"))?.[1];
     if (!url || result.has(url) || field(item,"guid")!==url || field(item,"author")!==id ||
         !categories.includes(field(item,"category"))) continue;
@@ -108,8 +116,10 @@ export function parseCivicPosts(xml:string,role:Role,now:Date):Post[] {
     const tags=field(item,"tag");
     const text=[title,tags,description].join(" ");
     if (excluded.test(text.replace(/\s/g,""))) continue;
-    const found=mapMentions(title,tags,description);
-    result.set(url,{role,title,url,date:post.date,time:post.time,source,stage:"블로그 게시",summary:"",
+    const found=role==="국회의원" ? [] : mapMentions(title,tags,description);
+    const quote=blogQuote(url,description);
+    result.set(url,{role,title,url,date:post.date,time:post.time,source,stage:"블로그 게시",summary:blogSummary(url,post.date),
+      ...(quote ? {quote} : {}),
       ...(found.length ? {mentions:found} : {})});
   }
   return [...result.values()].sort((a,b)=>b.date.localeCompare(a.date) || b.time!.localeCompare(a.time!));
@@ -117,8 +127,8 @@ export function parseCivicPosts(xml:string,role:Role,now:Date):Post[] {
 
 async function recent(role:Role,now:Date):Promise<Post[]> {
   const url="https://rss.blog.naver.com/"+feeds[role].id+".xml";
-  if (role==="오산시장" && !leaders.some(person=>person.role===role && person.channels.some(c=>c.feed===url)))
-    throw new Error("Unverified mayor feed");
+  if (role!=="오산시청" && !leaders.some(person=>person.role===role && person.channels.some(c=>c.feed===url)))
+    throw new Error("Unverified member feed");
   const response=await fetch(url,{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(3000)});
   if (!response.ok) throw new Error("Civic RSS unavailable");
   return parseCivicPosts(await response.text(),role,now);
@@ -130,4 +140,5 @@ export async function recentCityPosts(now=new Date()) { return recent("오산시
 // Both public endpoints reuse a source response even on concurrent cold starts
 // inside the same process. A failed fetch must not replace a valid empty feed.
 export const mayorFeed=()=>cached("civic:blog:mayor",30*60_000,()=>recentMayorPosts());
+export const mpBlogFeed=()=>cached("civic:blog:mp",30*60_000,()=>recent("국회의원",new Date()));
 export const cityFeed=()=>cached("civic:blog:city",30*60_000,()=>recentCityPosts());
