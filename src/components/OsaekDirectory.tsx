@@ -6,7 +6,7 @@ import { clayIcon } from "@/lib/clay-icons";
 import { destinationHref, haversineM } from "@/lib/format";
 import { invalidateJson, pollJson } from "@/lib/live/client-cache";
 import type { PayFeed, RegisteredStore } from "@/lib/live/osaek-directory";
-import { osaekPayDirectory, osaekPayUrl } from "@/lib/osaek-pay";
+import { findOsaekPay, osaekPayDirectory, osaekPayUrl } from "@/lib/osaek-pay";
 import {
   chooseStore, filterStores, indexStores, industryLabel, initialFilter, pageSize,
   payCategories, payCategory, payIcon, payKey, type IndexedStore, type PayChoice, type PayFilter,
@@ -21,7 +21,7 @@ type Props = {
   choice?:PayChoice;
   view:{load:()=>PayFilter|undefined;save:(filter:PayFilter)=>void};
   linked?:{visit:()=>void; label:string};
-  choose:(choice:PayChoice)=>void;
+  choose:(choice:PayChoice,matcher:typeof findOsaekPay)=>void;
 };
 const endpoint="/api/osaek-pay";
 const refreshedBy=(feed:Directory)=>Date.parse(feed.asOf+"T00:00:00+09:00")+DAY_MS;
@@ -187,7 +187,7 @@ export default function OsaekDirectory({home,choice,view,choose,linked}:Props) {
     point=>haversineM(lat,lon,point.lat,point.lon) : undefined),[feed,lat,lon]);
   const matches=useMemo(()=>filterStores(rows,filter),[rows,filter]);
   const open=(row:IndexedStore)=>{
-    if (feed) choose(chooseStore(row,matches,feed.asOf,haversineM));
+    if (feed) choose(chooseStore(row,matches,feed.asOf,haversineM),findOsaekPay);
   };
   if (choice) return <Details key={payKey(choice.focus.shop)} linked={linked} choice={choice} rows={rows} open={open}/>;
   const narrowed=!!(filter.area || filter.category || filter.text || filter.near);

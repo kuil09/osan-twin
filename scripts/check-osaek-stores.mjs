@@ -55,11 +55,30 @@ async function setup(width,height,home=false) {
 try {
   {
     const {page,requests,list,query,rows,detail,shot,back}=await setup(390,806,true);
+    const initial=[];
+    const collect=response=>{
+      if (response.status()===200 && response.request().resourceType()==="script" &&
+        response.url().startsWith(base.origin+"/_next/")) initial.push(response);
+    };
+    page.on("response",collect);
     await page.goto(base.href,{waitUntil:"domcontentloaded"});
     await page.getByRole("button",{name:/생활편의/}).first().click();
     const entry=page.getByRole("button",{name:/^오색전 가맹점/});
     await entry.waitFor();
     assert.equal(requests.length,0,"기본 지도·생활편의는 전체 명부를 받지 않는다");
+    page.off("response",collect);
+    assert.ok(initial.length>2);
+    // Loading the map may include a handful of the same places. It should
+    // never load a whole merchant index or the directory controls.
+    const {merchants}=JSON.parse(readFileSync(new URL("../src/lib/osaek-pay-data.json",import.meta.url),"utf8"));
+    const badges=merchants.filter(r=>r.name.length>7).slice(0,48);
+    const directory=archive.items.filter(r=>r.name.length>7).slice(-48);
+    for(const response of initial) {
+      const js=await response.text();
+      for (const sample of [badges,directory])
+        assert.ok(sample.filter(r=>js.includes(r.name)).length<sample.length/2,"첫 화면에 명부 포함");
+      assert.ok(!js.includes("가게 이름, 업종, 도로명"),"첫 화면에 사용처 목록 포함");
+    }
     await shot("life");
     await entry.click();
     await rows.first().waitFor();

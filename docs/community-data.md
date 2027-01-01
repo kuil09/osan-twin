@@ -130,7 +130,7 @@
 
 ### 오색전 사용처 조회
 
-[생활편의 → 오색전 가맹점](https://osan-twin.vercel.app/#osaek-pay)은 우리집을 저장하기 전에도 이용할 수 있다. [목록과 상세](../src/components/OsaekDirectory.tsx)를 열 때 [오산시 공개본](https://osan-twin.vercel.app/api/osaek-pay)을 한 번 받는다. [검색과 지도 선택](../src/lib/osaek-search.ts)은 브라우저에서 처리한다. 상호·입력 주소·집 좌표를 API에 보내지 않는다. 시청 확인은 이용자가 누른 등록 상호를, 카카오맵은 도착지만 전달한다.
+[생활편의 → 오색전 가맹점](https://osan-twin.vercel.app/#osaek-pay)은 우리집을 저장하기 전에도 이용할 수 있다. [목록과 상세](../src/components/OsaekDirectory.tsx)를 열 때 [오산시 공개본](https://osan-twin.vercel.app/api/osaek-pay)을 한 번 받는다. [검색과 지도 선택](../src/lib/osaek-search.ts)은 브라우저에서 처리한다. 최초 지도에는 전체 명부와 기존 장소 배지 인덱스를 넣지 않는다. 선택한 상호와 입력 주소, 집 좌표를 가맹점 API에 보내지 않는다. 시청 확인은 이용자가 누른 등록 상호를, 카카오맵은 도착지만 전달한다.
 
 
 - [가맹 명부 경로](../src/app/api/osaek-pay/route.ts)는 오산시 단일 요청만 받는다. [공식 API 조회기](../src/lib/live/osaek-register.ts)는 배지 생성 도구와 공유한다. 고유 가맹번호 수와 원본 총계가 다르면 페이지 크기를 달리해 대조한다. 운영 요청에는 상호 재조회가 없다. 42초를 넘기거나 원본 총계, 같은 번호의 점포 내용이 달라지면 중단한다.

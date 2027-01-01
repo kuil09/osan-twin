@@ -21,7 +21,6 @@ import { DAY_MS, seoulDay } from "@/lib/service-day";
 import { isUsageEvent } from "@/lib/usage";
 import { recordUsage } from "./PrivacyChoices";
 import type { PayChoice, PayFilter } from "@/lib/osaek-search";
-import { findOsaekPay } from "@/lib/osaek-pay";
 import payStyle from "./osaek-pay.module.css";
 import { usePanelStack } from "./usePanelStack";
 import { clayIcon, lifeIcon, placeIcon, type ClayIcon } from "@/lib/clay-icons";
@@ -474,6 +473,9 @@ export function HomeApp({
   const [jobScope,setJobScope]=useState({regional:false,street:"",map:false});
   const [payView,setPayView]=useState(newPayView);
   const [payChoice,setPayChoice]=useState<PayChoice>();
+  // The lazy directory supplies its verified matcher at selection time.
+  // Initial map loads do not need the place badge index or the city register.
+  const [findOsaekPay,setPayMatcher]=useState<typeof import("@/lib/osaek-pay").findOsaekPay>();
   const selection = {payChoice,payView,post,jobFilter,jobDay,jobScope,stopId,pinView,selectedSite, life:savedLife, place, civic, venueNews:savedVenue, camera,vehicle,healthKind,healthDate,busDate,weatherDate,placeDate,calendar};
   const {sheet, setSheet:openPanel, previous, back, depth, ownsEntry, calendarArticle} = usePanelStack<Sheet, typeof selection>(selection, value => {
     setPayView(value.payView);
@@ -874,7 +876,7 @@ export function HomeApp({
   // name/building match in the immediate vicinity. Never bind by name alone.
   const links=merchant?.labels.map(({shop,caption})=>{
     const point=shop.point;
-    if (!point || shop.multiple || shop.name!==caption) return;
+    if (!point || shop.multiple || shop.name!==caption || !findOsaekPay) return;
     const verified=findOsaekPay(shop.name,shop.address);
     if (!verified) return;
     const nearby=(p:{lat:number|null;lon:number|null})=>p.lat!=null && p.lon!=null &&
@@ -895,7 +897,8 @@ export function HomeApp({
   }] : []) ?? [];
   const publications=sheet==="pay" || merchant ?
     <OsaekDirectory home={registered ? home : null} choice={merchant} view={payView} linked={linked}
-      choose={item=>{
+      choose={(item,matcher)=>{
+        setPayMatcher(()=>matcher);
         setPayChoice(item);
         setSheet("merchant");
       }}/> :
