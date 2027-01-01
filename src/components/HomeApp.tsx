@@ -778,7 +778,7 @@ export function HomeApp({
     const groups=groupVenueNews(scheduleItems ?? [],[],[],[publicSite]);
     const articles=[...groups.values()].find(group=>group.venue && group.name===publicSite.name)?.items;
     return <main className="map-page home-page">
-      <CityMap variant="home" activeId={publicSite.name} markers={stops.markers} onMarker={selectPlatform} roadFeed={roadFeed} focus={publicSite} busMode="off" {...mapWeather} />
+      <CityMap variant="home" activeId={publicSite.name} markers={stops.markers} onMarker={selectPlatform} roadFeed={roadFeed} focus={publicSite} preview={publicSite} busMode="off" {...mapWeather} />
       {sheet==="site" ?
         <SitePanel videos={videos} pins={pins} onBack={back} previous={previousLabel} key={publicSite.id} site={publicSite} onClose={closeSite} articles={articles} openArticle={openArticle}
           retrySchedule={wantsSchedule && publicSchedule===null ? retrySchedule : undefined}/>

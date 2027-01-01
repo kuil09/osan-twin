@@ -71,7 +71,16 @@
 @media (max-width: 760px) {
   .home-shell .home-page .site-panel.station-panel:has(.station-times) {
     height: min(82%, max(66%, 470px));
-    max-height: calc(100% - 52px);
+    max-height: calc(100% - 92px);
+  }
+}
+@media (min-width: 480px) and (max-width: 819px) and (max-height: 520px) {
+  .home-shell .home-page .site-panel.station-panel:has(.station-times) {
+    left:auto;
+    width:clamp(300px, 58%, 400px);
+    height:100%;
+    max-height:100%;
+    border-radius:20px 0 0 20px;
   }
 }
 .station-times { container: station / inline-size; word-break:keep-all; overflow-wrap:anywhere; }

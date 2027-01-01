@@ -1282,7 +1282,7 @@ export function CityMap({
       const drawSigns = (stationsOnly = false, priority = false) => {
         if (!scenery) return;
         const variant = variantRef.current;
-        const bottom = height - (variant === "home" ? 102 : variant === "register" ? registerBottom : 42);
+        const bottom = stationSpace ? stationSpace.height-20 : height - (variant === "home" ? 102 : variant === "register" ? registerBottom : 42);
         const displayed = new Set<string>();
         for (const pin of scenery.pins) {
           if (stationsOnly !== (pin.kind === "station")) continue;
@@ -1298,10 +1298,13 @@ export function CityMap({
           const y = (1 - v.y) * height / 2 - 13;
           if (site?.model === "vet" && !inNeighborhood()) continue;
           if (priority && (!site || ["vet","grocery","post","education"].includes(site.model))) continue;
-          const ceiling = previousView ? 24 : variant === "home" ? previouslyNear ? (mobile ? 221 : x<504 ? 215 : 39) : 26 : minTop;
+          const stationFocus = stationSpace && pin.kind === "station" && pin.name === activeRef.current;
+          const ceiling = stationFocus ? 19 : previousView ? 24 : variant === "home" ? previouslyNear ? (mobile ? 221 : x<504 ? 215 : 39) : 26 : minTop;
+          if (stationSpace && x+65 > stationSpace.width) continue;
           if (x < 18 || x > width-18 || y < ceiling-42 || y > bottom+10) continue;
           const signX = THREE.MathUtils.clamp(x, 70, width-70);
-          const signY = [0,-25,-47,23].map(delta=>y+delta).find(cy=>cy>=ceiling && cy<=bottom && !coversHome(signX,cy-23,cy+23) &&
+          const anchorY = stationFocus ? Math.max(ceiling,y-25) : y;
+          const signY = [0,-25,-47,23].map(delta=>anchorY+delta).find(cy=>cy>=ceiling && cy<=bottom && !coversHome(signX,cy-23,cy+23) &&
             !occupied.some(o=>Math.abs(o.x-signX)<138 && Math.abs(o.y-cy)<52));
           if (signY == null) continue;
           const sign = document.createElement(site ? "button" : "span");
@@ -1383,7 +1386,7 @@ export function CityMap({
           homeAnchor = picking ? {rawX:width/2, rawY:height/2} : projected.find(item => item.marker.kind === "home");
           projected.sort((a, b) => rank(a.marker) - rank(b.marker) || a.distance - b.distance);
           const top = previousView || previouslyNear === false ? 46 : variantRef.current === "home" ? (mobile ? 263 : 72) : variantRef.current === "register" ? 125 : minTop + 36;
-          const bottom = cameraSpace?.height ?? height - (variantRef.current === "home" ? 92 : variantRef.current === "register" ? registerBottom : 18);
+          const bottom = stationSpace?.height ?? cameraSpace?.height ?? height - (variantRef.current === "home" ? 92 : variantRef.current === "register" ? registerBottom : 18);
           const offsets = [[0, 0], [0, -26], [-35, 0], [35, 0], [0, 28], [0,-52], [-48,-32], [48,-32], [-48,32], [48,32]];
           let liveCount = 0, stopCount = 0, landmarksPlaced = false;
           const addImportantSites = () => {
@@ -1413,6 +1416,7 @@ export function CityMap({
             const placement = isHome ? offsets[0] : choices.find(([dx, dy]) => {
               const x = clampX(rawX + dx);
               const y = rawY + dy;
+              if (stationSpace && (x+inset > stationSpace.width || y+5 > stationSpace.height)) return false;
               if (cameraSpace && marker.id.startsWith("camera:") &&
                 (x+58 > cameraSpace.width || y+4 > cameraSpace.height)) return false;
               if (y < top || y > bottom || Math.abs(x - rawX) > 52 || coversHome(x,y-(marker.activity?.text || number ? 43 : 29),y)) return false;
@@ -2211,19 +2215,30 @@ export function CityMap({
 
     let previousView: {x:number; z:number; radius:number; theta:number; phi:number} | undefined;
     let activeSheet: HTMLElement | null = null;
-    let autoFrameCamera = false;
+    let autoFramePreview = false;
+    let stationSpace: {width:number; height:number} | undefined;
     let cameraSpace: {width:number; height:number; centerY:number; focal:number} | undefined;
     // A sheet covers the lower map on a phone and the right edge on a desktop.
     // Shift the camera frustum, not the facility or its geographic coordinates.
     const fitPreview = () => {
       const width = container.clientWidth, height = container.clientHeight;
       cameraSpace = undefined;
+      stationSpace = undefined;
       if (width && height && previousView && activeSheet) {
         const hasPlayer = !!activeSheet.querySelector(".camera-panel");
-        const right = hasPlayer ? activeSheet.offsetLeft > 0 : width >= 820;
-        const dx = hasPlayer ? (right ? (width-activeSheet.offsetLeft)/2 : 0)
-          : right ? Math.min(activeSheet.offsetWidth + 14, width * .47) / 2 : 0;
-        const dy = right ? 0 : Math.min(activeSheet.offsetHeight, height * .66) / 2 - 23;
+        const station = activeSheet.classList.contains("station-panel");
+        const right = hasPlayer || station ? activeSheet.offsetLeft > 0 : width >= 820;
+        const dx = !right ? 0 : (hasPlayer || station ? width-activeSheet.offsetLeft :
+          Math.min(activeSheet.offsetWidth + 14, width * .47)) / 2;
+        const visibleHeight = right ? height : Math.max(1,height-activeSheet.offsetHeight);
+        const dy = right ? 0 : station ? activeSheet.offsetHeight / 2 - Math.min(16,visibleHeight * .08) :
+          Math.min(activeSheet.offsetHeight, height * .66) / 2 - 23;
+        if (station) {
+          stationSpace = {width:width-2*dx, height:visibleHeight};
+          // Tall timetables can leave less than a fifth of the map visible.
+          // Fit the station roof and platform into that strip, including on rotation.
+          if (autoFramePreview) orbit.radius = Math.max(mobile ? 595 : 730, 158 * height / visibleHeight);
+        }
         camera.setViewOffset(width, height, dx, dy, width, height);
         if (hasPlayer) {
           cameraSpace = {
@@ -2235,7 +2250,7 @@ export function CityMap({
           // On rotation, refit this selection to the new visible region.
           // Preserve a view the visitor has already panned or zoomed.
           const map = projector;
-          const selected = autoFrameCamera && markersRef.current.find(m=>m.id===activeRef.current);
+          const selected = autoFramePreview && activeRef.current?.startsWith("camera:") && markersRef.current.find(m=>m.id===activeRef.current);
           if (map && selected) {
             const location = map.xz(selected.lon,selected.lat);
             const others = markersRef.current.filter(m=>m.id.startsWith("camera:") && m.id!==selected.id)
@@ -2310,7 +2325,7 @@ export function CityMap({
     // Capturing a pointer does not mean the camera is still moving. Let
     // rain and snow resume if a finger rests in the middle of a gesture.
     const markMoving = () => {
-      autoFrameCamera = false;
+      autoFramePreview = false;
       window.clearTimeout(navigationTimer);
       navigationTimer = window.setTimeout(() => { navigationTimer = 0; requestPresent(); }, 130);
     };
@@ -2607,7 +2622,7 @@ export function CityMap({
           target.x=at.x;
           target.z=at.z;
         }
-        autoFrameCamera = !!point && !!activeRef.current?.startsWith("camera:");
+        autoFramePreview = !!point;
         observePreview(Boolean(point));
         requestPresent(2);
       },

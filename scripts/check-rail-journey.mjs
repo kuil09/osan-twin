@@ -6,6 +6,30 @@ const base = process.argv[2] || "http://localhost:3000";
 const mobile = process.argv.includes("--webkit");
 const browser = mobile ? await webkit.launch() : await chromium.launch({channel:"chrome",args:["--enable-unsafe-swiftshader"]});
 try {
+  // A shared station link must frame the station without a saved home, too.
+  const shared=await browser.newPage({viewport:{width:390,height:820},isMobile:mobile,hasTouch:mobile});
+  try {
+    await shared.goto(base+"/#site-osan-station",{waitUntil:"domcontentloaded"});
+    await shared.locator(".station-panel").getByRole("group",{name:"교통수단"}).waitFor();
+    for (const [width,height] of [[390,820],[320,568],[568,320],[844,390],[1280,800]]) {
+      await shared.setViewportSize({width,height});
+      await shared.waitForFunction(()=>{
+        const station=document.querySelector('.map-sign.station[data-name="오산역"]')?.getBoundingClientRect();
+        const sheet=document.querySelector(".station-panel")?.getBoundingClientRect();
+        const map=document.querySelector(".map-labels")?.getBoundingClientRect();
+        if (!station || !sheet || !map) return false;
+        const right=sheet.left>map.left ? sheet.left : map.right;
+        const bottom=sheet.left>map.left ? map.bottom : sheet.top;
+        return Math.abs(station.left+station.width/2-(map.left+right)/2)<8 &&
+          station.top>=map.top && station.bottom+40<bottom &&
+          document.elementFromPoint(station.x+station.width/2,station.y+station.height/2)?.closest(".map-sign.station");
+      },null,{timeout:25000});
+      if (process.env.SHOT_DIR) await shared.screenshot({path:process.env.SHOT_DIR+"/station-"+width+".png"});
+    }
+    await shared.locator(".station-panel").getByRole("button",{name:"닫기",exact:true}).click();
+    await shared.locator(".station-panel").waitFor({state:"detached"});
+    assert.equal(await shared.evaluate(()=>localStorage.getItem("osan-home")),null);
+  } finally {await shared.close();}
   for (const width of [320,390,1280]) {
     const page = await browser.newPage({viewport:{width,height:820}, isMobile:mobile,hasTouch:mobile,timezoneId:"America/Los_Angeles"});
     const errors = [];
