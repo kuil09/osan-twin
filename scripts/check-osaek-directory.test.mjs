@@ -69,3 +69,19 @@ test("서쪽 빨강길·동쪽 녹색길, 북쪽 제2주차장, 양방향 정류
   assert.match(facility("bus-north").address,/24179.*재래시장앞/);
   for (const f of facilities) assert.equal(readView("#"+f.id).facility,f);
 });
+
+test("골목 표지는 입체 모형의 해당 길 위에 있고 터치 경로도 같은 선분을 쓴다",()=>{
+  const layout=createRequire(source)("../../../lib/map/osaek-layout.json");
+  assert.deepEqual(layout.ground,[400,480]);
+  assert.deepEqual(Object.keys(layout.paths).sort(),lanes.map(l=>l.id).sort());
+  for (const lane of lanes) {
+    const {color,segments}=layout.paths[lane.id];
+    assert.equal(lane.color,color);
+    assert.equal(lane.path,segments.map(([x,y,a,b])=>`M${x} ${y}L${a} ${b}`).join(""));
+    assert.ok(segments.every(([x,y,a,b])=>(x===a)!==(y===b)),lane.name);
+    assert.ok(segments.some(([x,y,a,b])=>
+      Math.min(x,a)<=lane.x && lane.x<=Math.max(x,a) &&
+      Math.min(y,b)<=lane.y && lane.y<=Math.max(y,b)
+    ),lane.name);
+  }
+});

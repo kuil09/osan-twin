@@ -19,6 +19,11 @@ const page = await browser.newPage({
 });
 page.setDefaultTimeout(11000);
 page.on("pageerror",err=>errors.push(err.message.slice(0,140)));
+const artwork = new Set();
+page.on("request",req=>{
+  const file=new URL(req.url()).pathname.match(/\/(guide|detail)\.[\w-]+\.webp$/);
+  if (file) artwork.add(file[1]);
+});
 const btn = (name,scope=page)=>scope.getByRole("button",{name,exact:typeof name==="string"});
 const tap = loc=>mobile ? loc.tap() : loc.click();
 const map = page.getByRole("region",{name:"오색시장 골목 지도"});
@@ -27,6 +32,16 @@ const shot = name=>out && page.screenshot({path:out+"/"+name+".png",animations:"
 const loaded = async () => {
   await page.getByRole("heading",{name:"다섯 골목 둘러보기"}).waitFor();
   await page.waitForFunction(()=>document.querySelector('[aria-label="오색시장 골목 지도"] svg')?.getBoundingClientRect().width>10);
+};
+const checkArt = async (name,width,height)=>{
+  const image=map.locator(`img[src*="/${name}."]`);
+  await image.evaluate(async el=>{ await el.decode(); });
+  const dimensions=await image.evaluate(el=>[el.naturalWidth,el.naturalHeight]);
+  assert.deepEqual(dimensions,[width,height],name);
+  const plan=await map.locator("svg").first().boundingBox();
+  const art=await image.boundingBox();
+  assert.ok(Math.abs((art.x+art.width/2)-(plan.x+plan.width/2))<1,"east-west alignment");
+  assert.ok(Math.abs((art.y+art.height/2)-(plan.y+plan.height/2))<1,"north-south alignment");
 };
 const open = async url=>{
   await page.goto(url,{waitUntil:"domcontentloaded"});
@@ -39,6 +54,7 @@ try {
     const panel=page.locator(".site-panel");
     const link=panel.getByRole("link",{name:/시장 안 지도/});
     await link.waitFor({timeout:25000});
+    assert.equal(artwork.size,0,"the city view should not fetch the indoor map");
     await shot("entry");
     assert.equal(await link.getAttribute("href"),"/market/osaek");
     assert.ok(await panel.locator(".market-days").count());
@@ -49,8 +65,11 @@ try {
     await tap(link);
   } else await open(route);
   await loaded();
+  await checkArt("guide",1600,1440);
+  assert.deepEqual([...artwork],["guide"],"no detail download at the overview");
   const sizes=[[320,568],[360,640],[375,667],[390,844],[412,915],[430,800],[768,1024],[844,390],[1280,820],[1024,768],
-    [667,375],[896,414],[812,375],[640,360],[568,320],[384,640],[375,740],[360,780]];
+    [667,375],[896,414],[812,375],[640,360],[568,320],[384,640],[375,740],[360,780],
+    [280,653],[1024,1366],[1920,460],[854,1280],[390,926],[800,600],[1366,768]];
   for (const [width,height] of sizes){
     await page.setViewportSize({width,height});
     for (const visit of [false,true]){
@@ -70,11 +89,30 @@ try {
         return {overlap:overlap.map(b=>b.innerText), buttons:nodes.length, width:document.documentElement.scrollWidth};
       });
       assert.deepEqual(state,{overlap:[],buttons:visit?13:11,width},width+"×"+height+" visit="+visit);
-      if([320,390,1280].includes(width)) await shot(width+(visit?"-visit":"-map"));
+      if(width===320 || (width===390 && height===844) || width===1280) await shot(width+(visit?"-visit":"-map"));
     }
   }
   console.log("no overlaps",sizes.length,"sizes");
+  for (const [width,height] of [[320,568],[568,320]]) {
+    await page.setViewportSize({width,height});
+    await wait();
+    for (const [hash,name] of [["오산로-272",/오산로 272 위치로/],["오산로290번길-4",/맘스거리 4 · 오산로290번길 4/],
+      ["bus-south",/24119/],["bus-north",/24179/]]) {
+      await page.evaluate(key=>{location.hash=encodeURIComponent(key);},hash);
+      const selected=btn(name,map);
+      await map.locator('img[src*="/detail."]').waitFor();
+      await selected.waitFor();
+      await wait();
+      assert.ok(await selected.evaluate(el=>{
+        const b=el.getBoundingClientRect();
+        return el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));
+      }),hash+" must remain selectable");
+      assert.equal(await btn("선택 위치로",map).count(),0,"the marker is already in view");
+    }
+  }
   await page.setViewportSize({width:390,height:844});
+  await tap(btn("주차·편의시설"));
+  await btn(/제2공영주차장/,list).waitFor();
   await tap(btn(/제2공영주차장/,map));
   await list.getByText(/24시간 운영/).waitFor();
   assert.match(await list.innerText(),/화장실 24시간/);
@@ -88,6 +126,16 @@ try {
   await list.getByText(/처음 90분/).waitFor();
   await tap(btn(/‹ 골목 목록/));
   await loaded();
+  // Hit the street under the arcade, not an HTML sign.
+  const frame=await map.locator("svg").first().boundingBox();
+  const x=frame.x+frame.width*177/400, streetY=frame.y+frame.height*157/480;
+  if (mobile) await page.touchscreen.tap(x,streetY);
+  else await page.mouse.click(x,streetY);
+  await list.getByText("아름거리",{exact:true}).waitFor();
+  assert.equal(new URL(page.url()).hash,"#areum");
+  await shot("arcade");
+  await tap(btn(/‹ 골목 목록/));
+  await loaded();
   await tap(btn("녹색길",map));
   await btn("장보기",list).waitFor();
   await tap(btn("먹거리",list));
@@ -97,6 +145,8 @@ try {
   const y=await list.evaluate(el=>el.scrollTop);
   await tap(pick);
   await list.getByText("성호새싹길 31",{exact:true}).waitFor();
+  await checkArt("detail",3024,3584);
+  await btn("녹색길 31 · 성호새싹길 31 위치로 다시 맞추기",map).waitFor();
   await shot("selected-shop");
   const selected=list.locator("li[data-current=true]");
   assert.match(await selected.innerText(),/춘가통닭/);

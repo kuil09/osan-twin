@@ -8,7 +8,9 @@ const clamp = (n: number, high: number) => Math.max(0, Math.min(n, high));
 export const maxZoom = 7;
 
 function dimensions(size: Size) {
-  return { w: Math.min(size.width, Math.max(320,size.height*1.15)), h: Math.min(size.height, size.width*1.52) };
+  // Keep the diorama's scale stable and reveal the surrounding streets
+  // on wider surfaces. Compact phones still need room for the five signs.
+  return {w:Math.min(size.width,Math.max(282,size.height*.91)),h:Math.min(size.height,size.width*1.26)};
 }
 
 function frame(size: Size, camera: Camera) {

@@ -1,0 +1,13 @@
+{
+  "ground": [400,480],
+  "elevation": 40,
+  "guide": [800,720],
+  "detail": [432,512],
+  "paths": {
+    "red": {"color": "#ef4b41", "segments": [[114, 444, 114, 40]]},
+    "green": {"color": "#159864", "segments": [[240, 444, 240, 40]]},
+    "miso": {"color": "#f6b21b", "segments": [[48, 302, 368, 302]]},
+    "areum": {"color": "#f9762c", "segments": [[48, 210, 368, 210], [177, 210, 177, 40]]},
+    "moms": {"color": "#9259c5", "segments": [[48, 116, 368, 116]]}
+  }
+}

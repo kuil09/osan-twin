@@ -25,6 +25,15 @@
 4. 127개 도로명주소 중 109곳은 상가정보의 해당 주소에 좌표가 하나였다. 누락 11곳, 여러 좌표가 있는 5곳, 같은 필지에 서로 다른 건물관리번호가 있는 2곳은 [Geocoder-KR](https://github.com/gisman/geocoder-kr)에서 오산동 코드와 건물번호를 대조했다. `RESOLVED`는 이 18곳에만 적용한다. 화면에서 주소 변환 API를 호출하지 않는다.
 5. 주차장은 기존 `parking.json`의 오산도시공사 자료를 이용한다. 운영시간과 요금은 [주차포털](https://parking.osuc.or.kr/park/fee), 개방화장실은 [경기도 물정보시스템](https://water.gg.go.kr/main/ctzn/restroom.do?pageIndex=787), 정류장 번호·방향은 [경기버스정보 33번](https://m.gbis.go.kr/routeBusLocation/241358001)을 확인한다. 연락처, 화장실 개방시간과 자료 링크가 바뀌면 출처 탭도 고친다.
 
+## 클레이 안내도를 다시 그릴 때
+
+도시 지도의 오색시장 아케이드, 학교, 정류장, 마을버스 모델을 그대로 불러와 입체 장면을 만든다. 가판대의 상품과 차양은 거리의 특징을 알려주는 장식이다. 각 가판대를 점포 한 곳으로 간주하거나 길찾기 좌표로 쓰지 않는다.
+
+- 골목을 옮기면 `src/lib/map/osaek-layout.json`의 선분, `guide.ts`의 지명과 주소 투영, `MarketDrawing.tsx`의 아케이드 지붕 위치를 함께 검토한다. 바닥은 북쪽이 위인 400×480 좌표계다. 모형과 터치 영역이 같은 선분과 색을 읽는다.
+- Node 22.13 이상, 프로젝트 의존성, `uv`와 `cwebp`가 있는 작업 환경에서 저장소 루트를 연다. `uv run --no-project scripts/render-osaek-clay.py --preview /tmp/osaek.png`로 먼저 확인한다. `--preview /tmp/osaek.png`를 빼고 실행하면 `scripts/build-osaek-model.mjs`에서 장면을 만들고 Blender Cycles에서 전체와 확대 화면을 같은 방향으로 렌더링한다.
+- `src/app/market/osaek/clay`의 두 WebP 파일을 함께 커밋한다. 도시 지도를 여는 동안에는 이 파일들을 받지 않는다. 시장에서 먼저 `guide.webp`를 쓰고 1.55배 이상 확대할 때 `detail.webp`를 얹는다. 점포나 운영 정보만 바꾸면 그림을 다시 만들 필요가 없다.
+- 안내문과 건물번호, 골목과 주차장 버튼은 화면에서 따로 그린다. 그림을 받지 못해도 다섯 골목의 약도와 주소 목록을 사용할 수 있다.
+
 ## 검증
 
 `node --test scripts/check-osaek-directory.test.mjs`로 가맹점 중복, 주소와 골목 구분, 공유 링크, 편의시설 방향을 검사한다. 배포용 서버를 띄운 뒤 `node scripts/check-osaek-map.mjs http://localhost:3486 --entry`를 실행한다. WebKit 터치 동작은 `--webkit`을 추가한다. `SHOT_DIR`을 지정하면 비교 화면이 저장된다.

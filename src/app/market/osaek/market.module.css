@@ -3,7 +3,8 @@
   display:flex; flex-direction:column; height:100dvh; min-height:0; padding:0; overflow:hidden;
 }
 .guide {
-  flex:1; min-height:0; width:min(100%,1420px); margin:0 auto; display:flex;
+  /* Keep the side-by-side layout within the rendered neighbourhood. */
+  flex:1; min-height:0; width:min(100%,clamp(900px,285dvh - 440px,1420px)); margin:0 auto; display:flex;
   flex-direction:column; padding:0 clamp(16px,2.4vw,36px) max(18px,env(safe-area-inset-bottom));
   word-break:keep-all; overflow-wrap:anywhere;
 }
@@ -26,7 +27,7 @@
   min-width:0; min-height:0; border-radius:24px; background:var(--surface);
   box-shadow:0 0 0 1px #24456113,var(--shadow); overflow:hidden;
 }
-.map {position:relative;isolation:isolate;background:#e9eddb}
+.map {position:relative;isolation:isolate;background:#c9cb9f}
 .surface {
   position:absolute; inset:0; overflow:hidden; cursor:grab; touch-action:none;
   -webkit-user-select:none; user-select:none; -webkit-touch-callout:none;
@@ -34,13 +35,25 @@
 .surface:active {cursor:grabbing}
 .surface:focus-visible {outline-offset:-4px; border-radius:24px}
 .paper {position:absolute;pointer-events:auto}
+.plan,.routes {position:absolute;inset:0;display:block;overflow:visible;pointer-events:none}
+.routes .hit {cursor:pointer;pointer-events:stroke}
+.paper .clay {
+  position:absolute;pointer-events:none;max-width:none;
+}
+.surface::after {
+  content:"";position:absolute;inset:0;pointer-events:none;
+  box-shadow:inset 0 0 24px #64421a22;
+}
 .surface :is(.place,.laneSign,.number,.chosen),.landmark {
   position:absolute; transform:translate(-50%,-50%); white-space:nowrap; line-height:1;
   font-size:.91rem; font-weight:800; letter-spacing:-.025em; text-align:center;
   box-shadow:0 2px 0 #394b4745,0 3px 6px #19364026; border:2px solid #fffdf5;
   border-radius:16px; background:var(--sign,#45657b); color:#fff; padding:7px 10px;
 }
-.surface button::before {content:"";position:absolute;inset:-6px -3px}
+.surface button::before {content:"";position:absolute;inset:-5px -3px}
+@media(hover:hover) {
+  .routes .hit:hover path:first-child { stroke:#fff3cc;stroke-opacity:.24 }
+}
 .surface :is(.place,.laneSign)[aria-pressed=true] {box-shadow:0 0 0 2px var(--sign),0 3px 9px #19364065}
 .surface button:focus-visible {outline:3px solid var(--focus);outline-offset:3px;z-index:2}
 .surface .place {border-radius:11px;font-weight:750;font-size:.83rem;min-width:34px;min-height:32px;padding:6px}
@@ -52,17 +65,18 @@
 }
 .surface .chosen {
   display:grid; place-items:center; min-width:43px; height:40px; padding:5px 7px; color:white;
-  background:var(--primary-strong); border-radius:14px; box-shadow:0 0 0 5px #ffffff6e,0 4px 9px #24304255;
+  background:var(--sign,var(--primary-strong)); border-radius:14px; box-shadow:0 0 0 5px #ffffff6e,0 4px 9px #24304255;
 }
 .chosen::after {
   content:""; position:absolute; top:100%; left:calc(50% - 7px); width:0;
-  border:7px solid transparent; border-top:9px solid var(--primary-strong);
+  border:7px solid transparent; border-top:9px solid var(--sign,var(--primary-strong));
 }
 .surface .landmark {pointer-events:none;font-size:.77rem;letter-spacing:0;font-weight:740;color:#364f54;
   text-shadow:1px 0 1px white,-1px 0 1px white,0 1px 1px white,0 -1px 1px white;
   background:none;box-shadow:none;border:none;padding:0}
 .north,.scale,.zoom,.map .recenter {position:absolute;user-select:none}
 .north {
+  padding:4px 7px 2px;border-radius:15px;background:#fffdf0e6;box-shadow:0 2px 4px #19291126;
   top:10px;left:12px;font-size:.75rem;font-weight:820;color:#143e4c;line-height:1.4;
   text-align:center;pointer-events:none;text-shadow:0 1px 1px white;
 }
@@ -146,13 +160,13 @@
   .filters button[aria-pressed=false]:hover {background:var(--primary-hover)}
   .surface button:hover {filter:brightness(1.12);z-index:1}
 }
-@media(max-width:779px) and (orientation:portrait), (max-width:519px) {
+@media(max-width:779px) and (orientation:portrait), (max-width:519px), (max-aspect-ratio:5/6) {
   .guide {padding:0}
   .header {min-height:53px;gap:6px;padding:3px 12px}
   .header h1 {font-size:1.14rem}
   .header img {width:36px;height:36px}
   .header a {padding:0;font-size:.81rem}
-  .layout {gap:0;grid-template-columns:100%;grid-template-rows:54% minmax(0,1fr)}
+  .layout {gap:0;grid-template-columns:100%;grid-template-rows:clamp(54%,110vw,61%) minmax(0,1fr)}
   .map,.directory {border-radius:0}
   .directory {z-index:1;box-shadow:0 -3px 13px #10294019}
   .tabs {margin:6px 9px 3px;gap:2px;padding:3px}
@@ -174,6 +188,14 @@
   .zoom button {height:41px;width:41px}
   .north {top:5px;left:9px}
 }
+@media(min-width:780px) and (max-aspect-ratio:5/6) {
+  .guide {padding:0 20px max(18px,env(safe-area-inset-bottom))}
+  .header {min-height:68px;padding:0;gap:12px}
+  .header h1 {font-size:1.45rem}
+  .header a,.tabs button {font-size:.94rem}
+  .layout {gap:16px}
+  .map,.directory {border-radius:22px}
+}
 @media(max-width:359px){
   .header {min-height:46px;padding:0 8px;gap:3px}
   .header img {width:30px;height:30px}
@@ -185,7 +207,7 @@
   .surface .place {font-size:.77rem}
 }
 @media(orientation:landscape) and (min-width:520px) and (max-height:600px) {
-  .guide {padding:0 8px 6px}
+  .guide {padding:0 8px 6px;width:min(100%,clamp(900px,280dvh - 300px,1420px))}
   .layout {gap:8px;grid-template-columns:minmax(0,1fr) minmax(308px,42%)}
   .header {min-height:42px;gap:6px}
   .header img {height:32px;width:32px}

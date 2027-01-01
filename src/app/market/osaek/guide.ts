@@ -1,3 +1,4 @@
+import layout from "../../../lib/map/osaek-layout.json";
 import directory from "../../../lib/map/osaek-shops.json";
 import parking from "../../../lib/map/parking.json";
 
@@ -25,22 +26,28 @@ export function project({ lat, lon }: Location): Point {
   };
 }
 
+// The same ground axes place the raised clay streets and their tap targets.
+function route(id: keyof typeof layout.paths) {
+  const { color, segments } = layout.paths[id];
+  return { id, color, path: segments.map(([x,y,a,b])=>`M${x} ${y}L${a} ${b}`).join("") };
+}
+
 export const lanes = [
-  { id: "red", name: "빨강길", road: "시장길", tone: "#b83840", color: "#e65754",
+  { name: "빨강길", road: "시장길", tone: "#b83840", ...route("red"),
     theme: "옷·신발·생활잡화", note: "성호대로에서 시장 안으로 길게 이어져요. 오산로에 가까운 쪽이 빨강길이에요.",
-    x: 114, y: 383, path: "M114 444V40" },
-  { id: "green", name: "녹색길", road: "성호새싹길", tone: "#12664a", color: "#29a06e",
+    x: 114, y: 383 },
+  { name: "녹색길", road: "성호새싹길", tone: "#12664a", ...route("green"),
     theme: "채소·과일·생선", note: "성호초등학교 옆길을 따라 올라가면 미소거리와 아름거리, 맘스거리를 차례로 만나요.",
-    x: 240, y: 383, path: "M240 444V40" },
-  { id: "miso", name: "미소거리", road: "오산로272번길", tone: "#885900", color: "#f4c33c",
+    x: 240, y: 383 },
+  { name: "미소거리", road: "오산로272번길", tone: "#885900", ...route("miso"),
     theme: "방앗간·참기름·떡", note: "오산로에서 빨강길을 지나 녹색길을 건너면 고객지원센터가 있어요.",
-    x: 101, y: 302, path: "M48 302H368" },
-  { id: "areum", name: "아름거리", road: "오산로278번길", tone: "#a6400b", color: "#f48a3e",
+    x: 177, y: 302 },
+  { name: "아름거리", road: "오산로278번길", tone: "#a6400b", ...route("areum"),
     theme: "국수·순대국·전", note: "제1주차장 북쪽을 지나가요. 빨강길과 녹색길 사이에서 맘스거리 쪽으로 먹거리 골목이 갈라져요.",
-    x: 110, y: 210, path: "M48 210H368M177 210V40" },
-  { id: "moms", name: "맘스거리", road: "오산로290번길", tone: "#704098", color: "#9a70c9",
+    x: 306, y: 210 },
+  { name: "맘스거리", road: "오산로290번길", tone: "#704098", ...route("moms"),
     theme: "보양식·인삼·약초", note: "시장 북쪽에서 빨강길과 녹색길을 잇는 골목이에요. 녹색길을 따라 더 올라가면 제2주차장이 나와요.",
-    x: 128, y: 116, path: "M48 116H368" },
+    x: 306, y: 116 },
 ];
 export const edge = {
   id: "edge", name: "시장 둘레", road: "오산로·성호대로·오산로300번길", tone: "#45657b",
