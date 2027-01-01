@@ -69,6 +69,14 @@ const measured=async()=>{
   });
   assert.ok(geometry[0]<1 && geometry[1]<1 && geometry[2]>=0 && geometry[3]>0,JSON.stringify(geometry));
   assert.deepEqual(geometry[4],[]);
+  const actions=page.locator(".register-actions:has(.pay-open)");
+  if (await actions.count()) {
+    assert.equal(await actions.locator("button").count(),6);
+    assert.ok(await actions.evaluate(el=>Array.from(el.querySelectorAll("button")).every(button=>
+      button.clientWidth>=42 && button.offsetHeight>=44 && button.scrollWidth<=button.clientWidth+1) &&
+      el.getBoundingClientRect().top>=document.querySelector(".register-privacy").getBoundingClientRect().bottom));
+    await visible(actions.locator(".pay-open"));
+  }
   for(const el of [gps,search,save,page.locator(".traffic-controls button").first()]) await visible(el);
 };
 async function edit() {
@@ -87,7 +95,7 @@ try {
   await page.evaluate(()=>document.querySelector("nextjs-portal")?.remove());
   await page.waitForTimeout(450);
   assert.equal(await page.evaluate(()=>window.testLocations.length),0);
-  for(const [width,height] of [[320,480],[320,568],[375,667],[844,390],[1280,800],[393,690]]) {
+  for(const [width,height] of [[320,480],[320,568],[355,620],[360,565],[375,667],[393,680],[430,810],[460,360],[568,320],[620,380],[680,392],[800,358],[844,390],[820,560],[1024,768],[1280,800],[393,690]]) {
     await page.setViewportSize({width,height});
     await page.waitForTimeout(180);
     await measured();
