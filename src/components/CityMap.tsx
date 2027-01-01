@@ -9,7 +9,8 @@ import { municipalEntries } from "@/lib/map/municipal";
 import { civicPlaces } from "@/lib/map/civic-places";
 import { seoulDay } from "@/lib/service-day";
 import { facilityCount } from "./FacilityDetails";
-import { sites } from "@/lib/map/sites";
+import { sites, type Site } from "@/lib/map/sites";
+import { daisoTenants } from "@/lib/map/daiso";
 import { workAt, isWorkSite } from "@/lib/map/works";
 import { useTraffic, type RoadFeed } from "./Traffic";
 import { RoadMapLegend } from "./TrafficControls";
@@ -249,6 +250,25 @@ function addTimeLabel(node: HTMLElement, name: string, text: string, tone: strin
   const status = document.createElement("small");
   status.textContent = text;
   node.replaceChildren(title,status);
+}
+
+// Two counters at one address share a single roof and one label slot.
+// Keep separate focus and tap targets, even when their hours are different.
+function sharedShopButton(site:Site, x:number, y:number, open:(id:string)=>void) {
+  const button=document.createElement("button");
+  button.type="button";
+  button.className="map-sign civic shared-shop";
+  button.dataset.name=site.name;
+  button.dataset.selection="site:"+site.id;
+  button.style.left=x+"px";
+  button.style.top=y+"px";
+  button.onclick=()=>open(site.id);
+  const name=site.daiso ? "다이소" : site.name.replace(" 오산점","");
+  const status=siteActivity(site);
+  if (status.text) addTimeLabel(button,name,status.text.replace(/^영업 /,"").replace(" 영업 시작"," 시작").replace(/^오늘 /,"").replace("정기휴무 예정","휴무 예정"),status.tone);
+  else button.textContent=name;
+  button.setAttribute("aria-label",[site.name,status.text].filter(Boolean).join(" · "));
+  return button;
 }
 
 function writeInstances(mesh: THREE.InstancedMesh, records: MarkerRecord[], scale: number) {
@@ -1308,14 +1328,18 @@ export function CityMap({
       const minTop = picking ? 94 : mobile ? 132 : 34;
       const today = seoulDay(new Date()).date;
       if (today !== badgeDay) { counts.clear(); badgeDay = today; }
-      const drawSigns = (stationsOnly = false, priority = false) => {
+      const selected = activeRef.current ? siteByName.get(activeRef.current) : undefined;
+      const drawSigns = (stationsOnly = false, priority = false, selectedOnly = false) => {
         if (!scenery) return;
         const variant = variantRef.current;
         const bottom = stationSpace ? stationSpace.height-20 : height - (variant === "home" ? 102 : variant === "register" ? registerBottom : 42);
         const displayed = new Set<string>();
         for (const pin of scenery.pins) {
           if (stationsOnly !== (pin.kind === "station")) continue;
-          const site = siteByName.get(pin.name);
+          const building = siteByName.get(pin.name);
+          const tenant = building && daisoTenants.get(building.id);
+          const site = tenant && tenant === selected ? tenant : building;
+          if (selectedOnly && site !== selected) continue;
           const work = site && workAt(site.name,today);
           if (site && isWorkSite(site) && !work) continue;
           // Stations share the building batch, not the railway track mesh.
@@ -1328,16 +1352,24 @@ export function CityMap({
           const x = (1 + v.x) * width / 2;
           const y = (1 - v.y) * height / 2 - 13;
           if (site?.model === "vet" && !inNeighborhood()) continue;
-          if (priority && (!site || ["vet","grocery","post","education"].includes(site.model))) continue;
+          if (priority && !tenant && (!site || ["vet","grocery","post","education"].includes(site.model))) continue;
           const stationFocus = stationSpace && pin.kind === "station" && pin.name === activeRef.current;
           const ceiling = stationFocus ? 19 : previousView ? 24 : variant === "home" ? previouslyNear ? (mobile ? 221 : x<504 ? 215 : 39) : 26 : minTop;
           if (stationSpace && x+65 > stationSpace.width) continue;
           if (x < 18 || x > width-18 || y < ceiling-42 || y > bottom+10) continue;
           const signX = THREE.MathUtils.clamp(x, 70, width-70);
-          const anchorY = stationFocus ? Math.max(ceiling,y-25) : work ? y-18 : y;
+          const anchorY = stationFocus ? Math.max(ceiling,y-25) : work || tenant || site?.daiso ? y-18 : y;
           const signY = [0,-25,-47,23].map(delta=>anchorY+delta).find(cy=>cy>=ceiling && cy<=bottom && !coversHome(signX,cy-23,cy+23) &&
             !occupied.some(o=>Math.abs(o.x-signX)<138 && Math.abs(o.y-cy)<52));
           if (signY == null) continue;
+          if (tenant && building && selected !== site) {
+            nodes.push(sharedShopButton(building,signX-34,signY,selectSite), sharedShopButton(tenant,signX+34,signY,selectSite));
+            occupied.push({x:signX,y:signY});
+            displayedNames.add(building.name);
+            displayedNames.add(tenant.name);
+            continue;
+          }
+          const name = site?.name ?? pin.name;
           const sign = document.createElement(site ? "button" : "span");
           sign.className = `map-sign ${pin.kind}`;
           if (site) {
@@ -1349,11 +1381,11 @@ export function CityMap({
               sign.setAttribute("aria-current","true");
             }
           }
-          sign.dataset.name = pin.name;
+          sign.dataset.name = name;
           const status = site && siteActivity(site);
-          if (work) addTimeLabel(sign, pin.name, work.label, work.planned?"planned":"work");
-          else if (status?.text) addTimeLabel(sign, pin.name, status.text, status.tone);
-          else sign.textContent = pin.name;
+          if (work) addTimeLabel(sign, name, work.label, work.planned?"planned":"work");
+          else if (status?.text) addTimeLabel(sign, name, status.text, status.tone);
+          else sign.textContent = name;
           if (site) {
             if (!counts.has(pin.name)) counts.set(pin.name,facilityCount(pin.name, today));
             const count = counts.get(pin.name);
@@ -1374,10 +1406,13 @@ export function CityMap({
           nodes.push(sign);
           occupied.push({x:signX,y:signY});
           displayedNames.add(pin.name);
+          displayedNames.add(name);
           displayed.add(pin.name);
         }
       };
       const padX = Math.min(72, width * 0.18);
+      // Reserve the selected shop before nearby landmarks can use its slot.
+      if (selected && (selected.daiso || daisoTenants.has(selected.id))) drawSigns(false,false,true);
       if (variantRef.current === "city") drawSigns(true);
       if (variantRef.current !== "city" || markersRef.current.length) {
         if (!projector || !terrainGrid) {

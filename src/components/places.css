@@ -133,3 +133,19 @@
   .home-page .register-actions:has(.jobs-open) > button {padding-inline:0;flex:1 0 auto;font-size:clamp(.75rem,3.55vw,.83rem);letter-spacing:-.04em}
   .home-page .register-actions:has(.jobs-open) > .home-save {width:auto}
 }
+
+.site-panel .branch-tenant, .branch-info details a {
+  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;
+  padding:12px 0; gap:4px 10px; text-decoration:none; border-top:1px solid var(--line);
+}
+.site-panel .branch-tenant {padding:12px; border-radius:14px; background:var(--surface-soft); border:1px solid var(--line)}
+.branch-tenant span:first-child,.branch-info details span:first-child {display:grid;gap:3px}
+.branch-tenant small,.branch-info details small {font-size:.82rem; color:var(--muted)}
+.branch-info details span:last-child {font-size:.85rem; font-weight:700; font-variant-numeric:tabular-nums}
+.branch-tenant span:last-child {font-size:1.35rem}
+.branch-info ul {display:flex;gap:6px;flex-wrap:wrap;list-style:none;margin:10px 0 4px;padding:0}
+.branch-info li {color:var(--primary-strong);background:var(--surface-soft);border-radius:9px;padding:5px 9px;font-size:.84rem}
+.branch-info .branch-stock {display:inline-flex;align-items:center;gap:6px;min-height:44px;font-weight:700}
+.branch-info p.small {margin:0 0 14px}
+.branch-info details {border-top:1px solid var(--line)}
+.branch-info summary {padding:14px 0;color:var(--primary-strong);font-weight:700;cursor:pointer}

@@ -59,6 +59,8 @@ import { useMapWeather } from "@/lib/live/use-map-weather";
 import type { WeatherView } from "@/lib/live/openmeteo";
 import { sites, type Site } from "@/lib/map/sites";
 import { pollJson } from "@/lib/live/client-cache";
+import { daisoTenants } from "@/lib/map/daiso";
+import { DaisoDetails, DaisoTenant } from "./Daiso";
 import { OpeningHours } from "./OpeningHours";
 import { replacedWorkIds, workAt, isWorkSite } from "@/lib/map/works";
 import { WorkDetail, WorkList } from "./WorkGuide";
@@ -256,6 +258,7 @@ function SitePanel({ site, videos, pins, onClose, onBack, previous, articles, op
   site: Site; videos?:PlaceVideo[]|null; onClose: () => void; onBack?: () => void; previous?: string|null;
   articles?: LifeItem[]; openArticle?:(item:LifeItem)=>void; retrySchedule?:()=>void;
 }) {
+  const tenant = daisoTenants.get(site.id);
   const municipal = hasFacilityDetails(site.name);
   const market = site.model === "market";
   const standalone=isWorkSite(site);
@@ -278,7 +281,8 @@ function SitePanel({ site, videos, pins, onClose, onBack, previous, articles, op
           <span aria-hidden="true">›</span>
         </Link>
       )}
-      <p className="small muted">{!standalone && site.category+" · "}{roadAddress(site.address)}</p>
+      <p className="small muted">{!standalone && site.category+" · "}{roadAddress(site.address)}{site.daiso && " · "+site.daiso.floors+"층"}</p>
+      {tenant && <DaisoTenant shop={tenant}/>}
       {(standalone || work) && <WorkDetail name={site.name} standalone={standalone}/>}
       {!standalone && <OpeningHours site={site} />}
       {site.id==="jobs-centre" && previous!=="오산 일자리" && <a href="#jobs" className="jobs-entry">오산 일자리 · 채용 공고 보기 ›</a>}
@@ -290,6 +294,7 @@ function SitePanel({ site, videos, pins, onClose, onBack, previous, articles, op
         {site.phone && !municipal && <a href={"tel:" + site.phone}>{site.phoneLabel || "전화"} {site.phone}</a>}
         <VisitLink name={site.name} lat={site.lat} lon={site.lon}/>
       </div>}
+      {site.daiso && <DaisoDetails shop={site}/>}
       {!standalone && <VenueVideos videos={videos} site={site.id} name={site.name}/>}
       {retrySchedule && <div className="nearby-outage" role="status">
         시설 일정을 불러오지 못했어요.

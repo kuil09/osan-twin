@@ -1,3 +1,4 @@
+import { daisoStores } from "./daiso";
 import { workSites } from "./works";
 import { municipalSites } from "./municipal-sites";
 import { landmarks, stationLostProperty } from "./site-directory";
@@ -20,6 +21,7 @@ export type Site = {
   url: string;
   coordSource: string;
   hours?: string | null;
+  daiso?: { floors:string; services:string[]; hostId?:string };
   aliases?: string[];
   checkedAt?: string;
   referenceDate?: string;
@@ -120,5 +122,5 @@ export const sites: Site[] = [
     phone: "031-374-7788", phoneLabel: "역 유실물 문의",
     note: "", url: stationLostProperty, coordSource: "https://k-raildex.com/stations/stn-osan/",
   },
-  ...municipalSites, ...marts, ...branches, ...groceries, ...vets, ...workSites,
+  ...municipalSites, ...marts, ...branches, ...groceries, ...vets, ...daisoStores, ...workSites,
 ];

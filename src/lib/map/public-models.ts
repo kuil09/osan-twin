@@ -1,3 +1,5 @@
+import { daisoTenants } from "./daiso";
+import { daisoModel, daisoSign } from "./daiso-model";
 import { workModel } from "./work-model";
 import { isWorkSite, workAt } from "./works";
 import { seoulDay } from "../service-day";
@@ -36,7 +38,7 @@ type Part = [Anchor, number, number, number, number, number, number, number, num
 // Nominal model units to metres. Real facility anchors never move with zoom.
 // Cap the size of each model independently of its parent brand or label length.
 const scales: Record<string, number> = {
-  roadwork:.15, construction:.20,
+  daiso:.18, roadwork:.15, construction:.20,
   playroom:.20, miniature:.26, theatre:.23, small_library:19, welfare:.19, observatory:.17,
   market:.36, arboretum:.45, health:.28, post:.20, education:.24, museum:.22,
   memorial:.33, sports:.27, mart:.30, grocery:.16, vet:.11, station:.37,
@@ -54,6 +56,7 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
   const siteRecords: MarkerRecord[] = [];
   const today=seoulDay(new Date()).date;
   for (const site of sites) {
+    if (site.daiso?.hostId) continue;
     const { id, name, lon, lat, model } = site;
     if (!scales[model] || !Number.isFinite(lon) || !Number.isFinite(lat)) continue;
     const work=isWorkSite(site) && workAt(name,today);
@@ -93,6 +96,7 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
       continue;
     }
     if (work) { workModel(model==="roadwork",work.planned,box,bead,add(cones)); continue; }
+    if (site.daiso) { daisoModel(site.daiso.floors,box,bead); continue; }
     if (model === "station") { station(box, bead); continue; }
     if (model === "shrine" || model === "fortress" || model === "dolmen") { heritage(model, box, bead); continue; }
     if (model === "park") { parkModel(site, box, bead, add(cones)); continue; }
@@ -178,6 +182,7 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
       }
       tree(s * 73, 48, 33, pine);
     }
+    if (daisoTenants.has(id)) daisoSign(52, 130, -12, 43, box, bead);
     if (model === "mart" || model === "grocery") {
       // Keep the returns inside the plinth and below the existing roof.
       // A long display band for the hypermarket, paired panes for the grocer.
@@ -331,7 +336,7 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
       p.halfDepth = Math.max(Number(p.halfDepth), -local.min.z, local.max.z);
       a.height = Math.max(a.height, local.max.y + 3);
       a.bottom = Math.min(a.bottom,local.min.y);
-      if (p.kind === "mart" || p.kind === "grocery") {
+      if (p.kind === "mart" || p.kind === "grocery" || p.kind === "daiso") {
         p.modelBottom = a.bottom;
         p.modelTop = a.height - 3;
       }
@@ -421,7 +426,7 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
       if (isWorkSite(a.site)) props.retired = Number(!workAt(a.site.name,day));
       const scale = props.retired ? 0 : Number(props.layoutScale ?? 1);
       const { model } = a.site;
-      const tone = model === "market" || model === "mart" || model === "grocery" || model === "vet" || model === "small_library"
+      const tone = model === "market" || model === "mart" || model === "grocery" || model === "daiso" || model === "vet" || model === "small_library"
         ? siteActivity(a.site, at).tone : "unknown";
       a.moved = a.x !== drawX || a.y !== drawY || a.z !== drawZ || a.scale !== scale;
       a.recolor = a.tone !== tone;

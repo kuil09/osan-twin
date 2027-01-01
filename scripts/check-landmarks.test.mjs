@@ -119,7 +119,11 @@ for (const mobile of [false, true]) {
     const markers = markersFromPoints(points, terrain, projector, 1);
     const records = [...markers.slice(0, civic.length), ...scene.siteRecords, ...markers.slice(civic.length)];
     const anchors = records.map(r => [r.x, r.y, r.z]);
-    const expected = [...sites.map(s => s.id), ...points.map(p => p.props.id)];
+    const buildings = sites.filter(s => !s.daiso?.hostId);
+    const tenants = sites.filter(s => s.daiso?.hostId);
+    assert.deepEqual(tenants.map(s=>s.id).sort(),["daiso-homeplus","daiso-nongmin"]);
+    for (const t of tenants) assert.equal(scene.siteRecords.filter(r=>r.props.id===t.daiso.hostId).length,1,t.name);
+    const expected = [...buildings.map(s => s.id), ...points.map(p => p.props.id)];
     const actual = records.map(r => r.props.id);
     layoutFacilities(records);
     drapeFacilities(records, terrain, projector);
@@ -180,7 +184,7 @@ for (const mobile of [false, true]) {
     assert.deepEqual(actual.toSorted(), expected.toSorted());
     assert.equal(civic.filter(p => p.props.kind === "community_center").length, 8);
     const pins = scene.pins.filter(p => p.kind === "civic" || p.kind === "station");
-    assert.deepEqual(pins.map(p => p.name).sort(), sites.map(s => s.name).sort());
+    assert.deepEqual(pins.map(p => p.name).sort(), buildings.map(s => s.name).sort());
     const moved = records.filter(r => r.props.drawY != null && r.y !== r.props.drawY);
     assert.ok(moved.length);
     for (const r of moved) Object.assign(r.props, { drawX: r.x, drawZ: r.z });
@@ -267,7 +271,7 @@ function checkGroves(scene, records, facilities, mobile, t) {
 }
 
 function checkStoreCuts(records, boxes, t) {
-  const stores = records.filter(r => ["grocery","mart"].includes(r.props.kind));
+  const stores = records.filter(r => ["grocery","mart","daiso"].includes(r.props.kind));
   const built = buildBuildings(read("buildings.geojson"),terrain,projector);
   const positions = built.geometry.attributes.position;
   const original = positions.array.slice();

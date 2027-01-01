@@ -56,6 +56,7 @@ export function OpeningHours({site,place,initialDate,showClass=true}: {site?:Sit
     <div aria-live="polite" className="opening-plan">
       <time dateTime={day.date}>{day.month}월 {day.dayOfMonth}일 ({day.name}){day.holiday && " · "+day.holiday}</time>
       {day.off ? <b>{day.reason}</b> : day.hours ? <b>{site?.hoursCaution && "참고 시간 "}{hourText(day.hours)}</b> : null}
+      {!day.hours && !day.off && site?.daiso && <b>평소 {hourText(site.hours)}</b>}
       {!day.hours && !day.off && (place?.tel || site?.phone) && <small>이날 {verb}시간은 방문 전에 전화로 문의해 주세요.</small>}
       {day.pause && <small>휴게 {hourText(day.pause)}</small>}
     </div>

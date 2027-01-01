@@ -86,7 +86,7 @@ export function hostBuildingMask(geometry: THREE.BufferGeometry, pick: Uint32Arr
     // actual intersection with the final, scaled shop footprint.
     const candidates = new Map<Building, THREE.Box3[]>();
     for (const { x, y, z, props: p } of facilities) {
-      if (p.kind !== "grocery" && p.kind !== "mart") continue;
+      if (p.kind !== "grocery" && p.kind !== "mart" && p.kind !== "daiso") continue;
       const scale = Number(p.layoutScale ?? 1);
       const cx = Number(p.drawX ?? x), cy = Number(p.drawY ?? y), cz = Number(p.drawZ ?? z);
       // 2 mm covers float32 transforms of the two independent batches.

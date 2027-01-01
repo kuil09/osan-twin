@@ -143,8 +143,8 @@ export default async function SourcesPage() {
       ...(work.point && work.kind==="도로" ? [positionSource(work.name+" 대표 지점","https://www.openstreetmap.org/?mlat="+work.point.lat+"&mlon="+work.point.lon,worksCheckedAt)] : []),
     ])],
     ["지도에서 찾을 수 있는 장소", sites.filter(s=>!isWorkSite(s)).flatMap(site => [
-      { title: site.name + (site.model==="station" ? " · 유실물 문의" : "") + (site.referenceDate ? " · "+site.referenceDate+" 기준" : ""), url: site.url, checked_at: site.checkedAt },
-      ...(site.hoursSource ? [{title:site.name + " 운영시간", url:site.hoursSource, checked_at:site.checkedAt}] : []),
+      { title: site.name + (site.model==="station" ? " · 유실물 문의" : site.daiso ? " · 위치·영업시간·편의시설" : "") + (site.referenceDate ? " · "+site.referenceDate+" 기준" : ""), url: site.url, checked_at: site.checkedAt },
+      ...(site.hoursSource && site.hoursSource !== site.url ? [{title:site.name + " 운영시간", url:site.hoursSource, checked_at:site.checkedAt}] : []),
       ...(site.coordSource && site.coordSource !== site.url ? [
         positionSource(site.name, site.coordSource, site.coordDate),
       ] : []),

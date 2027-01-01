@@ -269,3 +269,45 @@ test("#55 오산시 장보기 지점은 같은 상호라도 주소와 좌표로 
   assert.equal(siteActivity(sucheong,kst("2027-01-01")).tone,"unknown");
   for (const date of ["2027-01-13","2027-01-27"]) assert.equal(siteStatus(sucheong,kst(date)),"오늘 휴점");
 });
+
+test("오산 다이소 6곳은 고정 가능한 별개 목적지이며 같은 주소의 두 지점은 기존 건물을 쓴다", () => {
+  const { daisoTenants, daisoStores } = load("../src/lib/map/daiso");
+  assert.equal(daisoStores.length,6);
+  assert.deepEqual([...daisoTenants.keys()].sort(), ["callmart","homeplus-osan"]);
+  assert.equal(new Set(sites.map(s=>s.id)).size,sites.length);
+  assert.equal(new Set(daisoStores.map(s=>s.name)).size,6);
+  for (const s of daisoStores) {
+    assert.ok(sites.includes(s));
+    assert.match(s.address,/^경기도 오산시 /);
+    assert.match(s.checkedAt,/^\d{4}-\d\d-\d\d$/);
+    assert.equal(s.checkedAt,s.coordDate);
+    assert.equal(s.coordSource,"https://www.daiso.co.kr/cs/shop");
+    assert.equal(s.hoursSource,s.coordSource);
+    assert.ok(s.lat>37.11 && s.lat<37.21 && s.lon>127.02 && s.lon<127.11);
+    if (s.daiso.hostId) {
+      const host=sites.find(shop=>shop.id===s.daiso.hostId);
+      assert.equal(daisoTenants.get(host.id),s);
+      assert.equal(s.address.split(" (")[0],host.address.split(" (")[0]);
+      assert.ok(Math.hypot(host.lat-s.lat,host.lon-s.lon)<.00003);
+      assert.equal(s.daiso.floors,"1");
+    } else assert.equal(s.daiso.floors,s.id==="daiso-gwol"?"1~2":"1~3");
+  }
+});
+
+test("다이소의 지점별 개점 시각과 마감, 공휴일, 입점 마트 휴무 예정이 섞이지 않는다", () => {
+  const stores=sites.filter(s=>s.model==="daiso");
+  const tone=(s,time)=>siteActivity(s,kst("2027-01-02",time)).tone;
+  for(const s of stores) {
+    assert.equal(tone(s,"08:59"),"later");
+    assert.equal(tone(s,"09:00"),s.id==="daiso-nongmin"?"open":"later");
+    assert.equal(tone(s,"09:30"),["daiso-gwol","daiso-nongmin"].includes(s.id)?"open":"later");
+    assert.equal(tone(s,"10:00"),"open");
+    assert.equal(tone(s,"21:59"),"soon");
+    assert.equal(tone(s,"22:00"),"closed");
+    assert.equal(siteStatus(s,kst("2027-01-01")),"");
+    const jan=siteSchedule(s,kst("2027-01-13"));
+    assert.equal(jan.closed,s.id==="daiso-homeplus");
+    if (jan.closed) assert.equal(jan.reason,"정기휴무 예정");
+    assert.equal(siteSchedule(s,kst("2027-01-20")).hours,s.hours);
+  }
+});
