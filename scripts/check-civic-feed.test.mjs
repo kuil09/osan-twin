@@ -149,8 +149,8 @@ test("시장 블로그 게시물과 시의회 공식 회의록은 서로 구분�
   const personal={role:"오산시장",title:"공개 게시물",url:"https://blog.naver.com/yooa0618/1234",date:"2026-12-31",
     source:"시장 블로그",stage:"게시",summary:""};
   const html=renderToStaticMarkup(createElement(CivicActivities,{feed:{items:[personal,...rows],mayorRefreshed:true,checkedAt:reviewed}}));
-  assert.match(html,/조용호 시장 개인 블로그/);
-  assert.match(html,/차지호 의원 채널 영상/);
+  assert.match(html,/조용호 오산시장.*블로그 원문 ↗/);
+  assert.match(html,/차지호 국회의원.*유튜브 원문 ↗/);
   assert.match(html,/시장 블로그 최신 목록/);
   assert.match(html,/오산시의회 제308회 본회의 임시회의록/);
   assert.match(html,/href="https:\/\/blog.naver.com\/yooa0618\/1234"/);
@@ -226,4 +226,22 @@ test("#156 의원 여덟 명의 의안과 회의록은 검증한 개인 경로�
   }
   assert.equal(bills.size,8);
   assert.deepEqual(councilRecords("조용호",people[0].profile,"2027-01-01"),[]);
+});
+
+test("#160 인물별 SNS와 전체 목록에서 본인 게시물의 채널·원문·작성자를 일관되게 표시한다",async()=>{
+  const {publication}=await import("../src/lib/civic-publication.ts");
+  const blog={role:"국회의원",date:"2026-12-29",url:"https://blog.naver.com/chajiho5301/123",title:"공개 글"};
+  const video=rows.find(row=>row.source==="차지호 의원 공식 유튜브");
+  assert.equal(publication(video).channel,"유튜브");
+  assert.equal(publication(blog).channel,"블로그");
+  assert.equal(publication(blog).owner.name,publication(video).owner.name);
+  for(const invalid of [
+    {...blog,role:"시의회"},{...blog,role:"오산시장"},{...blog,date:"2024-05-29"},
+    {...blog,meeting:true},{...video,source:"다른 채널"},{...video,url:video.url+"&other=1"},
+  ]) assert.equal(publication(invalid),undefined);
+  const feed={items:[video,{...video,title:"다른 계정",source:"다른 채널"}],mpBlog:[blog]};
+  const html=renderToStaticMarkup(createElement(CivicPeople,{role:"국회의원",today:"2027-01-01",feed}));
+  assert.equal(html.match(/>원문 ↗/g)?.length,2);
+  assert.match(html,/인물별 SNS.*차지호 국회의원.*개인 SNS.*공식 소개.*페이스북 ↗.*인스타그램 ↗.*유튜브 ↗.*블로그 ↗.*개인 게시물/);
+  assert.doesNotMatch(html,/다른 계정|의정 기록|<iframe/);
 });

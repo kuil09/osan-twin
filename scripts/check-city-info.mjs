@@ -105,14 +105,16 @@ try {
   const cards=civic.locator("article.today-row");
   await cards.first().waitFor();
   await civic.locator(".civic-retry button").click();
-  await civic.getByText(/2027-01-01 03:58 한국시간 조회/).waitFor();
+  await civic.getByText(/2027-01-01 03:58 한국시간 목록 갱신/).waitFor();
   assert.equal(activityLoads,2);
   const chooser=civic.locator(".civic-people select");
   const channels=civic.locator(".civic-channels");
   const expectChannels=async person=>{
     const links=channels.getByRole("link");
+    const order=["페이스북","인스타그램","유튜브","블로그"];
+    const urls=order.flatMap(name=>person.channels.filter(c=>c.label===name).map(c=>c.url));
     assert.deepEqual(await links.evaluateAll(nodes=>nodes.map(a=>a.getAttribute("href"))),
-      [person.profile,...person.channels.map(channel=>channel.url)]);
+      [person.profile,...urls]);
     assert.ok(await links.evaluateAll(nodes=>nodes.every(a=>a.target==="_blank" && a.rel.includes("noreferrer"))));
     assert.ok(await civic.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
   };

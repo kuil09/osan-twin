@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { combine, duringTerm, filterActivities, reviewed, type Feed } from "@/lib/civic-feed";
+import { publication } from "@/lib/civic-publication";
 import { pollJson } from "@/lib/live/client-cache";
 import { CivicPeople } from "./CivicPeople";
 import { DAY_MS, seoulDay } from "@/lib/service-day";
@@ -27,12 +28,6 @@ function References({feed,today}:{feed:Feed;today:string}) {
       <p>인물별 SNS에는 본인의 공개 글과 채널을 안내합니다. 발언 요약과 발의안은 오산시의회 기록을 바탕으로 정리했습니다.</p>
     </details>
   </footer>;
-}
-
-function publication(item:Feed["items"][number]){
-  if (item.role==="오산시장" && /^https:\/\/(?:m\.)?blog\.naver\.com\/yooa0618\//.test(item.url)) return "조용호 시장 개인 블로그";
-  if (item.role==="국회의원" && item.url.startsWith("https://www.youtube.com/watch?v=")) return "차지호 의원 채널 영상";
-  return "";
 }
 
 function useToday(){
@@ -82,10 +77,10 @@ export function CivicActivities({feed,feedback}:{feed:Feed;feedback?:ReactNode})
       {filtered.map(i=>{
         const personal=publication(i);
         return <article key={i.url} className="today-row civic-story">
-          <small><b>{i.role}{i.also && " · "+i.also}</b> · {i.date}{i.time && " "+i.time} {i.meeting?"회의":"게시"}</small>
+          <small><b>{personal && personal.owner.name+" "}{i.role}{i.also && " · "+i.also}</b> · {i.date}{i.time && " "+i.time} {i.meeting?"회의":"게시"}</small>
           <a href={i.url} className="civic-original" target="_blank" rel="noopener noreferrer">
             <strong>{i.title}{!personal && " ↗"}</strong>
-            {personal && <span className="civic-origin">{personal} 보기 ↗</span>}
+            {personal && <span className="civic-origin">{personal.channel} 원문 ↗</span>}
           </a>
           {i.summary && <p>{i.summary}</p>}
           {!personal && <span>{i.stage} · {i.source}</span>}

@@ -42,9 +42,41 @@ try {
   }
   async function fits(){
     const bad=await page.evaluate(()=>[...document.querySelectorAll(
-      ".civic-feed,.civic-fb-launch,.civic-picker,.civic-reading,.civic-facebook,.civic-reading article,.civic-roles"
+      ".civic-feed,.civic-fb-launch,.civic-picker,.civic-reading,.civic-facebook,.civic-reading article,.civic-roles,.civic-outlets,.civic-channels"
     )].filter(b=>b.clientWidth && b.scrollWidth>b.clientWidth+1).map(b=>b.className));
     assert.deepEqual(bad,[]);
+  }
+  const channels=page.locator(".civic-channels");
+  const order=["페이스북","인스타그램","유튜브","블로그"];
+  async function profile(p) {
+    const who=p.name+" "+(p.role==="시의회"?"시의원":p.role);
+    assert.equal(await picker.getAttribute("aria-label"),"인물별 SNS");
+    assert.equal(await picker.inputValue(),p.name);
+    assert.equal(await picker.locator("option:checked").textContent(),who);
+    assert.equal(await channels.count(),1);
+    assert.equal(await channels.getAttribute("aria-label"),who+" 소개와 SNS");
+    assert.equal(await channels.locator("header strong").textContent(),"개인 SNS");
+    const ordered=order.flatMap(label=>p.channels.filter(c=>c.label===label));
+    assert.equal(ordered.length,p.channels.length);
+    const expected=[{label:"공식 소개",url:p.profile},...ordered].map(c=>[who+" "+c.label,c.url]);
+    const links=channels.getByRole("link");
+    assert.deepEqual(await links.evaluateAll(nodes=>nodes.map(a=>[a.getAttribute("aria-label"),a.href])),expected);
+    assert.ok(await links.evaluateAll(nodes=>nodes.every(a=>a.target==="_blank"&&a.rel.includes("noreferrer")&&
+      a.innerText.endsWith("↗")&&a.offsetHeight>=44&&a.offsetWidth>=44)));
+    assert.equal(await page.locator(".civic-reading-title").count(),Number((await article.count())>0));
+    if(await article.count()) {
+      const council=p.role==="시의회";
+      assert.equal(await page.locator(".civic-reading-title").textContent(),council?"오산시의회 의정 기록":"개인 게시물");
+      for(const card of await article.all()){
+        const href=new URL(await card.locator("a").getAttribute("href"));
+        assert.equal(href.hostname==="www.osancouncil.go.kr",council);
+        if(!council) {
+          const blog=p.channels.find(c=>c.label==="블로그");
+          assert.ok(href.href.startsWith(blog.url+"/") || (p.role==="국회의원"&&href.hostname==="www.youtube.com"));
+          assert.equal(await card.locator("a").innerText(),"원문 ↗");
+        }
+      }
+    }
   }
   await enter();
   await page.getByRole("button",{name:"교통 비교"}).tap();
@@ -66,11 +98,12 @@ try {
     }
     if(p.name==="차지호")await article.first().waitFor();
     await fits();
+    await profile(p);
     await shot(p.name);
     assert.equal(requests.length,n);
     assert.equal(await launch.count(),Number(Boolean(fb.timeline)));
     if(!fb.timeline){
-      assert.equal(await page.locator(".civic-facebook-link").getAttribute("href"),fb.url);
+      assert.equal(await channels.getByRole("link",{name:/페이스북/}).getAttribute("href"),fb.url);
       continue;
     }
     await launch.tap();
@@ -117,18 +150,33 @@ try {
   assert.equal(await filter.getAttribute("aria-pressed"),"true");
   await role("오산시장").tap();
   assert.equal(await filter.getAttribute("aria-pressed"),"true");
-  await page.locator(".civic-reopen").tap();
+  await picker.selectOption("조용호");
   await launch.waitFor();
+  await profile(leaders[0]);
   await role("국회의원").tap();
-  await page.locator(".civic-reopen").tap();
+  await picker.selectOption("차지호");
   await launch.waitFor();
+  await profile(leaders[1]);
   assert.equal(await page.locator(".civic-feed").getByText(/조용호/).count(),0);
   await role("시의회").tap();
   assert.equal(await picker.locator("option").count(),council.length+1);
+  await channels.getByRole("link",{name:"오산시의회 페이스북"}).waitFor();
   await picker.selectOption({value:"조미선"});
+  await profile(council.find(p=>p.name==="조미선"));
   for (const [width,height] of [[320,480],[320,568],[360,740],[393,690],[844,390],[1440,900]]){
     await page.setViewportSize({width,height});
-    await fits();
+    await role("전체").click();
+    let position;
+    for (const member of members) {
+      await picker.selectOption(member.name);
+      await fits();
+      const current=await channels.locator(".civic-outlets a").first().evaluate(a=>[a.offsetLeft,a.offsetTop]);
+      if(position)assert.deepEqual(current,position,"Facebook moved for "+member.name+" at "+width);
+      position=current;
+    }
+    await shot("width-"+width+"-"+height);
+    await picker.selectOption("");
+    assert.equal(await filter.getAttribute("aria-pressed"),"true");
   }
   assert.ok(feeds.length>0 && feeds.every(r=>!r));
   assert.equal(requests.length,members.filter(p=>p.channels.some(c=>c.timeline)).length);
