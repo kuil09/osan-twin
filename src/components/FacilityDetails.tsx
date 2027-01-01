@@ -187,7 +187,7 @@ function ParkInfo({ park, main }: { park: ParkSite; main?: Facility }) {
   </div>;
 }
 
-export function FacilityDetails({ name, excludeNotices, featured }: { name: string; excludeNotices?: ListedNotice[]; featured?:ReactNode }) {
+export function FacilityDetails({ name, excludeNotices, featured, initialTenant }: { name: string; initialTenant?:string; excludeNotices?: ListedNotice[]; featured?:ReactNode }) {
   const { main, park, tenants } = visibleFacilities(name, excludeNotices);
   if (!main && !park && !tenants.length) return null;
   const today = seoulDay(new Date()).date;
@@ -201,7 +201,7 @@ export function FacilityDetails({ name, excludeNotices, featured }: { name: stri
       <h3>{main || park ? "같은 건물의 시설" : "이용할 시설을 선택하세요"}</h3>
       {tenants.map(item => {
         const floor = item.address?.match(/\d+층$/)?.[0] ?? item.placement?.match(/지하 \d+층/)?.[0];
-        return <details key={item.name} className="facility-tenant">
+        return <details key={item.name} className="facility-tenant" open={initialTenant===item.name || undefined}>
           <summary>{item.name}{recentBulletins(item,today).length>0 && <b className="news-badge">{recentBulletins(item,today).length}</b>}{floor && <span> · {floor}</span>}</summary>
           <Services item={item} today={today} />
         </details>;

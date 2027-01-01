@@ -92,7 +92,7 @@
 
 .register-actions {display:flex;gap:8px;align-items:stretch}
 .register-actions > button {flex:1;min-height:46px}
-.register-actions :is(.calendar-open,.civic-open) {
+.register-actions :is(.calendar-open,.civic-open,.jobs-open) {
   display:flex;align-items:center;justify-content:center;gap:6px;
   border-radius:16px;border:1px solid var(--control-edge);background:var(--surface-soft);
   color:var(--ink);font-weight:700;cursor:pointer;white-space:nowrap;
@@ -116,3 +116,20 @@
 .market-entry strong,.market-entry small {display:block}
 .market-entry small {color:var(--slate);font-size:.82rem}
 .market-entry > span:last-child {margin-left:auto;font-size:1.55rem;line-height:1}
+
+.home-page .jobs-sheet.detail-sheet {max-height:calc(100% - 46px)}
+.home-page:has(.jobs-sheet) :is(.daily-brief,.home-top) {display:none}
+.home-page .jobs-entry {
+  margin: 12px 0; display:flex; align-items:center; justify-content:space-between;
+  width:100%; padding:13px 16px; border:1px solid var(--line); border-radius:16px;
+  background:var(--primary-soft); color:var(--primary-strong); text-align:left; text-decoration:none;
+  font-size:1rem; font-weight:700; cursor:pointer;
+}
+.jobs-entry small { display:block; font-size:.86rem; margin-top:3px; font-weight:500; }
+.jobs-entry > span:last-child { font-size:1.4rem; }
+.register-actions .jobs-open {font-size:.92rem}
+@media(max-width:390px) {
+  .home-page .register-actions:has(.jobs-open) {gap:4px}
+  .home-page .register-actions:has(.jobs-open) > button {padding-inline:0;flex:1 0 auto;font-size:clamp(.75rem,3.55vw,.83rem);letter-spacing:-.04em}
+  .home-page .register-actions:has(.jobs-open) > .home-save {width:auto}
+}

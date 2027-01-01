@@ -1,3 +1,5 @@
+import { verifiedJobs, jobsCheckedAt } from "@/lib/verified-jobs";
+import { cityHiring } from "@/lib/jobs";
 import { works, worksCheckedAt, isWorkSite } from "@/lib/map/works";
 import Link from "next/link";
 import {coursePortal,timetables} from "@/lib/center-visit";
@@ -128,6 +130,13 @@ export default async function SourcesPage() {
     ]],
     ["오산시 생활정보", catalog.items.filter(i=>!['15139670','15128240','3082153','15033607'].includes(i.id)).map(i=>({title:i.name,url:i.url,checked_at:catalog.asOf}))],
     ["시청 공지와 공개 활동", [{title:"오산시청 공지사항",url:"https://www.osan.go.kr/portal/bbs/list.do?ptIdx=111&mId=0301010000"}, ...civic.map(i=>({title:i.role+" · "+i.title,url:i.url}))]],
+    ["오산 일자리 · 채용 공고", [
+      {title:"오산시청 채용 공고",url:cityHiring,checked_at:jobsCheckedAt},
+      ...verifiedJobs.flatMap(job=>[
+        {title:job.employer+" · "+job.title+" ("+job.posted+")",url:job.url,checked_at:jobsCheckedAt},
+        ...(job.apply?[{title:job.title+" 접수처",url:job.apply,checked_at:jobsCheckedAt}]:[]),
+      ]),
+    ]],
     ["공사 일정과 이용 제한", works.flatMap(work => [
       {title: work.name + " · " + work.source + " (" + work.asOf + ")", url:work.url,checked_at:worksCheckedAt},
       ...(work.extraSource ? [{title:work.name+" 사업 자료",url:work.extraSource,checked_at:worksCheckedAt}] : []),

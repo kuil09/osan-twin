@@ -13,7 +13,7 @@ type Entry<T extends string, D> = {
   calendarArticle?:boolean;
   trigger?: Trigger;
   y?:number;
-  expanded?:number[];
+  expanded?:(number|string)[];
 };
 
 // Keep details and home coordinates in memory. Browser history only receives a
@@ -80,7 +80,7 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
     const node = document.querySelector<HTMLElement>(".detail-sheet, .site-panel");
     if (node) {
       curr.y = node.scrollTop;
-      curr.expanded = Array.from(node.querySelectorAll("details")).flatMap((d,i) => d.open ? [i] : []);
+      curr.expanded = Array.from(node.querySelectorAll("details")).flatMap((d,i) => d.open ? [d.dataset.job ?? i] : []);
     }
     curr.selected = currentRef.current;
     const index = replace ? at.current : at.current + 1;
@@ -107,7 +107,7 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
 
   useEffect(() => {
     const pop = (event: PopStateEvent) => {
-      if ((location.hash==="#videos" || location.hash==="#civic" || location.hash==="#pins" || location.hash.startsWith("#site-") || calendarView(location.hash) || cameraRoute(location.hash)) && event.state?.osanStack !== session.current) return;
+      if ((location.hash==="#jobs" || location.hash==="#videos" || location.hash==="#civic" || location.hash==="#pins" || location.hash.startsWith("#site-") || calendarView(location.hash) || cameraRoute(location.hash)) && event.state?.osanStack !== session.current) return;
       const index = event.state?.osanStack === session.current ? event.state.level : 0;
       // Forward can revisit a viewer history entry after its iframe has
       // been destroyed. Return to the still-open sheet. Never create
@@ -142,7 +142,7 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
     if (pane) {
       if (restoring.current) {
         const expanded = item?.expanded ?? [];
-        pane.querySelectorAll("details").forEach((d,i) => { if (expanded.includes(i)) d.open = true; });
+        pane.querySelectorAll("details").forEach((d,i) => { if (expanded.includes(d.dataset.job ?? i)) d.open = true; });
       }
       pane.scrollTop = item?.y ?? 0;
       pane.tabIndex = -1;

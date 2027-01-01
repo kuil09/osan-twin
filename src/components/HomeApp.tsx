@@ -2,6 +2,7 @@
 
 import { homeCandidate, type Apartment } from "@/lib/home-candidate";
 import { HOME_RADIUS_M, orderForHome, shopDirectory, locationMatch } from "@/lib/home-range";
+import type { JobFilter } from "@/lib/jobs";
 import type { CalendarState, CalendarView } from "@/lib/event-calendar";
 import { cameraHash, cameraRoute } from "@/lib/camera-link";
 import { calendarHash, calendarPath, calendarRoute } from "@/lib/calendar-link";
@@ -231,6 +232,9 @@ function mapPlaces(payload: Pick<NearbyPayload,"places"|"open_places"|"life_plac
   return picked;
 }
 
+const Jobs = dynamic(()=>import("./Jobs").then(m=>m.Jobs), {
+  loading:()=> <p role="status">오산 일자리 공고를 열고 있어요.</p>,
+});
 const BusinessSupport = dynamic(()=>import("./BusinessSupport").then(m=>m.BusinessSupport));
 const ShopFeedback = dynamic(()=>import("@/features/community/ShopFeedback").then(m=>m.ShopFeedback),{ssr:false});
 const LocalReview = dynamic(()=>import("@/features/community/ShopFeedback").then(m=>m.LocalReview),{ssr:false});
@@ -277,6 +281,7 @@ function SitePanel({ site, videos, pins, onClose, onBack, previous, articles, op
       <p className="small muted">{!standalone && site.category+" · "}{roadAddress(site.address)}</p>
       {(standalone || work) && <WorkDetail name={site.name} standalone={standalone}/>}
       {!standalone && <OpeningHours site={site} />}
+      {site.id==="jobs-centre" && previous!=="오산 일자리" && <a href="#jobs" className="jobs-entry">오산 일자리 · 채용 공고 보기 ›</a>}
       {market && <MarketDays />}
       {!municipal && !market && paragraphs(site.note).map((paragraph,i) => <p className="small" key={i}>{paragraph}</p>)}
       {site.id === "osan-station" && <StationTimes key={location.hash} />}
@@ -294,7 +299,7 @@ function SitePanel({ site, videos, pins, onClose, onBack, previous, articles, op
         <h3>일정과 공지</h3>
         <VenueArticles items={otherArticles} open={openArticle} />
       </section>}
-      {municipal && <FacilityDetails name={site.name} excludeNotices={articles} />}
+      {municipal && <FacilityDetails name={site.name} excludeNotices={articles} initialTenant={site.id==="jobs-centre" && previous==="오산 일자리" ? "오산일자리센터" : undefined}/>}
     </section>
   );
 }
@@ -393,7 +398,7 @@ export function HomeApp({
   const currentVehicle = selectedVehicle(vehicles,vehicle);
   const [camera, setCamera] = useState<typeof trafficCameras.items[number]>();
   const roadFeed = useTraffic(ready);
-  type Sheet = Section | "videos" | "post" | "pins" | "site" | "weather" | "civic" | "vehicle" | "traffic" | "cameras" | "health" | "place" | "bus" | "life" | "venue" | "venueItem";
+  type Sheet = Section | "jobs" | "videos" | "post" | "pins" | "site" | "weather" | "civic" | "vehicle" | "traffic" | "cameras" | "health" | "place" | "bus" | "life" | "venue" | "venueItem";
   const [civic, setCivic] = useState<HomeMarker | null>(null);
   const [savedVenue, setVenueNews] = useState<(VenueNews & {markerId:string}) | null>(null);
   const [place, setPlace] = useState<NearbyPlace | null>(null);
@@ -423,7 +428,8 @@ export function HomeApp({
     document.addEventListener("visibilitychange", visible);
     return () => {clearTimeout(timer);document.removeEventListener("visibilitychange", visible)};
   }, [nearby,publicSchedule,savedLife,clockTick,weather.observed_at,air?.time]);
-  const selection = {post,stopId,pinView,selectedSite, life:savedLife, place, civic, venueNews:savedVenue, camera,vehicle,healthKind,healthDate,busDate,weatherDate,placeDate,calendar};
+  const [jobFilter,setJobFilter]=useState<JobFilter>("전체");
+  const selection = {post,jobFilter,stopId,pinView,selectedSite, life:savedLife, place, civic, venueNews:savedVenue, camera,vehicle,healthKind,healthDate,busDate,weatherDate,placeDate,calendar};
   const {sheet, setSheet:openPanel, previous, back, depth, ownsEntry, calendarArticle} = usePanelStack<Sheet, typeof selection>(selection, value => {
     selectPost(value.post);
     setStopId(value.stopId);
@@ -441,16 +447,18 @@ export function HomeApp({
     setWeatherDate(value.weatherDate);
     setPlaceDate(value.placeDate);
     setCalendar(value.calendar);
+    setJobFilter(value.jobFilter);
   });
   const selectedStop=sheet==="bus" && stopId ? stops.all.find(s=>s.station_id===stopId) : undefined;
   const busStop=sheet==="bus" && stopId ? selectedStop : mainStop;
   const bus=useArrivals(busStop?.boarding ? undefined : busStop?.station_id, sheet === "bus");
   const { arrivals, arrivalAt, arrivalStatus } = bus;
   const setSheet = useCallback((next:Sheet|null,hash?:string,adopt?:boolean) => {
+    if (next==="jobs") setJobFilter("전체");
     if (next!=="news" || !hash) setLinkedEntry(undefined);
     if (isUsageEvent(next)) recordUsage(next);
     if (next === "site" && adopt && hash?.startsWith("#site-osan-station")) recordUsage("station");
-    const route = next==="videos" ? "#videos" : next==="officials" ? "#civic" : next==="pins" ? "#pins" : next==="news" ? calendarHash("month") : next==="cameras" ? cameraHash(trafficCameras.items[0]) : undefined;
+    const route = next==="jobs" ? "#jobs" : next==="videos" ? "#videos" : next==="officials" ? "#civic" : next==="pins" ? "#pins" : next==="news" ? calendarHash("month") : next==="cameras" ? cameraHash(trafficCameras.items[0]) : undefined;
     if (next==="cameras" && !hash) setCamera(trafficCameras.items[0]);
     openPanel(next,hash ?? route,adopt);
   }, [openPanel]);
@@ -496,10 +504,10 @@ export function HomeApp({
   useEffect(() => {
     const readSite = (event?:HashChangeEvent) => {
       const route = location.hash;
-      if ((route==="#videos" || route==="#civic" || route==="#pins") && !ownsEntry()) {
+      if ((route==="#jobs" || route==="#videos" || route==="#civic" || route==="#pins") && !ownsEntry()) {
         if (!event) history.replaceState(history.state,"",location.pathname+location.search);
         if (route==="#pins") setPinView("saved");
-        setSheet(route==="#videos" ? "videos" : route==="#civic" ? "officials" : "pins",route,Boolean(event));
+        setSheet(route==="#jobs" ? "jobs" : route==="#videos" ? "videos" : route==="#civic" ? "officials" : "pins",route,Boolean(event));
         return;
       }
       const cameras=cameraRoute(route);
@@ -566,7 +574,7 @@ export function HomeApp({
   // Deep links to a facility and its articles keep the same map centre.
   // The station timetable and campsite booking do not need a calendar fetch.
   const openPost=useCallback((item:MapPost)=>{ selectPost(item);setSheet("post") },[setSheet]);
-  const independent=sheet==="videos" || sheet==="post" || sheet==="pins" || sheet==="bus" || sheet==="place" || sheet==="civic" || sheet==="officials";
+  const independent=sheet==="jobs" || sheet==="videos" || sheet==="post" || sheet==="pins" || sheet==="bus" || sheet==="place" || sheet==="civic" || sheet==="officials";
   const trafficOpen=sheet==="cameras" || sheet==="traffic";
   const publicSite=(!home || editing) && (sheet==="site" || sheet==="venueItem") ? selectedSite : undefined;
   const publicOpen=(!home || editing) && (sheet==="news" || sheet==="life" || !!publicSite);
@@ -777,11 +785,11 @@ export function HomeApp({
       source:"오산시 도서관 자료실 운영시간",checked_at:branch?.checkedAt ?? "",
     });
   };
-  const publications=sheet==="videos" ? <VideoIndex videos={videos} section={videoSection} select={setVideoSection} open={openVideoPlace} retry={retryVideos}/> :
+  const publications=sheet==="jobs" ? <Jobs filter={jobFilter} change={setJobFilter}/> : sheet==="videos" ? <VideoIndex videos={videos} section={videoSection} select={setVideoSection} open={openVideoPlace} retry={retryVideos}/> :
     sheet==="officials" ? <CivicFeed/> : sheet==="post" && post ? <LocalPost post={post} posts={posts} videos={videos} retry={retryVideos} open={openVideoPlace} onVideos={()=>setSheet("videos")}/> : null;
-  const sheetClass=sheet==="bus"?" bus-sheet":sheet==="pins"?" pin-sheet":sheet==="officials"?" civic-sheet":"";
+  const sheetClass=sheet==="jobs"?" jobs-sheet":sheet==="bus"?" bus-sheet":sheet==="pins"?" pin-sheet":sheet==="officials"?" civic-sheet":"";
   const previousLabel = previous && ({
-    today:"지금 주변", site:"시설 안내", weather:"날씨", apply:"모집·지원", news:"행사·공지", changes:"동네 변화",
+    jobs:"오산 일자리", today:"지금 주변", site:"시설 안내", weather:"날씨", apply:"모집·지원", news:"행사·공지", changes:"동네 변화",
     vehicle:"버스 위치", health:"병의원·약국", bus:"버스", traffic:"도로 상황", venue:"소식 목록", place:"이전 장소",
     cameras:"CCTV", civic:"시설 안내", life:"이전 소식", venueItem:"소식", pins:"우리집 고정 장소", officials:"시장·의원", videos:"오산 영상", post:post?.video?"동네 영상":"동네 글",
   })[previous];
@@ -911,6 +919,7 @@ export function HomeApp({
             {!editing && <button className="calendar-open" type="button" onClick={()=>{setCalendar({view:"month"});setSheet("news")}}>
               <SheetIcon name="news"/>행사·공지
             </button>}
+            {!editing && <button className="jobs-open" type="button" onClick={()=>setSheet("jobs")}>일자리</button>}
             {!editing && <button className="civic-open" type="button" onClick={()=>setSheet("officials")}>
               <SheetIcon name="community_center"/>시장·의원
             </button>}
@@ -1154,6 +1163,9 @@ export function HomeApp({
                 }}/>
                 {!!feed.items.length && <h3>개발 계획·아파트 공고·가게 소식</h3>}
               </>}
+              {sheet === "apply" && <button className="jobs-entry" type="button" onClick={()=>setSheet("jobs")}>
+                <span><strong>오산 일자리</strong><small>채용 공고와 접수 일정</small></span><span aria-hidden="true">›</span>
+              </button>}
               {sheet === "apply" && feed.items.length > 0 && <h3>접수 일정</h3>}
               {!nearby && !unavailable && <p>동네 정보를 불러오는 중이에요.</p>}
               {feed.items.map(item => (
