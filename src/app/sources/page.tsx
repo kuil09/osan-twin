@@ -8,7 +8,7 @@ import {coursePortal,timetables} from "@/lib/center-visit";
 import { shopReferences } from "@/lib/nearby-shops";
 import { checkedDay } from "@/lib/service-day";
 import { formatDateTime } from "@/lib/format";
-import { hiraFacilitySource, osanFactorySource, typeOneTerms } from "@/lib/licenses";
+import { archivedChargerSource, hiraFacilitySource, osanFactorySource, typeOneTerms } from "@/lib/licenses";
 import { DataLicenses } from "@/components/DataLicenses";
 import { PrivacyChoices } from "@/components/PrivacyChoices";
 import { facilities } from "@/lib/map/municipal";
@@ -371,6 +371,9 @@ export default async function SourcesPage() {
           <li>건강보험심사평가원이 <a href={typeOneTerms}>공공누리 제1유형</a>으로 개방한
             {" "}<a href={hiraFacilitySource}>전국 병의원 및 약국 현황</a>에서 오산시 병·의원 267곳과 약국 103곳을 추려
             시설 유형과 행정동을 붙였습니다. 2026년 9월 30일 기준이며 진료·영업시간은 별도로 갱신합니다.</li>
+          <li>시설 보관본의 <a href={archivedChargerSource}>전국전기차충전소표준데이터</a> 24곳은 2020년 9월 22일 기록으로
+            현재 지도에서 제외했습니다. 한국환경공단은 현행 자료에 <a href={typeOneTerms}>공공누리 제1유형</a>과
+            제3자 저작권 표시 조건을 안내합니다. 보관본은 당시 배포 조건을 확인한 뒤 이용하세요.</li>
           <li>우리집 주소 검색에 쓰는 <a href="#apartments">상가·승강기 건물 자료</a>도 위치 대조에 이용했습니다.
             주소 대표점은 실제 출입구와 떨어져 있을 수 있어요.</li>
           <li>지도에만 있는 유치원 표식은 어린이집과 중복될 수 있어 동별 집계에서 뺐습니다. 학교와 의료기관의 전용 지도 정보는 별도 명부로 갱신합니다.</li>

@@ -90,6 +90,19 @@ test("심평원 명부의 파일 출처와 기준일이 병·의원 및 약국 �
   assert.match(read("src/app/sources/page.tsx"), /href=\{hiraFacilitySource\}>전국 병의원 및 약국 현황/);
 });
 
+test("2020년 충전소의 이력과 제공 조건은 해당 자료가 있는 보관본에만 따라간다", () => {
+  const file = "facilities.geojson";
+  const records = JSON.parse(read("data/" + file)).features.filter(f => f.properties.source_id === "15013115");
+  assert.equal(records.length, 24);
+  assert.ok(records.every(f => f.properties.t === "ev_charger" && f.properties.reference_date === "2020-09-22"));
+  const archive = dataNotice(file, "archive"), map = dataNotice(file, "map");
+  assert.match(archive.attribution, /전국전기차충전소표준데이터.+2020-09-22.+한국환경공단/);
+  assert.match(archive.notice, /source_id 15013115.+제3자 권리/);
+  assert.doesNotMatch(JSON.stringify(map), /15013115|전기차충전소/);
+  assert.match(map.attribution, /15051059/);
+  assert.equal(archive.license, map.license);
+});
+
 test("침수 참고 자료는 강수량 자료와 지형 조건을 구분한다",()=>{
   const file="scenario_flood.json",info=dataNotice(file);
   const field="top_rainfall_days_openmeteo_2020_2026";

@@ -67,6 +67,8 @@ try {
     assert.match(file._license.attribution,/건강보험심사평가원 전국 병의원 및 약국 현황 2026-09-30/);
     assert.match(file._license.notice,/source_id 15051059.+공공누리 제1유형/);
     assert.equal(file.features.filter(f=>f.properties.source_id==="15051059").length,370);
+    assert.equal(file.features.filter(f=>f.properties.source_id==="15013115").length,query ? 0 : 24);
+    assert.equal(file._license.notice.includes("source_id 15013115"),!query);
     const archive=await page.request.get(url+(query?"&":"?")+"format=gzip");
     assert.deepEqual(JSON.parse(gunzipSync(await archive.body()).toString()),file);
   }

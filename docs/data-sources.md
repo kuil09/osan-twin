@@ -10,7 +10,7 @@
 
 | 묶음 | 제공자·근거 | 구성과 예외 | 상세 절차 | 처리 이력 |
 |---|---|---|---|---|
-| [건물·도로·철도·토지·물·지형](#basemap) | Overture, OSM, TomTom, 건축물대장, Copernicus DEM [1](https://docs.overturemaps.org/attribution/) [2](https://www.openstreetmap.org/copyright) [3](https://www.data.go.kr/data/15044720/fileData.do) [4](https://registry.opendata.aws/copernicus-dem/) | 도시 범위와 서쪽 확장분을 결합한다. 건물 높이의 추정 근거와 지형 단위를 유지하고 다운로드에 레이어별 귀속 문구를 붙인다. | [map-data.md](map-data.md) | `94cecf8f09d440d1` |
+| [건물·도로·철도·토지·물·지형](#basemap) | Overture, OSM, TomTom, 건축물대장, Copernicus DEM [1](https://docs.overturemaps.org/attribution/) [2](https://www.openstreetmap.org/copyright) [3](https://www.data.go.kr/data/15044720/fileData.do) [4](https://registry.opendata.aws/copernicus-dem/) | 도시 범위와 서쪽 확장분을 결합한다. 건물 높이의 추정 근거와 지형 단위를 유지하고 다운로드에 레이어별 귀속 문구를 붙인다. | [map-data.md](map-data.md) | `890209510180645f` |
 | [행정동 경계와 동 통계](#boundary) | 행정동 경계 자료, 주민등록 지표, 앱의 동별 집계 [1](https://github.com/vuski/admdongkor) [2](https://jumin.mois.go.kr/) | 지도 경계와 통계 기준을 따로 본다. 법정동과 행정동을 혼합하지 않고 면 경계와 화면 색을 검증한다. | [map-data.md](map-data.md) | `a62ca508f6e7e96e` |
 | [아파트·우리집 주소·근접 거리](#housing) | 오산시 공동주택, 건축물대장, 상가·승강기 자료 [1](https://www.data.go.kr/data/3082160/fileData.do) [2](https://www.data.go.kr/data/15044720/fileData.do) | 단지·도로명·건물번호로 결합한다. 공개 자료는 대표점과 실제 현관을 구분하고 실거래 원행과 내부 집계는 노출하지 않는다. | [map-data.md](map-data.md) | `24efdbe2cff5f839` |
 | [학교·어린이집·공원·문화·공공시설](#poi) | 공공데이터포털 전국 표준자료, 어린이집 공시, OSM, 시설별 홈페이지와 원문 [1](https://www.data.go.kr/) [2](https://info.childcare.go.kr/info/oais/openapi/OpenApiInfoSl.jsp?flag=VIEW&svcseq=84&total=42&limit=10) [3](https://www.osan.go.kr/) [4](https://www.data.go.kr/data/15012891/standard.do) [5](https://www.data.go.kr/data/15012896/standard.do) [6](https://www.data.go.kr/data/15051059/fileData.do) [7](https://download.geofabrik.de/asia/south-korea.html) [8](https://business.juso.go.kr/jst/jstAddressCuration) [9](https://www.data.go.kr/data/15057023/openapi.do) | 시설 ID·기준일·좌표 정밀도를 보존한다. 사이트별 공지와 연락처를 결합하고 같은 건물 중복 및 축척별 충돌을 검사한다. | [map-data.md](map-data.md) | `abce48bd809ce549` |
@@ -39,7 +39,7 @@
 | [한국 날짜·공휴일](#day) | 우주항공청 월력요항과 관공서 공휴일 규정 [1](https://www.kasa.go.kr/prog/plcyBrf/brief/kor/sub01_01_04/view.do?plcyBrfNo=431) [2](https://www.law.go.kr/lsInfoP.do?chrClsCd=010102&lsiSeq=285779&viewCls=lsRvsDocInfoR) | 서울 날짜로 오늘과 내일을 정한다. 공휴일과 별도 휴무, 교통 운행일을 구분한다. | [architecture.md](architecture.md) | `7cceac67449f9fb0` |
 | [제보·게시와 검토](#community) | 내부 작성 및 검토 기록  | 운영 플래그와 권한 확인을 거친다. 보류된 자료와 내부 식별자를 공개 응답이나 문서에 복제하지 않는다. | [architecture.md](architecture.md) | `9e4bc24427e58513` |
 | [동의와 이용 집계](#usage) | 앱의 제한된 이벤트와 사용자 선택  | 이용 동의와 광고 설정을 분리한다. 집 주소, 좌표, 검색어나 개인별 이용 이력을 기록하지 않는다. | [architecture.md](architecture.md) | `db7dd56d55ebc60a` |
-| [배포·공개 범위·중계기·초기 자료](#system) | 저장소 내부 생성 기록·기술 구성  | manifest는 초기 패키지의 지정 파일만 검증한다. 파일 공개 허용 목록과 서버 전용 자료를 따로 검사한다. pilot과 cleanup은 초기 기획·감사 근거다. | [architecture.md](architecture.md) | `97fcc88fe6c22665` |
+| [배포·공개 범위·중계기·초기 자료](#system) | 저장소 내부 생성 기록·기술 구성  | manifest는 초기 패키지의 지정 파일만 검증한다. 파일 공개 허용 목록과 서버 전용 자료를 따로 검사한다. pilot과 cleanup은 초기 기획·감사 근거다. | [architecture.md](architecture.md) | `b5fc49cd7afcd6c0` |
 
 ## API에서 역으로 찾기
 

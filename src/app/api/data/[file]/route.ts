@@ -61,7 +61,7 @@ export async function GET(request: Request, context: { params: Promise<{ file: s
     // Apply the same editorial and origin checks to the public archive in
     // JSON, gzip and reduced map requests. Never expose the private input.
     const raw = file === "events.json" ? await eventArchive() : await read(file);
-    const notice = dataNotice(file);
+    const notice = dataNotice(file, map ? "map" : "archive");
     // All covered downloads are top-level objects. Preserve coordinates, field
     // precision and ordering without parsing a citywide GeoJSON a second time.
     if (!notice || !/^\s*\{/.test(raw)) return raw;
