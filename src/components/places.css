@@ -119,16 +119,16 @@
 
 .home-page .jobs-sheet.detail-sheet {max-height:calc(100% - 46px)}
 .home-page:has(.jobs-sheet) :is(.daily-brief,.home-top) {display:none}
-.home-page .jobs-entry {
+.home-page :is(.jobs-entry,.benefits-entry) {
   margin: 12px 0; display:flex; align-items:center; justify-content:space-between;
   width:100%; padding:13px 16px; border:1px solid var(--line); border-radius:16px;
   background:var(--primary-soft); color:var(--primary-strong); text-align:left; text-decoration:none;
   font-size:1rem; font-weight:700; cursor:pointer;
 }
-.jobs-entry img {flex:none;margin-right:12px}
-.jobs-entry img + span {flex:1}
-.jobs-entry small { display:block; font-size:.86rem; margin-top:3px; font-weight:500; }
-.jobs-entry > span:last-child { font-size:1.4rem; }
+:is(.jobs-entry,.benefits-entry) img {flex:none;margin-right:12px}
+:is(.jobs-entry,.benefits-entry) img + span {flex:1}
+:is(.jobs-entry,.benefits-entry) small { display:block; font-size:.86rem; margin-top:3px; font-weight:500; }
+:is(.jobs-entry,.benefits-entry) > span:last-child { font-size:1.4rem; }
 .register-actions .jobs-open {font-size:.92rem}
 @media(max-width:390px) {
   .home-page .register-actions:has(.jobs-open) {gap:4px}

@@ -1,3 +1,4 @@
+import { benefitsCheckedOn } from "@/lib/benefits";
 import {jobabaDate} from "@/lib/live/jobaba";
 import { verifiedJobs, jobsCheckedAt } from "@/lib/verified-jobs";
 import { cityHiring } from "@/lib/jobs";
@@ -138,6 +139,10 @@ export default async function SourcesPage() {
     ]],
     ["오산시 생활정보", catalog.items.filter(i=>!['15139670','15128240','3082153','15033607'].includes(i.id)).map(i=>({title:i.name,url:i.url,checked_at:catalog.asOf}))],
     ["시청 공지와 공개 활동", [{title:"오산시청 공지사항",url:"https://www.osan.go.kr/portal/bbs/list.do?ptIdx=111&mId=0301010000"}, ...civic.map(i=>({title:i.role+" · "+i.title,url:i.url}))]],
+    ["생활 혜택", [
+      {title:"행정안전부 정부24 공공서비스 정보 · 혜택 상세",url:"https://www.data.go.kr/data/15113968/openapi.do",checked_at:benefitsCheckedOn},
+      {title:"경기민원24 · 산후조리비 신청과 출생연도 기준",url:"https://gg24.gg.go.kr/svcreqst/selectSvcReqst.do?sch_tab_code=10&svc_seq=803",checked_at:benefitsCheckedOn},
+    ]],
     ["오산 일자리 · 채용 공고", [
       {title:"오산시청 채용 공고",url:cityHiring,checked_at:jobsCheckedAt},
       {title:"경기도일자리재단 잡아바 채용정보 · 공식 API·배포 자료",url:"https://www.data.go.kr/data/15119896/openapi.do",checked_at:jobabaDate},
@@ -320,7 +325,9 @@ export default async function SourcesPage() {
           공고를 살펴보는 동안 집 위치와 선택한 조건을 잡아바에 보내지 않습니다. 지원 링크를 누를 때만 잡아바에 연결합니다.</p>
       </section>
       <section className="card" id="local-services">
-        <h2>공공 대여와 오색전</h2>
+        <h2>생활 혜택과 공공 대여, 오색전</h2>
+        <p><Link href="/#benefits" prefetch={false}>생활 혜택</Link>은 정부24와 신청 기관 안내를 대조해 정리했습니다.
+          구비서류는 정부24에서 함께 불러옵니다. 이용자의 지역 선택과 개별 제도 열람 내역은 정부24로 전송하지 않습니다.</p>
         <p><Link prefetch={false} href="/#rentals">공구·공간 대여</Link>는 공유누리와 도서관별 안내를 대조해 정리했습니다.
           대여소별 품목 수와 방 수는 등록 규모입니다. 남은 수량과 시간은 신청할 때 확인하세요.</p>
         <p>오색전은 경기도 가맹 목록에서 상호와 주소가 일치한 점포에 조회일과 함께 표시합니다.

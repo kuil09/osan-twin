@@ -2,6 +2,8 @@ import { cached } from "@/lib/live/cache";
 import { seoulDay } from "@/lib/service-day";
 import { dayMenus, mealSchools, neisMenus, plusDays, type MealSchool } from "@/lib/school-meals";
 
+export const preferredRegion = "icn1";
+
 function neis(school: MealSchool, today: string, key: string) {
   // One request covers all 14 selectable dates plus the next published menu.
   // Keep the production key out of responses and cache keys.
@@ -13,7 +15,7 @@ function neis(school: MealSchool, today: string, key: string) {
       MLSV_FROM_YMD: today.replaceAll("-", ""), MLSV_TO_YMD: through.replaceAll("-", ""),
     }).toString();
     const response = await fetch(url, {
-      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(5_000),
+      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8_000),
     });
     if (!response.ok) throw Error("NEIS meals unavailable");
     return neisMenus(await response.json(), school, today, through);

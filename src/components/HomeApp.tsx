@@ -171,7 +171,7 @@ const sections = [
   { id: "changes", label: "동네 변화", icon: "development" },
 ] as const;
 type Section = typeof sections[number]["id"];
-const publicRoutes = {jobs:"#jobs",videos:"#videos",officials:"#civic",pins:"#pins",rentals:"#rentals"} as const;
+const publicRoutes = {benefits:"#benefits",jobs:"#jobs",videos:"#videos",officials:"#civic",pins:"#pins",rentals:"#rentals"} as const;
 type PublicPanel = keyof typeof publicRoutes;
 function publicPanel(id:string|null):id is PublicPanel {
   return !!id && Object.hasOwn(publicRoutes,id);
@@ -242,6 +242,9 @@ function mapPlaces(payload: Pick<NearbyPayload,"places"|"open_places"|"life_plac
   return picked;
 }
 
+const Benefits = dynamic(()=>import("./Benefits").then(m=>m.Benefits), {
+  loading:()=> <p role="status">생활 혜택을 열고 있어요.</p>,
+});
 const RentalDirectory = dynamic(()=>import("./RentalDirectory").then(m=>m.RentalDirectory), {
   loading:()=> <p role="status">대여 장소를 불러오고 있어요.</p>,
 });
@@ -807,11 +810,11 @@ export function HomeApp({
       source:"오산시 도서관 자료실 운영시간",checked_at:branch?.checkedAt ?? "",
     });
   };
-  const publications=sheet==="rentals" ? <RentalDirectory/> : sheet==="jobs" ? <Jobs filter={jobFilter} change={setJobFilter} day={jobDay} chooseDay={chooseJobDay} scope={jobScope} setScope={setJobScope}/> : sheet==="videos" ? <VideoIndex videos={videos} section={videoSection} select={setVideoSection} open={openVideoPlace} retry={retryVideos}/> :
+  const publications=sheet==="benefits" ? <Benefits/> : sheet==="rentals" ? <RentalDirectory/> : sheet==="jobs" ? <Jobs filter={jobFilter} change={setJobFilter} day={jobDay} chooseDay={chooseJobDay} scope={jobScope} setScope={setJobScope}/> : sheet==="videos" ? <VideoIndex videos={videos} section={videoSection} select={setVideoSection} open={openVideoPlace} retry={retryVideos}/> :
     sheet==="officials" ? <CivicFeed/> : sheet==="post" && post ? <LocalPost post={post} posts={posts} videos={videos} retry={retryVideos} open={openVideoPlace} onVideos={()=>setSheet("videos")}/> : null;
   const sheetClass=sheet==="jobs"?" jobs-sheet":sheet==="bus"?" bus-sheet":sheet==="pins"?" pin-sheet":sheet==="officials"?" civic-sheet":"";
   const previousLabel = previous && ({
-    rentals:"공구·공간 대여", jobs:"오산 일자리", today:"지금 주변", site:"시설 안내", weather:"날씨", apply:"모집·지원", news:"행사·공지", changes:"동네 변화",
+    benefits:"생활 혜택", rentals:"공구·공간 대여", jobs:"오산 일자리", today:"지금 주변", site:"시설 안내", weather:"날씨", apply:"모집·지원", news:"행사·공지", changes:"동네 변화",
     vehicle:"버스 위치", health:"병의원·약국", bus:"버스", traffic:"도로 상황", venue:"소식 목록", place:"이전 장소",
     cameras:"CCTV", civic:"시설 안내", life:"이전 소식", venueItem:"소식", pins:"우리집 고정 장소", officials:"시장·의원", videos:"오산 영상", post:post?.video?"동네 영상":"동네 글",
   })[previous];
@@ -1187,6 +1190,9 @@ export function HomeApp({
               </>}
               {sheet === "apply" && <button className="jobs-entry" type="button" onClick={()=>setSheet("jobs")}>
                 <Image src="/clay/briefcase.webp" alt="" width={40} height={40} unoptimized/><span><strong>오산 일자리</strong><small>공공·민간 채용 · 근무지 지도 · 마감 달력</small></span><span aria-hidden="true">›</span>
+              </button>}
+              {sheet === "apply" && <button className="benefits-entry" type="button" onClick={()=>setSheet("benefits")}>
+                <SheetIcon name="welfare"/><span><strong>생활 혜택</strong><small>어린이집 지원 · 주차비 감면 · 시민안전보험</small></span><span aria-hidden="true">›</span>
               </button>}
               {sheet === "apply" && feed.items.length > 0 && <h3>접수 일정</h3>}
               {!nearby && !unavailable && <p>동네 정보를 불러오는 중이에요.</p>}

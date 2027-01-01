@@ -1,0 +1,8 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "src/app/api/jobs/route.ts": { "regions": ["icn1"] },
+    "src/app/api/school-meals/route.ts": { "regions": ["icn1"] },
+    "src/app/api/benefits/route.ts": { "regions": ["icn1"] }
+  }
+}
