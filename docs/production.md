@@ -8,6 +8,35 @@
 
 운영 반영 전후에 [원본과 배포 결과를 대조](architecture.md#verify-external)한다. `npm run check:sources:site`는 운영 다운로드와 생활정보가 현재 코드에서 만든 공개본과 같은지 검증한다. 정상 배포 표시만으로는 데이터·출처 검증을 마치지 않는다.
 
+<a id="prepare-release"></a>
+
+## 파일 전송 방식으로 웹 배포 준비
+
+일반적인 Git 체크아웃에서는 `npm ci`와 `npm run build`로 빌드한다. Vercel에 소스 파일을 직접 보낼 때는 [배포 준비 도구](../scripts/prepare-web-release.py)로 동일한 커밋을 묶는다. 이 도구는 Git 원격 저장소와 Vercel에 접근하지 않는다. 의존성 설치와 실제 배포는 별도 단계다.
+
+1. 신뢰하는 체크아웃에서 `git status --short --branch`와 `git rev-parse HEAD`로 상태와 커밋을 확인한다. 작업 중인 파일과 스테이징한 파일은 포함되지 않는다. 실제 배포 직전에는 원격 `main`의 SHA도 확인한다. Git, Python 3.9 이상, Node 22.17 이상과 npm을 사용한다.
+2. `npm run release:prepare`로 파일 묶음을 만들고 임시 폴더에 복원한다. 복원한 내용으로 출처 등록부를 검사한다. 결과를 보관하지 않으므로 발행 권한 없이도 점검할 수 있다.
+3. 전송할 때는 아래와 같이 빈 임시 경로에서 빌드까지 재현한다. `--out`은 저장소 밖에 새 폴더를 만들며 기존 파일을 덮어쓰지 않는다. `--build`는 설치한 의존성을 사용하고 운영 DB·인증키·사용자 환경 파일을 빌드 프로세스에 전달하지 않는다.
+
+```bash
+npm ci
+npm run check:sources
+npm run check:sources:portal
+npm run test:unit
+out=$(mktemp -d)
+npm run release:prepare -- --build --out "$out/upload"
+git rev-parse HEAD
+git ls-remote origin refs/heads/main
+```
+
+4. `receipt.json`의 `commit`을 위 두 SHA와 대조하고, `files.json`의 바이트 수와 SHA-256을 전송 직전에 다시 확인한다. `files.json`은 전송용 파일 배열이며 공개 자료로 제공하지 않는다. 영수증에는 커밋, 전송 수, 복원 수, 바이트 수, 지문, 빌드 명령만 있다. 해시는 동일한 바이트의 확인에 쓰며 Git·압축 도구 버전이 다르면 압축 결과는 달라질 수 있다.
+5. 배포를 승인받은 경우에만 연결된 Vercel의 기존 `osan-twin` 프로젝트와 대상 환경을 확인한다. 소스 파일 방식의 `files`에 배열을 전달하고 프레임워크는 `nextjs`, 해당 배포의 `projectSettings.buildCommand`에는 영수증의 `tar -xzf map-data.tar.gz && npm run build`를 쓴다. `meta.release`에는 커밋을 기록한다. 이 명령을 압축 파일이 없는 일반 Git 빌드에 쓰면 실패한다. 별칭이 `osan-twin.vercel.app`로 연결되어야 하는 운영 배포와 미리보기를 구별한다.
+6. 배포가 준비되면 [API와 파일 대조](architecture.md#verify-external), 변경한 화면의 브라우저 검증을 수행한다. 배포 ID, 커밋, 검증 범위를 이슈에 기록한다. 성공 또는 실패 원인 확인을 마치면 작업자가 만든 임시 전송물만 지운다.
+
+**파일 구성.** `git ls-tree`에서 배포 허용 범위를 고른 뒤 같은 커밋의 `git archive`로 원본과 압축 파일을 만든다. 앱 진입점, 정적 파일, 마이그레이션, 설치·프로젝트 설정은 먼저 전송한다. 데이터, 라이브러리와 컴포넌트, 검증 스크립트, 문서와 출처 검사에 필요한 Worker 소스는 `map-data.tar.gz`에 넣는다. 호스팅 도구가 빌드 전 설정을 바꿔도 검사 시점에는 저장소와 같도록 `package.json`, `next.config.ts`, `vercel.json`, `scripts/migrate.mjs`는 양쪽에 둔다. 두 버전이 다르거나 링크·중복 경로·필수 파일 누락이 생기면 중단한다. 원격 DB의 권한이나 Worker 배포는 검증하지 않는다.
+
+**변경 시.** 새 확장자, 새 최상위 디렉터리나 Worker 의존성은 경로 목록을 검토한다. [복원 테스트](../scripts/check-web-release.test.mjs)도 같이 바꾼다. 파일명 필터는 키 유출 검사가 아니다. 승인된 공개·배포 범위와 실제 Git 차이를 별도로 검토한다. `.env.example`과 로컬 설정 파일은 전송하지 않는다.
+
 ## 확인한 운영 범위
 
 | 구분 | 적용 범위와 확인 방법 |

@@ -385,8 +385,8 @@
     "use": "manifest는 초기 패키지의 지정 파일만 검증한다. 파일 공개 허용 목록과 서버 전용 자료를 따로 검사한다. pilot과 cleanup은 초기 기획·감사 근거다.",
     "files": ["data/manifest.json", "data/pilot.json", "data/cleanup.json", "public/licenses/pretendard.txt", "public/file.svg", "public/globe.svg", "public/next.svg", "public/vercel.svg", "public/window.svg"],
     "routes": [],
-    "code": ["src/lib/live/cache.ts", "src/lib/live/client-cache.ts", "src/lib/live/proxy.ts", "src/lib/live/service-key.ts", "src/lib/live/sanitize.ts", "src/lib/public-tools.ts", "relay/src/index.ts", "relay/src/xml.ts", "relay/wrangler.jsonc", "scripts/migrate.mjs", "next.config.ts", "vercel.json", "public/llms.txt", "public/webmcp.md", "src/lib/format.ts", "src/lib/labels.ts", "scripts/check-sources.mjs", "package.json", "scripts/check-source-site.mjs"],
-    "tests": ["scripts/check-live-cache.test.mjs", "scripts/check-public-tools.test.mjs", "scripts/check-source-dates.test.mjs", "scripts/check-source-catalog.test.mjs", "scripts/check-source-site.test.mjs"],
+    "code": ["src/lib/live/cache.ts", "src/lib/live/client-cache.ts", "src/lib/live/proxy.ts", "src/lib/live/service-key.ts", "src/lib/live/sanitize.ts", "src/lib/public-tools.ts", "relay/src/index.ts", "relay/src/xml.ts", "relay/wrangler.jsonc", "scripts/migrate.mjs", "next.config.ts", "vercel.json", "public/llms.txt", "public/webmcp.md", "src/lib/format.ts", "src/lib/labels.ts", "scripts/check-sources.mjs", "package.json", "scripts/check-source-site.mjs", "scripts/prepare-web-release.py"],
+    "tests": ["scripts/check-live-cache.test.mjs", "scripts/check-public-tools.test.mjs", "scripts/check-source-dates.test.mjs", "scripts/check-source-catalog.test.mjs", "scripts/check-source-site.test.mjs", "scripts/check-web-release.test.mjs"],
     "views": ["src/components/HomeApp.tsx", "src/components/usePanelStack.ts", "src/components/PublicTools.tsx", "src/components/AppShell.tsx", "src/app/layout.tsx", "src/app/page.tsx", "src/app/map/page.tsx", "src/app/search/page.tsx", "src/app/sources/page.tsx"]
   }
 ]

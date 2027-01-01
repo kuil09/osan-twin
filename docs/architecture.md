@@ -78,6 +78,7 @@ flowchart TD
 
 | 범위 | 이름 | 용도와 확인 경로 |
 |---|---|---|
+| 웹 배포 준비 | `PATH` | [임시 폴더에서 복원 검사](production.md#prepare-release)를 실행할 때 설치한 도구를 찾는다. 애플리케이션 인증 설정이 아니다. |
 | 런타임 | `NODE_ENV`, `VERCEL_ENV` | 개발·운영 및 호스트별 기본값. 개발 전용 검토 기능을 인터넷에 공개하지 않는다. |
 | DB | `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `OSAN_DB_VERIFY_ONLY` | 앱은 풀링 연결을 쓴다. 개발 미설정 시 PGlite, 운영 빌드에 원격 DB가 없으면 마이그레이션 생략. 소유자 직접 연결은 별도 배포 절차용이다. 운영 앱은 검증 모드 1을 유지한다. |
 | 제보·통계 | `OSAN_ENABLE_COMMUNITY`, `OSAN_REVIEW_TOKEN` | [권한 조건](../src/lib/community-mode.ts)을 모두 만족해야 원격 제보가 열린다. [사용 집계](../src/app/api/usage/route.ts)는 별도 동의와 고정된 이벤트 어휘만 허용한다. |
@@ -145,7 +146,7 @@ git diff -- docs/data-sources.md docs/source-catalog.json data/manifest.json
 
 - 배포는 [운영 기준](production.md)과 [중계기 절차](../relay/README.md)를 구분한다. GitHub `main` 커밋과 Vercel 운영 도메인 별칭의 배포본이 같은 변경인지 확인한다. Git 푸시 성공은 앱 배포 성공을 보장하지 않는다.
 - [함수별 리전](../vercel.json)을 사용할 때는 첫 호출과 재호출의 `x-vercel-id`, `x-vercel-cache`, 소요 시간과 실제 필드를 대조한다. 2027-01-01 잡아바 민간 공고 2쪽이 기본 미국 리전에서 시간 제한을 넘었다. 서울 리전으로 바꾸고 두 종류의 응답과 `partial=false`를 확인했다. 이 관측값을 향후의 보장값으로 간주하지 않는다.
-- 저장소 커밋으로 직접 빌드할 수 있다. 전송 용량 때문에 압축 배포할 경우에도 깨끗한 해당 커밋을 기준으로 `data`, `src`, `public`, `migrations`, `scripts`, `docs`, `relay/src`, 중계기 설정·설명·검사, `AGENTS.md`, `README.md`와 프로젝트 설정·잠금 파일을 포함한다. 빌드 전에 압축을 해제한다. 임시 디렉터리·환경 파일·로그·DB를 포장하지 않는다. 중계기 소스를 포함하는 이유는 출처 확인이며 Worker를 배포하는 단계는 없다.
+- 저장소 커밋으로 직접 빌드할 수 있다. 파일 전송 방식에서는 [커밋 복원 검사와 배포 묶음](production.md#prepare-release)을 사용한다. 압축 배포할 경우에도 깨끗한 해당 커밋을 기준으로 `data`, `src`, `public`, `migrations`, `scripts`, `docs`, `relay/src`, 중계기 설정·설명·검사, `AGENTS.md`, `README.md`와 프로젝트 설정·잠금 파일을 포함한다. 빌드 전에 압축을 해제한다. 임시 디렉터리·환경 파일·로그·DB를 포장하지 않는다. 중계기 소스를 포함하는 이유는 출처 확인이며 Worker를 배포하는 단계는 없다.
 - 정상 응답, 만료, 0건, 인증 누락 및 화면 복귀까지 확인한다. Vercel·Worker 로그에는 허용된 상태 코드와 단계만 남긴다. 장애 시 마지막 정상 배포의 별칭 복구와 원인 수정은 [장애 대응](production.md#장애-대응과-복구)을 따른다. DB를 같이 되돌릴지는 해당 마이그레이션의 호환성으로 별도 판단한다.
 
 ```bash
