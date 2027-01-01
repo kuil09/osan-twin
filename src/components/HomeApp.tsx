@@ -59,6 +59,8 @@ import type { WeatherView } from "@/lib/live/openmeteo";
 import { sites, type Site } from "@/lib/map/sites";
 import { pollJson } from "@/lib/live/client-cache";
 import { OpeningHours } from "./OpeningHours";
+import { replacedWorkIds, workAt, isWorkSite } from "@/lib/map/works";
+import { WorkDetail, WorkList } from "./WorkGuide";
 import { GBIS_SEARCH, selectedVehicle } from "@/lib/live/bus-positions";
 import type { HomeMarker, MapVehicle } from "@/components/CityMap";
 
@@ -252,6 +254,9 @@ function SitePanel({ site, videos, pins, onClose, onBack, previous, articles, op
 }) {
   const municipal = hasFacilityDetails(site.name);
   const market = site.model === "market";
+  const standalone=isWorkSite(site);
+  const work=workAt(site.name,seoulDay(new Date()).date);
+  const otherArticles=work ? articles?.filter(item=>item.url!==work.work.url) : articles;
   return (
     <section className={`home-sheet site-panel ${site.model==="station"?"station-panel":site.model==="camping"?"camping-panel":""}`} aria-label={site.name} tabIndex={-1}>
       <div className="panel-actions">
@@ -260,7 +265,7 @@ function SitePanel({ site, videos, pins, onClose, onBack, previous, articles, op
       </div>
       <div className="pin-title">
         <h2>{site.name}</h2>
-        <PinButton id={"site:"+site.id} name={site.name} pins={pins}/>
+        {!standalone && <PinButton id={"site:"+site.id} name={site.name} pins={pins}/>}
       </div>
       {market && (
         <Link className="market-entry" href="/market/osaek" prefetch={false}>
@@ -269,24 +274,25 @@ function SitePanel({ site, videos, pins, onClose, onBack, previous, articles, op
           <span aria-hidden="true">›</span>
         </Link>
       )}
-      <p className="small muted">{site.category} · {roadAddress(site.address)}</p>
-      <OpeningHours site={site} />
+      <p className="small muted">{!standalone && site.category+" · "}{roadAddress(site.address)}</p>
+      {(standalone || work) && <WorkDetail name={site.name} standalone={standalone}/>}
+      {!standalone && <OpeningHours site={site} />}
       {market && <MarketDays />}
       {!municipal && !market && paragraphs(site.note).map((paragraph,i) => <p className="small" key={i}>{paragraph}</p>)}
       {site.id === "osan-station" && <StationTimes key={location.hash} />}
       {site.model === "camping" && <Camping />}
-      {!market && <div className="visit-actions">
+      {!standalone && !market && <div className="visit-actions">
         {site.phone && !municipal && <a href={"tel:" + site.phone}>{site.phoneLabel || "전화"} {site.phone}</a>}
         <VisitLink name={site.name} lat={site.lat} lon={site.lon}/>
       </div>}
-      <VenueVideos videos={videos} site={site.id} name={site.name}/>
+      {!standalone && <VenueVideos videos={videos} site={site.id} name={site.name}/>}
       {retrySchedule && <div className="nearby-outage" role="status">
         시설 일정을 불러오지 못했어요.
         <button className="nearby-retry" type="button" onClick={retrySchedule}>다시 시도</button>
       </div>}
-      {!!articles?.length && openArticle && <section aria-label="시설 일정과 공지">
+      {!!otherArticles?.length && openArticle && <section aria-label="시설 일정과 공지">
         <h3>일정과 공지</h3>
-        <VenueArticles items={articles} open={openArticle} />
+        <VenueArticles items={otherArticles} open={openArticle} />
       </section>}
       {municipal && <FacilityDetails name={site.name} excludeNotices={articles} />}
     </section>
@@ -942,6 +948,8 @@ export function HomeApp({
   const venueNews=currentVenue(savedVenue,venueGroups,!!scheduleItems,now);
   const siteArticles = site && [...venueGroups.values()].find(group=>group.venue && group.name===site.name)?.items;
   const venueCivic = venueNews && markers.find(m=>m.label===venueNews.name && m.id.startsWith("civic:"));
+  const venueWork=venueCivic && workAt(venueCivic.label,today);
+  const venueArticles=venueNews?.items.filter(item=>changeIsCurrent(item,now) && !(venueWork && item.url===venueWork.work.url));
   const venuePlace = venueNews && [...libraries, ...openPlaces, ...(nearby?.places ?? []), ...(nearby?.life_places ?? [])]
     .find(p => p.name===venueNews.name && p.lat===venueNews.lat && p.lon===venueNews.lon);
   for (const marker of markers) {
@@ -987,8 +995,8 @@ export function HomeApp({
     },
     changes: {
       title: "동네 변화", icon: "development",
-      description: "공사와 개발 계획, 아파트 관리 공고, 가게 인허가·폐업 소식을 모았어요.",
-      items: orderForHome(home,[...changes, ...roads, ...(nearby?.life?.businesses ?? [])]),
+      description: "",
+      items: orderForHome(home,[...changes, ...roads, ...(nearby?.life?.businesses ?? [])].filter(item=>!replacedWorkIds.has(item.id))),
     },
   } as const;
   const feed = sheet === "apply" || sheet === "changes" ? feeds[sheet] : null;
@@ -1118,9 +1126,10 @@ export function HomeApp({
           {sheet === "venue" && venueNews ? (
             <>
               <h2><SheetIcon name="news" />{venueNews.name}</h2>
-              {venueNews.items.some(item=>changeIsCurrent(item,now))
-                ? <VenueArticles items={venueNews.items.filter(item=>changeIsCurrent(item,now))} open={openArticle} />
-                : <p role="status">이곳에 현재 표시할 소식이 없어요.</p>}
+              {venueWork && <WorkDetail name={venueNews.name}/>}
+              {venueArticles?.length
+                ? <VenueArticles items={venueArticles} open={openArticle} />
+                : !venueWork && <p role="status">이곳에 현재 표시할 소식이 없어요.</p>}
               <VenueVideos videos={videos} name={venueNews.name}/>
               {venueCivic ?
                 <CivicPlacePanel marker={venueCivic} pinControl={civicPin(venueCivic)} home={home} compact excludeNotices={venueNews.items}/> :
@@ -1136,8 +1145,17 @@ export function HomeApp({
             <>
               <h2><SheetIcon name={feed.icon} />{feed.title}</h2>
               {feed.description && <p className="small muted">{feed.description}</p>}
+              {sheet === "changes" && <>
+                <WorkList openFacility={name=>{
+                  const facility=sites.find(s=>s.name===name);
+                  if(facility) { setSite(facility);setSheet("site","#site-"+facility.id);return; }
+                  const school=markers.find(m=>m.id==="civic:school:"+name);
+                  if(school) onMarker(school);
+                }}/>
+                {!!feed.items.length && <h3>개발 계획·아파트 공고·가게 소식</h3>}
+              </>}
               {sheet === "apply" && feed.items.length > 0 && <h3>접수 일정</h3>}
-              {!nearby ? !unavailable && <p>동네 정보를 불러오는 중이에요.</p> : !feed.items.length && sheet !== "apply" ? <p>현재 표시할 항목이 없어요.</p> : null}
+              {!nearby && !unavailable && <p>동네 정보를 불러오는 중이에요.</p>}
               {feed.items.map(item => (
                 <button key={item.id} className="today-row" type="button" onClick={() => { setLife(item); setSheet("life"); }}>
                   <span><SheetIcon name={lifeIcon(item)} />{item.title}</span>

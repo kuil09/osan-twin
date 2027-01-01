@@ -10,6 +10,7 @@ import { civicPlaces } from "@/lib/map/civic-places";
 import { seoulDay } from "@/lib/service-day";
 import { facilityCount } from "./FacilityDetails";
 import { sites } from "@/lib/map/sites";
+import { workAt, isWorkSite } from "@/lib/map/works";
 import { useTraffic, type RoadFeed } from "./Traffic";
 import { RoadMapLegend } from "./TrafficControls";
 import { isTrafficFresh } from "@/lib/map/traffic-lines";
@@ -1092,8 +1093,8 @@ export function CityMap({
         }
         const records = [
           ...(layersRef.current.civic ? civicRecords : []),
-          ...scenery.siteRecords.filter(r => r.props.kind === "small_library"
-            ? layersRef.current.libraries : layersRef.current.buildings),
+          ...scenery.siteRecords.filter(r => !r.props.retired && (r.props.kind === "small_library"
+            ? layersRef.current.libraries : layersRef.current.buildings)),
           ...placeLayers.flatMap(kind => groups[kind]?.visible ? placeRecords[kind] : []),
           ...extraRecords,
         ];
@@ -1315,6 +1316,8 @@ export function CityMap({
         for (const pin of scenery.pins) {
           if (stationsOnly !== (pin.kind === "station")) continue;
           const site = siteByName.get(pin.name);
+          const work = site && workAt(site.name,today);
+          if (site && isWorkSite(site) && !work) continue;
           // Stations share the building batch, not the railway track mesh.
           const layer = site?.model === "small_library" ? "libraries" :
             pin.kind === "station" || pin.kind === "civic" ? "buildings" : "roads";
@@ -1331,7 +1334,7 @@ export function CityMap({
           if (stationSpace && x+65 > stationSpace.width) continue;
           if (x < 18 || x > width-18 || y < ceiling-42 || y > bottom+10) continue;
           const signX = THREE.MathUtils.clamp(x, 70, width-70);
-          const anchorY = stationFocus ? Math.max(ceiling,y-25) : y;
+          const anchorY = stationFocus ? Math.max(ceiling,y-25) : work ? y-18 : y;
           const signY = [0,-25,-47,23].map(delta=>anchorY+delta).find(cy=>cy>=ceiling && cy<=bottom && !coversHome(signX,cy-23,cy+23) &&
             !occupied.some(o=>Math.abs(o.x-signX)<138 && Math.abs(o.y-cy)<52));
           if (signY == null) continue;
@@ -1348,7 +1351,8 @@ export function CityMap({
           }
           sign.dataset.name = pin.name;
           const status = site && siteActivity(site);
-          if (status?.text) addTimeLabel(sign, pin.name, status.text, status.tone);
+          if (work) addTimeLabel(sign, pin.name, work.label, work.planned?"planned":"work");
+          else if (status?.text) addTimeLabel(sign, pin.name, status.text, status.tone);
           else sign.textContent = pin.name;
           if (site) {
             if (!counts.has(pin.name)) counts.set(pin.name,facilityCount(pin.name, today));
@@ -1358,7 +1362,11 @@ export function CityMap({
               badge.className = "news-badge";
               badge.textContent = String(count);
               badge.setAttribute("aria-label", "공지 " + count + "건");
-              sign.append(badge);
+              if (sign.classList.contains("time-label")) {
+                sign.classList.add("news-count");
+                sign.setAttribute("aria-label",sign.getAttribute("aria-label")+" · 공지 "+count+"건");
+              }
+              sign.insertBefore(badge,sign.querySelector("small"));
             }
           }
           sign.style.left = signX+"px";
@@ -1382,7 +1390,7 @@ export function CityMap({
           const rank = (marker: HomeMarker) => {
             if (isActive(marker)) return -4;
             if (marker.kind === "home" || marker.id.startsWith("camera:")) return -3;
-            if (marker.newsCount) return -1;
+            if (marker.newsCount || workAt(marker.label,today)) return -1;
             if (marker.kind === "stop") return 2;
             if (marker.kind === "bus") return 1;
             if (marker.id.startsWith("civic:")) return 1;
@@ -1440,12 +1448,14 @@ export function CityMap({
             const number = marker.kind==="stop" ? platformNumber(marker.lines?.[0],orbit.radius) : undefined;
             if (displayedNames.has(label) && !isHome && !active && !number) continue;
             if (!active && medical && liveCount >= labelLimit) continue;
-            const inset = marker.newsCount ? 79 : marker.activity?.text ? 73 : marker.kind === "stop" ? 65 : marker.label ? 52 : 22;
+            const work=workAt(marker.label,today);
+            const activity=work ? {text:work.label,tone:work.planned?"planned":"work"} : marker.activity;
+            const inset = marker.newsCount ? 79 : activity?.text ? 73 : marker.kind === "stop" ? 65 : marker.label ? 52 : 22;
             const clampX = (x: number) => THREE.MathUtils.clamp(x, inset, Math.max(inset, width - inset));
             // Allow a two-line status to sit just above the animated house.
             // Keep the ground point, the facility model and other labels fixed.
             const dyHome = homeAnchor ? homeAnchor.rawY - (reduced ? 73 : 89) - rawY : 0;
-            const choices = marker.activity?.text && Math.abs(rawX-(homeAnchor?.rawX ?? 0)) < 106 &&
+            const choices = activity?.text && Math.abs(rawX-(homeAnchor?.rawX ?? 0)) < 106 &&
               dyHome < 0 && dyHome >= -64 ? offsets.concat([[0,dyHome],[20,dyHome],[-20,dyHome]]) : offsets;
             const placement = isHome ? offsets[0] : choices.find(([dx, dy]) => {
               const x = clampX(rawX + dx);
@@ -1453,15 +1463,15 @@ export function CityMap({
               if (stationSpace && (x+inset > stationSpace.width || y+5 > stationSpace.height)) return false;
               if (cameraSpace && marker.id.startsWith("camera:") &&
                 (x+58 > cameraSpace.width || y+4 > cameraSpace.height)) return false;
-              if (y < top || y > bottom || Math.abs(x - rawX) > 52 || coversHome(x,y-(marker.activity?.text || number ? 43 : 29),y)) return false;
+              if (y < top || y > bottom || Math.abs(x - rawX) > 52 || coversHome(x,y-(activity?.text || number ? 43 : 29),y)) return false;
               if (variantRef.current === "register" && !previousView && Math.abs(x - width / 2) < 72 && Math.abs(y - height / 2) < 65) return false;
               if (!previousView && previouslyNear && variantRef.current === "home" && !mobile && x < 489 && y < 262) return false;
               return !occupied.some(other => {
-                if (marker.activity?.text && other.timeBottom != null) {
+                if (activity?.text && other.timeBottom != null) {
                   return Math.abs(other.x-x) < 145 && Math.abs(other.timeBottom-y) < 43;
                 }
-                return Math.abs(other.x-x) < (marker.activity?.text ? 135 : 137) &&
-                  Math.abs(other.y-(y-23)) < (marker.activity?.text ? 49 : 53);
+                return Math.abs(other.x-x) < (activity?.text ? 135 : 137) &&
+                  Math.abs(other.y-(y-23)) < (activity?.text ? 49 : 53);
               });
             });
             if (!placement) continue;
@@ -1469,10 +1479,11 @@ export function CityMap({
             if (marker.kind==="stop") stopCount++;
             const drawX = isHome ? rawX : clampX(rawX + placement[0]);
             const drawY = rawY + placement[1];
-            occupied.push({ x: drawX, y: drawY - 28, timeBottom:marker.activity?.text ? drawY : undefined });
+            occupied.push({ x: drawX, y: drawY - 28, timeBottom:activity?.text ? drawY : undefined });
             let button = isHome ? homeButton : markerButtons.get(marker);
-            if (!button) {
+            if (!button || button.dataset.work !== (work?.label ?? "")) {
               button = document.createElement("button");
+              button.dataset.work=work?.label ?? "";
               button.type = "button";
               button.className = `home-clay-marker ${marker.kind}${marker.open ? " open" : ""}${marker.closingSoon ? " closing-soon" : ""}`;
               if (marker.id.startsWith("camera:")) button.classList.add("camera-label");
@@ -1500,10 +1511,10 @@ export function CityMap({
                 if (marker.kind === "stop") caption.style.maxWidth = "126px";
                 button.append(caption);
               }
-              if (marker.activity?.text) addTimeLabel(button,marker.label,marker.activity.text,marker.activity.tone);
+              if (activity?.text) addTimeLabel(button,marker.label,activity.text,activity.tone);
               if (marker.newsCount) {
                 button.classList.add("news-count");
-                button.setAttribute("aria-label", [marker.label,marker.activity?.text,"소식 "+marker.newsCount+"건"].filter(Boolean).join(" · "));
+                button.setAttribute("aria-label", [marker.label,activity?.text,"소식 "+marker.newsCount+"건"].filter(Boolean).join(" · "));
                 const badge = document.createElement("b");
                 badge.className = "news-badge";
                 badge.textContent = String(marker.newsCount);
@@ -1670,7 +1681,8 @@ export function CityMap({
         for (const item of queue.concat(remaining)) {
           if (count >= (mobile ? 12 : 24)) break;
           const office = item.icon === "community_center";
-          const timed = Boolean(item.record.props.status);
+          const work=workAt(String(item.record.props.name),today);
+          const timed = Boolean(item.record.props.status || work);
           const blocked = occupied.some(p => Math.abs(p.x - item.x) < (timed ? 146 : 125) &&
             Math.abs(p.y - (item.y - (timed ? 21 : 12))) < 54);
           if (office) {
@@ -1692,7 +1704,8 @@ export function CityMap({
           el.style.top = `${item.y}px`;
           const name = bus ? `${props.route_no} ${props.village === 1 ? "마을버스" : "버스"}` : String(props.name);
           if (displayedNames.has(name)) continue;
-          if (props.status) addTimeLabel(el,name,String(props.status),String(props.tone));
+          if (work) addTimeLabel(el,name,work.label,work.planned?"planned":"work");
+          else if (props.status) addTimeLabel(el,name,String(props.status),String(props.tone));
           else {
             el.setAttribute("aria-label", name);
             const caption = document.createElement("span");

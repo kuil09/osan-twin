@@ -1,3 +1,4 @@
+import { works, worksCheckedAt, isWorkSite } from "@/lib/map/works";
 import Link from "next/link";
 import {coursePortal,timetables} from "@/lib/center-visit";
 import { shopReferences } from "@/lib/nearby-shops";
@@ -127,7 +128,12 @@ export default async function SourcesPage() {
     ]],
     ["오산시 생활정보", catalog.items.filter(i=>!['15139670','15128240','3082153','15033607'].includes(i.id)).map(i=>({title:i.name,url:i.url,checked_at:catalog.asOf}))],
     ["시청 공지와 공개 활동", [{title:"오산시청 공지사항",url:"https://www.osan.go.kr/portal/bbs/list.do?ptIdx=111&mId=0301010000"}, ...civic.map(i=>({title:i.role+" · "+i.title,url:i.url}))]],
-    ["지도에서 찾을 수 있는 장소", sites.flatMap(site => [
+    ["공사 일정과 이용 제한", works.flatMap(work => [
+      {title: work.name + " · " + work.source + " (" + work.asOf + ")", url:work.url,checked_at:worksCheckedAt},
+      ...(work.extraSource ? [{title:work.name+" 사업 자료",url:work.extraSource,checked_at:worksCheckedAt}] : []),
+      ...(work.point && work.kind==="도로" ? [positionSource(work.name+" 대표 지점","https://www.openstreetmap.org/?mlat="+work.point.lat+"&mlon="+work.point.lon,worksCheckedAt)] : []),
+    ])],
+    ["지도에서 찾을 수 있는 장소", sites.filter(s=>!isWorkSite(s)).flatMap(site => [
       { title: site.name + (site.model==="station" ? " · 유실물 문의" : "") + (site.referenceDate ? " · "+site.referenceDate+" 기준" : ""), url: site.url, checked_at: site.checkedAt },
       ...(site.hoursSource ? [{title:site.name + " 운영시간", url:site.hoursSource, checked_at:site.checkedAt}] : []),
       ...(site.coordSource && site.coordSource !== site.url ? [

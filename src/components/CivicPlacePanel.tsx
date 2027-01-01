@@ -1,3 +1,4 @@
+import { WorkDetail } from "./WorkGuide";
 import Image from "next/image";
 import { FacilityDetails, hasFacilityDetails } from "./FacilityDetails";
 import { VisitLink } from "./PlaceDetails";
@@ -21,6 +22,7 @@ export function CivicPlacePanel({ marker, home, compact, excludeNotices, pinCont
     </div>}
     {compact && pinControl}
     <p>{roadAddress(address)}</p>
+    {school && !compact && <WorkDetail name={name}/>}
     {note && (school || !city) && <p className="small">{note}</p>}
     <div className="visit-actions">
       <VisitLink name={name} lat={marker.lat} lon={marker.lon}/>

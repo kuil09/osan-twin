@@ -1,28 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useLocalClock } from "@/lib/use-local-clock";
+export { useLocalClock };
 import { DAY_MS, checkedDay, seoulDay } from "@/lib/service-day";
 import { activity, hourText, hoursBasis, openState, type HoursMap, type Activity } from "@/lib/live/hours";
 import type { Site } from "@/lib/map/sites";
 import { siteActivity, siteSchedule, nextClosure } from "@/lib/map/site-status";
 import { isCityLibrary, libraryBreak, libraryClass, libraryDay, libraryNotes } from "@/lib/map/libraries";
-
-export function useLocalClock() {
-  const [now,setNow] = useState(() => new Date());
-  useEffect(() => {
-    let timer: number;
-    const update = () => {
-      window.clearTimeout(timer);
-      if (document.hidden) return;
-      setNow(new Date());
-      timer = window.setTimeout(update, 60000 - Date.now() % 60000);
-    };
-    update();
-    document.addEventListener("visibilitychange", update);
-    return () => { window.clearTimeout(timer); document.removeEventListener("visibilitychange", update); };
-  }, []);
-  return now;
-}
 
 type Place = { kind:string; checked_at?:string; tel?:string; name?:string; hours?:HoursMap; breaks?:HoursMap; hours_text?:string|null; activity?:Activity };
 export function OpeningHours({site,place,initialDate,showClass=true}: {site?:Site;place?:Place;initialDate?:string;showClass?:boolean}) {

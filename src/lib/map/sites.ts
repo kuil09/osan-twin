@@ -1,3 +1,4 @@
+import { workSites } from "./works";
 import { municipalSites } from "./municipal-sites";
 import { landmarks, stationLostProperty } from "./site-directory";
 import { parks, peacePark } from "./parks";
@@ -119,5 +120,5 @@ export const sites: Site[] = [
     phone: "031-374-7788", phoneLabel: "역 유실물 문의",
     note: "", url: stationLostProperty, coordSource: "https://k-raildex.com/stations/stn-osan/",
   },
-  ...municipalSites, ...marts, ...branches, ...groceries, ...vets,
+  ...municipalSites, ...marts, ...branches, ...groceries, ...vets, ...workSites,
 ];

@@ -11,11 +11,12 @@ registerHooks({
   resolve(id, ctx, next) {
     if (id === "next/server") return { url: "data:text/javascript,export const NextResponse=Response", shortCircuit: true };
     if (id === "./FamilyVisit" || id === "./CityHallGuide") return next(id + ".tsx", ctx);
+    if (id.endsWith(".module.css")) return {url:"data:text/javascript,export default {}",shortCircuit:true};
     if (id.endsWith(".css")) return { url: "data:text/javascript,", shortCircuit: true };
     if (id.startsWith("@/")) id = new URL("../src/" + id.slice(2) + (id.endsWith(".json") ? "" : ".ts"), import.meta.url).href;
     if (id.endsWith(".json")) return { ...next(id, ctx), importAttributes: { type: "json" } };
     if (id === "./parks") return next("./parks.ts", ctx);
-    if (["./MobilityGuide", "./CameraPanel", "./CameraPlayer"].includes(id)) return next(id + ".tsx", ctx);
+    if (["./WorkGuide", "./MobilityGuide", "./CameraPanel", "./CameraPlayer"].includes(id)) return next(id + ".tsx", ctx);
     if (id === "../format") return next(id + ".ts", ctx);
     return next(id, ctx);
   },

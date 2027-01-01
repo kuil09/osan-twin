@@ -1,3 +1,6 @@
+import { workModel } from "./work-model";
+import { isWorkSite, workAt } from "./works";
+import { seoulDay } from "../service-day";
 import { station } from "./station";
 import { heritage } from "./heritage";
 import { services } from "./services";
@@ -33,6 +36,7 @@ type Part = [Anchor, number, number, number, number, number, number, number, num
 // Nominal model units to metres. Real facility anchors never move with zoom.
 // Cap the size of each model independently of its parent brand or label length.
 const scales: Record<string, number> = {
+  roadwork:.15, construction:.20,
   playroom:.20, miniature:.26, theatre:.23, small_library:19, welfare:.19, observatory:.17,
   market:.36, arboretum:.45, health:.28, post:.20, education:.24, museum:.22,
   memorial:.33, sports:.27, mart:.30, grocery:.16, vet:.11, station:.37,
@@ -48,9 +52,12 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
   const red = 0xe94435, gold = 0xffba2e, teal = 0x0a958c, pine = 0x237750, grass = 0x83c957;
   const anchors: Anchor[] = [];
   const siteRecords: MarkerRecord[] = [];
+  const today=seoulDay(new Date()).date;
   for (const site of sites) {
     const { id, name, lon, lat, model } = site;
     if (!scales[model] || !Number.isFinite(lon) || !Number.isFinite(lat)) continue;
+    const work=isWorkSite(site) && workAt(name,today);
+    if (isWorkSite(site) && !work) continue;
     const ground = sampleTerrain(terrain, lon, lat);
     if (ground == null) continue;
     const y = ground + (model === "small_library" ? 1 : 0);
@@ -85,6 +92,7 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
       add(libraries)(0, 0, 0, 1, 1, 1, 0xffffff);
       continue;
     }
+    if (work) { workModel(model==="roadwork",work.planned,box,bead,add(cones)); continue; }
     if (model === "station") { station(box, bead); continue; }
     if (model === "shrine" || model === "fortress" || model === "dolmen") { heritage(model, box, bead); continue; }
     if (model === "park") { parkModel(site, box, bead, add(cones)); continue; }
@@ -332,7 +340,7 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
       let moved = false, recolor = false;
       let count = 0;
       parts.forEach(([a, dx, dy, dz, w, h, d, paint, roll, yaw, pitch], source) => {
-        if (!a.visible) return;
+        if (!a.visible || !a.scale) return;
         const i = count++;
         const replaced = sources[i] !== source || i >= mesh.count;
         if (replaced) {
@@ -395,7 +403,7 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
       const d = Number(a.record.props.halfDepth)*a.scale + 1;
       box.min.set(a.x-w,a.y+a.bottom*a.scale-1,a.z-d);
       box.max.set(a.x+w,a.y+a.height*a.scale+1,a.z+d);
-      const visible = frustum.intersectsBox(box);
+      const visible = a.scale > 0 && frustum.intersectsBox(box);
       if (a.visible === visible) continue;
       a.visible = visible;
       changed = true;
@@ -404,12 +412,14 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
   }
 
   function syncSites(at: Date) {
+    const day=seoulDay(at).date;
     let dirty = false;
     for (const a of anchors) {
       const { props, x, y, z } = a.record;
       const drawX = Number(props.drawX ?? x), drawZ = Number(props.drawZ ?? z);
       const drawY = Number(props.drawY ?? y);
-      const scale = Number(props.layoutScale ?? 1);
+      if (isWorkSite(a.site)) props.retired = Number(!workAt(a.site.name,day));
+      const scale = props.retired ? 0 : Number(props.layoutScale ?? 1);
       const { model } = a.site;
       const tone = model === "market" || model === "mart" || model === "grocery" || model === "vet" || model === "small_library"
         ? siteActivity(a.site, at).tone : "unknown";

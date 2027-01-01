@@ -653,6 +653,8 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 .time-label[data-tone="soon"],.opening-state[data-tone="soon"] { --sign-bg:var(--coral-ink); }
 .time-label[data-tone="later"],.opening-state[data-tone="later"] { --sign-bg:var(--later); --sign-fg:var(--later-ink); }
 .time-label[data-tone="closed"],.opening-state[data-tone="closed"] { --sign-bg:var(--closed); }
+.time-label[data-tone="work"] { --sign-bg:#92400e; --sign-fg:#fff; }
+.time-label[data-tone="planned"] { --sign-bg:#ffedbd; --sign-fg:#69390a; }
 .map-labels button.time-label {
   display:flex; flex-direction:column; align-items:center; justify-content:center; width:max-content;
   padding:5px 9px; border:1.5px solid var(--surface); gap:2px; max-width:142px; border-radius:12px;

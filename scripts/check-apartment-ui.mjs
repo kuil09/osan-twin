@@ -60,20 +60,24 @@ try {
   assert.equal(calls,1);
   let at=Date.parse("2027-01-04T17:00:00.100+09:00");
   for (const [title,lastDay] of [["대원2동 신청사","2027-01-31"],["동부대로 대원지하차도","2027-03-31"]]) {
-    const row=panel.locator(".today-row").filter({hasText:title});
+    const work=title.includes("지하차도");
+    const row=work ? panel.getByRole("link",{name:/대원지하차도/}) : panel.locator(".today-row").filter({hasText:title});
+    const article=work ? page.locator(".site-panel") : panel;
     const edge=Date.parse(lastDay+"T23:59:59.000+09:00");
     const refresh=page.waitForResponse(r=>r.url()===base+"/api/nearby" && r.ok());
     await page.clock.fastForward(edge-at);
     await (await refresh).finished();
     await row.click();
-    await panel.locator(".life-content").waitFor();
+    const content=work ? article.getByRole("region",{name:"공사 안내"}) : article.locator(".life-content");
+    await content.waitFor();
+    if(work) assert.match(await article.innerText(),/터파기|구조물을 설치/);
     await page.clock.fastForward(1100);
     at=edge+1100;
-    await panel.getByText("지난 사업 안내").waitFor();
-    assert.doesNotMatch(await panel.innerText(),/영향을 받는 주민|부지 보상|지하차도 공사|개통됐/);
-    assert.equal(await panel.locator(".life-content").count(),0);
-    assert.equal(await panel.locator("a[href^='https://www.osancouncil.go.kr/']").count(),1);
-    await panel.locator(".sheet-back").click();
+    await article.getByText("지난 사업 안내").waitFor();
+    assert.doesNotMatch(await article.innerText(),/영향을 받는 주민|부지 보상|지하차도 공사|개통됐|구조물을 설치|공사 중/);
+    assert.equal(await content.count(),0);
+    assert.equal(await article.locator("a[href^='https://www.osancouncil.go.kr/']").count(),1);
+    await article.locator(".sheet-back").click();
     await panel.locator(".today-row").first().waitFor();
     assert.equal(await row.count(),0);
   }

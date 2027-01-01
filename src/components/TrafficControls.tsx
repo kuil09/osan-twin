@@ -1,5 +1,6 @@
 "use client";
 
+import { WorkList } from "./WorkGuide";
 import { CameraPanel, type CameraProps } from "./CameraPanel";
 import { formatClock, formatDateTime } from "@/lib/format";
 import { isTrafficFresh, trafficLevels, trafficSource, trafficStyle } from "@/lib/map/traffic-lines";
@@ -59,6 +60,7 @@ export function Traffic({feed, cameras, onOpen, camera, onCamera, closeCamera}: 
         {main.map(render)}
         {!!other.length && <details><summary>다른 도로 {other.length}곳</summary>{other.map(render)}</details>}
       </>}
+    <WorkList />
     <MobilityGuide />
     <p className="small muted">국가교통정보센터 관측 · 경기도 소통 기준 적용</p>
   </section>;
