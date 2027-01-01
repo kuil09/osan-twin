@@ -8,12 +8,12 @@ import { xmlToJson } from "./xml.ts";
 const HLS_HTTPS="4", CLIP_HTTPS="5";
 type Rendition=typeof HLS_HTTPS | typeof CLIP_HTTPS;
 const HOUR=3600_000;
-const REGION={minX:"126.9951", maxX:"127.1037", minY:"37.1253", maxY:"37.2005"};
+const REGION={minX:"126.995076", maxX:"127.103700", minY:"37.125300", maxY:"37.200500"};
 const classes=["ex","its"] as const;
 const MAX_CALLS=900;
 type RoadClass=typeof classes[number];
 type Camera={cctvName:string; coordX:number; coordY:number; cctvUrl:string; cctvType?:Rendition};
-type Group={status:string; rendition?:Rendition; rows:Camera[]; reported:number; rejected:Record<string,number>};
+type Group={status:string; detail?:ReturnType<typeof providerDetail>; rendition?:Rendition; rows:Camera[]; reported:number; rejected:Record<string,number>};
 type Directory={month:string;calls:number;attemptedAt:number;next:number;dedicated?:boolean;rendition?:string;groups?:Group[]};
 type Credential={ITS_API_KEY?:string; ITS_CCTV_API_KEY?:string};
 type Row=Record<string,unknown>;
@@ -27,7 +27,9 @@ function parse(response:unknown,key:string):Group {
   const data=(root.response || root.cctvresponse || root) as Row;
   const header=(data.header ?? root.header ?? {}) as Row;
   const code=header.resultCode ?? data.resultCode ?? data.code;
-  if (code!=null && !/^(?:0+|200|SUCCESS)$/.test(String(code))) return rejected(String(code)==="4009" ? "provider-4009" : "denied");
+  if (code!=null && !/^(?:0+|200|SUCCESS)$/.test(String(code))) {
+    return {...rejected(String(code)==="4009" ? "provider-4009" : "denied"),detail:providerDetail(header)};
+  }
   const body=(data.body ?? data) as Row;
   let items=body.items ?? body.data;
   if(items && !Array.isArray(items))items=(items as Row).item ?? items;
@@ -72,27 +74,45 @@ function parse(response:unknown,key:string):Group {
 }
 
 // Different versions of the public endpoint return XML data rows or JSON
-// envelopes. Only a short numeric status can leave an error response.
+// envelopes. Never forward arbitrary provider text, especially on failure.
 function decode(text:string):unknown {
   const raw=text.replace(/^\uFEFF/,"").trimStart();
   return raw.startsWith("<") ? xmlToJson(raw) : JSON.parse(raw);
 }
+// The provider uses HTTP 401 for very different kinds of errors. Keep
+// only predefined diagnostics from the official response table.
+function providerDetail(header:Row) {
+  const value=header.resultMsg ?? header.resultMessage ?? header.message;
+  if(typeof value!=="string")return;
+  const msg=value.replace(/\s+/g,"");
+  if(msg.includes("CCTVOpenAPI연계중오류"))return "cctv-relay";
+  if(msg.includes("알수없는오류"))return "provider-error";
+  if(msg.includes("신청항목에포함되어있지않"))return "service-not-enabled";
+  if(msg.includes("승인되지않은URL"))return "origin-not-approved";
+  if(msg.includes("승인되지않은상태"))return "approval-pending";
+  if(msg.includes("중복으로요청"))return "duplicate-request";
+  if(msg.includes("월간API호출한도"))return "quota";
+}
 function denied(status:number,raw:string):Group{
-  let label="http-"+status;
+  const result=rejected("http-"+status);
   try{
     const root=decode(raw) as Row;
-    const data=(root.response ?? root) as Row;
-    const code=(data.header as Row)?.resultCode;
-    if(/^[1-9]\d{3}$/.test(String(code))) label+="-"+code;
+    const data=(root.response ?? root.cctvresponse ?? root) as Row;
+    const header=(data.header ?? root.header ?? data) as Row;
+    const code=header.resultCode;
+    if(/^[1-9]\d{3}$/.test(String(code))) result.status+="-"+code;
+    result.detail=providerDetail(header);
   }catch{ /* Never forward an HTML error page or its URL. */ }
-  return rejected(label);
+  return result;
 }
 
 async function read(type:RoadClass,key:string,rendition:Rendition):Promise<Group>{
-  const query=new URLSearchParams({apiKey:key,type,cctvType:rendition,...REGION,getType:"json"});
+  // The official example uses XML. Parsing both envelopes also covers
+  // JSON failure responses sent despite an explicit XML request.
+  const query=new URLSearchParams({apiKey:key,type,cctvType:rendition,...REGION,getType:"xml"});
   try{
     const res=await fetch("https://openapi.its.go.kr:9443/cctvInfo?"+query,{
-      redirect:"manual",headers:{"User-Agent":"osan-digital-twin/2.0",Accept:"application/json"},signal:AbortSignal.timeout(6_000),
+      redirect:"manual",headers:{"User-Agent":"osan-digital-twin/2.0",Accept:"application/xml, text/xml, application/json;q=0.8","Content-Type":"text/xml;charset=UTF-8"},signal:AbortSignal.timeout(6_000),
     });
     const auth=res.status===401 || res.status===403;
     if((!auth && res.status!==200) || Number(res.headers.get("content-length"))>1_000_000){
@@ -171,7 +191,7 @@ export class TrafficCameraCache {
     const groups=valid ? st.groups??[] : [];
     return Response.json({
       items:groups.flatMap(g=>g.rows),checkedAt:st.attemptedAt?new Date(st.attemptedAt).toISOString():null,
-      reports:groups.map(({status,reported,rejected,rendition},i)=>({type:classes[i],status,reported,rejected,rendition})),
+      reports:groups.map(({status,detail,reported,rejected,rendition},i)=>({type:classes[i],status,detail,reported,rejected,rendition})),
       refresh:{month:st.month,calls:st.calls,monthlyCap:MAX_CALLS},
     });
   }

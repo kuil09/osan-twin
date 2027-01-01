@@ -14,6 +14,8 @@ function setup(t,send,initial){
     assert.equal(u.pathname,"/cctvInfo");
     assert.match(u.searchParams.get("cctvType"),/^[45]$/);
     assert.equal(u.searchParams.get("apiKey"),key);
+    assert.equal(u.searchParams.get("getType"),"xml");
+    for (const k of ["minX","maxX","minY","maxY"]) assert.match(u.searchParams.get(k),/^\d+\.\d{6}$/);
     return send(u.searchParams.get("type"),u.searchParams.get("cctvType"));
   });
   const storage={get:async()=>structuredClone(st),put:async(_,v)=>{st=structuredClone(v)}};
@@ -129,4 +131,13 @@ test("ITS가 발급한 확장자 없는 KTICT 경로만 명시한 HTTPS 형식�
     {...data,cctvurl:path.replace("123456","admin")}, {...data,cctvurl:path.replace("A+bc",key)}]}}));
   const result=await ctx.read();
   assert.deepEqual(result.items,[{...camera,cctvName:data.cctvname,cctvUrl:path,cctvType:"4"}]);
+});
+
+test("XML 및 JSON의 동형 401 응답에서 정해진 원인만 남기고 본문과 인증 정보는 폐기한다",async t=>{
+  const ctx=setup(t,type=>type==="ex"
+    ? new Response(`<response><header><resultCode>4009</resultCode><resultMsg>CCTV Open API 연계 중 오류가 발생했습니다. ${key}</resultMsg></header></response>`,{status:401})
+    : Response.json({header:{resultCode:"4005",resultMsg:"요청한 API는 인증키 신청 항목에 포함되어 있지 않습니다. "+key}},{status:401}));
+  const data=await ctx.read();
+  assert.deepEqual(data.reports.map(i=>[i.status,i.detail]),[["http-401-4009","cctv-relay"],["http-401-4005","service-not-enabled"]]);
+  assert.doesNotMatch(JSON.stringify([data,ctx.state()]),/test-private|신청|resultMsg/);
 });
