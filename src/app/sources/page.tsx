@@ -104,7 +104,8 @@ export default async function SourcesPage() {
       {title:"경기버스정보 시내버스 첫차·막차·배차 간격",url:"https://www.gbis.go.kr/service/busInfo/metroBus.action?cmd=metroBusList&centerId=4137000000"},
       {title:"경기버스정보 마을버스 시간표",url:"https://www.gbis.go.kr/service/busInfo/townBus.action?cmd=townBus&centerId=4137000000"},
       {title:"경기도교통정보센터 도로 소통 기준",url:trafficSource},
-      {title:"경기도교통정보센터 CCTV 검색·재생 화면",url:cameras.url,checked_at:cameras.checkedAt},
+      {title:"경기도교통정보센터 CCTV 지점 목록",url:cameras.url,checked_at:cameras.checkedAt},
+      {title:"모두의 CCTV 오산시 지점별 영상",url:"https://mylink.kr/cctv/region.php?sido=경기도&sigungu=오산시",checked_at:cameras.viewerCheckedAt},
     ]],
     ["학교와 행정복지센터", [
       ...civicLinks.map(place=>({title:place.name,url:place.url,checked_at:"2026-12-31"})),
@@ -234,11 +235,13 @@ export default async function SourcesPage() {
       <PrivacyChoices />
       <section>
         <h2>교통 CCTV</h2>
-        <p>교통 CCTV 메뉴나 공유 주소를 열면 선택한 지점에 해당하는 영상을 음소거로 재생합니다.
-          재생할 때는 <a href="https://www.data.go.kr/data/15040466/openapi.do">국가교통정보센터</a>의 영상 제공 서버에 연결됩니다.
-          해당 지점이나 인근 영상이 없으면 <a href={cameras.url}>경기도교통정보센터</a> 화면을 불러옵니다.</p>
-        <p>영상 제공처에 접속한 기기의 IP 주소 등이 전달될 수 있습니다.
-          오산 트윈은 집 좌표를 영상 제공처에 보내지 않으며 영상을 녹화하거나 보관하지 않습니다.</p>
+        <p>교통 CCTV를 열면 오산IC를 먼저 보여 드립니다. 지도나 목록에서 지점을 고르면 이전 영상은 멈추고 선택한 곳만 연결됩니다.</p>
+        <p>지도 위치는 <a href={cameras.url}>경기도교통정보센터</a>와 지점별 공개 정보를 대조했습니다.
+          <a href="https://mylink.kr/cctv/region.php?sido=경기도&amp;sigungu=오산시">모두의 CCTV</a>의 개별 페이지에서 도시교통정보센터와 국가교통정보센터가 제공하는 영상을 재생합니다.
+          <a href="https://www.data.go.kr/data/15040466/openapi.do">국토교통부 국가교통정보센터</a>에서 직접 제공하는 영상은 별도로 표시합니다.</p>
+        <p>화면에는 제공처의 광고가 포함될 수 있고, IP 주소와 선택한 지점이 제공처에 전달될 수 있습니다.
+          오산 트윈은 집 좌표를 전달하거나 영상을 녹화·저장하지 않습니다.
+          <a href="https://mylink.kr/cctv/terms.php">모두의 CCTV 이용약관</a></p>
       </section>
       <section id="youtube" className="card" style={{scrollMarginTop:84}}>
         <h2>영상 이용 및 개인정보 처리방침</h2>

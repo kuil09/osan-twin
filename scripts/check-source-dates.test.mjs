@@ -174,7 +174,7 @@ test("출처에서 약국·소통·국토부 영상·경기도 공식 재생과 
   assert.match(catalog("15040463"),/교통소통/);
   assert.match(catalog("15040466"),/CCTV 화상자료/);
   assert.match(html,/CCTV 화상자료.{0,180}공공누리 제1유형/);
-  assert.match(title("https://gits.gg.go.kr/web/trafficInfo/webMapInfo.do?opt=3"),/CCTV 검색/);
+  assert.match(title("https://gits.gg.go.kr/web/trafficInfo/webMapInfo.do?opt=3"),/CCTV 지점/);
   assert.match(title("https://www.data.go.kr/data/15025450/standard.do"),/배출 시간/);
   assert.doesNotMatch(html,/web\/map\/webMap.do\?opt=3/);
 });

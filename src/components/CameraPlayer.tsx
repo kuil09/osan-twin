@@ -5,7 +5,7 @@ import type { Camera } from "@/lib/live/cameras";
 
 type Phase = "loading" | "playing" | "manual" | "ended" | "failed";
 
-export function CameraPlayer({ camera, retry }: { camera: Camera; retry: () => void }) {
+export function CameraPlayer({ camera, retry, fallback }: { camera: Camera; retry: () => void; fallback?: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [phase, setPhase] = useState<Phase>("loading");
 
@@ -29,7 +29,8 @@ export function CameraPlayer({ camera, retry }: { camera: Camera; retry: () => v
         player.removeAttribute("src");
         player.load();
       }
-      if (reason) setPhase(reason);
+      if (reason === "failed" && fallback) fallback();
+      else if (reason) setPhase(reason);
     }
     const fail = () => release("failed");
     const wait = () => {
@@ -80,7 +81,7 @@ export function CameraPlayer({ camera, retry }: { camera: Camera; retry: () => v
       }
     }).catch(fail);
     return () => release();
-  }, [camera.id]);
+  }, [camera.id, fallback]);
 
   return <figure className="camera-player">
     <div className="camera-screen">

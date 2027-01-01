@@ -427,7 +427,7 @@ export function HomeApp({
     if (isUsageEvent(next)) recordUsage(next);
     if (next === "site" && adopt && hash?.startsWith("#site-osan-station")) recordUsage("station");
     const route = next==="videos" ? "#videos" : next==="officials" ? "#civic" : next==="pins" ? "#pins" : next==="news" ? calendarHash("month") : next==="cameras" ? cameraHash() : undefined;
-    if (next==="cameras" && !hash) setCamera(undefined);
+    if (next==="cameras" && !hash) setCamera(trafficCameras.items[0]);
     openPanel(next,hash ?? route,adopt);
   }, [openPanel]);
   const site = sheet === "site" ? selectedSite : undefined;
@@ -444,7 +444,7 @@ export function HomeApp({
       const cameras=cameraRoute(route);
       if (cameras && !ownsEntry()) {
         if (!event) history.replaceState(history.state, "", location.pathname+location.search);
-        setCamera(cameras.camera);
+        setCamera(route==="#cctv" ? trafficCameras.items[0] : cameras.camera);
         setSheet("cameras",cameraHash(cameras.camera),Boolean(event));
         return;
       }

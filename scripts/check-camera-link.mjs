@@ -26,10 +26,11 @@ try{
     const snap=async key=>{if(out)await page.screenshot({path:out+"/"+width+"-"+key+".png",animations:"disabled"})};
     await page.route("**/*",r=>{
       const u=new URL(r.request().url());
-      if(u.origin==="https://gits.gg.go.kr"){
+      if(u.origin==="https://mylink.kr"){
         frames.push(u.pathname);
-        return r.fulfill({contentType:"text/html; charset=utf-8",body:"<main>공식 화면 재생 테스트</main>"});
+        return r.fulfill({contentType:"text/html; charset=utf-8",body:"<main>지점 재생 테스트</main>"});
       }
+      if(u.origin==="https://gits.gg.go.kr")errors.push("예전 검색 페이지 요청");
       if(u.origin!==base)return r.abort();
       if(u.pathname==="/api/nearby")nearby.push(u.pathname);
       if(u.pathname==="/api/cameras"&&u.search)media.push(u.search);
@@ -41,6 +42,13 @@ try{
     const expectPoint=async item=>{
       await selection.getByText(item.name,{exact:true}).waitFor();
       assert.equal(page.url(),base+"/#cctv/"+item.slug);
+      const frame=viewer.locator("iframe");
+      assert.equal(await frame.count(),1);
+      assert.equal(await frame.getAttribute("src"),"https://mylink.kr/cctv/"+item.viewerId+
+        (item.id===1208?"#cctv-gits-17358":"#cctv-hls-video"));
+      assert.equal(await frame.getAttribute("referrerpolicy"),"no-referrer");
+      assert.match(await frame.getAttribute("allow"),/autoplay/);
+      assert.equal(await sheet.locator(".camera-guide,.camera-near,.camera-open,video").count(),0);
       assert.equal(await pointsList.locator('button[aria-pressed="true"] b').innerText(),item.name);
       assert.ok(await sheet.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
     };
@@ -78,7 +86,7 @@ try{
       assert.match(await selection.innerText(),/신장2동.*경기고속도로/);
       if(!saved)assert.equal(nearby.length,0);
       assert.equal(await page.locator(".camera-open,dialog.camera-dialog").count(),0);
-      await viewer.frameLocator("iframe").getByText("공식 화면 재생 테스트").waitFor();
+      await viewer.frameLocator("iframe").getByText("지점 재생 테스트").waitFor();
       assert.equal(await viewer.locator("iframe").count(),1);
       assert.ok(frames.length>0);
       await page.goBack();
@@ -95,7 +103,8 @@ try{
       assert.equal(await pointsList.locator('button[aria-pressed="true"]').count(),0);
       assert.equal(await page.evaluate(()=>!!localStorage.getItem("osan-home")),saved);
       assert.deepEqual(errors,[]);
-      assert.ok(frames.every(path=>path==="/web/trafficInfo/webMapInfo.do"));
+      assert.ok(frames.every(path=>points.some(point=>path==="/cctv/"+point.viewerId)));
+      assert.equal(await viewer.locator("iframe").count(),0);
       assert.deepEqual(media,[]);
       console.log(width,saved?"집 등록":"미등록",points.length,"개 지점 · 새로고침 · 영상 닫기 · 뒤로/앞으로 · 폐기 주소 OK");
     }catch(e){

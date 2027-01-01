@@ -35,9 +35,14 @@ try {
     await page.addInitScript(({lat,lon})=>{
       localStorage.setItem("osan-home",JSON.stringify({lat,lon,name:"오산IC",address:"경기대로",dong:"대원1동"}));
     },{lat:a.lat,lon:a.lon});
-    let nearby=false;
+    let nearby=false, directories=0;
+    const embeds=[];
     await page.route("**/*",async route=>{
       const u=new URL(route.request().url());
+      if(u.hostname==="mylink.kr") {
+        embeds.push(u.pathname);
+        return route.fulfill({contentType:"text/html",body:"<p>Selected point</p>"});
+      }
       if(u.hostname==="its.go.kr") {
         const name=u.pathname.slice(1);
         if(!/^(test\.mp4|index\.m3u8|part\d+\.ts)$/.test(name)) return route.abort();
@@ -52,7 +57,12 @@ try {
       if(u.pathname==="/api/cameras") {
         const id=u.searchParams.get("id");
         requests.push(id);
-        if(!id)return route.fulfill({json:{items:nearby?[viewers[1]]:viewers,available:true}});
+        if (!id) {
+          directories++;
+          // Deliberately slow: no dependency on the directory for a mapped point.
+          await new Promise(resolve=>setTimeout(resolve,nearby?500:200));
+          return route.fulfill({json:{items:nearby?[viewers[1]]:viewers,available:true}});
+        }
         const name=id===viewers[0].id?"index.m3u8":"test.mp4";
         return route.fulfill({json:{available:true,url:"https://its.go.kr/"+name}});
       }
@@ -86,9 +96,19 @@ try {
       const menu=page.locator(".traffic-controls").getByRole("button",{name:"교통 CCTV"});
       await menu.waitFor();
       assert.deepEqual(requests,[]);
+      const directory=page.waitForResponse(r=>r.url()===base+"/api/cameras");
       await click(menu);
+      await page.frameLocator(".camera-viewport iframe").getByText("Selected point").waitFor();
+      assert.deepEqual(embeds,["/cctv/17358"]);
+      await directory;
+      await page.waitForTimeout(240);
+      assert.equal(await video.count(),0);
+      assert.deepEqual(requests,[null]);
+      await click(page.locator(".camera-list").getByText(b.name,{exact:true}));
+      await playing(viewers[1].name);
+      await click(page.locator(".camera-list").getByText(a.name,{exact:true}));
       await playing(viewers[0].name);
-      assert.deepEqual(requests,[null,viewers[0].id]);
+      assert.deepEqual(requests,[null,viewers[1].id,viewers[0].id]);
       assert.ok(files.includes("index.m3u8") && files.some(s=>s.endsWith(".ts")));
       await snap("hls");
       let previous=await video.elementHandle();
@@ -120,15 +140,17 @@ try {
       await sheet.waitFor({state:"hidden"});
       nearby=true;
       await page.goto(base+"/#cctv/osan-ic",{waitUntil:"domcontentloaded"});
-      await playing(viewers[1].name);
-      assert.match(await page.locator(".camera-near").innerText(),/오산IC.*546m.*경부선.*오산/);
-      await snap("nearby");
-      previous=await video.elementHandle();
+      await page.frameLocator(".camera-viewport iframe").getByText("Selected point").waitFor();
+      await page.waitForTimeout(800);
+      assert.equal(embeds.at(-1),"/cctv/17358");
+      assert.equal(await page.locator(".camera-near,.camera-guide,video").count(),0);
+      assert.equal(directories,3);
+      await snap("exact");
       await click(sheet.locator(".sheet-close"));
-      await released(previous);
+      await page.locator(".camera-viewport").waitFor({state:"detached"});
       assert.deepEqual(external,[]);
       assert.deepEqual(errors,[]);
-      console.log(width,"모의 HLS·MP4 자동 재생, 지점 전환, 탭 숨김, 뒤로, 인근 지점 구분, 닫기 OK");
+      console.log(width,"모의 HLS·MP4 자동 재생, 지점 전환, 탭 숨김, 뒤로, 이웃 영상 차단, 닫기 OK");
     } catch(e) {
       await snap("failed");
       console.log(width,await page.locator(".camera-panel").innerText({timeout:1000}).catch(()=>"no panel"),requests.length,files.slice(-4),errors);

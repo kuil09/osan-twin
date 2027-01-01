@@ -36,9 +36,8 @@ try {
       if(streams===2 || streams===4) await new Promise(resolve=>setTimeout(resolve,700));
       return r.fulfill({json:{url:null}});
     });
-    const official="https://gits.gg.go.kr/web/trafficInfo/webMapInfo.do?opt=3";
-    await page.route("https://gits.gg.go.kr/**",r=>r.request().url()===official
-      ? r.fulfill({contentType:"text/html",body:"<p>Search</p>"}) : r.abort());
+    const official="https://mylink.kr/cctv/17358#cctv-gits-17358";
+    await page.route("https://mylink.kr/cctv/**",r=>r.fulfill({contentType:"text/html",body:"<p>Selected point</p>"}));
     const goto=path=>page.goto(base+path,{waitUntil:"domcontentloaded"});
     await goto("/");
     await page.locator(".home-clay-marker.home").waitFor();
@@ -54,6 +53,9 @@ try {
     const marker=page.getByRole("button",{name:"오산IC CCTV",exact:true});
     const current=page.locator(".camera-choice");
     const failed=page.locator(".traffic-view [role=status]").filter({hasText:"열지 못했어요"});
+    await page.frameLocator(".camera-viewport iframe").getByText("Selected point").waitFor();
+    assert.equal(streams,0);
+    await click(page.locator(".camera-list").getByText("테스트 A",{exact:true}));
     await failed.waitFor();
     assert.equal(streams,1);
     assert.match(await page.locator(".camera-player figcaption").innerText(),/테스트 A.*국토교통부 국가교통정보센터/);
@@ -87,7 +89,7 @@ try {
     assert.equal(await page.locator(".camera-viewport iframe").getAttribute("src"),official);
     assert.equal(streams,4);
     await capture("camera");
-    assert.equal(await page.locator(".traffic-external").getAttribute("href"),"https://gits.gg.go.kr/web/trafficInfo/webMapInfo.do?opt=3");
+    assert.equal(await page.locator(".camera-credit a").getAttribute("href"),official);
     assert.equal(traffic,1);
 
     await goto("/map");

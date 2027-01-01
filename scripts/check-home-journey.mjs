@@ -63,13 +63,13 @@ try {
     await page.locator(".traffic-controls button").first().click();
     await page.locator(".traffic-view").waitFor();
     await save("06-traffic");
-    const official="https://gits.gg.go.kr/web/trafficInfo/webMapInfo.do?opt=3";
-    await page.route(official,r=>r.fulfill({contentType:"text/html",body:"<p>Offline camera test</p>"}));
+    const official="https://mylink.kr/cctv/17358#cctv-gits-17358";
+    await page.route("https://mylink.kr/cctv/**",r=>r.fulfill({contentType:"text/html",body:"<p>Offline camera test</p>"}));
     await page.route("**/api/cameras**",r=>r.fulfill({json:{items:[]}}));
     await page.locator(".traffic-view").getByRole("button",{name:"교통 CCTV",exact:true}).click();
     await page.locator(".camera-list button").first().click();
     await page.locator(".camera-choice b").filter({hasText:"오산IC"}).waitFor();
-    assert.equal(await page.locator(".traffic-external").getAttribute("href"),official);
+    assert.equal(await page.locator(".camera-credit a").getAttribute("href"),official);
     await page.frameLocator(".camera-viewport iframe").getByText("Offline camera test").waitFor();
     assert.equal(await page.locator(".camera-open,.camera-dialog").count(),0);
     await page.locator(".home-clay-marker.selected-place").filter({hasText:"CCTV"}).waitFor();
