@@ -88,7 +88,7 @@ flowchart TD
 | 기상·수위·대기 | `KMA_APIHUB_KEY`, `KMA_AUTHKEY`, `AIRKOREA_API_KEY`, `HRFCO_API_KEY` | [직결 키 선택](../src/lib/live/keys.ts)과 Worker의 설정을 따로 확인한다. 관측 누락을 수위 0이나 맑음으로 치환하지 않는다. |
 | 안전 | `OSAN_SAFETY_RELAY_ENABLED`, `SAFEKOREA_ENABLED`, `SAFEKOREA_API_KEY`, `SAFEKOREA_APPROVED_DAILY`, `SAFEKOREA_COST`, `SAFEKOREA_DAILY_CAP`, `SAFEKOREA_CACHE` | 앱과 중계기의 승인·비용 조건이 따로 있다. 현재 승인 및 전용 Durable Object 배치 전으로 공식 조회 링크를 안내한다. |
 | Worker 바인딩 | `CAMERA_CACHE`, `GBIS_CACHE`, `HRFCO_CACHE`, `ITS_CACHE`, `TAGO_CACHE`, `RATE_LIMITER` | [wrangler.jsonc](../relay/wrangler.jsonc)의 클래스·마이그레이션·호출 제한 설정을 해당 코드와 대조한다. |
-| 교육·일자리·혜택 | `NEIS_API_KEY`, `GG_OPENAPI_KEY`, `ODCLOUD_SERVICE_KEY` | 서버에서만 사용한다. 나이스와 경기 포털은 정식 키로 API 요청을 만들고 정부24는 인증 헤더를 쓴다. 키가 없으면 학교 링크·편집 자료·검토한 저장본 범위로 제한한다. |
+| 교육·일자리·혜택·오색전 | `NEIS_API_KEY`, `GG_OPENAPI_KEY`, `ODCLOUD_SERVICE_KEY` | 서버에서만 사용한다. [오색전 가맹점](community-data.md#오색전-사용처-조회)은 공개 필드만 날짜별로 공유한다. 나이스와 경기 포털은 정식 키로 API 요청을 만들고 정부24는 인증 헤더를 쓴다. 키가 없으면 학교 링크·편집 자료·검토한 저장본 범위로 제한한다. |
 | 공공대여 | `ESHARE_API_KEY`, `ESHARE_LIST_API_KEY`, `ESHARE_DETAIL_API_KEY` | 동기화 도구에만 사용한다. [공유누리 승인 확인 이슈](https://github.com/kuil09/osan-twin/issues/169)에서 목록과 상세 서비스의 승인 여부를 각각 관리한다. |
 | 영상 | `YOUTUBE_DATA_API_KEY` | 공식 임베드 사전 확인에 사용한다. 없으면 임베드 허용을 임의로 가정하지 않는다. |
 

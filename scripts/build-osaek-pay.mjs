@@ -39,46 +39,14 @@ export function localPlaces() {
   return places;
 }
 
-const api = "https://openapi.gg.go.kr/RegionMnyFacltStus";
 const maxBytes = 500 * 1024 * 1024;
-
-const fields = {
-  SIGUN_NM: "시군명", CMPNM_NM: "상호명", REFINE_ROADNM_ADDR: "정제도로명주소",
-  LEAD_TAX_MAN_STATE: "휴폐업상태", LEAD_TAX_MAN_STATE_CD: "휴폐업상태코드", CLSBIZ_DAY: "폐업일자",
-};
-export function eligible(row) {
-  if (row.SIGUN_NM !== "오산시" || row.LEAD_TAX_MAN_STATE_CD !== "01" ||
-      row.LEAD_TAX_MAN_STATE !== "계속사업자" || String(row.CLSBIZ_DAY ?? "").trim()) return;
-  const name = row.CMPNM_NM?.trim(), address = row.REFINE_ROADNM_ADDR?.trim();
-  if (name && /^경기(?:도)?\s+오산시\s+/.test(address) && !/[\uFFFD\u0000]/.test(name + address))
-    return {name, address};
-}
-
-// This API can repeat entire rows across two pages and omit others even
-// when the sum of the page lengths agrees with list_total_count. Do not
-// confuse a repeated franchise number with two separate registrations at
-// the same address. Use the number only during this import.
-async function merchantPage(key, request, page, title, size = 1000) {
-  const url = new URL(api);
-  url.search = new URLSearchParams({ KEY: key, Type: "json", SIGUN_NM: "오산시",
-    pIndex: String(page), pSize: String(size), ...(title ? { CMPNM_NM: title } : {}) });
-  let head, row;
-  try {
-    const response = await request(url, {signal: AbortSignal.timeout(30000), redirect: "error"});
-    if (!response.ok) throw new Error();
-    const payload = await response.json();
-    if (title && payload?.RESULT?.CODE === "INFO-200") return { count: 0, row: [] };
-    [{head}, {row}] = payload.RegionMnyFacltStus;
-  } catch {
-    throw new Error("경기데이터드림 인증 또는 응답을 확인하세요.");
-  }
-  const count = Number(head?.[0]?.list_total_count);
-  if (head?.[1]?.RESULT?.CODE !== "INFO-000" || !Number.isSafeInteger(count) ||
-      count < (title ? 1 : 6) || count > (title ? 1000 : 20000) || !Array.isArray(row) ||
-      row.length !== Math.min(size, count - (page - 1) * size))
-    throw new Error("샘플 또는 불완전한 API 응답입니다.");
-  return { count, row };
-}
+const register = {};
+const registerSource = ts.transpileModule(readFileSync(new URL("live/osaek-register.ts", lib), "utf8"), {
+  compilerOptions: {target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS},
+});
+compileFunction(registerSource.outputText, ["exports"])(register);
+const fields = register.registerColumns;
+export const eligible = register.activeMerchant;
 
 // Resolve missed, previously published names in groups. No user's location,
 // home, search or other inputs are passed to the province.
@@ -94,52 +62,9 @@ function missingTerms(previous, active) {
   return [...terms];
 }
 
-export async function fromApi(key, request = fetch, previous = []) {
-  if (!key?.trim() || key.trim().toLowerCase() === "sample") throw new Error("정식 인증키가 필요합니다.");
-  const registrations = new Map();
-  const add = (rows, term) => {
-    for (const row of rows) {
-      const number = row?.FRCS_NO;
-      if (row?.SIGUN_NM !== "오산시" || !Object.keys(fields).every(k => Object.hasOwn(row,k)) ||
-          typeof number !== "string" || !number.trim() || (term && !row.CMPNM_NM?.includes(term)))
-        throw new Error("오산시 가맹점의 검색 조건과 열을 확인하세요.");
-      const candidate = eligible(row);
-      if (registrations.has(number)) {
-        const before = registrations.get(number);
-        if (before?.name !== candidate?.name || before?.address !== candidate?.address)
-          throw new Error("조회 도중 가맹 정보가 바뀌었습니다. 다시 조회하세요.");
-      } else registrations.set(number, candidate);
-    }
-  };
-  const active = () => [...registrations.values()].filter(Boolean);
-  const first = await merchantPage(key.trim(), request, 1);
-  add(first.row);
-  for (let page = 2; page <= Math.ceil(first.count / 1000); page++) {
-    const next = await merchantPage(key.trim(), request, page);
-    if (first.count !== next.count) throw new Error("조회 도중 가맹점 수가 바뀌었습니다.");
-    add(next.row);
-  }
-  const overlap = first.count - registrations.size;
-  const terms = overlap ? missingTerms(previous, active()) : [];
-  for (const term of terms) {
-    const extra = await merchantPage(key.trim(), request, 1, term);
-    add(extra.row, term);
-  }
-  // The provider's order can vary at page boundaries. Cross-check at three
-  // different page sizes only if the first pass and name lookups left gaps.
-  // This is a bounded offline import, never a visitor-triggered retry.
-  let extraPages = 0;
-  for (const size of [877, 711, 967]) {
-    for (let i = 1; registrations.size < first.count && i <= Math.ceil(first.count / size); i++) {
-      const page = await merchantPage(key.trim(), request, i, undefined, size);
-      extraPages++;
-      if (first.count !== page.count) throw new Error("조회 도중 가맹점 수가 바뀌었습니다.");
-      add(page.row);
-    }
-  }
-  if (registrations.size !== first.count)
-    throw new Error("페이지 중복으로 전체 가맹점 수를 대조할 수 없습니다. 공식 CSV와 기준일을 확인하세요. (" + registrations.size + "/" + first.count + ")");
-  return { count:first.count, active:active(), overlap, extraPages, lookups:terms.length, unique:registrations.size };
+export function fromApi(key, request = fetch, previous = []) {
+  return register.readRegister(key, {request, project:eligible,
+    recover:active=>missingTerms(previous,active)});
 }
 
 // MS949 export. Stream records, including commas, quoted newlines and "".

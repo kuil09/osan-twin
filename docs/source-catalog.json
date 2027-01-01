@@ -265,11 +265,11 @@
     "guide": "community-data.md",
     "origin": "경기도 지역화폐 가맹점 공식 API·파일",
     "sources": ["https://www.data.go.kr/data/15058640/openapi.do"],
-    "use": "상호와 주소 모두 일치할 때 점포별로 결합한다. 중복·누락을 대조한 최소 정보만 저장한다.",
+    "use": "오산시 가맹 목록의 휴폐업·중복과 주소·좌표를 확인해 동·업종별로 안내한다. 장소 상세는 상호·주소를 모두 대조한다.",
     "files": ["src/lib/osaek-pay-data.json"],
-    "routes": [],
-    "code": ["src/lib/osaek-pay.ts", "scripts/build-osaek-pay.mjs"],
-    "tests": ["scripts/check-osaek-pay.test.mjs"],
+    "routes": ["osaek-pay"],
+    "code": ["src/lib/live/osaek-register.ts", "src/lib/live/osaek-directory.ts", "src/lib/osaek-pay.ts", "scripts/build-osaek-pay.mjs"],
+    "tests": ["scripts/check-osaek-pay.test.mjs", "scripts/check-osaek-directory-api.test.mjs"],
     "views": ["src/components/OsaekPay.tsx"]
   },
   {

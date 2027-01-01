@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
+    "src/app/api/osaek-pay/route.ts": { "regions": ["icn1"] },
     "src/app/api/jobs/route.ts": { "regions": ["icn1"] },
     "src/app/api/school-meals/route.ts": { "regions": ["icn1"] },
     "src/app/api/school-calendar/route.ts": { "regions": ["icn1"] },

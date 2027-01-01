@@ -2,7 +2,7 @@
 
 이 파일은 [출처 등록부](source-catalog.json)와 실제 파일에서 생성한다. 변경 절차는 [인수인계 안내](architecture.md)에 있다. 수치와 날짜는 현재 체크아웃한 자료의 메타데이터다. 기관의 최신 게시 여부와 실제 운영 응답은 별도로 확인한다.
 
-정보 묶음 30개 · 데이터 및 공개 자료 262개 · API 36개 · 파일 다운로드 허용 목록 18개
+정보 묶음 30개 · 데이터 및 공개 자료 262개 · API 37개 · 파일 다운로드 허용 목록 18개
 
 ## 화면과 자료별 경로
 
@@ -30,7 +30,7 @@
 | [공공·민간 채용과 근무지](#jobs) | 경기도일자리재단 잡아바 두 정식 API, 배포 파일과 오산시 공고 원문 [1](https://www.data.go.kr/data/15119896/openapi.do) [2](https://www.data.go.kr/data/15059343/openapi.do) | 오산 단일 근무지·기간·기관 및 공고 ID로 걸러낸다. 완전한 공공 응답만 공공 저장본을 대체한다. 신청은 해당 공고 접수처에서 한다. | [community-data.md](community-data.md) | `7752b48546b68fa0` |
 | [생활 혜택·복지](#benefits) | 정부24 공공서비스 상세, 경기민원24 및 기관·복지로 공개 자료 [1](https://www.data.go.kr/data/15113968/openapi.do) [2](https://gg24.gg.go.kr/svcreqst/selectSvcReqst.do?sch_tab_code=10&svc_seq=803) [3](https://www.data.go.kr/data/15083323/fileData.do) | 검토 목록의 서비스 ID로 구비서류와 수정일을 보강한다. 복지로 전체 안내와 분리하고 소득이나 건강 상태를 수집하지 않는다. | [community-data.md](community-data.md) | `919fd6db7e05d1a4` |
 | [공공 대여·공간](#rentals) | 공유누리 자원 번호, 오산시 교육포털 공간별 안내 [1](https://www.eshare.go.kr/) [2](https://www.osanedu.go.kr/) | 자원과 운영 기관을 대조한 안내와 신청 링크를 제공한다. API 승인과 재고 확인은 별도로 다룬다. | [community-data.md](community-data.md) | `1327e364b654b957` |
-| [오색전 가맹점](#pay) | 경기도 지역화폐 가맹점 공식 API·파일 [1](https://www.data.go.kr/data/15058640/openapi.do) | 상호와 주소 모두 일치할 때 점포별로 결합한다. 중복·누락을 대조한 최소 정보만 저장한다. | [community-data.md](community-data.md) | `ba4a22e04f621a61` |
+| [오색전 가맹점](#pay) | 경기도 지역화폐 가맹점 공식 API·파일 [1](https://www.data.go.kr/data/15058640/openapi.do) | 오산시 가맹 목록의 휴폐업·중복과 주소·좌표를 확인해 동·업종별로 안내한다. 장소 상세는 상호·주소를 모두 대조한다. | [community-data.md](community-data.md) | `c7e9d1b0f913ede7` |
 | [시장·국회의원·시의회 기록과 주변 게시물](#council) | 의회 회의록과 의안, 공식 블로그·개별 공개 계정과 기관 피드 [1](https://www.osancouncil.go.kr/council/assembly/main.do) [2](https://www.osancouncil.go.kr/council/kr/member/name.do) [3](https://blog.naver.com/osan_si) | 발행 주체·게시일·활동일을 나누고 링크와 공개 피드를 구분한다. 지도에는 연결 근거가 있는 지점만 노출한다. | [community-data.md](community-data.md) | `45b2c35343c2295e` |
 | [기관 동영상](#video) | 공식 채널과 YouTube 공개 피드·지원 API [1](https://www.youtube.com/@osan_si) [2](https://developers.google.com/youtube/v3) | 영상 식별자와 게시 주체를 확인하고 장소 단위로 연결한다. 재생 동작과 목록 조회를 분리한다. | [community-data.md](community-data.md) | `2fa01ffeaecf3631` |
 | [학교·급식·일정·시간표](#school) | 교육부 나이스 학교기본정보·급식·일정·학급·학과·계열·강의실과 학교급별 시간표, 학교 홈페이지 [1](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN17020190531110010104913&infSeq=2) [2](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN17320190722180924242823&infSeq=2) [3](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN17220190722175038389180&infSeq=2) [4](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN15320190408174919197546&infSeq=2) [5](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN13920190311110530306647&infSeq=2) [6](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN14020190311111456561190&infSeq=2) [7](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN14120190311112536362172&infSeq=2) [8](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN15020190408160341416743&infSeq=2) [9](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN15120190408165334348844&infSeq=2) [10](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN18620200826103326268120&infSeq=2) [11](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN18520200826093359591792&infSeq=2) | J10과 학교 코드·명칭·주소·공식 도메인을 대조한다. 학년도는 3월에 바뀌며, 학교 선택과 별개로 학년·반은 기기에서만 고른다. 무자료와 오류를 구분한다. | [education-data.md](education-data.md) | `207867fb0726bdf4` |
@@ -39,7 +39,7 @@
 | [한국 날짜·공휴일](#day) | 우주항공청 월력요항과 관공서 공휴일 규정 [1](https://www.kasa.go.kr/prog/plcyBrf/brief/kor/sub01_01_04/view.do?plcyBrfNo=431) [2](https://www.law.go.kr/lsInfoP.do?chrClsCd=010102&lsiSeq=285779&viewCls=lsRvsDocInfoR) | 서울 날짜로 오늘과 내일을 정한다. 공휴일과 별도 휴무, 교통 운행일을 구분한다. | [architecture.md](architecture.md) | `2ddb78ee26bdbb41` |
 | [제보·게시와 검토](#community) | 내부 작성 및 검토 기록  | 운영 플래그와 권한 확인을 거친다. 보류된 자료와 내부 식별자를 공개 응답이나 문서에 복제하지 않는다. | [architecture.md](architecture.md) | `9e4bc24427e58513` |
 | [동의와 이용 집계](#usage) | 앱의 제한된 이벤트와 사용자 선택  | 이용 동의와 광고 설정을 분리한다. 집 주소, 좌표, 검색어나 개인별 이용 이력을 기록하지 않는다. | [architecture.md](architecture.md) | `db7dd56d55ebc60a` |
-| [배포·공개 범위·중계기·초기 자료](#system) | 저장소 내부 생성 기록·기술 구성  | manifest는 초기 패키지의 지정 파일만 검증한다. 파일 공개 허용 목록과 서버 전용 자료를 따로 검사한다. pilot과 cleanup은 초기 기획·감사 근거다. | [architecture.md](architecture.md) | `9ff473514b88be57` |
+| [배포·공개 범위·중계기·초기 자료](#system) | 저장소 내부 생성 기록·기술 구성  | manifest는 초기 패키지의 지정 파일만 검증한다. 파일 공개 허용 목록과 서버 전용 자료를 따로 검사한다. pilot과 cleanup은 초기 기획·감사 근거다. | [architecture.md](architecture.md) | `95fa9bcb9d6c1fe7` |
 
 ## API에서 역으로 찾기
 
@@ -68,6 +68,7 @@
 | `GET` | [/api/municipal](../src/app/api/municipal/route.ts) | [학교·어린이집·공원·문화·공공시설](#poi) |
 | `GET · POST` | [/api/nearby](../src/app/api/nearby/route.ts) | [아파트·우리집 주소·근접 거리](#housing) |
 | `GET · POST` | [/api/neighborhood](../src/app/api/neighborhood/route.ts) | [아파트·우리집 주소·근접 거리](#housing) |
+| `GET` | [/api/osaek-pay](../src/app/api/osaek-pay/route.ts) | [오색전 가맹점](#pay) |
 | `GET` | [/api/osan-catalog/\[category\]](../src/app/api/osan-catalog/%5Bcategory%5D/route.ts) | [시청 관련 서비스·주차·폐기물](#catalog) |
 | `GET` | [/api/osan-catalog](../src/app/api/osan-catalog/route.ts) | [시청 관련 서비스·주차·폐기물](#catalog) |
 | `GET` | [/api/osan-notices](../src/app/api/osan-notices/route.ts) | [행사·공지·접수·동네 변화](#calendar) |
@@ -388,8 +389,8 @@
 
 - 원자료 및 처리 근거는 [community-data.md](community-data.md)에서 확인한다.
 - 화면 [src/components/OsaekPay.tsx](../src/components/OsaekPay.tsx)
-- 구현 [src/lib/osaek-pay.ts](../src/lib/osaek-pay.ts) · [scripts/build-osaek-pay.mjs](../scripts/build-osaek-pay.mjs)
-- 검증 [scripts/check-osaek-pay.test.mjs](../scripts/check-osaek-pay.test.mjs)
+- 구현 [src/lib/live/osaek-register.ts](../src/lib/live/osaek-register.ts) · [src/lib/live/osaek-directory.ts](../src/lib/live/osaek-directory.ts) · [src/lib/osaek-pay.ts](../src/lib/osaek-pay.ts) · [scripts/build-osaek-pay.mjs](../scripts/build-osaek-pay.mjs)
+- 검증 [scripts/check-osaek-pay.test.mjs](../scripts/check-osaek-pay.test.mjs) · [scripts/check-osaek-directory-api.test.mjs](../scripts/check-osaek-directory-api.test.mjs)
 
 | 입력 | 공개 경로 | 자료 구조·시점 | 지문 |
 |---|---|---|---|
@@ -622,7 +623,7 @@
 | `ESHARE_LIST_API_KEY` | [scripts/refresh-osan-rentals.mjs](../scripts/refresh-osan-rentals.mjs) |
 | `GBIS_API_KEY` | [src/lib/live/keys.ts](../src/lib/live/keys.ts) |
 | `GBIS_CACHE` | [relay/src/index.ts](../relay/src/index.ts) |
-| `GG_OPENAPI_KEY` | [src/lib/live/jobaba.ts](../src/lib/live/jobaba.ts) · [scripts/build-facility-districts.py](../scripts/build-facility-districts.py) · [scripts/build-osaek-pay.mjs](../scripts/build-osaek-pay.mjs) · [scripts/import-academies.mjs](../scripts/import-academies.mjs) |
+| `GG_OPENAPI_KEY` | [src/app/api/osaek-pay/route.ts](../src/app/api/osaek-pay/route.ts) · [src/lib/live/jobaba.ts](../src/lib/live/jobaba.ts) · [scripts/build-facility-districts.py](../scripts/build-facility-districts.py) · [scripts/build-osaek-pay.mjs](../scripts/build-osaek-pay.mjs) · [scripts/import-academies.mjs](../scripts/import-academies.mjs) |
 | `HRFCO_API_KEY` | [src/lib/live/keys.ts](../src/lib/live/keys.ts) · [relay/src/hrfco.ts](../relay/src/hrfco.ts) |
 | `HRFCO_CACHE` | [relay/src/hrfco.ts](../relay/src/hrfco.ts) |
 | `ITS_API_KEY` | [src/lib/live/keys.ts](../src/lib/live/keys.ts) · [relay/src/traffic-cameras.ts](../relay/src/traffic-cameras.ts) |
