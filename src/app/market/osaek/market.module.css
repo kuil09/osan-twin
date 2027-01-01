@@ -160,8 +160,6 @@
 .wc {background:var(--surface-soft);padding:12px 14px;border-radius:12px}
 .wc b {display:block;color:var(--primary-strong)}
 .tenants {list-style:none;margin:12px 0;padding:0}
-.tenants li {display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line);padding:13px 0}
-.tenants span {color:var(--muted);font-size:.9rem;text-align:right}
 .heading b {font-weight:inherit}
 .heading > div {flex:1;min-width:0}
 .others {font-size:.9rem;margin:16px 0 0;color:var(--muted);font-weight:680}

@@ -175,6 +175,16 @@ try {
   assert.match(await selected.innerText(),/춘가통닭/);
   assert.ok(decodeURIComponent(page.url()).endsWith("성호새싹길-31/춘가통닭"));
   assert.match(await list.getByRole("link",{name:/길찾기/}).getAttribute("href"),/^https:\/\/map\.kakao\.com\/link\/to\/.*?,37\.15\d+,127\.07\d+$/);
+  // Tapping a neighbour must change both the heading and the directions.
+  const neighbour = list.locator("li button").first();
+  const name = await neighbour.locator("strong").innerText();
+  const firstLink = await list.getByRole("link",{name:/길찾기/}).getAttribute("href");
+  await tap(neighbour.locator("strong"));
+  await list.getByRole("heading",{name,exact:true}).waitFor();
+  assert.ok(decodeURIComponent(page.url()).endsWith("성호새싹길-31/"+name));
+  assert.notEqual(await list.getByRole("link",{name:/길찾기/}).getAttribute("href"),firstLink);
+  await tap(btn(/춘가통닭/,list));
+  await selected.waitFor();
   await page.goBack();
   await pick.waitFor();
   await wait();
@@ -212,7 +222,14 @@ try {
   await tap(btn("지도 보기"));
   await tap(btn("지도 확대"));
   await tap(btn(/점포 [0-9]+곳/,map).first());
-  await list.getByText(/건물 위치 기준/).waitFor();
+  const addressList = list.getByText(/건물 위치 기준/);
+  await addressList.waitFor();
+  const row = list.locator("li button").first();
+  const shop = await row.locator("strong").innerText();
+  await tap(row);
+  await list.getByRole("heading",{name:shop,exact:true}).waitFor();
+  await tap(btn(/점포 목록/));
+  await addressList.waitFor();
   await tap(btn("‹ 빨강길 목록"));
   await btn("생활",list).waitFor();
   await wait();

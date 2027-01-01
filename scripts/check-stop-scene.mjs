@@ -79,7 +79,9 @@ try {
    if(touch&&!mobileCity){
      // The invented stop is 98 m left and 52 m forward. Aim at the clay
      // roof itself at 390x844 (below the optional station label).
-     const roof={x:75,y:396};
+     // The registration card now reserves space below the canvas. The
+     // saved-home map continues to extend behind the bottom navigation.
+     const roof=mode==="register" ? {x:108,y:301} : {x:75,y:396};
      await p.waitForFunction(({x,y})=>document.elementFromPoint(x,y)?.tagName==="CANVAS",roof);
      await p.touchscreen.tap(roof.x,roof.y);
    } else await tap(marker(stops[0]));

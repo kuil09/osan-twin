@@ -182,6 +182,17 @@ function markerImage(place: NearbyPlace) {
   return clayIcon(place.kind === "shop" ? placeIcon(place.name, place.traits?.[0]) : place.kind);
 }
 
+// Both the draft map and the saved home can open a place directly,
+// even if it is outside the short list of nearby recommendations.
+function placeMarker(item: NearbyPlace): HomeMarker[] {
+  if (item.lat == null || item.lon == null) return [];
+  return [{
+    id:item.id, kind:item.kind, label:item.name, place:item,
+    lat:item.lat, lon:item.lon, image:markerImage(item),
+    activity:item.activity, open:Boolean(item.open), closingSoon:item.closing_soon,
+  }];
+}
+
 function SheetIcon({ name }: { name: ClayIcon }) {
   return <Image unoptimized className="sheet-icon" src={clayIcon(name)} alt="" width={30} height={30} />;
 }
@@ -769,16 +780,24 @@ export function HomeApp({
     cameras:"CCTV", civic:"시설 안내", life:"이전 소식", venueItem:"소식", pins:"우리집 고정 장소", officials:"시장·의원", videos:"오산 영상", post:post?.video?"동네 영상":"동네 글",
   })[previous];
   const inlineCameraClose = sheet==="cameras" && !previousLabel ? closeSite : undefined;
-  const stopActive=sheet==="bus" && busStop ? stopKey(busStop) : undefined;
-  const selectPlatform=(marker:HomeMarker)=>{
+  const activeMarker = sheet==="bus" && busStop ? stopKey(busStop) :
+    sheet==="cameras" && camera ? "camera:"+camera.id :
+    sheet==="place" ? place?.id : sheet==="civic" ? civic?.id : undefined;
+  const selectPlaceMarker=(marker:HomeMarker)=>{
     if (marker.kind==="stop" && marker.id.startsWith("stop:")) openBus(marker.id.slice(5));
+    else if (marker.id.startsWith("camera:")) {
+      chooseCamera(trafficCameras.items.find(item=>"camera:"+item.id===marker.id));
+    } else if (marker.id.startsWith("civic:")) {
+      setCivic(marker);
+      setSheet("civic");
+    } else if (marker.place) openPlace(marker.place);
   };
   const openArticle = (item:LifeItem) => { setLife(item);setSheet("venueItem"); };
   if (publicSite) {
     const groups=groupVenueNews(scheduleItems ?? [],[],[],[publicSite]);
     const articles=[...groups.values()].find(group=>group.venue && group.name===publicSite.name)?.items;
     return <main className="map-page home-page">
-      <CityMap variant="home" activeId={publicSite.name} markers={stops.markers} onMarker={selectPlatform} roadFeed={roadFeed} focus={publicSite} preview={publicSite} busMode="off" {...mapWeather} />
+      <CityMap variant="home" activeId={publicSite.name} markers={[...civicMarkers,...stops.markers]} onMarker={selectPlaceMarker} roadFeed={roadFeed} focus={publicSite} preview={publicSite} busMode="off" {...mapWeather} />
       {sheet==="site" ?
         <SitePanel videos={videos} pins={pins} onBack={back} previous={previousLabel} key={publicSite.id} site={publicSite} onClose={closeSite} articles={articles} openArticle={openArticle}
           retrySchedule={wantsSchedule && publicSchedule===null ? retrySchedule : undefined}/>
@@ -802,16 +821,8 @@ export function HomeApp({
     const aroundPin=pinPlaces.filter(item=>(item.dist_m ?? Infinity)<=HOME_RADIUS_M);
     const picking=!independent && !trafficOpen && !publicOpen;
     const registerMarkers: HomeMarker[] = [
-      ...mapPlaces({places:aroundPin,open_places:aroundPin.filter(p=>p.open),life_places:[]}).flatMap((item) => item.lat == null || item.lon == null ? [] : [{
-        id: item.id,
-        kind: item.kind,
-        lat: item.lat,
-        lon: item.lon,
-        label: item.name, activity: item.activity,
-        image: markerImage(item),
-        open: Boolean(item.open),
-        closingSoon: item.closing_soon,
-      }]),
+      ...mapPlaces({places:aroundPin,open_places:aroundPin.filter(p=>p.open),life_places:[]}).flatMap(placeMarker),
+      ...civicMarkers,
       ...stops.markers,
     ];
     const registerPreview = sheet==="bus" ? busStop : sheet==="place" && place?.lat!=null && place.lon!=null
@@ -835,11 +846,8 @@ export function HomeApp({
             if (Math.abs(point.lat-pin.lat)+Math.abs(point.lon-pin.lon)>1e-9) choosePin(point);
           }}
           preview={registerPreview ?? (trafficOpen ? (browsingCameras && camera) || pin : !picking ? eventPoint ?? pin : undefined)}
-          activeId={stopActive ?? (browsingCameras && camera ? "camera:" + camera.id : eventPoint ? life?.place : undefined)}
-          onMarker={marker=>{
-            if(marker.kind==="stop") selectPlatform(marker);
-            else if(browsingCameras && marker.id.startsWith("camera:")) chooseCamera(trafficCameras.items.find(item => "camera:" + item.id === marker.id));
-          }}/>
+          activeId={activeMarker ?? (eventPoint ? life?.place : undefined)}
+          onMarker={selectPlaceMarker}/>
         </div>
         {independent ? <section className={"home-sheet detail-sheet"+sheetClass} key={sheet+String(depth)} aria-label="상세 안내">
           <div className="panel-actions">
@@ -920,17 +928,7 @@ export function HomeApp({
   const mapDirectory = [...mapPlaces(nearby).filter(p=>p.kind!=="library"), ...libraries];
   const markers: HomeMarker[] = [
     { id: "home", kind: "home", lat: home.lat, lon: home.lon, label: "", image: clayIcon("home") },
-    ...mapDirectory.flatMap((item) => item.lat == null || item.lon == null ? [] : [{
-      id: item.id,
-      kind: item.kind,
-      place: item.kind==="library" ? item : undefined,
-      lat: item.lat,
-      lon: item.lon,
-      label: item.name, activity: item.activity,
-      image: markerImage(item),
-      open: Boolean(item.open),
-      closingSoon: item.closing_soon,
-    }]),
+    ...mapDirectory.flatMap(placeMarker),
     ...stops.markers,
   ];
   for (const point of civicMarkers) {
@@ -961,15 +959,10 @@ export function HomeApp({
     });
   }
   const onMarker = (marker: HomeMarker) => {
-    if (marker.kind==="stop") {selectPlatform(marker);return}
     if (marker.kind==="bus" && marker.vehicle) {
       const {id,route_id,route_no,is_village} = marker.vehicle;
       setVehicle({id,route_id,route_no,is_village});
       setSheet("vehicle");
-      return;
-    }
-    if (marker.id.startsWith("camera:")) {
-      chooseCamera(trafficCameras.items.find(item => "camera:" + item.id === marker.id));
       return;
     }
     if (marker.kind === "home") {
@@ -983,22 +976,8 @@ export function HomeApp({
       setSheet("venue");
       return;
     }
-    if (marker.id.startsWith("civic:")) {
-      setPlace(null);
-      setCivic(marker);
-      setSheet("civic");
-      return;
-    }
-    if (marker.place) { openPlace(marker.place); return; }
-    if (marker.kind === "bus") {
-      openDaily("bus");
-      return;
-    }
-    const found = [...(nearby?.open_places ?? []), ...(nearby?.places ?? []), ...(nearby?.life_places ?? [])].find((item) => item.id === marker.id);
-    if (found) {
-      openPlace(found);
-      return;
-    }
+    if (marker.kind === "bus") { openDaily("bus"); return; }
+    selectPlaceMarker(marker);
   };
   const feeds = {
     apply: {
@@ -1066,7 +1045,7 @@ export function HomeApp({
         busMode="nearby" onVehicles={setVehicles}
         nearbyRoutes={platformRoutes(busStop)}
         markers={sheet === "cameras" ? [...cameraMarkers,...stops.markers] : markers}
-        activeId={stopActive ?? (site ? site.name : sheet === "cameras" && camera ? "camera:" + camera.id : sheet === "place" ? place?.id : sheet === "civic" ? civic?.label : sheet === "venue" ? venueNews?.name : undefined)}
+        activeId={activeMarker ?? site?.name ?? (sheet==="venue" ? venueCivic?.id ?? venuePlace?.id ?? savedVenue?.markerId : undefined)}
         onMarker={onMarker}
       />
       {site && <SitePanel videos={videos} pins={pins} key={site.id} site={site} onClose={closeSite} onBack={back} previous={previousLabel} articles={siteArticles} openArticle={openArticle} />}

@@ -32,14 +32,19 @@ function syncLayer(node) {
   if (ts.isFunctionDeclaration(node) && node.name?.text==="syncExtras") return node.getText(ast);
   return ts.forEachChild(node,syncLayer);
 }
-function picker(node) {
-  if (ts.isVariableDeclaration(node) && node.name.getText(ast) === "pick" &&
+function picker(node,name) {
+  if (ts.isVariableDeclaration(node) && node.name.getText(ast) === name &&
       node.initializer && ts.isArrowFunction(node.initializer)) return node.initializer.getText(ast);
-  return ts.forEachChild(node, picker);
+  return ts.forEachChild(node, child=>picker(child,name));
 }
-const handler = picker(ast);
+const selection = ["markerSite","selectSite","selectMarker","selectDistrict"].map(name=>{
+  const body=picker(ast,name);
+  assert.ok(body,name);
+  return "const "+name+"="+body+";";
+});
+const handler = picker(ast,"pick");
 assert.ok(handler);
-const js = ts.transpileModule("(" + handler + ")", { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+const js = ts.transpileModule([...selection,"("+handler+")"].join("\n"), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
 const read = file => JSON.parse(readFileSync(new URL("../data/" + file, import.meta.url), "utf8"));
 const terrain = read("terrain.json"), projector = createProjector(terrain);
 const scene = miniatureScene(read("landuse.geojson"), read("roads.geojson"), terrain, projector);

@@ -1111,6 +1111,8 @@ export function CityMap({
         for (const r of records) {
           facilityById.set(String(r.props.id), r);
           if (r.props.name) facilityById.set(String(r.props.name),r);
+          if (r.props.kind==="school" || r.props.kind==="community_center")
+            facilityById.set(`civic:${r.props.kind}:${r.props.name}`,r);
         }
         scenery.syncSites(new Date());
         for (const mesh of [...extras.values(), ...(groups.civic?.children ?? [])]) {
@@ -1244,13 +1246,39 @@ export function CityMap({
         }
       }
     };
+    // A site with news can have a badge label instead of its regular sign.
+    // Both labels should open the site's own panel, which includes the news.
+    const markerSite = (marker:HomeMarker) => {
+      if (!marker.venue && marker.kind!=="shop" && marker.label!=="오산시보건소") return;
+      const site=siteByName.get(marker.label);
+      if (site && Math.abs(marker.lat-site.lat)<.001 && Math.abs(marker.lon-site.lon)<.001) return site;
+    };
+    const selectSite = (id:string) => { location.href="/#site-"+id; };
+    const selectMarker = (marker:HomeMarker) => {
+      if (variantRef.current!=="city" || marker.kind==="stop") {
+        const site=markerSite(marker);
+        if (site) selectSite(site.id);
+        else onMarkerRef.current?.(marker);
+        return;
+      }
+      setDetail({
+        ...markerDetail(marker),
+        layer:marker.kind==="library" ? "libraries" : marker.kind==="shop" ? "stores" : undefined,
+      });
+    };
+    const isActive = (marker:HomeMarker) => activeRef.current===marker.id ||
+      (!!activeRef.current && activeRef.current===marker.label && !!markerSite(marker));
     const markerButtons = new WeakMap<HomeMarker, HTMLButtonElement>();
     const setTextLabels = (nodes: HTMLElement[],controls?:DOMRect[]) => {
       const focused=document.activeElement;
+      const key=focused instanceof HTMLButtonElement && textLabels.contains(focused)
+        ? focused.dataset.selection : undefined;
       textLabels.replaceChildren(...nodes);
       postLabel(nodes,controls);
-      if (focused instanceof HTMLButtonElement && (focused.dataset.stop || focused.dataset.post) && textLabels.contains(focused))
-        focused.focus({preventScroll:true});
+      // Bus animation and live updates may replace a button between Tab
+      // and Enter. Restore focus by identity, including same-name stops.
+      if (key) nodes.find(node=>node.dataset.selection===key)?.focus({preventScroll:true});
+      else if (focused instanceof HTMLButtonElement && textLabels.contains(focused)) focused.focus({preventScroll:true});
     };
     // Replacing the animated node restarts its CSS timeline on every bus
     // frame. Keep it mounted while rebuilding the surrounding text labels.
@@ -1308,10 +1336,16 @@ export function CityMap({
             !occupied.some(o=>Math.abs(o.x-signX)<138 && Math.abs(o.y-cy)<52));
           if (signY == null) continue;
           const sign = document.createElement(site ? "button" : "span");
-          if (site) {
-            sign.onclick = () => { location.href = "/#site-" + site.id; };
-          }
           sign.className = `map-sign ${pin.kind}`;
+          if (site) {
+            sign.setAttribute("type","button");
+            sign.dataset.selection = "site:"+site.id;
+            sign.onclick = () => selectSite(site.id);
+            if (activeRef.current===site.name) {
+              sign.classList.add("selected-place");
+              sign.setAttribute("aria-current","true");
+            }
+          }
           sign.dataset.name = pin.name;
           const status = site && siteActivity(site);
           if (status?.text) addTimeLabel(sign, pin.name, status.text, status.tone);
@@ -1346,7 +1380,7 @@ export function CityMap({
           }
         } else {
           const rank = (marker: HomeMarker) => {
-            if (marker.id === activeRef.current) return -4;
+            if (isActive(marker)) return -4;
             if (marker.kind === "home" || marker.id.startsWith("camera:")) return -3;
             if (marker.newsCount) return -1;
             if (marker.kind === "stop") return 2;
@@ -1380,7 +1414,7 @@ export function CityMap({
             if (point.z < -1 || point.z > 1) continue;
             const rawX = (point.x * 0.5 + 0.5) * width;
             const rawY = (-point.y * 0.5 + 0.5) * height;
-            if (rawX < 0 || rawX > width || rawY < (marker.id===activeRef.current ? 18 : 64) || rawY > height - 18) continue;
+            if (rawX < 0 || rawX > width || rawY < (isActive(marker) ? 18 : 64) || rawY > height - 18) continue;
             projected.push({ marker, rawX, rawY, distance: Math.hypot(xz.x - target.x, xz.z - target.z) });
           }
           homeAnchor = picking ? {rawX:width/2, rawY:height/2} : projected.find(item => item.marker.kind === "home");
@@ -1398,7 +1432,7 @@ export function CityMap({
           const labelLimit = Math.max(mobile ? 4 : 6, Math.floor(width*height / (orbit.radius < 680 ? 41400 : orbit.radius < 1300 ? 73000 : 107000)));
           for (const { marker, rawX, rawY } of projected) {
             const isHome = marker.kind === "home";
-            const active = activeRef.current === marker.id;
+            const active = isActive(marker);
             if (rank(marker) >= 0) addImportantSites();
             if (marker.kind==="stop" && !active && stopCount>=stopLimit) continue;
             const medical = marker.kind === "pharmacy" || marker.kind === "clinic" || marker.kind === "library";
@@ -1477,15 +1511,9 @@ export function CityMap({
               }
               button.addEventListener("click", (event) => {
                 event.stopPropagation();
-                if (onMarkerRef.current && (variantRef.current==="home" || marker.kind==="stop" ||
-                  (variantRef.current==="register" && marker.id.startsWith("camera:")))) onMarkerRef.current(marker);
-                else {
-                  setDetail({
-                    ...markerDetail(marker),
-                    layer: marker.kind === "library" ? "libraries" : marker.kind === "shop" && variantRef.current === "city" ? "stores" : undefined,
-                  });
-                }
+                selectMarker(marker);
               });
+              button.dataset.selection = "marker:"+marker.id;
               markerButtons.set(marker, button);
             }
             if (marker.kind==="stop") {
@@ -1503,7 +1531,11 @@ export function CityMap({
               }
               if (code) code.hidden=!number;
             }
-            button.classList.toggle("selected-place",active);
+            if (button.classList.contains("selected-place")!==active) {
+              button.classList.toggle("selected-place",active);
+              if (active) button.setAttribute("aria-current","true");
+              else button.removeAttribute("aria-current");
+            }
             button.style.left = `${drawX}px`;
             button.style.top = `${drawY}px`;
             if (marker.label && marker.kind !== "home") displayedNames.add(label);
@@ -1532,24 +1564,28 @@ export function CityMap({
           const rawX = (point.x * 0.5 + 0.5) * width;
           const rawY = (-point.y * 0.5 + 0.5) * height;
           if (rawX < -40 || rawX > width + 40 || rawY < -40 || rawY > height + 40) continue;
-          const el = document.createElement("span");
+          const el = document.createElement("button");
+          el.type = "button";
           el.className = "map-label";
+          el.dataset.selection = "dong:"+dong.name;
+          el.onclick = () => selectDistrict(dong,dong.center.x,dong.center.z);
           el.dataset.dong = dong.name;
           el.textContent = dong.name;
           placeLabel(el, rawX, rawY);
           projected.push({
             el,
             x: parseFloat(el.style.left),
-            y: parseFloat(el.style.top),
+            y: parseFloat(el.style.top) - 17,
             dist: Math.hypot(rawX - width / 2, rawY - height / 2),
           });
         }
         projected.sort((a, b) => a.dist - b.dist);
         const keptDong: typeof projected = [];
         for (const item of projected) {
-          const gap = mobile ? 54 : 36;
-          if (keptDong.some((other) => Math.hypot(other.x - item.x, other.y - item.y) < gap)) continue;
-          if (occupied.some(p => Math.abs(p.x - item.x) < 80 && Math.abs(p.y - item.y) < 42)) continue;
+          // A district sign is a tap target. Its centre is 70% of the
+          // label height above the projected point (translateY -120%).
+          if (keptDong.some(other=>Math.abs(other.x-item.x)<79 && Math.abs(other.y-item.y)<31)) continue;
+          if (occupied.some(p => Math.abs(p.x - item.x) < 111 && Math.abs(p.y - item.y) < 43)) continue;
           occupied.push(item);
           keptDong.push(item);
           nodes.push(item.el);
@@ -1564,7 +1600,7 @@ export function CityMap({
             const el = document.createElement("button");
             el.type = "button";
             el.className = "map-label";
-            el.style.pointerEvents = "auto";
+            el.dataset.selection = "gauge:osan-cheon";
             el.onclick = () => { if (gaugeDetail) setDetail(waterDetail(gaugeDetail)); };
             el.dataset.gauge = "osan-cheon";
             el.textContent = gaugeDetail?.stale ? "오산천 수위 · 오래된 값" : "오산천 수위";
@@ -1667,6 +1703,7 @@ export function CityMap({
             caption.textContent = bus ? `${props.village === 1 ? "마을 " : ""}${props.route_no}` : name;
             el.append(caption);
           }
+          el.dataset.selection = `live:${props.kind}:${props.id}`;
           el.onclick = () => showLiveDetail(item.record);
           occupied.push({x:item.x, y:item.y-(timed ? 21 : 12)});
           nodes.push(el);
@@ -1690,11 +1727,7 @@ export function CityMap({
         const lower = y + (sign ? 24 : 3);
         return !controls.some(r=>x+81 > r.left && x-81 < r.right && upper < r.bottom && lower > r.top);
       });
-      const focused = document.activeElement;
-      const focusedOffice = focused?.classList.contains("community_center") && textLabels.contains(focused)
-        ? focused.getAttribute("aria-label") : null;
       setTextLabels(visible,controls);
-      if (focusedOffice) visible.find(node=>node.getAttribute("aria-label")===focusedOffice)?.focus({preventScroll:true});
     };
 
     const syncLifeScale = () => {
@@ -1863,16 +1896,13 @@ export function CityMap({
         });
         return;
       }
-      const nearby = markersRef.current.find(marker=>marker.id===props.id || marker.id===`civic:${props.kind}:${props.name}`);
-      if (nearby && onMarkerRef.current && variantRef.current==="home") { onMarkerRef.current(nearby); return; }
-      if (onMarkerRef.current && variantRef.current==="home" && placeLayers.includes(props.kind as PlaceLayer)) {
-        const data = pendingLive?.places.find(p=>p.id===props.id);
-        if (data) {
-          const kind = data.kind;
-          onMarkerRef.current({ id:data.id, kind, label:data.name, image:"",lat:data.lat,lon:data.lon,
-            place:{ ...data,kind,dist_m:null } });
-          return;
-        }
+      if (variantRef.current!=="city") {
+        const id=props.kind==="school" || props.kind==="community_center"
+          ? `civic:${props.kind}:${props.name}` : props.id;
+        // Use the same resolved record for a label and its 3D instance.
+        const marker=markersRef.current.find(m=>m.id===id) ?? liveLabels.find(m=>m.id===id);
+        if (marker) selectMarker(marker);
+        return;
       }
       selectedMark = `${props.kind}:${props.id}`;
       if (props.kind === "school" || props.kind === "community_center") {
@@ -1899,6 +1929,22 @@ export function CityMap({
       }
     };
 
+    const selectDistrict = (dong:DongRecord, x:number, z:number) => {
+      if (!projector || !terrainGrid) return;
+      selectedMark = "";
+      const [lon,lat] = projector.lonLat(x,z);
+      setDetail({
+        layer: "dong", title: dong.name,
+        lines: [
+          `인구: ${dong.population.toLocaleString("ko-KR")}명 (2026-11)`,
+          `세대: ${dong.households.toLocaleString("ko-KR")}세대`,
+          `면적: ${dong.area} km²`,
+          `지반고: ${sampleTerrain(terrainGrid, lon, lat)?.toFixed(1) ?? "—"} m`,
+        ],
+        href: `/dong/${encodeURIComponent(dong.name)}`,
+      });
+    };
+
     const pick = (event: PointerEvent) => {
       selectedMark = "";
       setPointer(event);
@@ -1921,7 +1967,7 @@ export function CityMap({
         if (mesh === scenery.libraryMesh ? layersRef.current.libraries : visible("buildings")) targets.push(mesh);
       }
       if (onMarkerRef.current) for (const [kind,mesh] of extras) {
-        if (kind==="stop" || variantRef.current==="home") targets.push(mesh);
+        if (kind==="stop" || variantRef.current!=="city") targets.push(mesh);
       }
       for (const kind of ["civic", "buses", ...placeLayers] as const) {
         if (visible(kind)) targets.push(...groups[kind]!.children);
@@ -1955,10 +2001,10 @@ export function CityMap({
           return;
         }
         const id = object.userData.siteId ?? (instanceId != null && object.userData.siteIds?.[instanceId]);
-        if (id) { location.href = "/#site-" + id; return; }
+        if (id) { selectSite(id); return; }
         if (instanceId == null) continue;
         const marker = object.userData.markers?.[instanceId];
-        if (marker && onMarkerRef.current) { onMarkerRef.current(marker); return; }
+        if (marker) { selectMarker(marker); return; }
         if (object.parent === groups.civic) {
           const record = object.userData.records?.[instanceId];
           if (record) { showLiveDetail(record); return; }
@@ -1979,7 +2025,7 @@ export function CityMap({
             return point.x === x && point.z === z;
           });
           if (sameShop) {
-            setDetail({...markerDetail(sameShop), layer:"stores"});
+            selectMarker(sameShop);
             return;
           }
           setDetail({
@@ -2140,19 +2186,9 @@ export function CityMap({
       if (terrainGrid && projector && groups.terrain) {
         const hit = raycaster.intersectObject(groups.terrain, false)[0];
         if (hit) {
-          const [lon, lat] = projector.lonLat(hit.point.x, hit.point.z);
           const dong = dongAt(dongRecords, hit.point.x, hit.point.z);
           if (dong && layersRef.current.dong) {
-            setDetail({
-              layer: "dong", title: dong.name,
-              lines: [
-                `인구: ${dong.population.toLocaleString("ko-KR")}명 (2026-11)`,
-                `세대: ${dong.households.toLocaleString("ko-KR")}세대`,
-                `면적: ${dong.area} km²`,
-                `지반고: ${sampleTerrain(terrainGrid, lon, lat)?.toFixed(1) ?? "—"} m`,
-              ],
-              href: `/dong/${encodeURIComponent(dong.name)}`,
-            });
+            selectDistrict(dong,hit.point.x,hit.point.z);
             return;
           }
         }
@@ -2329,6 +2365,7 @@ export function CityMap({
       window.clearTimeout(navigationTimer);
       navigationTimer = window.setTimeout(() => { navigationTimer = 0; requestPresent(); }, 130);
     };
+    const tapSlop = () => gesture.pointerType==="mouse" ? 6 : 16;
     const onPointerMove = (event: PointerEvent) => {
       if (!pointers.has(event.pointerId)) return;
       const prev = pointers.get(event.pointerId)!;
@@ -2336,8 +2373,10 @@ export function CityMap({
       const dx = event.clientX - prev.x;
       const dy = event.clientY - prev.y;
       if (!dx && !dy) return;
-      markMoving();
       gesture.moved += Math.hypot(dx, dy);
+      // A slight wobble while tapping a name must not shift the home draft.
+      if (gesture.marker && gesture.moved<tapSlop()) return;
+      markMoving();
       if (pointers.size >= 2) {
         const [a, b] = [...pointers.values()];
         const dist = Math.hypot(a.x - b.x, a.y - b.y);
@@ -2414,10 +2453,9 @@ export function CityMap({
         navigationTimer = 0;
         requestPresent();
         renderer.domElement.style.cursor = "grab";
-        const tapSlop = gesture.pointerType === "touch" || gesture.pointerType === "pen" ? 16 : 6;
         const marker = gesture.marker;
         gesture.marker = null;
-        const tap = event.type === "pointerup" && gesture.moved < tapSlop && gesture.button === 0 && gesture.mode !== "rotate";
+        const tap = event.type === "pointerup" && gesture.moved < tapSlop() && gesture.button === 0 && gesture.mode !== "rotate";
         if (tap && marker) {
           marker.click();
           lastTapAt = 0;
@@ -2436,7 +2474,7 @@ export function CityMap({
           }
         }
         gesture.anchor = null;
-        publishCenter();
+        if (!tap || !marker) publishCenter();
       }
     };
     const onWheel = (event: WheelEvent) => {

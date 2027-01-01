@@ -5,6 +5,7 @@ type View = ReturnType<typeof readView>;
 const depth = (v: View) => v.building ? 2 : v.area || v.facility ? 1 : 0;
 const parent = (v: View) => v.facility ? "visit" : v.building ? v.area!.id : "lanes";
 function returnTitle(v: View) {
+  if (v.building) return v.building.address+" 점포 목록";
   if (v.area) return v.area.name+" 목록";
   return v.tab === "visit" ? "주차·편의시설" : v.tab === "shops" ? "전체 점포" : "골목 목록";
 }
@@ -71,7 +72,10 @@ export function useMarketView() {
       history.go(-trail.length);
       return;
     }
-    const push = depth(next)>depth(view);
+    // Return to the address list when a number plate led to the shop.
+    // Moving between neighbours within the address replaces the current shop.
+    const fromAddress = view.building && !view.shop && next.building===view.building && !!next.shop;
+    const push = depth(next)>depth(view) || !!fromAddress;
     if (push) {
       const active = document.activeElement;
       // A hidden mobile list reports zero even when it is midway down.

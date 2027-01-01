@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { useMarketView } from "./useMarketView";
 import { destinationHref } from "@/lib/format";
-import { areas, asOf, buildings, facilities, streetHint, shopCount, shopGroups, type Building, type Facility, type Location } from "./guide";
+import { areas, asOf, buildings, facilities, streetHint, shopCount, shopGroups, type Building, type Facility, type Location, type Shop } from "./guide";
 import { MarketMap } from "./MarketMap";
 import s from "./market.module.css";
 
@@ -41,7 +41,18 @@ function VisitDetails({ place }: { place:Facility }) {
   </>;
 }
 
-function AddressDetails({ building, shop }: { building:Building; shop?:string }) {
+type ChooseShop = (id:string, name:string)=>void;
+
+function ShopRow({ building, shop, choose, tenant }: { building:Building; shop:Shop; choose:ChooseShop; tenant?:boolean }) {
+  return <button data-return-key={building.id+"/"+shop.name} className={s.shop} type="button"
+    onClick={()=>choose(building.id,shop.name)}>
+    <span><strong>{shop.name}</strong><small>{shop.item}{tenant && shop.unit && " · "+shop.unit}</small></span>
+    {!tenant && <span>{building.address}</span>}
+    <span className={s.arrow} aria-hidden="true">›</span>
+  </button>;
+}
+
+function AddressDetails({ building, shop, choose }: { building:Building; shop?:string; choose:ChooseShop }) {
   const chosen = building.shops.find(u=>u.name===shop);
   const others = building.shops.filter(u=>u!==chosen);
   return <>
@@ -58,8 +69,7 @@ function AddressDetails({ building, shop }: { building:Building; shop?:string })
     {chosen && others.length>0 && <h3 className={s.others}>같은 건물의 다른 가게 {others.length}곳</h3>}
     {others.length>0 && <ul className={s.tenants}>
       {others.map(u=><li key={u.name}>
-        <strong>{u.name}</strong>
-        <span>{u.item}{u.unit && " · "+u.unit}</span>
+        <ShopRow tenant building={building} shop={u} choose={choose}/>
       </li>)}
     </ul>}
     <small className={s.info}>온누리 가맹점 · {asOf} 기준<br/>
@@ -141,7 +151,7 @@ export function MarketGuide() {
           ‹ {backTitle}
         </button>}
         <div className={s.list} tabIndex={-1} ref={list} aria-label="선택한 구역 안내">
-          {facility ? <VisitDetails place={facility}/> : building ? <AddressDetails building={building} shop={shop}/> :
+          {facility ? <VisitDetails place={facility}/> : building ? <AddressDetails building={building} shop={shop} choose={navigate}/> :
            tab==="visit" ? <VisitList choose={navigate}/> :
            catalog ? <>
             <div className={s.filters} role="group" aria-label="품목 선택">
@@ -150,10 +160,7 @@ export function MarketGuide() {
             </div>
             {!matching.length && <p>이 골목에 등록된 {group} 점포가 없어요. 다른 품목을 골라 보세요.</p>}
             {matching.map(b=>b.shops.map(u=>
-              <button key={b.id+u.name} data-return-key={b.id+"/"+u.name} className={s.shop} type="button" onClick={()=>navigate(b.id,u.name)}>
-                <span><strong>{u.name}</strong><small>{u.item}</small></span>
-                <span>{b.address}</span><span className={s.arrow} aria-hidden="true">›</span>
-              </button>))}
+              <ShopRow key={b.id+u.name} building={b} shop={u} choose={navigate}/>))}
             <small className={s.info}>온누리 가맹점 · {asOf} 기준</small>
           </> : <>
             <div className={s.intro}><h2>다섯 골목 둘러보기</h2><span>온누리 {total}곳</span></div>
