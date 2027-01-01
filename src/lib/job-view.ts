@@ -5,6 +5,11 @@ import {clayIcon} from "./clay-icons";
 type Entry=ReturnType<typeof currentJobs>[number];
 
 export function jobImage(job:Job) {
+  if (/경비|보안/.test(job.title)) return clayIcon("report");
+  if (/생산|용접|화장품|장비|공사|현장|설치|제작/.test(job.title)) return clayIcon("construction");
+  if (/물류|화물|쇼핑몰/.test(job.title)) return clayIcon("shop");
+  if (/시내버스/.test(job.title)) return clayIcon("bus");
+  if (/미화/.test(job.title)) return clayIcon("trash");
   if (/조리|급식|주방/.test(job.title)) return clayIcon("restaurant");
   if (/하천|유지관리|시설보수|환경정비/.test(job.title)) return clayIcon("construction");
   if (/어린이집|유치원/.test(job.employer)) return clayIcon("welfare");

@@ -1,3 +1,4 @@
+import {jobabaDate} from "@/lib/live/jobaba";
 import { verifiedJobs, jobsCheckedAt } from "@/lib/verified-jobs";
 import { cityHiring } from "@/lib/jobs";
 import { works, worksCheckedAt, isWorkSite } from "@/lib/map/works";
@@ -132,6 +133,8 @@ export default async function SourcesPage() {
     ["시청 공지와 공개 활동", [{title:"오산시청 공지사항",url:"https://www.osan.go.kr/portal/bbs/list.do?ptIdx=111&mId=0301010000"}, ...civic.map(i=>({title:i.role+" · "+i.title,url:i.url}))]],
     ["오산 일자리 · 채용 공고", [
       {title:"오산시청 채용 공고",url:cityHiring,checked_at:jobsCheckedAt},
+      {title:"경기도일자리재단 잡아바 채용정보 · 공식 API·배포 자료",url:"https://www.data.go.kr/data/15119896/openapi.do",checked_at:jobabaDate},
+      {title:"경기도 내 공공일자리 · 잡아바",url:"https://www.data.go.kr/data/15059343/openapi.do",checked_at:jobabaDate},
       ...verifiedJobs.flatMap(job=>[
         {title:job.employer+" · "+job.title+" ("+job.posted+")",url:job.url,checked_at:jobsCheckedAt},
         ...(job.apply?[{title:job.title+" 접수처",url:job.apply,checked_at:jobsCheckedAt}]:[]),
@@ -300,6 +303,14 @@ export default async function SourcesPage() {
           Google은 IP 주소와 브라우저·기기 정보, 이용 내역 등을 처리하고 기기의 쿠키나 저장소를 사용할 수 있습니다.
           개인정보 보호 강화 모드에서도 광고가 표시될 수 있습니다. 재생기를 닫으면 이 페이지의 연결이 종료됩니다.
           자세한 내용은 <a href="https://policies.google.com/privacy?hl=ko">Google 개인정보처리방침</a>을 확인하세요.</p>
+      </section>
+      <section id="jobs" className="card" style={{scrollMarginTop:84}}>
+        <h2>오산 일자리와 근무지</h2>
+        <p>경기도일자리재단의 <a href="https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=BF99Q5LCFU0G5XMU9B8L31468278&infSeq=1">채용정보</a>와
+          {" "}<a href="https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=VAFPYPI2D6NZ5H6KKAI629495055&infSeq=1">공공일자리</a>에서 오산시 공고를 골라 직무와 조건을 요약했습니다.
+          접수 기간이 명확한 공고만 담아 잡아바의 반경 검색 결과와 수가 다릅니다. 제휴사 공고는 잡아바에서 해당 회사나 직무로 좁힌 결과를 엽니다.</p>
+        <p>근무지 지도는 건물과 단지의 대표 지점을 도로별로 묶었습니다. 행정동 경계는 아래 SGIS 자료를 가공했습니다.
+          공고를 살펴보는 동안 집 위치와 선택한 조건을 잡아바에 보내지 않습니다. 지원 링크를 누를 때만 잡아바에 연결합니다.</p>
       </section>
       <DataLicenses />
       <section className="card source-groups" id="apartments" style={{scrollMarginTop:84}}>

@@ -4,7 +4,8 @@ export type Job = {
   title:string;
   employer:string;
   category:"공공"|"교육·보육"|"민간";
-  posted:string;
+  posted?:string;
+  jobaba?:{date:string; viaSearch:boolean; career?:string; education?:string};
   start:string;
   end:string;
   count?:number;
@@ -21,7 +22,7 @@ export type Job = {
 };
 
 export type JobFilter="전체"|"접수 예정"|Job["category"];
-export type CityJobs={items:Job[];checkedAt:string|null;partial:boolean};
+export type CityJobs={items:Job[];checkedAt:string|null;partial:boolean;jobaba?:{date:string;mode:"api"|"export"}};
 export const cityHiring="https://www.osan.go.kr/portal/saeol/gosi/list.do?seCode=05&mId=0302040000";
 export const cityNotice=(n:string,board="0302040000")=>
   "https://www.osan.go.kr/portal/saeol/gosi/view.do?notAncmtMgtNo="+n+"&mId="+board;
@@ -41,12 +42,12 @@ export function currentJobs(verified:Job[],additional:Job[],now:number) {
   const unique = new Map<string,Job>();
   for (const row of [...verified,...additional]) if (!unique.has(row.id)) unique.set(row.id,row);
   return Array.from(unique.values()).flatMap(job=>{
-    if (![job.posted,job.start,job.end].every(validWhen) || /(취소|합격자|선발결과|전형결과|교육생|수강생)/.test(job.title.replace(/\s+/g,""))) return [];
+    if (![job.posted ?? job.jobaba?.date ?? "",job.start,job.end].every(validWhen) || /(취소|합격자|선발결과|전형결과|교육생|수강생)/.test(job.title.replace(/\s+/g,""))) return [];
     const from=instant(job.start), to=instant(job.end,true);
-    if (from>=to || now<instant(job.posted) || now>=to) return [];
+    if (from>=to || now<instant(job.posted ?? job.jobaba!.date) || now>=to) return [];
     return [{job,upcoming:from>now,from,to}];
   }).sort((a,b)=>Number(a.upcoming)-Number(b.upcoming) || (a.upcoming ? a.from-b.from : a.to-b.to) ||
-    b.job.posted.localeCompare(a.job.posted) || a.job.title.localeCompare(b.job.title,"ko"));
+    (b.job.posted??b.job.start).localeCompare(a.job.posted??a.job.start) || a.job.title.localeCompare(b.job.title,"ko"));
 }
 
 export function jobDate(when:string) {

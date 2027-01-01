@@ -7,7 +7,7 @@ const jobaba=(id:number)=>"https://apply.jobaba.net/bsns/bsnsDetailView.do?bsnsS
 const college=(id:number)=>"https://www.osan.ac.kr/?menuno=958&act=view&bbsno="+id;
 const winter={category:"공공",employer:"오산시",start:"2026-12-28T09:00",end:"2027-01-04T18:00"} as const;
 
-export const verifiedJobs:Job[]=[
+export const verifiedJobs:(Job & {posted:string})[]=[
   {
     ...winter,id:"city-53693",schedule:"하루 3시간 또는 5시간",title:"홍익일자리",count:45,posted:"2026-12-23",
     place:"오산시청·복지시설·행정복지센터 등",

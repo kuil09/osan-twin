@@ -12,8 +12,9 @@ registerHooks({
   },
 });
 const {verifiedJobs}=await import("../src/lib/verified-jobs.ts");
-const {cityNotice,cityHiring,currentJobs,validWhen}=await import("../src/lib/jobs.ts");
-const {cityCandidates,cityApplication}=await import("../src/lib/live/city-jobs.ts");
+const {currentJobs,validWhen}=await import("../src/lib/jobs.ts");
+const {jobabaFeed,jobabaJob,jobabaRows}=await import("../src/lib/live/jobaba.ts");
+const {workplaceFor}=await import("../src/lib/job-locations.ts");
 const {GET}=await import("../src/app/api/jobs/route.ts");
 const listed=when=>currentJobs(verifiedJobs,[],Date.parse(when+"+09:00"));
 const row=(t,id)=>listed(t).find(r=>r.job.id===id);
@@ -45,60 +46,90 @@ test("공고별 기관·원문·접수처·자격을 대조하고 게시일과 �
   assert.deepEqual(listed("2027-03-01T00:00"),[]);
 });
 
-const tr=(title="오산시 기간제근로자 모집",link=cityNotice("12345"))=>
-  `<tr><td class="taL list_tit"><a data-action="${link}">${title}</a></td><td class="list_date">2026-12-31</td></tr>`;
-const html=s=>`<div class="view_cont">${s}</div>`;
-const listing=cityCandidates(tr(),"2027-01-01")[0];
-test("공고 기간, 근무 기간, 합격자·면접·타 지역·개인정보·외부 링크를 자동 공고로 오인하지 않는다",()=>{
-  assert.equal(listing.id,"city-12345");
-  assert.throws(()=>cityCandidates("<html>error","2027-01-01"));
-  for(const t of ["채용 최종 합 격 자 안내","기간제 모집 결과","오산시 채용 면접 안내","교육생 모집","평택시 기간제 모집","기간제 직원 모집 010-0000-1111","채용 공고 취소"]) {
-    assert.equal(cityCandidates(tr(t),"2027-01-01").length,0);
-  }
-  assert.equal(cityCandidates(tr(undefined,cityNotice("12").replace("www.osan.go.kr","example.org")),"2027-01-01").length,0);
-  assert.equal(cityCandidates(tr(),"2027-04-01").length,0);
-  for(const s of ["공고기간: 2027.1.1.~1.12. 근무기간: 2027.3.1.~2027.6.30.","접수기간: 2027.2.30.~3.5.","접수기간: 2027.1.2.~1.4. 선착순","접수기간: 2027.1.7.~1.3."]) {
-    assert.equal(cityApplication(listing,html(s)),undefined);
-  }
-});
-test("접수기간의 생략된 연도와 별도로 적힌 창구 마감시간을 해석한다",()=>{
-  const parsed=cityApplication(listing,html("공고기간: 2026.12.31.~2027.1.8. 접수기간: 2027. 1. 6.(수) ~ 1. 8.(금) 18:00까지 ※ 접수처: 일자리센터 ※ 접수시간: 09:00~18:00"));
-  assert.equal(parsed.start,"2027-01-06T09:00");
-  assert.equal(parsed.end,"2027-01-08T18:00");
-  const limited=cityApplication(listing,html("접수기간: 2026.12.31.(목) ~ 2027.1.1.(금) 접수방법 : 근무시간(월~금, 09:00~18:00) 내 직접 신청"));
-  assert.equal(limited.end,"2027-01-01T18:00");
-  assert.equal(currentJobs([], [limited],Date.parse("2027-01-01T09:01:00Z")).length,0);
-});
 test("확인한 공고가 우선하며 마감된 항목은 재등장하지 않는다",()=>{
   const job=verifiedJobs.find(j=>j.id==="city-53693");
   const older={...job,title:"근로자 모집",end:"2027-02-01"};
   assert.equal(currentJobs([job],[older],Date.parse("2027-01-01"))[0].job,job);
   assert.equal(currentJobs([job],[older],Date.parse("2027-01-06")).length,0);
 });
-test("오산시 공고를 묶어 조회하고 수집 오류에도 검증한 공고는 유지한다",async()=>{
-  const realFetch=global.fetch;
+const sample={ENTRPRS_NM:"우리기업",PBANC_CONT:"물류",WORK_REGION_CD_CONT:"4137",WORK_REGION_CONT:"오산시",
+  RCPT_BGNG_DE:"20261220",RCPT_END_DE:"20270111",SALARY_COND:"월급 241만원 ~ 241만원",URL:"https://job.gg.go.kr/empmn/jobEntDtl.do?seq=83811"};
+const table="GGJOBABARECRUSTM";
+const reference="2027-01-01";
+const epoch=Date.parse("2027-01-01T20:00:00+09:00");
+const ok=(row={})=>jobabaJob(table,{...sample,...row},reference);
+const save=process.env.GG_OPENAPI_KEY;
+const restore=()=>{if(save==null)delete process.env.GG_OPENAPI_KEY;else process.env.GG_OPENAPI_KEY=save};
+
+test("오산시 근무 코드와 명칭이 일치하고 접수 기간과 링크가 분명한 공고만 받는다",()=>{
+  assert.equal(ok().pay,"월급 241만원");
+  assert.equal(ok().posted,undefined);
+  for(const row of [
+    {WORK_REGION_CD_CONT:"4137,4146"},{WORK_REGION_CONT:"용인시"},{WORK_REGION_CONT:"오산시,평택시"},
+    {RCPT_END_DE:"29991231"},{RCPT_BGNG_DE:"20270231"},{RCPT_END_DE:"20261230"},
+    {URL:"https://job.gg.go.kr.evil.test/empmn/jobEntDtl.do?seq=83811"},{URL:"https://other@job.gg.go.kr/empmn/jobEntDtl.do?seq=83811"},
+    {PBANC_CONT:"조리 (화성)"},{PBANC_CONT:"합격자 발표"},{PBANC_CONT:"010-1234-0000"},
+  ])assert.equal(ok(row),undefined);
+  assert.equal(ok({SALARY_COND:"1800만원 ~ 2300만원"}).pay,undefined);
+  assert.equal(ok({EMPLMNT_PSNCNT:0}).count,undefined);
+  const work=ok({ENTRPRS_NM:"(주)오산교통",URL:"http://www.work.go.kr/empInfo/empInfoSrch/detail/empDetailAuthView.do?wantedAuthNo=K180622612010018"});
+  assert.equal(new URL(work.url).origin,"https://job.gg.go.kr");
+  assert.equal(new URL(work.url).searchParams.get("schTxt"),"오산교통");
+  assert.ok(work.jobaba.viaSearch);
+  assert.throws(()=>jobabaRows(table,{RESULT:{CODE:"ERROR-290"}}));
+  assert.throws(()=>jobabaRows(table,{}));
+});
+test("공식 자료의 동일 공고를 1건으로 합치고 원래 시청의 정밀한 시각을 유지한다",async()=>{
+  delete process.env.GG_OPENAPI_KEY;
+  try {
+    const data=await jobabaFeed(epoch);
+    assert.equal(data.jobaba.mode,"export");
+    const imported=currentJobs([],data.items,epoch);
+    assert.equal(imported.length,22);
+    assert.equal(imported.filter(r=>r.job.category==="민간").length,21);
+    assert.equal(imported.filter(r=>r.job.jobaba.viaSearch).length,19);
+    assert.equal(imported.filter(r=>workplaceFor(r.job.id)).length,6);
+    for(const {job} of imported)assert.equal(new URL(job.url).origin,"https://job.gg.go.kr");
+    const all=currentJobs(verifiedJobs,data.items,epoch);
+    assert.equal(all.filter(r=>r.job.title.includes("홍익일자리")).length,1);
+    assert.equal(all.length,34);
+    assert.equal(currentJobs([],data.items,Date.parse("2027-01-05T00:00:00+09:00")).some(j=>j.job.end==="2027-01-04"),false);
+    assert.equal((await jobabaFeed(epoch+14*86400000)).items.length,0);
+  }finally{restore()}
+});
+test("인증 전에는 외부 호출이 없고, 인증 후 공식 API에만 묶어 요청한다",async()=>{
+  const realFetch=global.fetch,realNow=Date.now;
   const calls=[];
+  Date.now=()=>epoch;
   global.fetch=async url=>{
-    calls.push(url);
-    if(url===cityHiring) return new Response(tr(undefined,cityNotice("53693"))+tr(),{headers:{"Content-Type":"text/html"}});
-    throw Error("offline");
+    const u=new URL(url);
+    calls.push(u.pathname);
+    assert.equal(u.origin,"https://openapi.gg.go.kr");
+    assert.equal(u.searchParams.get("KEY"),"test-fixture");
+    assert.equal(u.searchParams.get("Type"),"json");
+    if(u.pathname!=="/"+table)return new Response("blocked",{status:401});
+    return Response.json({[table]:[{head:[{list_total_count:2},{RESULT:{CODE:"INFO-000"}}]},{row:[sample,sample]}]});
   };
   try {
-    const realNow=Date.now;
-    const originalDate=Date;
-    global.Date=class extends originalDate {
-      constructor(...args){super(...(args.length?args:[originalDate.parse("2027-01-01T09:05:00Z")]))}
-      static now(){return originalDate.parse("2027-01-01T09:05:00Z")}
-    };
-    try {
-      const result=await Promise.all([GET(),GET(),GET()]);
-      const data=await result[0].json();
-      assert.equal(data.partial,true);
-      assert.ok(data.items.length>=12);
-      assert.deepEqual(calls,[cityHiring,cityNotice("12345")]);
-      assert.match(result[0].headers.get("CDN-Cache-Control"),/s-maxage=/);
-    }finally{global.Date=originalDate;assert.equal(Date.now,realNow)}
-  }finally{global.fetch=realFetch}
+    delete process.env.GG_OPENAPI_KEY;
+    const offline=await GET();
+    assert.equal((await offline.json()).items.length,34);
+    assert.equal(calls.length,0);
+    process.env.GG_OPENAPI_KEY="test-fixture";
+    const result=await Promise.all([GET(),GET(),GET()]);
+    const data=await result[0].json();
+    assert.equal(data.partial,true);
+    assert.equal(data.items.length,35);
+    assert.equal(data.items.filter(j=>j.id==="jobaba-83811").length,1);
+    assert.ok(data.items.some(j=>j.id==="jobaba-94152"));
+    assert.doesNotMatch(JSON.stringify(data),/test-fixture|www.work.go.kr|api=232/);
+    assert.deepEqual(calls,["/GGJOBABARECRUSTM","/JobFndtnPublJob"]);
+    assert.match(result[0].headers.get("CDN-Cache-Control"),/s-maxage=300/);
+    assert.equal(data.checkedAt,new Date(epoch).toISOString());
+    Date.now=()=>epoch+7000;
+    assert.equal((await (await GET()).json()).checkedAt,data.checkedAt);
+    assert.equal(calls.length,2);
+  }finally{global.fetch=realFetch;Date.now=realNow;restore()}
 });
 
 const {deadlineWeek,jobTiming,jobImage}=await import("../src/lib/job-view.ts");

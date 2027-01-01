@@ -84,4 +84,31 @@
   .title b {font-size:.94rem}
   .days {gap:3px}
 }
-.asOf {font-size:.85rem;color:var(--muted)}
+.mapBtn,.sourceBar button {display:inline-flex;align-items:center;gap:6px;min-height:44px;color:var(--primary-strong);font-size:.9rem;font-weight:700;background:none;border:0;cursor:pointer;padding:0 8px;border-radius:12px}
+.mapBtn[aria-expanded=true] {background:var(--primary-soft)}
+.sourceBar {display:flex;min-height:44px;align-items:center;gap:4px 10px;justify-content:space-between;margin:0 0 10px;flex-wrap:wrap}
+.sourceBar span {font-size:.8rem;color:var(--muted)}
+.sourceBar button {font-size:.83rem;border:1px solid var(--line);border-radius:18px;padding:5px 12px;background:var(--surface)}
+.sourceBar b {font-variant-numeric:tabular-nums}
+.sourceBar button[aria-pressed=true] {color:var(--on-primary);background:var(--primary)}
+.title em {font-style:normal;color:var(--primary-strong);font-weight:750;margin-right:6px}
+.location {margin:10px auto;font-size:.88rem;max-width:34rem}
+.workMap {position:relative;isolation:isolate;width:100%;aspect-ratio:366/332;background:linear-gradient(135deg,#e6f5f6,#f2f8f3);border-radius:18px;border:1px solid var(--line);overflow:hidden}
+.workMap > svg {position:absolute;width:100%;height:100%;inset:0}
+.workMap small {position:absolute;left:5%;top:5%;font-weight:750;color:var(--slate);font-size:.93rem}
+.workMap button {position:absolute;transform:translate(-50%,-50%);border:0;background:none;padding:0;min-height:42px;display:grid;place-items:center;cursor:pointer;color:var(--primary-strong)}
+.workMap button span {white-space:nowrap;padding:4px 7px;background:white;border:1px solid var(--control-edge);box-shadow:0 3px 3px #14394821;border-radius:16px;font-size:clamp(.72rem,3.2vw,.85rem);font-weight:750}
+.workMap button b {display:inline-block;min-width:1.45em;line-height:1.45em;background:var(--primary-soft);border-radius:50%}
+.workMap button[aria-pressed=true] span {background:var(--primary);border-color:white;color:white}
+.workMap button[aria-pressed=true] b {background:white;color:var(--primary-strong)}
+.filters button {flex:1 1 auto;min-width:0;padding-inline:6px}
+@media (max-width:435px) {
+  .filters {display:grid;grid-template-columns:1fr 1fr 1.35fr 1fr 1.35fr;gap:4px}
+  .filters button {display:grid;align-items:center;justify-items:center;gap:2px;font-size:.78rem;line-height:1.2;padding:6px 0}
+  .filters b {font-size:.89rem}
+}
+@media (max-width:350px) {
+  .workMap button span {padding-inline:4px}
+  .mapBtn {font-size:.82rem;padding:0 3px}
+  .sourceBar button {font-size:.78rem;padding-inline:8px}
+}

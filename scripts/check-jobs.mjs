@@ -44,11 +44,11 @@ try {
   await row("osan-u-99").waitFor();
   await shot("list");
   const week=panel.getByRole("region",{name:"7일간 마감 일정"});
-  const day4=week.getByRole("button",{name:"1월 4일 월요일 마감 3건"});
+  const day4=week.getByRole("button",{name:"1월 4일 월요일 마감 5건"});
   assert.equal(await week.getByRole("button").count(),7);
   assert.equal(await week.getByRole("button",{name:/1월 2일/}).isDisabled(),true);
   await click(day4);
-  assert.equal(await panel.locator("[data-job]").count(),3);
+  assert.equal(await panel.locator("[data-job]").count(),5);
   assert.equal(await row("city-53694").locator("time").innerText(),"1/4 18:00");
   assert.match(await row("city-53694").innerText(),/D-3/);
   await page.waitForFunction(()=>Array.from(document.querySelectorAll("[data-job] summary img")).every(i=>i.naturalWidth>0));
@@ -59,9 +59,44 @@ try {
   await day4.waitFor();
   assert.equal(await day4.getAttribute("aria-pressed"),"true");
   await click(week.getByRole("button",{name:"날짜 해제"}));
-  assert.equal(await panel.locator("[data-job]").count(),12);
+  assert.equal(await panel.locator("[data-job]").count(),34);
   assert.equal(await panel.locator('a[href*="work24.go.kr"]:not([href="https://www.work24.go.kr/"])').count(),0);
-  assert.equal(await panel.locator('a[href*="srchLegalCd=4137"]').count(),1);
+  const source=panel.getByRole("button",{name:/잡아바 공고만 보기/});
+  await click(source);
+  assert.equal(await panel.locator("[data-job]").count(),22);
+  assert.equal(await panel.locator('a[href*="srchLegalCd=4137"]').count(),19);
+  assert.equal(await page.locator('iframe[src*="job.gg.go.kr"]').count(),0);
+  await click(row("jobaba-K180012612210064").locator("summary"));
+  assert.match(await row("jobaba-K180012612210064").innerText(),/월급 153만원/);
+  const link=await row("jobaba-K180012612210064").getByRole("link",{name:/잡아바에서 지원 방법/}).getAttribute("href");
+  assert.equal(new URL(link).searchParams.get("schTxt"),"운암대동황토방");
+  assert.equal(new URL(link).origin,"https://job.gg.go.kr");
+  await shot("jobaba");
+  await click(panel.getByRole("button",{name:"근무지 지도"}));
+  const workMap=panel.getByRole("group",{name:"도로별 근무지"});
+  await workMap.waitFor();
+  await click(workMap.getByRole("button",{name:/운암로 근무/}));
+  assert.equal(await panel.locator("[data-job]").count(),1);
+  await row("jobaba-K180012612210064").waitFor();
+  await click(panel.getByRole("button",{name:"지역 해제"}));
+  await click(source);
+  await workMap.getByRole("button",{name:"청학로 근무 5건"}).waitFor();
+  assert.equal(await workMap.getByRole("button").count(),9);
+  for(const width of [320,390,1280]) {
+    await page.setViewportSize({width,height:844});
+    await page.waitForTimeout(130);
+    assert.deepEqual(await workMap.evaluate(el=>{
+      const area=el.getBoundingClientRect();
+      const buttons=[...el.querySelectorAll("button span")].map(b=>b.getBoundingClientRect());
+      return buttons.flatMap((b,i)=>b.left<area.left || b.right>area.right ||
+        buttons.some((c,j)=>i!==j && b.left<c.right && b.right>c.left && b.top<c.bottom && b.bottom>c.top)?[i]:[]);
+    }),[]);
+    await shot("map-"+width);
+  }
+  await page.setViewportSize({width:mobile?390:1280,height:844});
+  await click(workMap.getByRole("button",{name:"청학로 근무 5건"}));
+  assert.equal(await panel.locator("[data-job]").count(),5);
+  await click(panel.getByRole("button",{name:"지도 접기"}));
   await click(panel.getByRole("button",{name:/^공공/}));
   assert.equal(await row("osan-u-99").count(),0);
   await click(row("city-53694").locator("summary"));
