@@ -1,0 +1,165 @@
+# 오산 지도 데이터와 클레이 렌더링
+
+2027-01-01 작업 트리에서 확인한 인수인계 기록이다. 건수는 그때의 파일을 다시 셀 수 있도록 남겼다. 실시간 교통·대중교통 갱신은 이 문서의 범위에서 제외한다. 경로는 저장소 루트 기준이며 아래에서 `map/`은 [src/lib/map/](../src/lib/map/)을 가리킨다.
+
+## 먼저 고칠 곳 찾기
+
+| 증상 | 확인 순서 |
+| --- | --- |
+| 다른 동에 찍힘 | 원자료 좌표 순서와 기준일 → `project.ts` 왕복 → `dong_stats.json`의 구멍·경계 → 화면 배치 좌표 |
+| 건물이 너무 높거나 도로가 끊김 | 원본 도형·출처 필드 → `view=map` 응답 → `meshes.ts`에서 지형 표본, 잘린 선, 교량 및 건물 마스킹 |
+| 시설이 겹치거나 사라짐 | 자료별 ID와 별칭 → 노출 필터 → `CityMap.syncExtras`의 확대 단계 → `facility-layout.ts` → 라벨 충돌과 클릭 대상 |
+| 장소의 영업·휴무가 이상함 | 자료 시점 → 서울 날짜와 공휴일 → 예외 일정 → 주간 일정 → `atMinute` → 상세와 지도에 같은 장소가 연결되는지 |
+| 시장 점포가 잘못됨 | 시 전체의 시장 모형, 골목 약도, 주소별 점포, 오색전 가맹 중 어느 자료인지 구분 후 해당 단계만 다시 생성 |
+
+## 원본 보관과 공개 응답
+
+- [data/manifest.json](../data/manifest.json)의 `generated_at_kst`는 20개 파일을 묶었던 시각(2026-12-30 04:31 KST)이다. `files[]`의 `file`, `bytes`, `sha256`은 저장 파일 기준이다. [data/sources.json](../data/sources.json)에는 14개 출처가 있다. 이후 추가된 개별 시설과 일부 GIS 가공 이력은 해당 데이터와 생성 스크립트에도 흩어져 있다.
+- `reference_date`·`referenceDate`·`asOf`는 해당 자료 기준일, `coordDate`·`coordinatesAsOf`는 위치 자료 기준일, `checkedAt`·`checkedOn`·`checked`는 확인일, `collected_at`은 수집 시각이다. `generated_at`이나 HTTP 응답 시각으로 빠진 날짜를 채우지 않는다. 같은 피처 안에서도 인구, 건물, 좌표의 시점이 다를 수 있다.
+- [HomeApp.tsx](../src/components/HomeApp.tsx)는 집 등록과 우리집 지도에 `CityMap`을 클라이언트에서 불러온다. 별도 `/map` 경로는 [CityMapLoader.tsx](../src/components/CityMapLoader.tsx)가 지도 코드와 함께 기본 파일을 미리 요청하고 `/api/life` 결과를 `map/city-markers.ts`로 가공한다. [initial-files.ts](../src/lib/map/initial-files.ts)의 `createBaseRequest`가 6종을 병렬 요청한다. 인수·취소와 45초 제한도 이곳에서 확인한다.
+- [데이터 경로](../src/app/api/data/%5Bfile%5D/route.ts)는 [data.ts](../src/lib/data.ts)의 `DATA_FILES` 허용 목록으로 제한한다. `readDataText`는 일부 통계의 매매·실거래 필드를 제거하고, 행사 데이터에는 공개 보관본을 쓴다. [map-data.ts](../src/lib/map/map-data.ts)는 `?view=map`에서 건물명·시설·상가를 추가로 정리한다. [licenses.ts](../src/lib/licenses.ts)의 `dataNotice`가 지정한 자료에는 `_license` 고지가 붙는다. 따라서 원본과 응답의 해시는 달라질 수 있다.
+- 브라우저가 `DecompressionStream`을 지원하면 `?view=map&format=gzip`으로 받아 직접 푼다. `application/gzip` 파일이며 HTTP 전송 압축과 구분한다. 미지원 환경에서는 평문으로 받는다. 서버는 보기별 압축 결과를 5분 동안 재사용한다. HTTP 캐시도 `max-age=300`이다. 응답 동등성은 같은 `view`에서 압축을 푼 뒤 비교한다.
+- [출처 화면](../src/app/sources/page.tsx)의 `/sources#map-data`에는 `mapDownloads` 7종이 있다. 기본 지도 6종에 `facilities.geojson`을 더한 목록이다. 시설·상가·사고·침수 시나리오는 화면 설정에 따라 별도로 읽는다.
+
+원본과 기록이 다른 파일을 찾는 읽기 전용 검사다. 2027-01-01 처음 대조할 때 [수집 방식 안내가 바뀐 이력](https://github.com/kuil09/osan-twin/commit/6de0c04)이 `events.json` 해시에 반영되지 않은 점을 찾아 고쳤다. MB와 MiB가 섞였던 용량 표기도 MB(1,000,000바이트)로 통일했다. 새 자료를 반영할 때는 [변경 절차](architecture.md)에 따라 검토한다.
+
+```sh
+node --input-type=module <<'NODE'
+import {readFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+const m = JSON.parse(readFileSync('data/manifest.json'))
+console.log(m.generated_at_kst, m.files.length)
+for (const {file, bytes, sha256} of m.files) {
+  const b = readFileSync('data/' + file)
+  if (b.length !== bytes || createHash('sha256').update(b).digest('hex') !== sha256)
+    console.log(file, bytes, b.length)
+}
+NODE
+```
+
+## 위치와 기본 레이어 6종
+
+[project.ts](../src/lib/map/project.ts)에서 위경도 WGS84(EPSG:4326)를 오산 부근의 미터 단위 평면으로 근사한다. `lon0`는 `bounds.originLon`이 있으면 그 값을 쓰고 없으면 동서 중점이다. `lat0`는 남북 중점이다. `x = (lon − lon0) × 111320 × cos(lat0의 라디안 값)`, `z = −(lat − lat0) × 110540`이며 y가 위쪽이다. `lonLat`으로 역변환한다. 서쪽 지형 확장 뒤에도 기존 기준 경도 127.064861 부근을 유지한다.
+
+GeoJSON과 `civic-places.ts`의 주소 뒤 두 값은 경도, 위도 순이다. 반면 `dong_stats.json`의 `properties.center`와 `stores.json`의 `[상호, 업종, 위도, 경도, 동]`은 위도부터 온다. 시설의 `lat`·`lon`을 모형 배치를 위해 옮긴 `drawX`·`drawZ`와 바꾸면 거리·길찾기·집 등록이 어긋난다.
+
+| `data/` 파일 | 형식과 확인할 필드 | 가공과 표시 |
+| --- | --- | --- |
+| `terrain.json` | `OsanTerrainGrid`, 190행 × 243열, `values_dm` 46,170개. 북쪽 0행부터 행 우선으로 읽고 10으로 나누면 m | Copernicus GLO-30의 30m DSM을 60m 간격으로 표본화했다. `sampleTerrain`은 경계 안에서 쌍선형 보간하고 밖에서는 `null`을 돌려준다. |
+| `buildings.geojson` | Polygon 9,095개와 MultiPolygon 13개. `id, n, c, h, hs, fl, e, d`는 식별자, 이름, 유형, 높이(m), 높이 근거, 층수, 고도, 동 | Overture·OSM 윤곽에 대장·공동주택·상가 자료를 결합했다. `buildingSteps`가 벽·창·지붕을 만들고 클릭할 원래 피처와 삼각형 순서를 연결한다. |
+| `roads.geojson` | LineString 4,817개. `st` 기준 도로 4,775개, 철도 42개. `c`가 `motorway`인 366개. `n, c, spd, len, deg, d` 및 일부 OSM·교량·터널 속성 | Overture 교통망과 OSM 보강 구간. `spd`는 정적 속성이다. `clipLine`과 `roadSteps`에서 잘린 선과 연속 구간을 처리하고 지형·교량 높이에 맞춰 폭이 있는 띠를 그린다. |
+| `water.geojson` | OSM, `type, name, dong`. `water_stream` 23개와 `water_river` 8개는 선, `natural_water` 11개는 면 | `buildWater`에서 소하천과 강에 각각 7m, 14m 폭을 쓰며 수면은 면으로 채운다. |
+| `landuse.geojson` | OSM Polygon 429개, 20유형. `landuse_park` 78개, `village_green` 계열 80개, `natural_wood` 32개, 숲 4개 등 | `buildLanduse`가 바닥을 칠한다. `miniatureScene`이 지정 녹지 안에서 구멍과 예약 공간을 피하고 시드 33으로 장식 나무를 배치한다. `groves.ts`가 수종과 세부 단계를 처리한다. 실제 보호수 위치와는 구별한다. |
+| `dong_stats.json` | 행정동 8개 MultiPolygon. `properties.name, code, area_km2, center` 및 `population_2026_11` 등 | SGIS 경계를 가공한 admdongkor에 통계를 결합했다. `buildDongs`와 `dongAt`, `district-floor.ts`의 네 가지 저채도 바닥색·경계에 쓴다. 내부 고리는 비워 두고 지형과 토지 이용 면에 같은 텍스처를 입힌다. |
+
+`map/district-boundaries.json`에는 별도 출처 고지와 이름·도형만 남긴 경계가 있다. `src/lib/home-candidate.ts`와 `scripts/build-home-addresses.py`도 이를 읽는다. 경계를 교체하면 원본 `features`에서 `{properties: {name}, geometry}`만 뽑아 두 사본을 대조하고 고지를 보존한다. 동 명칭 변경은 `district-floor.ts`의 색상표, 집 후보와 행정기관 연결까지 확인한다.
+
+우리집 주소는 [상가정보](https://www.data.go.kr/data/15083033/fileData.do) 2026-09-30 ZIP과 [승강기 설치 건물](https://www.data.go.kr/data/15156424/fileData.do) 2025-12-12 CSV를 준비해 `python3 scripts/build-home-addresses.py "$STORES_ZIP" "$LIFTS_CSV"`로 다시 만든다. `src/lib/home-addresses.json`에는 `shopsAsOf, liftsAsOf`와 도로명·지번·동·대표점 4,808개가 담겼다. 상가 주소를 우선하며 후보가 대표점에서 80m 넘게 떨어지거나 대표점이 행정동을 벗어난 주소는 제외한다. 승강기 기준일은 코드에 고정되어 있다. `HomeFinder.tsx`가 검색에 필요할 때만 불러온다. `home-candidate.ts`는 같은 동의 30m 이내 아파트 대표점만 연결한다.
+
+## 어떤 자료까지 다시 만들 수 있나
+
+전체 GIS를 한 번에 생성하는 명령이나 최초 Overture 릴리스 번호는 저장소에서 확인되지 않았다. 기존 수계·토지·건물 윤곽·기본 도로망은 버전 관리된 원본부터 시작한다. 아래 두 경로는 일부를 보정하는 용도다.
+
+### 건물 높이와 대장
+
+[대조 기록](building-heights.md)과 [보정 스크립트](../scripts/reconcile-building-heights.py)를 같이 읽는다. `hs`의 `overture_measured` 854개는 원본 기재값이며 개별 측정 방법은 알 수 없다. `bldrgst_height` 1,297개는 대장 높이다. `bldrgst_floors` 266개와 `floors_derived` 31개는 각 출처 층수에 3.2m를 곱했다. `floors_derived_local` 923개는 28m 안 상가·실거래 층수로 추정한 하한이며 이웃 건물일 수 있다. `estimated_default` 5,737개는 용도별 기본값이다.
+
+`rg_match`는 주소점이 윤곽에 든 1,521개와 단지·동 번호로 확인한 526개에 있다. 대장 연결이 있어도 `hs`가 다른 출처일 수 있다. 연결이 없으면 `rg_fl, rg_use, rg_year`를 대장 정보로 안내하지 않는다. `rg_pk`는 신규 연결 351개에만 있다.
+
+[건축물대장 표제부](https://www.data.go.kr/data/15044720/fileData.do) 2026-11 ZIP 또는 UTF-8 `mart_djy_03.txt`, [상가정보](https://www.data.go.kr/data/15083033/fileData.do) 2026-09-30의 경기 UTF-8 CSV, 저장소의 `data/apt_profiles.json`을 준비한다. 다음 명령은 당시 보정 전 커밋이 있는 환경에서 후보와 `review.json`을 별도 디렉터리에 만든다. 대장·상가 전국 원본을 커밋하지 않는다.
+
+```sh
+work=$(mktemp -d)
+git show 7d0f355:data/buildings.geojson > "$work/base.geojson"
+python3 scripts/reconcile-building-heights.py "$REGISTER_ZIP" "$work" "$STORES_CSV" --base "$work/base.geojson"
+cmp "$work/buildings.geojson" data/buildings.geojson
+```
+
+입력 월을 바꾸면 차이가 생길 수 있다. 표본 주소와 대장 연결 변경 사유를 검토하고 기존 피처의 순서, `id`, 윤곽, 지반고가 보존되는지 확인한다.
+
+### 서쪽 지형과 도로 연장
+
+`roads.geojson`의 `motorwaySource`에 OSM 질의와 `2026-12-31T01:29:33Z` 시점이 남아 있다. 서쪽 추가분은 `westernSource`에 기록한 Geofabrik 한국 PBF(`2026-12-30T21:21:26Z`)다. 현재 배포 중인 `latest` 파일은 다른 시점일 수 있다. [세마 지도 기록](sema-map.md)에 지형 타일 위치와 교차점 처리 근거가 있다.
+
+`extend-west-terrain.py`가 `terrain.json`을 직접 쓴다. `extend-west-roads.py`가 `roads.geojson`을 쓰고 두 파일의 `manifest.json` 항목과 용량 합계를 갱신한다. 별도 복사본에서 원래 217열 × 190행 표본과 Copernicus N37 E126·E127 타일이 맞는지 확인한다. Python의 numpy, rasterio, osmium 4.4.0, shapely 2가 필요하다.
+
+```sh
+work=$(mktemp -d)
+python3 scripts/extract-sema.py "$PBF" "$work/west.json"
+python3 scripts/extend-west-terrain.py "$E126_TIF" "$E127_TIF"
+python3 scripts/extend-west-roads.py "$work/west.json"
+```
+
+서쪽 26열 4,940개를 추가하고 OSM 원본 119개를 159개 구간으로 분할하면서 기존 절단 구간 4개를 교체한 이력이다. 서쪽 경계·분기점·상하행 연결과 기존 좌표를 다시 검사한다. 침수 시나리오의 공간 범위는 별도로 확인한다.
+
+## 지도 시설의 세 가지 유입 경로
+
+### 일반 시설과 상가
+
+`data/facilities.geojson`에는 2,983개 Point가 있다. `ds, source_id, reference_date`로 출처를, `t, n, hd, bd, addr`로 유형·이름·동·주소를, `cs, prec`로 좌표 근거를 확인한다. `prec`는 `exact` 2,900개, `interpolated` 77개, `complex_center` 4개, `low_precision_centroid` 2개다. 1,862개는 기준일이 비어 있다.
+
+`map/legacy-layers.ts`의 2020년 공중화장실·전기차 충전소·무더위쉼터·보호수·CCTV는 보관한다. 지도 응답에서는 이 다섯 유형을 제외한다. `src/lib/osan-catalog.json`의 실내놀이터(15128240)·착한가격업소(3082153) 상호 대조와 음식점 제외까지 적용하면 2,570개다. `CityMap.loadOptional`에서 전용 경로로 그리는 학교 47개·병의원 267개·약국 103개를 빼면 2,153개가 남는다. 추가 중복 제거와 표시 조건이 있어 화면에 동시에 보이는 수는 달라진다.
+
+`data/stores.json`은 2026-09-30 상가 11,316개 중 지도용 8,209개를 내보낸다. `src/lib/public-exposure.ts`는 식당 상호도 일부 건물명에서 지운다. 음식점의 건물 윤곽과 `data/places.json`, `src/lib/live/restaurant-hours.json` 등 상세용 데이터는 보존한다.
+### 학교·행정기관·생활 정보
+
+`map/civic-places.ts`의 학교 49개 지점에는 오산중·고가 한 지점을 공유하는 등 50개 학교가 연결된다. 행정복지센터는 8개다. `facilities.geojson`의 `school_official`과 `data/events.json`의 `verified_services.public_offices`에서 가져온 지점을 정리했으며 임시청사·이전 주소는 해당 행의 주석과 원문 링크를 대조한다. `map/civic-links.json`에서 이름별 공식 링크를 확인한다. `data/events.json`의 `verified_services.libraries` 7곳, 의료기관 자료, `map/venue-news.ts`의 장소 연결을 함께 확인한다. 같은 기관을 일반 행사 모형과 시설 모형으로 중복 등록하지 않는다.
+### 전용 모형
+
+[sites.ts](../src/lib/map/sites.ts)의 `Site` 129개는 후보 목록이다. 공사 7개는 `works.ts`의 `reviewBy`, 다이소 6개 중 입점형 2개는 `daiso.ts`의 `hostId`로 별도 모형 여부를 판단한다. `marts.json` 6개, `local-groceries.json` 21개, `branches.json` 5개, `vets.json` 19개 등도 이 경로에 합쳐진다.
+
+`site-directory.ts`, `municipal-sites.ts`와 `municipal.ts`가 `municipal-*.json`의 전화·홈페이지·공지·이용 동선을 잇는다. `id`는 공유 주소와 선택에 쓰므로 이름이 바뀌어도 유지한다. `aliases`, `coordSource`, `coordDate`, `referenceDate`, `checkedAt`을 구분한다. 129개 중 89개는 `coordDate`가 없다.
+
+[parks.ts](../src/lib/map/parks.ts)는 [전국 도시공원 표준데이터](https://www.data.go.kr/data/15012890/standard.do) 2026-12-15 오산 110곳 중 1ha 이상 31곳을 선별했다. 죽미령은 기념시설 모형을 사용한다. 고인돌공원과 맑음터공원은 원본과 대조한 OSM 도형 468587337·1317056367 중심점을 쓰고 원래 좌표는 `sourceLat, sourceLon`으로 보존한다. 맑음터공원 캠핑장은 내부의 공중화장실 지점(2020-03-10 자료)을 2026-12-31에 대조한 별도 안내 위치다.
+
+## 모형, 글자와 선택이 이어지는 방식
+
+- [CityMap.tsx](../src/components/CityMap.tsx)는 `map/meshes.ts`의 지형과 받침, 토지·물, 도로·철도, `landmarks.ts`의 `miniatureScene`, 건물과 행정동 바닥을 조립한다. `build-tasks.ts`는 반복 생성 작업이 약 18ms를 넘으면 다음 처리 기회를 양보한다. `tilt-shift.ts`와 `precipitation.ts`는 보여 주는 효과이므로 지형 좌표를 수정하지 않는다.
+- `public-models.ts`, `civic-models.ts`, `heritage.ts`, `services.ts`, `park-model.ts`, `osaek.ts`, `stadium.ts` 등에 전용 입체 모형이 있다. `miniatures.ts`의 `facilityGeometry`는 반복되는 학교·병의원·약국 등에 쓰인다. 같은 기하를 재사용하는 인스턴스에 앱의 장소 ID가 대응해야 한다.
+- `facility-layout.ts`의 `layoutFacilities`는 같은 주소와 주변 모형의 크기를 고려해 배치하고 `drapeFacilities`에서 실제 표시 지점의 높이를 구한다. `host-buildings.ts`가 시설을 덮는 일반 건물을 가리고 `store-cutaway.ts`에서 마트 등과 실제로 겹치는 부분을 처리한다. 새 모형 크기를 바꾸면 충돌 반경, 가려지는 일반 건물과 클릭할 삼각형의 대응도 같이 확인한다.
+- `syncExtras`는 카메라 거리에 맞춰 후보를 모은다. 병의원·약국은 `orbit.radius`가 모바일 1,420, 그 외 1,840 미만일 때 근거리 대상으로 삼는다. `drawLabels`는 강조 순서와 충돌을 확인해 글자 버튼과 소식 숫자를 놓는다. 우리집은 별도 클레이 아이콘도 허용한다.
+- 모형 클릭은 보이는 대상의 레이 교차 결과에서 `instanceId`나 `faceIndex`로 장소·건물에 연결한다. 글자 클릭도 `selectMarker`·`selectSite` 경로와 상세가 맞아야 한다. `/#site-<id>`로 연 시설과 지도에서 연 시설의 제목·주소를 비교한다. `pointerup`에서 기본 버튼, 회전 제외, 이동량이 마우스 6px·그 외 16px 미만일 때 탭으로 처리한다. 글자 위에서 시작하는 드래그도 확인한다.
+
+## 영업시간과 휴무
+
+- [국립중앙의료원 병의원](https://www.data.go.kr/data/15000736/openapi.do)과 [약국](https://www.data.go.kr/data/15000576/openapi.do) 자료를 담은 `data/clinics.json` 264개·`data/pharmacies.json` 100개는 2026-12-30 수집본이다. [심평원 명부](https://www.data.go.kr/data/15051059/fileData.do) 등 일반 시설의 기초 위치 자료와 수가 다르다. `/api/places`는 `no-store`로 응답한다. [places.ts](../src/lib/live/places.ts)는 동봉 파일부터 읽고 프록시 또는 서버 인증 설정이 있으면 요청 시 인스턴스별로 24시간 간격의 비동기 갱신을 시도한다. 한 번에 500개, 최대 4쪽이며 실패한 종류는 직전 자료와 시각을 유지한다. `CityMap`의 60초 재조회는 명부의 갱신 주기와 다르다. 진료 접수 마감은 별도 정보가 필요하다.
+- `src/lib/service-day.ts`와 `src/lib/korean-holidays.json`이 서울 날짜 및 2026·2027년 공휴일을 결정한다. 원문 요일 1~7, 공휴일 8을 주간 키와 `holiday`로 저장한다. [hours.ts](../src/lib/live/hours.ts)의 `medicalHours`는 비어 있는 진료시간을 제거한다. 일반 일정의 `null`은 명시한 휴무, `undefined`는 미공개다. `atMinute`가 전날 자정 넘김과 휴게시간 등을 판정하며 `activity`의 `unknown`은 빈 글자로 둔다.
+- [site-status.ts](../src/lib/map/site-status.ts)의 `siteSchedule`은 월별 공식 휴무일 → 날짜별 특별 운영 → 월 공지가 없는 경우의 휴무 예정일·정기 수요일 → 해당 공휴일 휴무 → 요일별 시간 → 공통 시간 순서로 본다. 공휴일에 일반 시간만으로 열었다고 가정하지 않는다. `yearRound`, `hoursCaution`과 일정의 `confirmed`도 확인한다. 도서관은 `map/libraries.ts`의 날짜별 휴관과 휴게시간을 쓴다. [OpeningHours.tsx](../src/components/OpeningHours.tsx)의 10일 선택과 지도 문구를 오늘·자정·대체공휴일·다음 달로 나눠 비교한다.
+
+## 오색시장 안 지도와 오색전
+
+시 전체 지도에는 `map/osaek.ts`의 시장 모형을 배치한다. 내부 `/market/osaek`는 [별도 화면](../src/app/market/osaek/)이다. [오색시장 기록](osaek-market.md)의 관광안내서·한국관광공사 거리 해설과 2027-01-01에 대조한 골목 약도다. 숫자는 건물번호다. 약도상의 위치와 점포 주소가 실제 출입구를 보장하지 않는다.
+
+1. [온누리상품권 가맹점](https://www.data.go.kr/data/3060079/fileData.do) 2026-10-31 CSV와 상가정보 2026-09-30 ZIP으로 `python3 scripts/build-osaek-directory.py "$ONNURI_CSV" "$STORES_ZIP"`을 실행한다. 오산오색시장 등록 284개에서 구역 밖 1개와 같은 건물 중복 1개를 정리해 `map/osaek-shops.json`의 127개 주소·282개 점포를 만든다. 단일 좌표 109개 외 18개는 `RESOLVED`에 근거를 두고 직접 대조했다. 분기가 바뀌면 코드에 고정된 경기 CSV 이름, 날짜, 예외 상호·주소, 예상 건수를 먼저 검토한다.
+2. `guide.ts`가 위경도를 북쪽이 위인 약도에 투영하고 5개 골목과 둘레를 구분한다. 길찾기는 원래 위경도를 사용한다. `map/osaek-layout.json`은 그림과 길 표시의 공통 기준이다. 주차 정보는 `map/parking.json` 등도 확인한다. `MarketMap.tsx`와 `MarketDrawing.tsx`는 `clay/guide.webp`를 쓰다가 줌 1.55 이상에서 `clay/detail.webp`를 덧그린다. `useMarketView.ts`에서 주소·점포 선택 및 뒤로 가기를 확인한다.
+3. 약도를 바꾸면 Node 22.13 이상, 프로젝트 의존성, `uv`와 `cwebp`가 있는 환경에서 `uv run --no-project scripts/render-osaek-clay.py --preview /tmp/osaek.png`로 확인한다. `--preview /tmp/osaek.png`를 빼면 `scripts/build-osaek-model.mjs`가 만든 장면을 Blender Cycles로 렌더링해 두 WebP를 갱신한다. 목록 변경만으로 배경을 다시 굽지 않는다.
+4. **오색전 가맹 여부**는 [경기도 지역화폐 가맹점](https://www.data.go.kr/data/15058640/openapi.do)의 별도 대조 결과다. [build-osaek-pay.mjs](../scripts/build-osaek-pay.mjs)는 서버용 `GG_OPENAPI_KEY`가 설정된 환경에서 `node scripts/build-osaek-pay.mjs`로 실행한다. 대안은 공식 파일을 이용한 `node scripts/build-osaek-pay.mjs --csv "$MERCHANT_CSV" --as-of "$FILE_DATE"`이다. 날짜는 `YYYY-MM-DD`, CSV 상한은 500MiB다. 웹 목록과 샘플 응답은 입력으로 쓰지 않는다.
+5. `RegionMnyFacltStus`에서 오산시, 계속사업자(01), 폐업일 없음, 정제 도로명주소가 있는 행을 선별한다. [osaek-pay.ts](../src/lib/osaek-pay.ts)는 정규화한 상호·도로명·건물번호가 맞고 중복 후보가 없으며 양쪽에 적힌 동·층·호가 충돌하지 않을 때만 연결한다. `src/lib/osaek-pay-data.json`은 2027-01-01 API 대조 490개로 시장 외 생활 가게·병의원 등도 포함한다. [OsaekPay.tsx](../src/components/OsaekPay.tsx)는 상세에 조회일과 시청 검색 링크를 보여 준다. 단말기의 현재 결제 가능 여부를 보증하지 않는다.
+
+## 아이콘과 이용 조건
+
+- [clay-icons.ts](../src/lib/clay-icons.ts)의 `clayIcon`·`placeIcon`·`lifeIcon`은 화면용 [public/clay/](../public/clay/) PNG 24종과 연결된다. [이슈 #3](https://github.com/kuil09/osan-twin/issues/3) 제공 이미지의 원저작자와 상업 이용·재배포 조건은 [라이선스 검토 기록](license-audit.md)에서도 미확정이다. 별도 WebP 중 `briefcase`·`foldmap`의 재생성 명령도 확인되지 않았다.
+- `node scripts/render-station-icons.mjs`는 Playwright의 Chrome과 로컬 Three.js로 `station-metro.webp`·`station-rail.webp`·`station-coach.webp`를 224×160으로 렌더링한다. [Three.js](../public/licenses/three.txt)와 [claymation](../public/licenses/claymation.txt)의 코드 고지는 별도 이미지·지도 자료의 사용권과 구별한다.
+- 저장소의 [출처별 고지](../src/lib/licenses.ts)는 건물·도로의 [Overture](https://docs.overturemaps.org/attribution/)와 [OSM](https://www.openstreetmap.org/copyright), 도로의 TomTom, 수계·토지의 OSM 및 [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/)을 명시한다. 시설에서는 `ds`가 `osm_`으로 시작하는 지점 25개와 `cs`가 `matched_osm`인 대조 좌표 1개에 적용한다. 다른 기관의 속성은 원자료별 이용 조건을 따로 확인한다.
+- 행정동 도형은 SGIS 공공누리 제1유형 자료를 가공한 [admdongkor 고지](../public/licenses/admdongkor.txt)와 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)을 유지한다. 인구 등 결합 통계는 별도다. 지형과 건물 고도는 [Copernicus DEM 조건](https://documentation.dataspace.copernicus.eu/APIs/SentinelHub/Data/DEM/resources/license/License-COPDEM-30.pdf)에 맞춰 `demCredit`과 `demNotice` 원문을 유지한다. 자료나 날짜를 바꿀 때 다운로드 고지와 출처 화면을 함께 검토한다.
+
+## 변경 후 점검
+
+저장소 루트에서 다음 검사를 실행한다. 첫 명령은 셸의 중괄호 확장을 지원하는 bash·zsh 기준이다.
+
+```sh
+node --experimental-strip-types --test --test-concurrency=2 scripts/check-{building-heights,city-markers,district-floor,exposure,facility-layout,home-candidate,landmarks,licenses,map-build,map-silhouettes,map-startup,map-weather,motorways,osaek-directory,parks,picking,public-stats,service-day,source-dates}.test.mjs
+node scripts/check-facilities.mjs
+node --experimental-strip-types --test scripts/check-osaek-pay.test.mjs
+```
+
+이미 실행 중인 배포 모드 로컬 서버의 주소와 브라우저가 준비된 경우에만 다음 화면 검사를 추가한다. 예시는 3486 포트다. 시장과 가맹점은 각각 `--webkit`을 추가해 터치 동작도 확인할 수 있다.
+
+```sh
+base=http://localhost:3486
+node scripts/check-map-drag.mjs "$base"
+node scripts/check-osaek-map.mjs "$base" --entry
+node scripts/check-osaek-pay.mjs "$base"
+```
+
+마지막으로 오색시장·성호초, 궐리사와 주변 마트, 소리울도서관, 해독한의원 주변을 축소·확대·회전하며 본다. 같은 장소가 두 번 그려지거나 이름 클릭과 건물 클릭이 다른 곳을 열지 않는지, 동 경계와 도로가 서쪽까지 이어지는지, 모바일에서 시장 목록과 상세를 오가며 선택이 보존되는지 확인한다.

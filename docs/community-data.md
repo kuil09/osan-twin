@@ -1,0 +1,146 @@
+# 오산 시민 생활 정보 운영 안내
+
+2027년 1월 1일 기준으로 저장소의 입력 파일, 변환 함수, 공개 응답, 화면을 대조했다. 아래 날짜는 각 자료의 기준일과 별개다. 외부 기관이 지금 발급하거나 접수하는 상태는 각 원문에서 다시 확인한다.
+
+## 어디서 시작할까
+
+| 확인할 화면 | 첫 진입점 | 가공과 표시 |
+| --- | --- | --- |
+| 일정·공지, 기간별 일정, 기관 소식 | `/#calendar`, `/#calendar/periods`, `/#calendar/notices` | `local-data.ts`, `event-calendar.ts`, `HomeApp.tsx` |
+| 오산시청 공지와 문서 | 시청 시설 상세 | `osan-notices.ts`, `CityNotices.tsx`, `CityHallGuide.tsx` |
+| 시장·국회의원·시의회, 개인별 SNS | `/#civic` | `civic-feed.ts`, `CivicFeed.tsx` |
+| 장소에 연결된 글과 영상 | 해당 장소, `/#videos` | `live/map-posts.ts`, `live/place-videos.ts`, `LocalPosts.tsx` |
+| 신청·복지, 지역 사업과 시정 변화 | 일자리·지원, `/welfare`, 공사·개발 | `life-timing.ts`, `BusinessSupport.tsx`, `WelfareView.tsx` |
+| 배출 안내, 동네 시설과 가게 | 생활편의, 동네 시설 상세, `/market/osaek` | `waste.ts`, `OsanCatalog.tsx`, `nearby.ts`, `nearby-shops.ts` |
+| 물품 대여와 공간 대관 | `/#rentals`, 해당 시설 상세 | `osan-rentals.ts`, `RentalDirectory.tsx`, `OsanRentals.tsx` |
+| 채용 공고 | `/#jobs` | `jobs.ts`, `live/jobaba.ts`, `Jobs.tsx` |
+
+파일명만 쓴 곳에서 자료 가공은 `src/lib/`, UI는 `src/components/` 기준이다. `/api/이름`은 `src/app/api/이름/route.ts`에서 읽는다. 출처를 변경할 때 [공식 연관 사이트 목록](osan-portal-inventory.md)과 [라이선스 점검](license-audit.md)도 대조한다.
+
+### 갱신을 해석하는 법
+
+- API·공식 발행 RSS/Atom은 요청이 있을 때 조회한다. 공식 CSV·ZIP은 별도 변환 작업으로 교체한다. 기관 게시판, PDF, 신청 화면은 담당자가 직접 대조해 필요한 사실과 원문 링크만 편집한다. HTML과 첨부파일을 자동 수집하지 않는다.
+- 게시일, 접수 시작·마감, 실제 방문일, 기관 자료 기준일, 편집 확인일, 서버 응답 시각을 구별한다. 한국 날짜를 기준으로 비교한다. 캐시 만료나 재배포로 게시일과 확인일을 갱신하지 않는다.
+- `live/cache.ts`의 `cached`는 실행 인스턴스 안에서 같은 요청을 합친다. 실패하면 10초간 같은 요청의 반복을 막는다. `live/client-cache.ts`의 `cachedJson`은 한 브라우저에서 새 요청을 넣을 때 완료된 항목부터 32개 이하로 줄이고 실패 항목을 제거한다. 진행 중인 요청은 보존하므로 일시적으로 초과할 수 있다. `pollJson`은 탭이 숨으면 대기하고 다시 보일 때 남은 시간부터 계산한다. 아래 간격은 각각 다른 계층에 적용된다.
+- `incoming.ts`의 `publicHref`는 API 질의·파일 내려받기 주소를 신청 링크에서 거른다. 원자료가 필요한 이용자는 출처 화면에서 `sourceHref`로 연결한 공공데이터포털 자료 설명을 볼 수 있다.
+
+## 1. 지역 소식과 기관 공지
+
+**일반 소식.** `data/events.json`은 [시청 공지](https://www.osan.go.kr/portal/bbs/view.do?bIdx=278812&ptIdx=111&mId=0301010000), [고시·공고](https://www.osan.go.kr/portal/saeol/gosi/list.do?mId=0302010000), [시의회 언론보도](https://www.osancouncil.go.kr/council/kr/pressBBSview.do?uid=085AEABB42BF6D7C6D4CE9058F511255), [오산도시공사 소식알림](https://www.osuc.or.kr/brd/board/385/L/menu/269) 등의 보관 자료다. 새 게시물을 대조할 때 `source_type`, `sources[].publisher`와 실제 상세 URL, `published_at_kst`, `dongs`, `generated_at_kst`를 함께 확인한다. `data/sources.json`에는 자료별 확인 방법과 기준을 둔다.
+
+| 경로 | 포함하는 자료와 누락 시 동작 |
+| --- | --- |
+| `/api/events` | `live/events.ts`의 `getSnapshotEvents`가 JSON을 24시간 캐시한다. 저장 시각이 잘못되면 처리를 중단한다. 저장 시각까지의 `official_board` 항목 중 오산시·시의회·도시공사 HTTPS 주소만 허용한다. `getCitizenEvents`는 최근 30일 자료에 시 공식 블로그 및 아래 세 기관의 유튜브 발행분을 더한다. 추가 RSS·Atom은 URL 또는 공백 제거 제목이 앞선 항목과 같으면 제외한다. 저장한 `official_board` 안의 중복은 편집 과정에서 대조해야 한다. 발행처별 실패는 `board_fetch_status`의 `unavailable`로 남기며 읽힌 자료를 유지한다. 추가 글 유무에 따라 `source_mode`는 `mixed` 또는 `snapshot`이다. |
+| `/api/calendar`와 `/api/nearby`의 `events` | 두 경로는 `events.json`을 직접 읽어 `regionalNews`에 전달한다. 현재 파일의 기관 저장본과 위의 실시간 합성 응답은 서로 다른 입력이다. 발행기관·주소·게시 시각의 근거를 검증하며 최대 30일 이내, 최대 8건이다. 주변 조회는 해당 동 또는 전체를 대상으로 한다. 오래된 민간 기사, 공시송달, 선거운동, 후원계좌, 미래·불명확한 시각을 제외한다. `/api/calendar`는 일반 소식 파일을 못 읽어도 행사 일정을 반환한다. |
+| `/api/osan-notices` | `osan-notices.ts`에서 시청 `ptIdx=111` 공지의 검토한 `bIdx`만 선별한다. 30일이 지나면 사라진다. 새 공지를 추가하려면 저장본과 허용 번호를 모두 수정한다. `fetchedAt`은 보관 시각이며 읽기 실패 시 `items: []`와 `fetchedAt: null`이다. 브라우저 60초, 공유 캐시와 화면 재조회 30분이다. |
+| `/api/municipal-documents?kind=minutes` 또는 `?kind=manual` | [시청 위원회 심의](https://www.osan.go.kr/portal/bbs/view.do?bIdx=279417&ptIdx=169&mId=0201060000), [업무편람](https://www.osan.go.kr/portal/bbs/view.do?bIdx=279274&ptIdx=341&mId=0112010000)을 `municipal-minutes.ts`에 직접 정리한다. `live/portal-board.ts`는 게시일로부터 각각 365일·550일 미만, 게시일 ≤ 확인일 ≤ 오늘인 검토본만 허용한다. `stale: true`, `fetchedAt: null`이며 확인일은 `reviewedAt`을 본다. 결과가 있으면 브라우저 5분·공유 30분, 없으면 30초·60초다. [주민참여예산 회의록](https://pb.lofin365.go.kr/osan/committee/committeeOperList)의 PDF 쪽수와 집계는 [시정 문서 안내](municipal-manual.md)를 따른다. |
+
+**시간과 출처 검증.** `scripts/check-events.test.mjs`, `check-source-dates.test.mjs`, `check-portal-board.test.mjs`를 실행한다. 기관 소식 추가 후 원문 제목, 저장 시각과 발행 시각의 선후, 동일 식별자의 중복, 만료 후 빈 목록을 확인한다.
+
+## 2. 일정·공지와 모집 일정
+
+1. [오산시 교육포털 오늘e](https://www.osanedu.go.kr/app/app0101/selectBsnsView.do), [도서관 공지](https://www.osanlibrary.go.kr/intro/menu/10050/bbs/20001/bbsPostList.do), [육아종합지원센터](https://www.osanchild.or.kr/board/list.asp?BoardID=0001), [아이드림센터](https://www.osanidream.or.kr/book/book_info.asp) 등의 프로그램 상세와 운영 공지를 직접 대조한다. 방문할 장소·대상·비용·신청 URL·정정 여부를 살핀다. 공지와 실제 수업 장소가 다르면 수업 장소를 적는다.
+2. 기본 일정은 `data/local_events.json`, 추가로 검증한 공지는 `live/verified-notices.json`, 주민자치 강좌·개별 회차는 `community-courses.json`과 `community-lessons.json`을 대조한다. `municipal-calendar.ts`의 이용 제한·특별 휴관·예매 개시일은 `map/municipal-{culture,libraries,welfare}.json`의 시설명 및 원문과 연결한다. 다음 달 휴관을 이전 달에서 추정하지 않는다.
+3. `loadNeighborhood`가 `noticeKey`로 중복 원문을 정리하고 검증한 공지와 기관 일정을 합친다. `live/local-refresh.ts`가 추가하는 나이스 일정의 권한·저장·누락 대응은 [동네 공지와 학교 일정](local-notices.md)을 따른다. 교육 API가 중단돼도 수동 확인분을 보존한다.
+4. `event-calendar.ts`는 시작과 끝의 차이가 2일 이상인 행사와 월별 강좌를 기간 목록으로 분리한다. `life-timing.ts`에서 접수·대기·행사 회차·휴관·후속 일정을 구분한다. `current-articles.ts`는 마감 뒤 열린 화면도 다시 판정한다. 선착순 공지에 임의의 마감 시각을 넣지 않는다. 공유 링크는 `calendar-link.ts`가 날짜·분류·공개 ID만 사용한다.
+
+집 등록 전에는 일정·지원·세부 공지 화면을 열었을 때 공개 일정 `/api/calendar`를 60초마다 조회한다. 응답 캐시는 브라우저 30초·공유 60초이며 오류 시 직전 공개 일정이 있으면 유지한다. 등록 후 `live/poll-nearby.ts`가 집 좌표를 `/api/nearby`의 POST 본문으로 전송한다. 응답은 `no-store`이며 평소 60초, 제한 시간 20초, 실패 시 10초→30초→60초 간격으로 재시도한다. 이전 자료의 수신 시각과 재시도 동작을 확인한다. 전체 생활 자료와 일정 갱신 상태는 `/api/life`의 `events`와 `refresh`에서 점검한다. `readIncoming`으로 읽는 개별 파일이 없거나 파싱에 실패하면 관련 목록이 비어 보일 수 있다.
+
+검증은 `check-notice-feed`, `check-notice-closures`, `check-dong-notices`, `check-event-calendar`, `check-calendar-applications`, `check-municipal-calendar` 테스트를 사용한다. 실제 화면에서는 같은 행사의 신청일·방문일·휴관일을 각각 열어 비교한다. [행정동별 대조 방법](dong-coverage.md)도 참고한다.
+
+## 3. 시정 활동·개인 SNS·장소 영상
+
+### 인물과 기관 구분
+
+- [열린시장실](https://www.osan.go.kr/mayor/main.do), [국회도서관 의원 정보](https://ampos.nanet.go.kr/activityCongressDetail.do?congress_no=G1900002), [시의회 현역 의원](https://www.osancouncil.go.kr/council/kr/member/name.do) 기준으로 `live/civic-leaders.json`, `live/civic-council.json`의 프로필과 채널을 대조한다. 인물이 바뀌면 `civic-feed.ts`의 `terms`, `live/civic-posts.ts`의 발행자, 아래 채널 ID도 함께 검토한다. 게시일과 조회일이 모두 임기 안이어야 한다.
+- `civic.json`은 [시의회 회의록](https://www.osancouncil.go.kr/council/viewer/minutes/4120.do)·언론보도·의원 영상 등 편집한 기본 목록이다. `/api/civic-feed`는 이 목록에 `events.json`의 시의회 보도, 시장 블로그와 국회의원 영상을 합친다. 중복 URL은 편집본을 우선하며 회의와 보도자료가 연결된 경우 한 카드에 원문을 함께 둔다. `civic-publication.ts`에서 실제 게시자와 채널을 확인한다. 회의 참석이나 타인의 언급만으로 개인 SNS 글로 분류하지 않는다.
+- 네이버 공개 RSS는 [오산시청](https://rss.blog.naver.com/osan_si.xml)·[시장](https://rss.blog.naver.com/yooa0618.xml) 30일, [국회의원](https://rss.blog.naver.com/chajiho5301.xml) 180일 범위를 사용한다. `live/civic-posts.ts`가 계정과 URL·발행 시각·제목을 확인해 사생활·후원·선거·연락처를 거른다. `live/civic-reading.ts`의 수동 요약은 게시물 주소와 날짜가 일치할 때, 승인한 짧은 인용은 현재 발행 내용에 문구가 있을 때만 쓴다. 국회의원 블로그는 `mpBlog` 최대 6건으로 별도 전달한다. 의원별 페이스북·인스타그램 등은 검증한 공개 링크를 제공한다.
+- [국회의원 유튜브 Atom](https://www.youtube.com/feeds/videos.xml?channel_id=UC4MYU9cTj7bbmw78J29VtuA)은 채널 ID·이름과 게시 시각을 검증하고 지역·의정 관련 제목을 선별한다. 영상 설명과 외부 홍보 링크는 옮기지 않는다.
+- 발행 채널은 각각 30분 캐시한다. `/api/civic-feed`와 화면은 가장 먼저 만료되는 원본에 맞추고 일부 발행처 실패 시 1분 뒤 다시 시도한다. 블로그 실패 시 직전 개인 글을 재사용하지 않으며 의원 영상은 직전 합성 목록의 의원 항목을 사용할 수 있다. 전체 요청 실패 시 `CivicFeed.tsx`가 편집본으로 돌아간다. 선택한 인물·지역·주제는 화면에서만 거른다.
+
+### 장소별 글과 영상
+
+**장소 글.** `/api/local-posts`는 시청과 시장 RSS에서 언급한 공공시설을 `live/map-posts.ts`의 시설명과 대표점에 연결한다. 동 이름이나 개인 주소로 추정하지 않는다. 장소별 한 건을 게시일 포함 최대 14일까지 표시하고 제목에 명시된 행사일에 따라 더 일찍 내린다. 취소·정정 공지를 확인한다. 두 RSS 중 하나가 실패하면 모집·행사 홍보 노출을 줄이고 정정 안내를 우선한다. 정상 시 브라우저 60초·공유 30분, 일부 실패 시 15초·60초다.
+
+**장소 영상.** `live/youtube.ts`가 [오산시](https://www.youtube.com/feeds/videos.xml?channel_id=UCkRgpCI9xcjIiZ4q1i9VuVA), [오산문화재단](https://www.youtube.com/feeds/videos.xml?channel_id=UCj8y1VyEfAvnhHJ9_q_cWtQ), [시립미술관](https://www.youtube.com/feeds/videos.xml?channel_id=UCZ6xtb4UTIIdbWm0y3MPU3g) Atom XML을 30분씩 공유한다. `live/place-videos.ts`의 편집 목록에서 피드 밖으로 밀려난 영상은 [YouTube oEmbed](https://www.youtube.com/oembed) JSON으로 제목과 채널을 최대 하루 캐시해 대조한다. 공개 상태를 확인할 수 없는 제목은 내린다.
+
+- `/api/place-videos`는 장소명이 확인되는 새 발행분과 검증한 영상을 모은다. 일반 소식은 게시일 포함 30일, 행사에 연결한 영상은 일정 종료일을 적용한다. 자료 영상은 목록에서 볼 수 있고 지도 위 최신 소식에서 제외한다. 서버 합성 목록은 5분, 공유 응답은 정상 30분·부분 실패 5분이다.
+- `LocalPosts.tsx`는 두 목록을 평소 30분마다 조회한다. 부분 실패 시 글은 1분, 영상은 5분 뒤 다시 요청한다. 화면 이동이나 확대에 따라 재조회하지 않는다. 한국 자정과 탭 복귀 때 노출 기간을 다시 계산한다.
+- 재생을 선택할 때만 `/api/place-videos/players`에서 [YouTube Data API videos](https://www.googleapis.com/youtube/v3/videos) JSON을 확인한다. 서버가 도시 공통 목록 최대 50개를 묶어 공개·채널·삽입 허용·처리 완료·아동용 여부·국내 지역 제한·연령 제한·생방송 상태를 확인한다. 상태 조회는 30분, 허용 ID 응답은 브라우저 60초·공유 5분이다. 서버 권한이 없으면 빈 목록, 외부 오류면 503과 빈 목록을 반환하며 원본 시청 링크를 유지한다.
+
+검증은 `check-civic-feed`, `check-civic-posts`, `check-map-post`, `check-place-videos`를 실행한다. 계정명만 같은 게시물, 취소 후 남은 홍보 글, 삭제된 영상, 임기 밖의 기사를 확인한다.
+
+## 4. 복지·사업 지원과 공사·개발
+
+| 영역 | 원자료와 가공 | 갱신 및 확인 |
+| --- | --- | --- |
+| 지역 지원 | [시청 분야별 안내](https://www.osan.go.kr/depart/contents.do?mId=0406090100), [아이사랑 공지](https://www.childcare.go.kr/web/board/BD_board.view.do?bbsCd=9091&seq=20260306174550520), [경기도 일자리 지원](https://job.gg.go.kr/jobSprt/detail.do?seq=2423) 원문을 `data/osan_life.json`의 `support_programs`에 정리한다. | `loadNeighborhood`가 대상·금액·지급 연차·신청 방법·연락처를 구성한다. `valid_until`이 지났거나 별도 시설·충전 서비스로 연결되는 `site_id`·`service_link` 항목은 지원 목록에서 뺀다. |
+| 전국 복지 | `data/welfare.json`은 한국사회보장정보원 중앙부처 복지서비스 자료(공공데이터포털 15083323, 기준 2026-08-19)에서 가져온 461개 프로그램이다. 각 행의 [복지로 원문 예시](https://www.bokjiro.go.kr/ssis-tbu/twataa/wlfareInfo/moveTWAT52011M.do?wlfareInfoId=WLF00003206&wlfareInfoReldBztpCd=01)와 담당 부처를 대조한다. | `/welfare`는 오산 지원과 전국 공통을 분리하고 전국 사업을 부처별로 거른다. 저장소에서 이 자료의 자동 갱신기를 확인하지 못했다. 교체 시 기준일·항목 수·원문 ID·담당 부처를 확인한다. |
+| 생활 혜택 | `benefits.ts`의 [정부24 서비스별 상세 예시](https://www.gov.kr/portal/rcvfvrSvc/dtlEx/400000000107)와 담당 부서 안내를 대조한다. `Benefits.tsx`에 지역별 목록·신청 조건·전화·직접 링크가 있다. | [정부24 공공서비스](https://www.data.go.kr/data/15113968/openapi.do) 상세 `serviceDetail`에서 고정한 9개 ID를 한 건씩 최대 3건 동시 조회한다. `GET /api/benefits`는 추가 인자를 받지 않는다. `ODCLOUD_SERVICE_KEY`는 서버 인증 헤더에만 쓴다. 서버 캐시는 성공 항목 12시간, 부분 응답 최대 5분이다. 화면 진입 때 조회하며 브라우저는 5분간 재사용한다. 열어 둔 화면이 자동으로 새로 고쳐지지는 않는다. 실패한 건도 검토한 원문 링크와 신청 조건을 유지한다. ‘상시’로 경기민원24의 출생연도 제한을 덮지 않는다. `check-benefits.test.mjs`와 `check-benefits.mjs`에서 검증한다. |
+| 기업·협동조합 | [중소벤처기업부 수정 공고](https://www.mss.go.kr/site/smba/ex/bbs/View.do?cbIdx=310&bcIdx=1073564)와 [기업마당](https://www.bizinfo.go.kr/sii/siia/selectSIIA200Detail.do?pblancId=PBLN_000000000128526)의 원문·첨부에서 신청 기간과 절차를 대조한다. | `BusinessSupport.tsx`에서 한국 시간에 따라 표시한다. 예산 소진은 자동 확인하지 않는다. 정정·종료 시 [사업별 기록](business-support.md)과 화면을 함께 수정한다. |
+| 공사·개발 | [시의회 본회의](https://www.osancouncil.go.kr/council/viewer/minutes/4111.do), [감사 회의록](https://www.osancouncil.go.kr/council/viewer/minutes/4108.do), [시청 고시](https://www.osan.go.kr/portal/saeol/gosi/list.do?mId=0302010000)와 관련 자료를 `data/changes.json` 및 `data/osan_life.json`의 `constructions_and_closures`에 편집한다. | `visible_until`은 화면에 남기는 마지막 날이다. `bid_closes_at`은 업체 입찰 마감이다. 시민 의견 제출은 `public_comment_deadline`과 `how_to_comment`가 근거다. 공사 계획과 실제 이용 제한을 구분한다. [사업별 쪽수와 종료일](neighborhood-changes.md)을 대조한다. |
+
+편집 자료 변경은 파일을 교체하고 다시 배포한 뒤 반영된다. 확인할 테스트는 `check-business-support`, `check-life-content`, `check-neighborhood-changes`다.
+
+## 5. 쓰레기·생활정보 목록
+
+**배출 시간과 수거 연락처.** [전국 표준데이터](https://www.data.go.kr/data/15025450/standard.do)의 [경기오산시 파일](https://file.localdata.go.kr/file/household_waste_info/info) CSV, [시청 배출 안내](https://www.osan.go.kr/depart/contents.do?mId=0602010000), [수거업체별 법정동](https://www.osan.go.kr/depart/contents.do?mId=0601050000)을 대조한다. `data/osan_life.json`의 `waste_rules`와 화면용 `waste.ts`의 기준일·요일·전화·가격을 함께 갱신한다.
+
+- 일~금 밤 20시부터 다음 날 05시 직전까지 문전 배출을 안내한다. 한국 시간 00·05·20시와 탭 복귀 때 재계산한다. 명절 미수거 안내, 단지별 RFID, 대형폐기물과 [폐가전 수거 예약](https://www.15990903.or.kr/portal/reserve/reserve.do)은 분리한다.
+- `wasteContacts`가 주소의 법정동을 명확히 판별할 때만 담당 업체를 먼저 둔다. 행정동만 있거나 주소가 모호하면 전체 업체를 보여 준다. [배출·연락처 대조 기록](waste-guide.md)과 `check-waste`를 참고한다.
+
+**생활정보.** `catalog-sections.ts`가 시민 화면의 아홉 항목을 정한다. `OsanCatalog.tsx`는 펼친 항목 하나만 `/api/osan-catalog/{category}`에서 받아 브라우저와 응답에 1시간씩 캐시한다. 오류가 나면 해당 분류를 다시 요청할 수 있다. 전체 `/api/osan-catalog`는 과거 자료·집계도 포함한다. 항목별 `updated`는 수동으로 관리하는 원천 자료의 기준일이다.
+
+1. 일곱 자료는 공공데이터포털의 [대형폐기물 요금](https://www.data.go.kr/data/15097803/fileData.do), [의류수거함](https://www.data.go.kr/data/15127124/fileData.do), [착한가격업소](https://www.data.go.kr/data/3082153/fileData.do), [배변봉투함](https://www.data.go.kr/data/15142404/fileData.do), [복지시설](https://www.data.go.kr/data/3072088/fileData.do), [실내 놀이터](https://www.data.go.kr/data/15128240/fileData.do), [체육시설](https://www.data.go.kr/data/15033610/fileData.do)이다. `osan-catalog.json`에 각 CSV 설명 페이지와 ODcloud API 주소가 있다.
+2. 공식 API 방식은 `python3 scripts/osan_catalog.py --api --request-budget 20`이다. 숫자는 전체 호출 상한 예시다. `HEADERS`와 등록된 API 주소가 모두 있는 표만 조회하고 나머지는 보존한다. 로컬 파일 방식은 `python3 scripts/osan_catalog.py --cache /경로/공식파일폴더`이며 해당 폴더에 `catalog.json`과 전체 대상 `{id}.csv`가 필요하다. UTF-8 BOM·CP949를 지원한다. 원본 열·행 수·휴대전화 포함 여부와 크기 검사를 통과한 가공본만 저장한다. `--api`는 기존 `api` 주소와 `updated`를 재사용하고 `asOf`만 실행일로 바꾼다. `--cache`는 입력 `catalog.json`의 두 날짜를 유지한다. 매번 포털의 데이터셋 버전과 기준일을 대조한 뒤 해당 주소와 날짜를 함께 고친다.
+3. 나머지 두 항목은 [오산도시공사 종량제봉투 판매소](https://www.osuc.or.kr/brd/board/340/L/menu/214) 검토본 `bag-stores.json`과 [주차포털](https://parking.osuc.or.kr/park/introduction) 자료 `map/parking.json`이다. 판매소 좌표는 `python3 scripts/link-bag-stores.py osan.csv --output /경로/review.json`으로 상가정보와 대조한다. 현재 462건 중 상호·주소가 맞는 171건에만 위치를 연결했다. 결과를 검토한 뒤 반영한다.
+
+거리가 필요한 주변 시설은 `/api/neighborhood`의 POST 응답에서 분류별 가까운 다섯 곳을 보여 준다. 공통 시설 원자료만 메모리에 재사용하며 거리 응답은 `private, no-store`다. 분류와 통계는 `check-portal-inventory`, `check-public-stats`, `check-nearby-shops`로 대조한다.
+
+## 6. 상점·오색시장·오색전
+
+| 구분 | 입력과 처리 | 표시 및 장애 대응 |
+| --- | --- | --- |
+| 주변 생활업종 | [상가(상권)정보](https://www.data.go.kr/data/15083033/fileData.do) ZIP에서 오산 CSV를 준비하고 [공중위생업소](https://www.data.go.kr/data/15033607/fileData.do) CSV와 `python3 scripts/build-nearby-shops.py osan.csv 15033607.csv --output /경로/review.json`으로 대조한다. `data/places.json`과 기존 시설 중복을 검사하고 `nearby-shops.json`에 선별 결과를 둔다. | `nearby-shops.ts`에서 점포명과 도로명주소를 맞춘 연락처·운영 안내를 보강한다. `home-range.ts`의 주변 반경은 900m, 상점 목록은 2km다. 주소·영업시간을 확인하지 못한 경우 주변 상점의 값으로 메우지 않는다. |
+| 업종·인허가 | [일반음식점 지역 파일](https://file.localdata.go.kr/file/general_restaurants/info) CSV와 시청 공고의 변동 사실을 `data/osan_life.json`의 `recent_business_changes`에 기록한다. `recentBusiness`는 명시된 기한을 적용하고 기한 없는 날짜 자료는 45일을 초과하면 제외한다. | `public-exposure.ts`의 `isDining`은 독립된 지도 표시를 제어한다. 목록·통계·시장 내부 점포 자료는 유지한다. `live/restaurant-hours.json`에 등록된 경우에만 해당 일정으로 영업 상태를 계산한다. |
+| 지점 운영 정보 | [다이소 공식 매장찾기](https://www.daiso.co.kr/cs/shop)에서 오산 소재 지점만 직접 확인한다. `map/daiso.json`과 지점별 `url`·`hoursSource`·`checkedAt`을 대조한다. 마트는 [롯데마트 정기휴점 예시](https://m.culture.lottemart.com/cu/gus/course/courseinfo/courseview.do?cls_cd=20260441011056)처럼 지점별 휴무 근거를 확인한다. | `python3 scripts/check-daiso-directory.py`는 저장된 지점과 필드를 오프라인으로 검사한다. 실행만으로 영업 지속이나 확인일을 갱신하지 않는다. |
+| 시장 내부 점포 | [온누리상품권 가맹점](https://www.data.go.kr/data/3060079/fileData.do) CSV와 상가정보 ZIP을 `python3 scripts/build-osaek-directory.py onnuri.csv shops.zip`으로 가공한다. 건물별 도로명과 상호·층·호실 예외는 [골목별 대조 기록](osaek-market.md)에 있다. | `map/osaek-shops.json`은 `/market/osaek` 전용이다. 같은 건물은 묶어 보여 준다. 등록 정보로 당일 영업이나 임시 좌판을 추정하지 않는다. |
+| 오색전 | [경기 지역화폐 가맹점](https://www.data.go.kr/data/15058640/openapi.do)의 [공식 JSON API](https://openapi.gg.go.kr/RegionMnyFacltStus)로 `node scripts/build-osaek-pay.mjs`를 실행한다. 공식 파일이 있으면 `--csv 파일.csv --as-of YYYY-MM-DD`를 사용한다. | 점검을 통과한 `osaek-pay-data.json`을 `osaek-pay.ts`가 읽는다. 상호·도로명·건물번호가 같고, 양쪽에 적힌 층·동·호가 일치해야 연결한다. 중복이면 보류한다. 페이지가 겹치면 기존 점포의 누락 상호를 재조회하고 여전히 부족하면 페이지 크기 877, 711, 967 순으로 각각 최대 한 차례 더 대조한다. 같은 등록번호의 상호나 주소가 바뀌면 중단한다. 조회 실패·표본·필수 업종 누락 또는 중복 제거 후 가맹점 번호 수와 원본 총수가 다르면 기존 목록을 유지한다. 이때 공식 CSV와 기준일을 대조한다. [시 공식 사용처 찾기](https://www.osan.go.kr/money/front/member/search.do)를 안내한다. 온누리 등록과 구분한다. 2027-01-01 대조 예시로 첫 조회 중복 428건을 보완해 고유 등록번호 7,073건과 원본 총수를 맞췄고 앱 등록 장소 490곳과 연결했다. |
+
+**이용자 제보.** `community-mode.ts`와 `community-policy.ts`는 입력이 가능한 가게를 제한한다. `src/features/community/ShopFeedback.tsx`가 `/api/reports`와 `/api/posts`에 연결된다. 이는 시민 입력이며 공식 운영시간과 별도로 표시한다. 원격 환경에서 기능이 꺼져 있으면 공개 조회는 빈 목록, 등록은 503이다. 켜져 있어도 응답을 공유 캐시에 넣지 않는다.
+
+- 휴무·공사 제보는 6시간 뒤 만료한다. `hidden` 처리된 제보는 제외한다. 가게 소식은 검토 대기 후 승인된 글만 작성일부터 30일 이내 공개한다. 조회 실패 시 오류 상태와 재시도를 확인한다.
+- `check-community`는 격리된 메모리 DB에서 검사한다. 실사용자 글이나 운영 DB를 시험에 사용하지 않는다. 점포·화폐는 `check-nearby-shops`, `check-osaek-directory`, `check-osaek-pay`를 사용한다.
+
+## 7. 공구·도서관 공간·공공시설 예약
+
+`osan-rentals.ts`의 `rentalPlaces`와 `rentalCheckedAt`이 화면 기준이다. 공구·측정기는 [공유누리 자원 상세](https://www.eshare.go.kr/UserPortal/Upv/UprResrcGds/index.do?rsrc_no=FK12R0923747)의 `rsrc_no`, 도서관은 [시 교육포털 대관](https://www.osanedu.go.kr/spc/spc0101/selectApplyList.do?srchwrd=도서관)의 `lrnSpceSeq`로 구별한다. 같은 시설에서도 담당 부서·수령 방법·이용 인원이 달라질 수 있어 `desks`별로 전화와 항목을 묶는다. `rentalsFor`가 시설명·별칭을 대조해 개별 시설에도 같은 안내를 노출한다.
+
+- **점검용 API.** [공유누리 목록](https://www.eshare.go.kr/OpenApi/Info/detail.do?svcNo=1)과 [상세](https://www.eshare.go.kr/OpenApi/Info/detail.do?svcNo=2)는 서버 검토용 POST JSON이다. 두 서비스의 이용 승인을 받은 환경에서 `node --experimental-strip-types scripts/refresh-osan-rentals.mjs`를 실행한다. URL에 인증 정보가 담기므로 요청 전문은 기록하지 않는다.
+- **결과 해석.** `live/osan-rentals-api.ts`가 시도 41·시군구 370과 오산시 주소를 검사한다. 목록은 최대 10쪽, 쪽당 100개다. 기존 물품과 측정기만 상세 대조한다. 신규 번호는 `candidates`, 삭제·미승인·유료·사용 제한·수정일 문제 등은 `review`에 남는다. 검토 대상이 있으면 종료 코드 2, 요청이나 검증 실패는 1이다. 조회 객체가 유지되는 동안 성공 결과를 12시간 재사용한다. 프로세스를 새로 실행하면 이 캐시는 없다. 점검 결과를 수동 반영하기 전까지 화면에는 기존 안내가 남는다.
+- **공간과 날짜.** [도서관 운영자 안내](https://www.osanlibrary.go.kr/yangsan/menu/10393/contents/40075/contents.do)와 [소리울도서관 두드림홀 상세](https://www.osanedu.go.kr/spc/spc0101/selectApplyDetail.do?lrnSpceSeq=1278)의 층·인원·신청 기간을 직접 대조한다. [맑음터공원](https://www.osan.go.kr/camping/contents.do?mId=0302000000)은 `map/camping.ts`가 선택 날짜의 기본료를 계산하고 [운영사 예약 화면](https://forest.maketicket.co.kr/ticket/GD82)으로 연결한다. 아이드림센터의 [예매 안내](https://www.osanidream.or.kr/book/book_info.asp)와 개별 예매 시작일은 시설 상세와 `municipal-calendar.ts`를 대조한다. 앱에서 실제 재고·잔여석·당첨 여부를 확정하지 않는다.
+
+검증은 `check-osan-rentals`, `check-osan-rentals-api`, `check-municipal-calendar`를 사용한다. UI에서는 `/#rentals`, `/#site-osan-stadium`에서 같은 점프스타터와 전화번호가 나오는지, 신청은 올바른 기관으로 열리는지 확인한다.
+
+## 8. 오산 일자리
+
+- **편집 목록.** [시청 채용](https://www.osan.go.kr/portal/saeol/gosi/list.do?seCode=05&mId=0302040000), [경기도교육청 공고 예시](https://www.goe.go.kr/recruit/ad/func/pb/hnfpPbancInfoView.do?pbancSn=70564), [경기육아종합지원센터 공고 예시](https://gyeonggi.childcare.go.kr/ccef/job/JobOfferSl.jsp?JOSEQ=2378701&flag=Sl) 등에서 사업장·직무·기간·지원 경로를 직접 확인한다. `verified-jobs.ts`에는 원문과 접수 정보를, `job-locations.ts`에는 근무지가 분명한 공고만 기록한다.
+- **지역 자료.** [잡아바 기업 채용](https://www.data.go.kr/data/15119896/openapi.do)과 [공공일자리](https://www.data.go.kr/data/15059343/openapi.do)의 JSON 엔드포인트는 각각 [GGJOBABARECRUSTM](https://openapi.gg.go.kr/GGJOBABARECRUSTM), [JobFndtnPublJob](https://openapi.gg.go.kr/JobFndtnPublJob)이다. `live/jobaba.ts`가 표별 최대 3쪽×1,000행, 총 15초로 제한한다. 기업은 제목에 ‘오산’을 넣어 조회한 뒤 근무지역 코드 `4137`과 `오산시`를 모두 확인한다. 공공은 제목의 `[오산시]`를 확인한다. 타 지역 근무, 취소·결과 발표, 식별자 예외와 기간 오류를 제외한다.
+- **파일 보강.** 경기데이터드림 [기업](https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=BF99Q5LCFU0G5XMU9B8L31468278&infSeq=1)·[공공](https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=VAFPYPI2D6NZ5H6KKAI629495055&infSeq=1) Sheet 내보내기 CSV를 순서대로 `python3 scripts/import-jobaba.py YYYY-MM-DD jobs.csv public.csv`에 전달한다. 날짜는 해당 파일의 실제 기준일이다. `live/jobaba-open.json`은 한국 날짜 기준 14일 미만만 사용한다. 제목 검색에서 놓칠 수 있는 기업 공고는 저장본과 계속 합친다. 공공 자료는 API가 전체를 반환할 때 저장본을 대체한다.
+- **제한과 오류.** 서버 권한이 없으면 유효한 저장본만 사용하며 `mode: export`다. 설정 후 요청 실패·수집 범위 초과 시 `partial`을 확인한다. 성공한 표는 날짜별로 6시간 캐시한다. `/api/jobs`는 브라우저 재검증을 요구하며 공유 캐시는 한국 자정·다음 접수 경계·최대 1시간 중 이른 시각까지다. 부분 응답은 최대 5분이다. `Jobs.tsx`는 30분마다, 실패·부분 응답 시 5분마다 재시도한다. 검토본과 마지막 성공분도 `currentJobs`로 다시 계산해 지난 공고를 숨긴다.
+- **표시.** ID가 같으면 편집한 공고가 우선한다. 접수 중은 마감순, 접수 예정은 시작순이다. 날짜만 명시한 공고는 그날이 끝날 때 내린다. 날짜를 마감 시각으로 바꾸어 표시하지 않는다. 제휴사 공고는 잡아바의 오산 지역·사업체 또는 직무 검색 결과로 연결한다. `check-jobs`에서 마감 전후, 중복, 부분 응답, 검색 링크를 검사한다.
+
+## 9. 검증 순서
+
+위의 짧은 테스트 이름은 `scripts/이름.test.mjs`를 뜻한다. 다음은 저장소 루트의 Bash 또는 Zsh에서 실행하는 로컬 검사다. 화면 실행이나 외부 접수 없이 날짜·출처·오류·변환 규칙을 검사한다.
+
+```sh
+node --experimental-strip-types --test --test-concurrency=3 \
+  scripts/check-{events,source-dates,portal-board,notice-feed,notice-closures,dong-notices}.test.mjs \
+  scripts/check-{event-calendar,calendar-applications,municipal-calendar,civic-feed,civic-posts}.test.mjs \
+  scripts/check-{place-videos,map-post,life-content,neighborhood-changes,business-support}.test.mjs \
+  scripts/check-{waste,public-stats,portal-inventory,nearby-shops,osaek-directory,osaek-pay}.test.mjs \
+  scripts/check-{osan-rentals,osan-rentals-api,jobs,community}.test.mjs
+```
+
+변경한 영역에 따라 `check-calendar-public.mjs`, `check-civic-people.mjs`, `check-place-videos.mjs`, `check-waste-ui.mjs`, `check-rentals-ui.mjs`, `check-jobs.mjs`의 사용법과 고정 날짜를 먼저 읽고 같은 자료를 가진 로컬 빌드에서 별도로 검사한다. 승인·예매·입사지원은 수행하지 않는다. 스냅숏 교체 시 날짜·원문·필드·누락 사유를 대조한 뒤 테스트의 기대값과 `src/app/sources/page.tsx`를 함께 갱신한다.

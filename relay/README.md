@@ -1,32 +1,36 @@
 # osan-twin-data
 
-Public read-only proxy for the 오산 트윈 app: https://osan-twin-data.under-09.workers.dev
+[Public read-only proxy](https://osan-twin-data.under-09.workers.dev) for 오산 트윈. See [app data flows and verification](../docs/transport-data.md) for display lifetimes and the offline test commands. A cache interval is the earliest time a request may trigger a refresh. The app checks observation age separately.
 
 | Endpoint | Allowed query parameters | Cache TTL |
 |---|---|---|
-| `/gbis/location?routeId=...` | `routeId`: one of 137 Osan GBIS routes | adaptive, at least 2 minutes (see GBIS budget) |
-| `/gbis/arrival?stationId=...` | `stationId`: one of 472 Osan stops | adaptive, at least 1 minute (see GBIS budget) |
-| `/airkorea?stationName=오산동` | `stationName`: 오산동 (default) | 10 minutes |
+| `/gbis/location?routeId=...` | one of 137 Osan GBIS route IDs | adaptive, at least 2 minutes (see GBIS budget) |
+| `/gbis/arrival?stationId=...` | one of 472 allowed GBIS stop IDs | 90 seconds with spare allowance, otherwise adaptive |
+| `/airkorea?stationName=오산동` | `stationName` defaults to 오산동 | 10 minutes |
 | `/nmc/pharmacy` | `pageNo`, `numOfRows` (1–500) | 12 hours |
 | `/nmc/clinic` | `pageNo`, `numOfRows` (1–500) | 12 hours |
-| `/tago/location?routeId=...` | TAGO route ID, or a known GBIS route ID | 25 seconds |
-| `/tago/routes` | `pageNo`, `numOfRows` (1–500); city fixed to 31240 | 12 hours |
-| `/kma/ncst` | optional `nx`, `ny`: Osan KMA grid; default 62, 118 | 10 minutes |
-| `/kma/ultrafcst` | optional `nx`, `ny`: Osan KMA grid; default 62, 118 | 10 minutes |
-| `/kma/vilage` | optional `nx`, `ny`: Osan KMA grid; default 62, 118 | 30 minutes |
+| `/tago/location?routeId=...` | one mapped TAGO route or its numeric GBIS ID | adaptive, at least 30 seconds |
+| `/tago/locations?routeIds=...` | up to 10 mapped IDs separated by commas | same per-route cache as `/tago/location` |
+| `/tago/routes` | `pageNo` (1–9999), `numOfRows` (1–500) only. The Worker sets `cityCode=31140` | 12 hours |
+| `/kma/ncst` | optional `nx` and `ny` (default 62, 118) | 10 minutes |
+| `/kma/ultrafcst` | optional `nx` and `ny` (default 62, 118) | 10 minutes |
+| `/kma/vilage` | optional `nx` and `ny` (default 62, 118) | 30 minutes |
 | `/its/traffic` and `/its/events` | none, fixed Osan road bounds | 5 min on demand, expire observations after 10 min |
 | `/its/cameras` | none, fixed Osan bounds, two road classes | 2 h directory, no media proxy |
-| `/hrfco/waterlevel` | none; fixed to HRFCO gauge 1101645 (오산시(탑동대교)) | 10 minutes; gauge metadata 24 hours |
+| `/hrfco/waterlevel` | none, fixed to HRFCO gauge 1101645 (오산시 탑동대교) | 10 minutes, gauge metadata 24 hours |
+| `/safekorea/sms` | none, disabled by default | 5 minutes when explicitly enabled |
 | `/health` | none | none |
 
-KMA weather uses the Worker secret `KMA_AUTHKEY`. The default grid is Osan city hall. Allowed (nx, ny) cells: (60,118), (60,119), (61,117), (61,118), (61,119), (62,117), (62,118). If either coordinate is supplied, both are required.
+KMA weather uses the Worker secret `KMA_AUTHKEY`. The default grid is Osan city hall. Allowed (nx, ny) cells are (60,118), (60,119), (61,117), (61,118), (61,119), (62,117), (62,118). If either coordinate is supplied, both are required.
 
-ITS road and incident APIs use `ITS_API_KEY`. Request [CCTV 화상자료](https://www.its.go.kr/opendata/opendataList?service=cctv) for the same key or configure the separate Worker secret `ITS_CCTV_API_KEY`. A successful traffic request alone does not establish CCTV access. A camera directory lookup costs two calls even if denied. The global monthly ceiling is 900 per service. Authorization errors use fixed categories and numeric codes, with no upstream message. After confirmation of a new grant on the existing key, set `ITS_CCTV_APPROVED_AT` in `wrangler.jsonc` to the UTC approval time and redeploy. Only cached denials older than that instant are rechecked early. The monthly allowance and successful responses are unchanged.
+ITS road and incident APIs use `ITS_API_KEY`. Request [CCTV 화상자료](https://www.its.go.kr/opendata/opendataList?service=cctv) for the same key or configure the separate Worker secret `ITS_CCTV_API_KEY`. A successful traffic request alone does not establish CCTV access. Each upstream directory refresh reserves two calls, including unsuccessful attempts. A cache hit does not consume this allowance. If both classes are blocked, the relay waits 24 hours. If both encounter transient errors, the next attempt is eligible after 15 minutes. The monthly allowance still applies. The global monthly ceiling is 900 per service. Authorization errors use fixed categories and numeric codes, with no upstream message. After confirmation of a new grant on the existing key, set `ITS_CCTV_APPROVED_AT` in `wrangler.jsonc` to the UTC approval time and redeploy. Only cached denials older than that instant are rechecked early. The monthly allowance and successful responses are unchanged.
 
 HRFCO water levels use the Worker secret `HRFCO_API_KEY`. Automatic traces are disabled because they record outbound URL paths and the HRFCO key is part of the path.
 
 NMC and TAGO route lists default to page 1 with 500 rows. NMC XML is converted to JSON while preserving text values such as opening times.
-The water-level cache keeps an observation for less than one hour and limits attempts to once per 10 minutes. If a refresh is slow, read `diagnostic.reason` and `retryAfterSeconds` without repeating the upstream request. Per-IP rate limit: 600 data requests per minute.
+The water-level cache keeps an observation for less than one hour and limits refresh attempts to once per 10 minutes. Check `diagnostic.reason` and `diagnostic.retryAfterSeconds` when available. Data requests share a rate limit of 600 per IP per minute. A successful `/health` response confirms only that the Worker is reachable.
+
+KMA, NMC and AirKorea use `caches.default`. A hit returns the remaining TTL. Failed responses bypass this cache, as do KMA responses without a successful result code. The bus endpoints return early in [handle](src/index.ts) and use Durable Objects. For their actual intervals see [GBIS](src/gbis.ts) and [TAGO](src/tago.ts).
 
 ## Deploy
 
@@ -40,7 +44,7 @@ npx tsc --noEmit
 npx wrangler deploy
 ```
 
-Set the Cloudflare secret (the existing environment variable currently contains the encoded form; the Worker normalizes it before encoding once):
+For data.go.kr, pass the existing credential through standard input. The Worker normalizes the encoding.
 
 ```sh
 printf %s "$DATA_GO_KR_KEY" | npx wrangler secret put DATA_GO_KR_KEY
@@ -48,36 +52,25 @@ printf %s "$DATA_GO_KR_KEY" | npx wrangler secret put DATA_GO_KR_KEY
 
 ## GBIS daily budget
 
-The GBIS location (15080648) and arrival (15080346) APIs each allow **1,000 calls per day** on a development account (data.go.kr "신청 가능 트래픽: 개발계정 : 1,000"), reset at midnight KST. On 2026-12-30 the location quota ran out.
+[GBIS locations](https://www.data.go.kr/data/15080648/openapi.do) and [GBIS arrivals](https://www.data.go.kr/data/15080346/openapi.do) have separate budgets in the shared `GbisCache` Durable Object (`GBIS_CACHE`). The code assumes a development quota of 1,000 calls per API per KST day. Check the account's grant before changing the limit.
 
-/gbis/location and /gbis/arrival no longer use the per-colo Cache API. One SQLite Durable Object (GbisCache, binding GBIS_CACHE) stores the latest good response for every route/stop and the upstream-call counters, shared globally.
+- Each service reserves an attempt before contacting GBIS. The cumulative allowance is `min(850, 150 + floor(850 × elapsed fraction of the KST day))`. The initial 150 calls are included in the 850 cap.
+- Locations count distinct routes requested in the preceding 30 minutes. Arrivals count distinct stops requested in the preceding 2 minutes. The adaptive interval in milliseconds is `max(minimum, ceil(86400000 × active IDs / 850))`. Its minimum is 120 seconds for locations and 60 seconds for arrivals. Triple this interval during 00:00–04:59 KST.
+- For arrivals only, when the current cumulative allowance minus attempts used exceeds 45, the interval is 90 seconds even at night. This preserves the budget and backoff checks. The app still hides predictions after 120 seconds.
+- Successful empty results, including `4` and `04`, replace previous entries. On an upstream error or a blocked refresh the relay returns the last successful entry with HTTP 200 and `X-Stale: 1` if available. A cache miss under those conditions returns 503 with a reason and `Retry-After` of 30–600 seconds.
+- Provider code 22 pauses the affected service for 30 minutes or until KST midnight, whichever comes first. Other failures trigger per-ID exponential backoff from 1 to 15 minutes.
 
-- Budget per API per KST day: 850 upstream calls (150 below the quota, leaving room for direct calls made with the same key elsewhere).
-- Pacing: 150 calls are available at 00:00 KST, and the allowance grows linearly to 850 by midnight. Requests beyond the allowance get the stored response.
-- Per-key refresh interval = max(minimum, 86,400 s x active keys / 850), where active keys are the distinct routes (or stops) requested in the last 30 minutes. Minimum is 120 s for locations and 60 s for arrivals. From 00:00 to 04:59 KST the interval is tripled. Examples for locations: 1 active route -> 2 min; 5 -> about 8.5 min; 59 -> about 1 h 40 min; all 137 -> about 3 h 52 min.
-- Empty "no buses" results (resultCode 4) are cached like normal results.
-- When a refresh is not allowed or fails, the last good response is returned with HTTP 200 and the same body shape.
-- Upstream code 22 stops upstream calls for that API for 30 minutes (or until midnight KST). Other upstream errors back off per key from 1 to 15 minutes.
-- If nothing is cached yet and no upstream call is possible, the relay returns HTTP 503 {"error":"GBIS data is not available yet","reason":...} with Retry-After. It never returns code 22 on its own, because clients treat 22 as "stop for the day".
-
-Response bodies are unchanged. Freshness is reported in headers: X-Cache (HIT, MISS, REFRESH, STALE), X-Fetched-At, X-Age (seconds), X-Stale (0/1), X-Empty (0/1), X-Stale-Reason, X-GBIS-Upstream-Called, X-GBIS-Refresh-Seconds, X-GBIS-Active-Keys, X-GBIS-Budget-Used, X-GBIS-Budget-Limit.
+Inspect `X-Cache`, `X-Fetched-At`, `X-Age` (seconds), `X-Stale`, `X-Empty` and `X-Stale-Reason` when present. The `X-GBIS-` headers report `Upstream-Called`, `Refresh-Seconds`, `Active-Keys`, `Budget-Used` and `Budget-Limit`. A short browser poll interval never guarantees a new provider observation.
 
 ## TAGO bus GPS
 
-TAGO allows 10,000 calls per day per operation (verified, free). The old paths `/1613000/BusLcInfoInqireService/...` and `/1613000/BusRouteInfoInqireService/...` now return code 30; the current paths are `/1613000/BusLcInfo/GetRouteAcctoBusLcList` and `/1613000/BusRouteInfo/GetRouteNoList`.
+[TagoCache](src/tago.ts) queries [bus positions](https://www.data.go.kr/data/15098533/openapi.do) at `/1613000/BusLcInfo/GetRouteAcctoBusLcList` and [route lists](https://www.data.go.kr/data/15098529/openapi.do) at `/1613000/BusRouteInfo/GetRouteNoList` under `https://apis.data.go.kr`. The shared `TAGO_CACHE` Durable Object keeps independent counts for both operations and uses the same per-ID error and quota backoff periods as GBIS.
 
-| Endpoint | Query | Notes |
-|---|---|---|
-| `/tago/location?routeId=...` | one of the 60 Osan routes that exist in TAGO (TAGO ID, or GBIS numeric ID) | original TAGO JSON body |
-| `/tago/locations?routeIds=a,b,...` | up to 10 comma-separated route IDs | `{routes:[{routeId, cityCode, status, cache, fetchedAt, ageSeconds, stale, empty, reason, data}]}` |
-| `/tago/routes` | `pageNo`, `numOfRows` | 오산시 route list, cityCode 31140 |
-
-- Each location query uses the route's licensing city code (`src/tago-routes.ts`); 31140 is 오산시, 31240 is 화성시. Village and intercity routes are not in TAGO and return 400.
-- One SQLite Durable Object (`TagoCache`, binding `TAGO_CACHE`) holds the shared cache and counters. Location budget: 8,500 upstream calls per KST day, hard. Pacing: 500 calls available at 00:00 KST, growing linearly to 8,500 by midnight. Route list budget: 40 per day, cached 12 hours.
-- Refresh interval per route = max(30 s, 86,400 s x active routes / 8,500), tripled from 00:00 to 04:59 KST. Active routes are those requested in the last 30 minutes.
-- When a refresh is not allowed or fails, the last good response is returned with `X-Stale: 1`. With nothing cached, the relay returns 503 with `Retry-After`.
-- Freshness headers are the same as GBIS, with the `X-TAGO-` prefix: `X-Cache`, `X-Fetched-At`, `X-Age`, `X-Stale`, `X-Stale-Reason`, `X-Empty`, `X-TAGO-Upstream-Called`, `X-TAGO-Refresh-Seconds`, `X-TAGO-Active-Keys`, `X-TAGO-Budget-Used`, `X-TAGO-Budget-Limit`, plus `X-TAGO-City-Code`.
-- GBIS behavior and its Durable Object are unchanged.
+- Route lists cover Osan (`31140`). Position lookups require the licensing city from [TAGO_ROUTE_CITY](src/tago-routes.ts), which covers 60 routes. A numeric GBIS route ID is accepted only when its `GGB` form has that mapping. An unknown route returns 400, including in a batch.
+- For positions the daily cap is 8,500 calls and the initial allowance is 500. For route lists the values are 40 and 10. Each cumulative allowance is `min(cap, initial + floor(cap × elapsed fraction of the KST day))`. Requests for a batch share cached entries, but each distinct route that needs an upstream call consumes one attempt.
+- The per-route interval in milliseconds is `max(30000, ceil(86400000 × active routes / 8500))`, tripled during 00:00–04:59 KST. Count routes requested in the previous 30 minutes. The route list is cached for 12 hours per page and page size.
+- Single results use the provider JSON shape. Check `X-Fetched-At`, `X-Age`, `X-Stale`, `X-Empty` and `X-Stale-Reason` when present. A stale result can have HTTP 200. `X-TAGO-City-Code` identifies the city, and the `X-TAGO-` budget and interval headers mirror GBIS.
+- In a batch, inspect each element of `routes` for `routeId`, `cityCode`, `status`, `cache`, `fetchedAt`, `ageSeconds`, `stale`, `empty`, `reason` and `data`. HTTP 200 means at least one route succeeded, including cached entries. If no requested entry is available, the cache returns 503 and the Worker sets `Retry-After` to 60 seconds.
 
 ## 긴급재난문자 준비 경로 (#5)
 

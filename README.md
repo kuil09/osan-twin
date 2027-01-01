@@ -4,12 +4,20 @@
 
 3D 지도는 공개 자료의 건물 윤곽과 높이 정보를 바탕으로 오산을 점토 모형처럼 보여 줍니다. 점토 재질은 [claymation](https://github.com/fournarin/claymation) (MIT, Copyright (c) 2026 Narinthon Yangngam)을 사용합니다. [건물 높이 자료와 추정 기준](docs/building-heights.md)에서 표현 범위를 확인할 수 있습니다.
 
+## 개발 인수인계
+
+처음 참여하면 [아키텍처와 변경·검증 절차](docs/architecture.md)를 먼저 읽어 주세요. [데이터와 API 찾아보기](docs/data-sources.md)에서 정보별 출처, 제공 범위, 가공 파일, 관련 코드와 테스트를 찾을 수 있습니다.
+
+- [지도·좌표와 시설](docs/map-data.md) · [교통·기상·환경](docs/transport-data.md) · [시민 생활 정보](docs/community-data.md) · [교육 정보](docs/education-data.md)
+- [출처 등록부](docs/source-catalog.json)는 코드와 함께 관리합니다. `npm run check:sources`는 등록 누락, 경로, 데이터 지문, 초기 자료의 용량과 해시를 대조하며 `npm run build`에서도 실행됩니다.
+- 자료와 처리 방식이 달라졌다면 먼저 근거와 기준일을 확인합니다. 문서를 수정하고 `npm run sources:update`로 목록을 다시 만든 뒤 `npm run test:unit`과 관련 화면 검사를 실행합니다. [기여 가이드](AGENTS.md)
+
 ## 바로 보기
 
 [오산 트윈](https://osan-twin.vercel.app/)에서 지도를 움직여 시설을 누르면 운영시간과 공지를 볼 수 있습니다. [일정·공지](https://osan-twin.vercel.app/#calendar)는 집을 등록하지 않아도 열립니다.
 
 - 처음 열거나 **집 위치 변경**을 누르면 **현재 위치**와 **주소·아파트 검색**을 이용할 수 있습니다. 지도를 움직여 집 아이콘 아래의 점을 맞춘 뒤 **집 등록** 또는 **이 위치로 변경**을 누르세요. 주소는 일부 건물만 지원합니다. [위치와 주소 처리](docs/usage-privacy.md)
-- **일정 달력**에서 날짜와 신청 시각을 고릅니다. 이틀 이내 행사, 접수 시작과 마감, 휴관·재개관처럼 날짜가 확인된 일정을 표시합니다.
+- **일정 달력**에서 날짜를 골라 신청 시각을 확인합니다. 이틀 이내 행사, 접수 시작과 마감, 휴관·재개관처럼 날짜가 확인된 일정을 표시합니다.
 - [**장기 행사**](https://osan-twin.vercel.app/#calendar/periods)에는 사흘 이상 이어지는 행사를 해당 월마다 한 번만 표시합니다. 방학과 강좌를 매일 열리는 행사처럼 세지 않습니다.
 - [**공지·소식**](https://osan-twin.vercel.app/#calendar/notices)은 행사 날짜가 없는 자료와 기관별 게시물입니다. [시청 연관 메뉴 조사](docs/osan-portal-inventory.md)에서 앱과 연결된 범위를 확인할 수 있습니다.
 - 지도 위 **교통 CCTV**는 오산IC 영상으로 시작합니다. 시내 교차로 2곳과 국도·고속도로 17곳을 지도와 도로별 목록에서 선택할 수 있습니다. [오산운동장사거리](https://osan-twin.vercel.app/#cctv/stadium)처럼 지점 바로가기를 열어도 해당 영상 하나만 재생합니다. 국가교통정보센터에 연결할 수 없을 때는 같은 지점의 공개 플레이어로 전환합니다. 집 좌표를 전송하지 않으며 패널을 닫거나 화면을 떠나면 재생을 중지합니다.
@@ -45,7 +53,7 @@ npm run dev -- --hostname 127.0.0.1
 
 `DATA_PROXY_BASE`는 [중계기](relay/README.md) 주소입니다. 미설정 시 지정 운영 도메인의 버스와 일부 교통 조회는 기본 중계기를 사용합니다. 명시적인 빈 값은 해당 기본 경로를 끕니다. 직접 키가 있는 API와 공개 예보·게시판 요청은 별도로 동작할 수 있습니다. 오프라인 검증은 모의 응답을 쓰세요.
 
-로컬 실시간 버스는 기본으로 꺼져 있습니다. 승인된 중계 경로에서만 `OSAN_LIVE_BUSES=1`을 사용하고 차단할 때는 `OSAN_DISABLE_LIVE_BUSES=1`을 설정합니다. 재난문자는 승인 전 [국민안전24](https://www.safekorea.go.kr/safekorea-kor/ctim/cmsg/calamitySms.do?menuSn=34&firstYn=Y)에서 직접 확인합니다.
+실시간 버스는 `localhost`, `127.0.0.1` 등 코드에서 로컬로 분류하는 호스트에서 기본으로 꺼집니다. 다른 개발 호스트에서는 `OSAN_DISABLE_LIVE_BUSES=1`로 외부 호출을 끕니다. 승인된 중계 경로에서만 `OSAN_LIVE_BUSES=1`을 사용하고 차단할 때는 `OSAN_DISABLE_LIVE_BUSES=1`을 설정합니다. 재난문자는 승인 전 [국민안전24](https://www.safekorea.go.kr/safekorea-kor/ctim/cmsg/calamitySms.do?menuSn=34&firstYn=Y)에서 직접 확인합니다.
 
 ## 데이터와 지도 성능 검증
 

@@ -58,10 +58,10 @@ export function eligible(row) {
 // when the sum of the page lengths agrees with list_total_count. Do not
 // confuse a repeated franchise number with two separate registrations at
 // the same address. Use the number only during this import.
-async function merchantPage(key, request, page, title) {
+async function merchantPage(key, request, page, title, size = 1000) {
   const url = new URL(api);
   url.search = new URLSearchParams({ KEY: key, Type: "json", SIGUN_NM: "오산시",
-    pIndex: String(page), pSize: "1000", ...(title ? { CMPNM_NM: title } : {}) });
+    pIndex: String(page), pSize: String(size), ...(title ? { CMPNM_NM: title } : {}) });
   let head, row;
   try {
     const response = await request(url, {signal: AbortSignal.timeout(30000), redirect: "error"});
@@ -75,7 +75,7 @@ async function merchantPage(key, request, page, title) {
   const count = Number(head?.[0]?.list_total_count);
   if (head?.[1]?.RESULT?.CODE !== "INFO-000" || !Number.isSafeInteger(count) ||
       count < (title ? 1 : 6) || count > (title ? 1000 : 20000) || !Array.isArray(row) ||
-      row.length !== Math.min(1000, count - (page - 1) * 1000))
+      row.length !== Math.min(size, count - (page - 1) * size))
     throw new Error("샘플 또는 불완전한 API 응답입니다.");
   return { count, row };
 }
@@ -125,7 +125,21 @@ export async function fromApi(key, request = fetch, previous = []) {
     const extra = await merchantPage(key.trim(), request, 1, term);
     add(extra.row, term);
   }
-  return { count:first.count, active:active(), overlap, lookups:terms.length, unique:registrations.size };
+  // The provider's order can vary at page boundaries. Cross-check at three
+  // different page sizes only if the first pass and name lookups left gaps.
+  // This is a bounded offline import, never a visitor-triggered retry.
+  let extraPages = 0;
+  for (const size of [877, 711, 967]) {
+    for (let i = 1; registrations.size < first.count && i <= Math.ceil(first.count / size); i++) {
+      const page = await merchantPage(key.trim(), request, i, undefined, size);
+      extraPages++;
+      if (first.count !== page.count) throw new Error("조회 도중 가맹점 수가 바뀌었습니다.");
+      add(page.row);
+    }
+  }
+  if (registrations.size !== first.count)
+    throw new Error("페이지 중복으로 전체 가맹점 수를 대조할 수 없습니다. 공식 CSV와 기준일을 확인하세요. (" + registrations.size + "/" + first.count + ")");
+  return { count:first.count, active:active(), overlap, extraPages, lookups:terms.length, unique:registrations.size };
 }
 
 // MS949 export. Stream records, including commas, quoted newlines and "".

@@ -1,0 +1,121 @@
+# 오산 트윈 인수인계
+
+오산 시민이 지도를 보면서 교통, 학교, 생활 서비스와 일정을 판단하도록 돕는 독립 서비스다. 이 문서는 소스 코드에서 데이터가 바뀌는 지점을 찾고 검증하는 순서를 설명한다. 개별 파일과 처리 코드의 최신 연결은 [데이터와 API 찾아보기](data-sources.md)를 이용한다.
+
+## 어디부터 읽을까
+
+| 바꾸려는 부분 | 먼저 볼 곳 | 가장 먼저 대조할 것 |
+|---|---|---|
+| 지도·우리집·시설 위치, 중복 모형, 점포, 영업시간 | [지도와 위치 자료](map-data.md) | 좌표 순서, 건물과 시설 ID의 대응, 표시 범위, 선택·고정 동작 |
+| 버스·열차·CCTV, 교통·공사, 날씨·수위 | [교통·환경 자료](transport-data.md), [중계기](../relay/README.md) | 공급기관, 관측 시각, 원본 ID, 중계의 호출 한도와 만료 조건 |
+| 일정·공지, 시정·의정, 일자리·혜택, 대여·상점·배출 | [시민 생활 자료](community-data.md) | 게시일, 실제 방문일·접수 시각, 기관 링크와 편집본의 범위 |
+| 학교·급식·교습 정보 | [교육 자료](education-data.md) | J10, 학교 코드와 주소, 공동 부지, 한국 날짜와 학년도, 실제 공개 필드 |
+| 공개 범위·외부 제공 조건 | [라이선스 점검](license-audit.md), [개인정보와 통계](usage-privacy.md), [앱 출처 화면](../src/app/sources/page.tsx) | 주소·전화가 공개 대상인지, 재표시 조건과 귀속 문구가 응답에도 붙는지 |
+| DB·배포·복구 | [운영 절차](production.md), [제보와 검토](../src/features/community/README.md) | 앱과 Worker 배포 대상, DB 권한과 이력, 마지막 정상 버전 |
+
+## 실행 구조
+
+```mermaid
+flowchart TD
+  Visitor["브라우저 · 지도와 상세 화면"] -->|같은 출처 요청| App["Next.js App Router · Vercel"]
+  Visitor -->|집·고정 장소·동의 설정| Local["기기 저장소"]
+  App --> Files["data/ · src/lib/의 검토본과 가공 자료"]
+  App -->|학교·채용·혜택 등| Official["기관별 공식 API와 공개 피드"]
+  App -->|허용한 경로| Relay["Cloudflare Worker · 교통과 관측 중계"]
+  Relay --> Budgets["Durable Objects · 공유 캐시와 한도"]
+  Relay --> Official
+  App -->|갱신 상태·동의 집계| SQL["PostgreSQL · 운영 Neon / 로컬 PGlite"]
+  Source["배포 파일 · 원문 대조 · 공식 API"] --> Prepare["scripts/ 및 편집 기록"]
+  Prepare --> Files
+  Files --> Audit["출처 검사 · 검증 · 빌드"]
+```
+
+- **진입과 이동**은 [홈](../src/app/page.tsx)에서 [HomeApp](../src/components/HomeApp.tsx)으로 이어진다. 패널 상태, 해시 직접 진입과 이전 화면 복원은 [usePanelStack](../src/components/usePanelStack.ts)과 함께 읽는다. 고정 링크를 바꿀 때는 집을 등록하기 전과 등록한 후를 모두 확인한다. `/search`는 홈으로 이동한다. 주소 입력은 집을 정할 때 사용한다.
+- **지도**는 [CityMap](../src/components/CityMap.tsx)과 [지도 모듈](../src/lib/map/)에서 그린다. 파일이 있다고 첫 화면에 모두 전송되는 것은 아니다. [초기 레이어](../src/lib/map/initial-files.ts), 가공된 지도용 응답과 순차 생성 경로를 구분한다. 세부 화면은 가능하면 열릴 때 읽는다.
+- **주변 데이터**는 [우리집 범위](../src/lib/home-range.ts)의 기본 900m, 가게 2km와 패널별 범위를 확인한다. 집 좌표로 조회할 때 브라우저는 URL에 주소를 넣지 않고 [nearby](../src/app/api/nearby/route.ts)와 [neighborhood](../src/app/api/neighborhood/route.ts)에 POST 본문으로 전달한다. 서버는 범위와 형식을 검사한다. 집별 응답을 공개 CDN에 캐시하지 않는다. 공개 정류장 ID나 학교 코드는 집 좌표와 분리한다.
+- **실시간과 보관본**은 [API 경로](../src/app/api/)에서 [실시간 모듈](../src/lib/live/)과 [편집 데이터](../src/lib/local-data.ts)를 결합한다. 저장소의 갱신 시각과 서비스의 조회 시각은 다르다. `/api/data/[file]`은 [허용 이름과 필드](../src/lib/data.ts)만 전달하며, `events.json`은 편집 필터를 통과한 공개 응답으로 다시 구성한다. `public/` 파일은 URL로 바로 읽힌다. 여기에는 키나 가공 전 자료를 두지 않는다.
+- **공개 도구**는 [llms.txt](../public/llms.txt), [WebMCP 안내](../public/webmcp.md), [공개 기능 구현](../src/lib/public-tools.ts)을 함께 본다. 신규 데이터 노출은 허용 목록과 실제 호출 입력을 대조한다.
+- **DB**는 [연결 코드](../src/lib/db.ts)의 제한된 연결 풀과 [순서가 있는 SQL](../migrations/)을 쓴다. `001`은 제보와 검토, `002`는 일정 갱신, `003`은 도로 관측, `004`는 익명 일별 통계다. 운영 권한은 기능별로 제한된다. API에서 DB가 비었다는 사실만으로 시민에게 ‘해당 없음’을 확정하지 않는다.
+
+## 자료가 갱신되는 방식
+
+| 방식 | 예시 | 바뀌는 시점과 실패 처리 |
+|---|---|---|
+| 가공 파일 | 지도, 공동주택, 정류장, 지역화폐 | 원본을 내려받고 정제한 뒤 검토된 결과물을 커밋해 배포한다. 저장본의 기준일이 유지되며 다음 빌드 시각으로 바뀌지 않는다. |
+| 편집 자료 | 공사, 휴무 예외, 기관 공지, 시의회 기록 | 원문·정정·기간·대상을 직접 확인한다. 공식 API나 공개 피드로 갱신 가능한 필드만 자동 처리한다. 과거 보관본과 수동 검토가 필요한 목록은 [시청 조사](osan-portal-inventory.md)에 표시한다. |
+| 요청 시 조회 | 잡아바, 급식, 정부24 | 정해진 기관과 공개 필드만 사용한다. 한도를 계산할 때 페이지 수와 API 종류를 각각 센다. 고정 입력으로 묶고 화면 선택은 가능한 한 기기에서 처리한다. 저장본으로 전환하거나 기관 링크를 남긴다. |
+| 요청 후 갱신 | 학교 학사일정 요약 | [local-refresh](../src/lib/live/local-refresh.ts)가 저장 자료를 먼저 이용하고 2시간 단위로 4개교씩 순환한다. 48시간 사용 기한과 실패 기록을 구분한다. 호출이 없는 시간에 예약 실행을 보장하지 않는다. |
+| 중계·관측 | 버스, ITS, 기상·하천 | [Worker 진입점](../relay/src/index.ts)에서 경로·인자·승인·할당량을 제한한다. 화면에서 허용 시각을 넘긴 관측은 재표시하지 않는다. 앱을 배포해도 중계기 설정과 배포본은 유지된다. |
+
+### 시각과 캐시를 읽는 법
+
+1. **일자**는 [service-day](../src/lib/service-day.ts)의 한국 시각을 따른다. `checked_at`, `asOf` 등은 자료별 대조일이다. `generated_at`은 생성일이고 `fetchedAt`은 조회 시각이다. 교통은 관측이 오래됐는지 개별로 판단한다. 학사일정과 수업의 학년도는 달력 연도와 다를 수 있다.
+2. [브라우저 캐시](../src/lib/live/client-cache.ts)는 동일 URL의 대기 요청을 합치고 성공 결과를 지정된 시간만큼 재사용한다. 실패 항목은 제거한다. 화면이 숨겨지면 갱신을 중지하는 경로가 있다. 고정된 TTL 하나를 모든 화면에 적용하지 않는다.
+3. [인스턴스 캐시](../src/lib/live/cache.ts)는 키별 처리 중인 Promise를 공유한다. 최근 실패에는 10초 재시도 제한을 걸며 새 인스턴스·리전·배포 사이에는 공유되지 않는다. DB와 Worker 저장소는 별도의 공유 수단이다.
+4. 응답의 `Cache-Control`, `CDN-Cache-Control`과 `s-maxage`, DB에 남긴 원자료의 만료 시각을 함께 확인한다. 다음 일정 경계·자정·남은 관측 기한 전까지만 캐시할 수 있는 응답은 캐시를 새로 채울 때도 그 시각을 넘지 않게 한다.
+5. **부분 응답**은 자료별로 구분한다. 예를 들어 `/api/jobs`의 `partial`과 `jobaba.mode`, `/api/benefits`의 `checkedAt`과 건수, 학교 응답의 `source`를 확인한다. HTTP 200만으로 실시간 연결을 판정할 수 없다. 정상 빈 목록, 자료 부재, 권한 거절, 기간 만료와 연결 실패를 각각 시험한다.
+
+## 실행 환경과 권한
+
+아래는 코드가 참조하는 이름과 용도다. 현재 설정값이나 발급 상태를 덤프하지 않는다. 설정값 변경은 해당 서버에만 적용한다. 일반 로컬 실행과 단위 검사는 운영 계정 없이 가능하다.
+
+| 범위 | 이름 | 용도와 확인 경로 |
+|---|---|---|
+| 런타임 | `NODE_ENV`, `VERCEL_ENV` | 개발·운영 및 호스트별 기본값. 개발 전용 검토 기능을 인터넷에 공개하지 않는다. |
+| DB | `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `OSAN_DB_VERIFY_ONLY` | 앱은 풀링 연결을 쓴다. 개발 미설정 시 PGlite, 운영 빌드에 원격 DB가 없으면 마이그레이션 생략. 소유자 직접 연결은 별도 배포 절차용이다. 운영 앱은 검증 모드 1을 유지한다. |
+| 제보·통계 | `OSAN_ENABLE_COMMUNITY`, `OSAN_REVIEW_TOKEN` | [권한 조건](../src/lib/community-mode.ts)을 모두 만족해야 원격 제보가 열린다. [사용 집계](../src/app/api/usage/route.ts)는 별도 동의와 고정된 이벤트 어휘만 허용한다. |
+| 광고 | `NEXT_PUBLIC_OSAN_AD_HOSTING`, `NEXT_PUBLIC_OSAN_AD_RELEASE`, `NEXT_PUBLIC_OSAN_AD_WEATHER` | 브라우저에 공개되는 검토 설정이다. [광고 조건](../src/components/ReviewedAdSlot.tsx)과 동의가 충족되기 전에는 광고를 요청하지 않는다. |
+| 공공 중계 | `DATA_PROXY_BASE`, `OSAN_LIVE_BUSES`, `OSAN_DISABLE_LIVE_BUSES` | 주소의 미설정과 명시적인 빈 문자열은 다르다. [proxy.ts](../src/lib/live/proxy.ts)와 [its.ts](../src/lib/live/its.ts)의 운영 호스트 예외를 확인한다. 실시간 버스는 disable 1 또는 live 0으로 끌 수 있다. |
+| 교통·통합키 | `DATA_GO_KR_KEY`, `GBIS_API_KEY`, `ITS_API_KEY`, `ITS_CCTV_API_KEY`, `ITS_CCTV_APPROVED_AT` | 앱 직결과 Worker 비밀을 구별한다. CCTV는 서비스 승인과 관측 지점 매칭이 필요하다. 중계 승인을 확인할 때는 [Worker 설명](../relay/README.md)을 따른다. |
+| 기상·수위·대기 | `KMA_APIHUB_KEY`, `KMA_AUTHKEY`, `AIRKOREA_API_KEY`, `HRFCO_API_KEY` | [직결 키 선택](../src/lib/live/keys.ts)과 Worker의 설정을 따로 확인한다. 관측 누락을 수위 0이나 맑음으로 치환하지 않는다. |
+| 안전 | `OSAN_SAFETY_RELAY_ENABLED`, `SAFEKOREA_ENABLED`, `SAFEKOREA_API_KEY`, `SAFEKOREA_APPROVED_DAILY`, `SAFEKOREA_COST`, `SAFEKOREA_DAILY_CAP`, `SAFEKOREA_CACHE` | 앱과 중계기의 승인·비용 조건이 따로 있다. 현재 승인 및 전용 Durable Object 배치 전으로 공식 조회 링크를 안내한다. |
+| Worker 바인딩 | `CAMERA_CACHE`, `GBIS_CACHE`, `HRFCO_CACHE`, `ITS_CACHE`, `TAGO_CACHE`, `RATE_LIMITER` | [wrangler.jsonc](../relay/wrangler.jsonc)의 클래스·마이그레이션·호출 제한 설정을 해당 코드와 대조한다. |
+| 교육·일자리·혜택 | `NEIS_API_KEY`, `GG_OPENAPI_KEY`, `ODCLOUD_SERVICE_KEY` | 서버에서만 사용한다. 나이스와 경기 포털은 정식 키로 API 요청을 만들고 정부24는 인증 헤더를 쓴다. 키가 없으면 학교 링크·편집 자료·검토한 저장본 범위로 제한한다. |
+| 공공대여 | `ESHARE_API_KEY`, `ESHARE_LIST_API_KEY`, `ESHARE_DETAIL_API_KEY` | 동기화 도구에만 사용한다. [공유누리 승인 확인 이슈](https://github.com/kuil09/osan-twin/issues/169)에서 목록과 상세 서비스의 승인 여부를 각각 관리한다. |
+| 영상 | `YOUTUBE_DATA_API_KEY` | 공식 임베드 사전 확인에 사용한다. 없으면 임베드 허용을 임의로 가정하지 않는다. |
+
+[설정 참조 위치](data-sources.md#실행-설정의-참조-위치)는 소스에서 추출한다. 플랫폼 자체 변수, 성능 실험용 옵션과 테스트 전용 샘플은 제외될 수 있다. 원문 URL에 키를 넣어 로그나 동작 기록에 남기지 않는다. 실제 인증이 필요한 교차검증은 출력 필드를 제한해 서버에서 수행한다.
+
+## 변경 한 건을 끝내는 순서
+
+1. **현재 상태**를 확인한다. 작업 중인 다른 변경을 분리하고 [출처 등록부](source-catalog.json)의 ID, 원문과 상세 문서를 찾는다. 운영 자료의 시각, 파일의 단위·근거 필드, API 응답의 의미와 노출 화면을 맞춰 본다.
+2. **원자료를 검증**한다. 공식 API 또는 공개 배포본의 서비스 ID, 페이지 총수, 오산 주소·코드, 날짜, 중복, 지역 경계와 이용 조건을 확인한다. 표본 키 응답으로 전체 목록을 덮어쓰지 않는다. 새 URL은 기관 도메인과 실제 연결 대상을 대조한다. 사람의 판단이 들어가는 예외는 사유와 확인일을 기록한다.
+3. **구성과 문서를 같이 수정**한다. 파일을 추가할 때는 해당 묶음의 `files`, API는 `routes`, 가공·저장·중계기는 `code`, 화면과 조작 경로는 `views`, 검증은 `tests`에 등록한다. 새 환경 설정은 이 문서에도 적는다. 설명·캐시·만료·서비스 범위가 달라지면 관련 상세 문서, 사용자 출처, 링크와 테스트도 갱신한다.
+4. **생성하고 다시 비교**한다. `npm run sources:update`는 파일의 집계·지문·API 메서드·환경 참조 목록을 다시 만든다. 원자료 재조회와 새로운 검토 날짜 부여는 하지 않는다. 초기 `manifest` 대상의 바이트가 바뀌었다면 해당 변화를 먼저 검토하고 `npm run sources:update -- --refresh-manifest`를 실행한다. 원래의 패키지 생성일은 보존한다.
+5. **차이를 읽고 검사**한다. 아래 명령은 저장소 루트에서 실행한다. 관련 입력의 실패·빈 목록·한도·위치·날짜 경계까지 검증한다. 한 번도 실행하지 않은 브라우저 검사를 통과로 기록하지 않는다.
+
+```bash
+npm ci
+npm run check:sources
+npm run check:facilities
+npm run test:unit
+npm run build
+git diff --check
+git diff -- docs/data-sources.md docs/source-catalog.json data/manifest.json
+```
+
+[출처 검사](../scripts/check-sources.mjs)는 `prebuild`에서도 실행한다. 자료 누락·중복, 끊긴 경로, 미등록된 API와 `src/lib`의 로직, 생성기·SQL·중계기, 문서에 없는 환경 설정, 달라진 저장본·API·등록된 화면 구현과 목록 불일치에서 빌드를 중단한다. 링크 검증은 저장소 상대 경로를 대상으로 한다. 외부 기관의 화면 변경, 데이터 정확성, 요금·재표시 조건 및 수동 서술까지 자동으로 보증하지 않는다. 네트워크에 의존하지 않으므로 공급기관 장애 중에도 검토한 버전을 복구할 수 있다.
+
+### 운영 확인과 복구
+
+- 배포는 [운영 기준](production.md)과 [중계기 절차](../relay/README.md)를 구분한다. GitHub `main` 커밋과 Vercel 운영 도메인 별칭의 배포본이 같은 변경인지 확인한다. Git 푸시 성공은 앱 배포 성공을 보장하지 않는다.
+- [함수별 리전](../vercel.json)을 사용할 때는 첫 호출과 재호출의 `x-vercel-id`, `x-vercel-cache`, 소요 시간과 실제 필드를 대조한다. 2027-01-01 잡아바 민간 공고 2쪽이 기본 미국 리전에서 시간 제한을 넘었다. 서울 리전으로 바꾸고 두 종류의 응답과 `partial=false`를 확인했다. 이 관측값을 향후의 보장값으로 간주하지 않는다.
+- 저장소 커밋으로 직접 빌드할 수 있다. 전송 용량 때문에 압축 배포할 경우에도 깨끗한 해당 커밋을 기준으로 `data`, `src`, `public`, `migrations`, `scripts`, `docs`, `relay/src`, 중계기 설정·설명·검사, `AGENTS.md`, `README.md`와 프로젝트 설정·잠금 파일을 포함한다. 빌드 전에 압축을 해제한다. 임시 디렉터리·환경 파일·로그·DB를 포장하지 않는다. 중계기 소스를 포함하는 이유는 출처 확인이며 Worker를 배포하는 단계는 없다.
+- 정상 응답, 만료, 0건, 인증 누락 및 화면 복귀까지 확인한다. Vercel·Worker 로그에는 허용된 상태 코드와 단계만 남긴다. 장애 시 마지막 정상 배포의 별칭 복구와 원인 수정은 [장애 대응](production.md#장애-대응과-복구)을 따른다. DB를 같이 되돌릴지는 해당 마이그레이션의 호환성으로 별도 판단한다.
+
+```bash
+# 공개 응답에서 민감한 요청 정보 없이 상태만 확인하는 예
+curl -fsS https://osan-twin.vercel.app/api/jobs | node -e 'const p=JSON.parse(require("node:fs").readFileSync(0,"utf8"));console.log(p.jobaba?.mode,p.partial,p.items.length,p.checkedAt)'
+curl -fsS https://osan-twin.vercel.app/api/benefits | node -e 'const p=JSON.parse(require("node:fs").readFileSync(0,"utf8"));console.log(p.partial,p.items.length,p.checkedAt)'
+# 로컬 운영 빌드 실행 후 브라우저 검증 예
+node scripts/check-jobs.mjs http://localhost:3000
+node scripts/check-benefits.mjs http://localhost:3000 --webkit
+node scripts/check-school-meals.mjs http://localhost:3000
+```
+
+브라우저 검사는 로컬 Chrome 또는 해당 Playwright WebKit 설치가 필요하다. 정식 연결까지 검사할 때 `check-jobs.mjs`와 `check-benefits.mjs`에 `--require-api`를 붙인다. 브라우저 화면 검사에 고정 자료를 쓰는 구간과 첫 실응답 검사를 구분한다.
+
+## 계속 확인할 항목
+
+- [공유누리 목록과 상세](https://github.com/kuil09/osan-twin/issues/169) 신청 내역은 2027-01-01 승인 대기였다. 1월 4~8일에 실제 승인 상태부터 재확인한다. 승인 전에는 검토한 자원과 공식 신청 링크를 유지한다. 자동 재신청은 하지 않는다.
+- 외부 원본이 사라지거나 발급 대기, 지역 코드의 불일치, 좌표의 정밀도 부족이 있으면 확인한 범위와 서비스 대체 동작을 기록한다. 담당 이슈에 확인 날짜, 비교한 범위, 다음 검증 조건과 커밋을 남긴다.

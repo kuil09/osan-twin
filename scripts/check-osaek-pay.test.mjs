@@ -95,6 +95,16 @@ test("페이지가 겹치면 기존 점포를 상호로 묶어 다시 대조하�
     ]);
     return page(url.searchParams.get("pIndex")==="1"?full:full.slice(0,4),1004);
   };
+  const shifted = (fillGap) => async url => {
+    const size = Number(url.searchParams.get("pSize"));
+    const num = Number(url.searchParams.get("pIndex"));
+    const one = fillGap ? [...full,{...paid,FRCS_NO:"1000"}] : [...full,full[0]];
+    return page((size === 1000 ? [...full,full[0]] : one).slice((num-1)*size,num*size),1001);
+  };
+  await assert.rejects(fromApi("fixture",shifted(false)),/전체 가맹점 수/);
+  const complete=await fromApi("fixture",shifted(true));
+  assert.equal(complete.unique,1001);
+  assert.equal(complete.extraPages,2);
   const result=await fromApi("fixture",fake,previous);
   assert.deepEqual(visits,["1","2","약국"]);
   assert.equal(result.overlap,4);

@@ -3,7 +3,7 @@
   "city": "오산시 (경기도, 41370)",
   "crs": "EPSG:4326 (WGS84)",
   "file_count": 20,
-  "total_bytes": 8362820,
+  "total_bytes": 8362891,
   "total_mb": 8.363,
   "max_file_mb": 3.433,
   "limits_ok": true,
@@ -103,7 +103,7 @@
     {
       "file": "city_stats.json",
       "bytes": 159479,
-      "size_mb": 0.152,
+      "size_mb": 0.159,
       "sha256": "0669af4eb3d5ec7f3c1bcfae0c867119fc03641609266114f47da1049bb0ba21"
     },
     {
@@ -120,9 +120,9 @@
     },
     {
       "file": "events.json",
-      "bytes": 109949,
+      "bytes": 110020,
       "size_mb": 0.11,
-      "sha256": "0ff4034d6d78c3c25c821ac75ddbf7ee2b3c6837c1101fa495134e700fe5da6a"
+      "sha256": "5b457deea82ce1811d753d5be21aa864906cc91dbffe51b23764337836880057"
     },
     {
       "file": "facilities.geojson",
@@ -133,7 +133,7 @@
     {
       "file": "landuse.geojson",
       "bytes": 154076,
-      "size_mb": 0.147,
+      "size_mb": 0.154,
       "sha256": "611ae705fddb470df4e63d6a038ec60463dc6b225f5d7935485a2b12fb4d071e"
     },
     {
@@ -163,7 +163,7 @@
     {
       "file": "scenario_flood.json",
       "bytes": 51372,
-      "size_mb": 0.049,
+      "size_mb": 0.051,
       "sha256": "09fe8b93ef2efee049a8134516b49d9d4ab6073b7c67de4121fe3870b0e70ccd"
     },
     {
@@ -181,7 +181,7 @@
     {
       "file": "stores.json",
       "bytes": 766615,
-      "size_mb": 0.731,
+      "size_mb": 0.767,
       "sha256": "b9d07e1e9bd57976835e5d7cc801996f7fa068ace44ad2d989253ec3862da3b1"
     },
     {
@@ -193,13 +193,13 @@
     {
       "file": "water.geojson",
       "bytes": 18503,
-      "size_mb": 0.018,
+      "size_mb": 0.019,
       "sha256": "3956c0d5f24f7b150f4b786df9275d55fc91f1aa296de976dc72709302a1881c"
     },
     {
       "file": "welfare.json",
       "bytes": 381752,
-      "size_mb": 0.364,
+      "size_mb": 0.382,
       "sha256": "2b60d7eb9ff11d27b1b66195827ce64bd0c8fe3d7bad54823f2c68dac0df953e"
     }
   ]
