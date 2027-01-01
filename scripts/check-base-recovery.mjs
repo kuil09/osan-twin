@@ -32,7 +32,7 @@ try{
       assert.equal(attempts,1);
       if(path==="/"){
         assert.equal(await page.getByRole("button",{name:"집 등록",exact:true}).count(),0);
-        await page.getByRole("button",{name:"행사·공지",exact:true}).click();
+        await page.getByRole("button",{name:"일정·공지",exact:true}).click();
         await page.locator(".calendar-sheet").waitFor();
         await page.goBack();
         await retry.waitFor();

@@ -178,7 +178,7 @@ try {
   await page.unroute("**/api/jobs");
   await page.route("**/api/jobs",r=>r.fulfill({status:503,json:{}}));
   await page.goto(base.origin+"/?jobs-test",{waitUntil:"domcontentloaded"});
-  await click(page.getByRole("button",{name:"모집·지원",exact:true}));
+  await click(page.getByRole("button",{name:"일자리·지원",exact:true}));
   await click(page.locator("button.jobs-entry"));
   await panel.getByRole("button",{name:"다시 시도"}).waitFor();
   await row("city-53694").waitFor();

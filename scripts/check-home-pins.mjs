@@ -141,8 +141,25 @@ try {
       await open(key);
       await page.locator('.place-head .pin-button[aria-pressed="true"]').waitFor();
       await close();
-      await page.locator(".home-dock").waitFor();
-      await click("시장·의원");
+      const dock=page.getByRole("navigation",{name:"동네 정보"});
+      await dock.waitFor();
+      await page.evaluate(()=>document.fonts.ready);
+      const buttons=dock.locator("button");
+      assert.deepEqual(await buttons.evaluateAll(nodes=>nodes.map(n=>[n.dataset.section,n.textContent.trim(),n.querySelector("img").getAttribute("src")])),[
+        ["today","생활편의","/clay/home.png"],["news","일정·공지","/clay/today.png"],
+        ["apply","일자리·지원","/clay/briefcase.webp"],["changes","공사·개발","/clay/development.png"],
+        ["officials","시정·의정","/clay/assembly.webp"],
+      ]);
+      const dockFits=async()=>assert.deepEqual(await buttons.evaluateAll(nodes=>nodes.filter(n=>{
+        const r=n.getBoundingClientRect();
+        return r.width<44||r.height<44||r.x<0||r.right>innerWidth||n.scrollWidth>n.clientWidth+1;
+      }).map(n=>n.dataset.section)),[]);
+      await dockFits();
+      await click("일자리·지원");
+      await dock.locator('[data-section="apply"][aria-pressed="true"]').waitFor();
+      await dockFits();
+      await click("시정·의정");
+      await dock.locator('[data-section="officials"][aria-pressed="true"]').waitFor();
       await page.locator(".civic-roles").waitFor();
       await shot("05-civic");
       await click("오산시장");
@@ -159,7 +176,7 @@ try {
       assert.doesNotMatch(await far.innerText(),/집에서 직선/);
       await close();await page.locator(".register-sheet").waitFor();
       await shot("07-register");
-      await click("시장·의원");
+      await click("시정·의정");
       await page.waitForURL("**/#civic");
       await page.locator(".civic-roles").waitFor();
       await shot("08-public");

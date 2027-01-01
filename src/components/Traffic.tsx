@@ -34,7 +34,7 @@ export function useTraffic(enabled: boolean) {
   return feed;
 }
 
-// Mounted only in 지금 주변. The shared cache contains public records, never
+// Mounted only in 생활편의. The shared cache contains public records, never
 // home coordinates or the user's nearby subset.
 export function IncidentRows({lat, lon}: {lat: number; lon: number}) {
   const [feed, setFeed] = useState<EventFeed | null | undefined>(undefined);

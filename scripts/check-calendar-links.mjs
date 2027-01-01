@@ -117,7 +117,12 @@ try{
       await entry("ev-007").waitFor();
       await click("공지·소식");
       const club=entry("youth-onycc-242");
+      const shortcut=panel.locator(".cal-apply-link");
+      await shortcut.waitFor();
+      assert.equal(await club.count(),0);
+      await shortcut.click();
       await club.waitFor();
+      await fit();
       assert.match(await club.innerText(),/접수 기간.*2\.2/);
       await shot("applications");
       await club.click();
@@ -126,6 +131,15 @@ try{
       await page.goBack();
       await club.waitFor();
       assert.ok(await club.evaluate(b=>b===document.activeElement));
+      await page.goBack();
+      await shortcut.waitFor();
+      assert.ok(await shortcut.evaluate(b=>b===document.activeElement));
+      assert.equal(page.url(),base+"/#calendar/notices");
+      await page.goto(base+"/#calendar/notices/youth-onycc-242");
+      await panel.locator(".life-content").waitFor();
+      await panel.locator(".sheet-back").click();
+      await shortcut.waitFor();
+      assert.equal(page.url(),base+"/#calendar/notices");
       await page.goto(base+"/#calendar/periods/2027-01/class/expired-event");
       await panel.getByText(/끝났거나 변경/).waitFor();
       assert.equal(page.url(),list);

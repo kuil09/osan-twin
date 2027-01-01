@@ -47,7 +47,7 @@ try {
     };
     try {
       await page.goto(base,{waitUntil:"domcontentloaded"});
-      await control("행사·공지").click();
+      await control("일정·공지").click();
       await day("2026-12-31").waitFor();
       assert.equal(await day("2026-12-31").getAttribute("aria-current"),"date");
       assert.ok(await day("2026-12-30").isDisabled());

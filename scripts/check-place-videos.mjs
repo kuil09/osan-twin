@@ -103,7 +103,7 @@ try {
           await cards.first().waitFor();
           await close();
           await page.locator(".home-dock").waitFor();
-          await page.getByRole("button",{name:"지금 주변",exact:true}).click();
+          await page.getByRole("button",{name:"생활편의",exact:true}).click();
           await page.locator(".video-entry").click();
           await cards.first().waitFor();
           await previous();

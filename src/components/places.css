@@ -151,3 +151,14 @@
 .branch-info p.small {margin:0 0 14px}
 .branch-info details {border-top:1px solid var(--line)}
 .branch-info summary {padding:14px 0;color:var(--primary-strong);font-weight:700;cursor:pointer}
+
+/* A dock list on a phone needs room for several choices. Bring back the home
+   brief immediately when the list closes, without losing its active day. */
+@media(max-width:819px) {
+  .home-shell .home-page:has(.home-top) .home-sheet.detail-sheet.dock-sheet:not(.calendar-sheet) {
+    max-height:calc(100% - 112px - env(safe-area-inset-bottom));
+  }
+  .home-page:has(.dock-sheet) :is(.home-top,.daily-brief) {visibility:hidden}
+  .home-page :is(.jobs-entry,.benefits-entry) small {word-break:keep-all;line-height:1.45}
+  .home-page .benefits-entry .sheet-icon {width:40px;height:40px}
+}

@@ -44,6 +44,12 @@
 .home-page .place-head:has(.pin-control) img {width:36px;height:36px}
 .home-page .pin-sheet:focus {outline:none}
 .home-page:has(.pin-sheet,.civic-sheet) :is(.daily-brief,.home-top) {display:none}
+.home-page .home-dock img {object-fit:contain}
+@media (max-width:415px) {
+  .home-page .home-dock {gap:3px}
+  .home-page .home-dock button {letter-spacing:-.02em}
+  .home-page .home-dock [data-section="apply"] {flex-grow:1.22}
+}
 @media (max-width:365px) {
   .pin-tabs button {font-size:.78rem}
   .pin-button {padding-inline:7px;gap:2px;font-size:.8rem}

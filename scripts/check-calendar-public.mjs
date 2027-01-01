@@ -38,7 +38,7 @@ try {
     await file.delete();
   };
   await page.goto(base,{waitUntil:"domcontentloaded"});
-  await section("행사·공지");
+  await section("일정·공지");
   await section("다음 달");
   const pool=find(date,"오산스포츠센터 1월 휴관일");
   await pool.waitFor();

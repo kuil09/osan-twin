@@ -20,7 +20,7 @@ try {
   });
   await page.goto(base,{waitUntil:"domcontentloaded"});
   await page.locator(".home-clay-marker.home").waitFor();
-  await page.getByRole("button",{name:"지금 주변",exact:true}).click();
+  await page.getByRole("button",{name:"생활편의",exact:true}).click();
   const panel=page.locator(".shop-list");
   const summary=panel.locator("summary");
   await summary.waitFor();

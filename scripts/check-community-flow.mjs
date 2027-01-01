@@ -16,7 +16,9 @@ try {
     if(["POST","PATCH"].includes(req.method()) && /\/api\/(posts|reports)$/.test(req.url()))requests.push(req.postDataJSON());
   });
   const go=async()=>{
-    await page.getByRole("button",{name:"지금 주변",exact:true}).click();
+    // On the required Next development server, its bottom-left indicator
+    // overlaps the first dock button's centre at this viewport width.
+    await page.getByRole("button",{name:"생활편의",exact:true}).click({position:{x:48,y:22}});
     await page.locator(".shop-list summary").click();
     await page.locator(".shop-list .health-row").first().click();
     await page.locator(".shop-feedback").waitFor();

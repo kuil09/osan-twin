@@ -225,7 +225,7 @@ export default async function SourcesPage() {
       {title:"오산상공회의소 기업 지원",url:"https://osancci.korcham.net/front/board/boardContentsListPage.do?boardId=10795&menuId=5224"},
       {title:"경기도 공공생리대 비치 위치와 문의처",url:"https://www.gg.go.kr/contents/contents.do?ciIdx=1358&menuId=3162"},
     ]],
-    ["행사·공지와 모집", references(local.events)],
+    ["일정·공지와 모집", references(local.events)],
     ["주민자치센터 강좌별 시간표와 개청 계획", [
       ...local.events.flatMap(event=>event.community_term ? (timetables[event.id]?.rows ?? []).flatMap(row=>row.code ? [{
         title:event.dong+" · "+row.name, source:"오산시 교육포털 · "+event.community_term,
@@ -295,7 +295,7 @@ export default async function SourcesPage() {
       </section>
       <section id="facebook" className="card" style={{scrollMarginTop:84}}>
         <h2>인물별 SNS와 개인정보</h2>
-        <p><Link href="/#civic" prefetch={false}>시장·의원</Link>에서 이름을 고르면 이 기기에서 해당 인물의 자료를 골라 보여줍니다.
+        <p><Link href="/#civic" prefetch={false}>시정·의정</Link>에서 이름을 고르면 이 기기에서 해당 인물의 자료를 골라 보여줍니다.
           공개 블로그 글은 작성자가 배포한 RSS에 근거하며 따옴표 안의 짧은 문장은 직접 인용입니다.
           발언 요약과 발의안은 오산시의회 회의록과 의안에서 정리했습니다. 발의일과 시행일은 다릅니다.</p>
         <p>‘페이스북 글·사진’을 열 때만 이 화면에서 <a href="https://developers.facebook.com/docs/plugins/page-plugin/">Meta의 페이지 플러그인</a>에 연결합니다.

@@ -101,7 +101,7 @@ try {
     await page.locator(".weather-panel").waitFor();
     await save("11-weather");
     await close();
-    await click("지금 주변");
+    await click("생활편의");
     const panel = page.locator(".detail-sheet");
     await panel.getByText("동네 가게와 음식점").click();
     const food = panel.getByRole("button",{name:/정옥숯불갈비/});

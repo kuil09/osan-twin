@@ -121,7 +121,7 @@ test("공개 원본 이외의 출처와 광고를 제외하고 자동 조회 실
 
 test("외부 응답 전에도 최신순 활동과 주체 필터, 인물 채널이 노출되고 조회 시각은 만들지 않는다",()=>{
   const html=renderToStaticMarkup(createElement(CivicFeed));
-  assert.match(html,/<h2>시장·국회의원·시의회 활동<\/h2>/);
+  assert.match(html,/<h2>오산시장·국회의원·시의회 활동<\/h2>/);
   assert.match(html,/활동 주체.*인물별 SNS.*예산 비교.*최신순.*<article/s);
   assert.ok(html.indexOf("<article") < html.indexOf("<details"));
   assert.doesNotMatch(html,/한국시간 조회|오산시의회 유튜브/);

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import Image from "next/image";
-import { agendaFor, formerAction, periodDetail, includesPeriodDay, applicationCaption, periodOrder, periodGroup, type PeriodGroup, formatRange, monthDays, monthStart, offsetDate, week,
+import { agendaFor, formerAction, periodDetail, includesPeriodDay, periodOrder, periodGroup, type PeriodGroup, formatRange, monthDays, monthStart, offsetDate, week,
   type AgendaEntry, type CalendarState } from "@/lib/event-calendar";
 import { clayIcon, lifeIcon } from "@/lib/clay-icons";
 import { exhibitionToday, periodVisit, courseTitle, isCourse } from "@/lib/life-timing";
@@ -11,6 +11,7 @@ import offices from "@/lib/map/municipal-offices.json";
 import { seoulDay } from "@/lib/service-day";
 import type { LifeItem, NearbyPayload } from "./HomeApp";
 import { SafetyResources } from "./SafetyResources";
+import { applicationListing } from "./ApplicationList";
 import { BulletinBoard } from "./BulletinBoard";
 import "./event-calendar.css";
 export { CalendarArticle } from "./CalendarArticle";
@@ -22,6 +23,7 @@ type Props = {
   select:(state:CalendarState)=>void;
   linkedEntry?:string;
   showPeriods:(date:string)=>void;
+  showApplications:()=>void;
   open:(item:LifeItem,day?:string,alternative?:CalendarState)=>void;
   location:(item:LifeItem)=>string;
   regional?:NearbyPayload["events"];
@@ -47,7 +49,7 @@ function caption(day:string) {
   return d.month+"월 "+d.dayOfMonth+"일 ("+d.name+")";
 }
 
-export default function EventCalendar({safetyEnabled,state,items,select,linkedEntry,showPeriods,open,location,regional}:Props) {
+export default function EventCalendar({safetyEnabled,state,items,select,linkedEntry,showPeriods,showApplications,open,location,regional}:Props) {
   const panel=useRef<HTMLDivElement>(null);
   const [feedback,setFeedback]=useState<{view:CalendarState["view"];date:string;text:string;
     previous?:{id:string;state:CalendarState}}>();
@@ -59,6 +61,7 @@ export default function EventCalendar({safetyEnabled,state,items,select,linkedEn
   const latest=monthStart(initial.last)>monthStart(today,1)?monthStart(initial.last):monthStart(today,1);
   const date=monthStart(wanted)>latest ? today : wanted;
   const {byDay,days,first,after,notices,inquiries,applications,periods:monthly}=date===wanted ? initial : agendaFor(items,date,now);
+  const bulletins=view==="notices" ? notices.filter(item=>!applicationListing(item,now)) : [];
   const month=monthDays(first);
   const oneDay=view==="periods" && state.periodDay && state.date===date;
   const overlapping=monthly.filter(item=>includesPeriodDay(item,date));
@@ -117,8 +120,11 @@ export default function EventCalendar({safetyEnabled,state,items,select,linkedEn
     const frame=requestAnimationFrame(()=>{
       const button=Array.from(panel.current?.querySelectorAll<HTMLButtonElement>("button[data-entry]") ?? [])
         .find(b=>b.dataset.entry===linkedEntry && (!b.dataset.occurrence || b.dataset.occurrence===date));
-      button?.scrollIntoView({block:"center",behavior:"instant"});
-      button?.focus({preventScroll:true});
+      // Older shared application links still open directly. On Back the
+      // shortcut is now the nearest equivalent focus target in this view.
+      const target=button ?? (view==="notices" ? panel.current?.querySelector<HTMLButtonElement>(".cal-apply-link") : undefined);
+      target?.scrollIntoView({block:"center",behavior:"instant"});
+      target?.focus({preventScroll:true});
       open(linked,view==="month" ? date : undefined);
     });
     return ()=>cancelAnimationFrame(frame);
@@ -281,17 +287,13 @@ export default function EventCalendar({safetyEnabled,state,items,select,linkedEn
   const entryRow=(e:AgendaEntry<LifeItem>)=>row(e.item,e.labels,e.action,e.day);
   if (view==="notices") return <div className="cal-body cal-notices" ref={panel}>
     {feedbackLine}
-    {!!applications.length && <section aria-label="현재 접수 기간인 모집">
-      <h3>모집 공고 · 마감일순</h3>
-      {applications.map(item=>row(item,[applicationCaption(item,now)],true))}
-    </section>}
-    {!!inquiries.length && <section aria-label="강좌 잔여 자리 문의">
-      <h3>개강 전 남은 자리 문의</h3>
-      {inquiries.map(item=>row(item,["수업 기간 · "+formatRange(item,today.slice(0,4),today)]))}
-    </section>}
-    {!!notices.length && <>
+    <button className="cal-jump cal-apply-link" data-entry="apply" type="button"
+      onClick={event=>{event.currentTarget.focus({preventScroll:true});showApplications()}}>
+      일자리·지원에서 모집과 신청 일정 보기 <span aria-hidden="true">›</span>
+    </button>
+    {!!bulletins.length && <>
       <h3>동네 공지</h3>
-      {notices.map(item=>row(item,[item.published_at ? item.published_at.slice(0,10).replaceAll("-",".")+" 게시" : ""].filter(Boolean)))}
+      {bulletins.map(item=>row(item,[item.published_at ? item.published_at.slice(0,10).replaceAll("-",".")+" 게시" : ""].filter(Boolean)))}
     </>}
     <SafetyResources enabled={safetyEnabled}/>
     <BulletinBoard today={today} items={items} regional={regional}/>

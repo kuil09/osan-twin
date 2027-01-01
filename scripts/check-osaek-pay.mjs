@@ -71,7 +71,7 @@ try {
   await marketView("소문난국");
 
   await page.goto(base.href,{waitUntil:"domcontentloaded"});
-  const nearby = page.getByRole("button",{name:"지금 주변",exact:true});
+  const nearby = page.getByRole("button",{name:"생활편의",exact:true});
   await nearby.click();
   const shops = page.locator(".shop-list");
   await shops.locator("summary").click();

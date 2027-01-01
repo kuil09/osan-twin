@@ -36,7 +36,7 @@ try {
   await page.goto(base,{waitUntil:"domcontentloaded"});
   await page.locator(".home-clay-marker.home").waitFor();
   await page.locator(".osm-credit").waitFor();
-  await page.getByRole("button",{name:"지금 주변",exact:true}).click();
+  await page.getByRole("button",{name:"생활편의",exact:true}).click();
   await page.locator("summary").filter({hasText:"가까운 생활시설"}).first().click();
   await page.locator(".parking-free").first().waitFor();
   assert.equal(actions.length,0);
@@ -84,7 +84,7 @@ try {
   await shot("privacy");
   await page.getByRole("link",{name:"집으로",exact:true}).click();
   const request=page.waitForResponse(r=>r.url()===base+"/api/usage"&&r.request().postData()==="news");
-  await page.getByRole("button",{name:"행사·공지",exact:true}).click();
+  await page.getByRole("button",{name:"일정·공지",exact:true}).click();
   assert.equal((await request).status(),204);
   for(const r of actions) {
     const h=await r.allHeaders();

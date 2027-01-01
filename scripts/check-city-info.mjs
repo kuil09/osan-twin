@@ -20,7 +20,7 @@ try {
   let bagLoads=0,fullLoads=0;
   page.on("request",r=>{if(new URL(r.url()).pathname==="/api/osan-catalog")fullLoads++});
   await page.route("**/api/osan-catalog/bag-stores",r=>++bagLoads===1?r.fulfill({status:503}):r.continue());
-  await click("지금 주변");
+  await click("생활편의");
   await summary("가까운 생활시설");
   await page.locator(".parking-free").first().waitFor();
   const lots = page.locator('a[href^="https://map.kakao.com/link/to/"]');
@@ -88,7 +88,7 @@ try {
   assert.equal(await page.locator("input[type=search]").count(),0);
   console.log("facility, clothing and fee results OK");
   await page.locator(".sheet-close").click();
-  await click("행사·공지");
+  await click("일정·공지");
   await click("공지·소식");
   await summary("오산시청 공식 공지");
   await page.getByText("시청 게시판 전체 보기 ↗").waitFor();
@@ -99,7 +99,7 @@ try {
       checkedAt:"2027-01-01 03:58",refreshed:true,councilRefreshed:true}}));
   await page.locator('.cal-notices a[href="#civic"]').click();
   const civic=page.locator(".civic-feed");
-  await civic.getByRole("heading",{name:"시장·국회의원·시의회 활동"}).waitFor();
+  await civic.getByRole("heading",{name:"오산시장·국회의원·시의회 활동"}).waitFor();
   assert.equal(new URL(page.url()).hash,"#civic");
   const filter=name=>civic.locator(".civic-roles, .civic-topics, .civic-count").getByRole("button",{name,exact:true});
   const cards=civic.locator("article.today-row");

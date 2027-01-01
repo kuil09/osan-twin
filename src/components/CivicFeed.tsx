@@ -108,8 +108,8 @@ export function CivicFeed() {
     setFailed(false);
   },60_000,result=>result.partial===true,result=>result.refreshAt ?? Infinity),[retry,reviewedFeed]);
 
-  return <section className="civic-feed" aria-label="시장·국회의원·시의회 활동">
-    <h2>시장·국회의원·시의회 활동</h2>
+  return <section className="civic-feed" aria-label="오산시장·국회의원·시의회 활동">
+    <h2>오산시장·국회의원·시의회 활동</h2>
     <CivicActivities feed={feed} feedback={failed &&
       <div className="civic-retry" role="status">
         <span>새 글을 불러오지 못했어요.</span>

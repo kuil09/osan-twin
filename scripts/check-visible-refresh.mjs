@@ -38,7 +38,7 @@ try {
   await brief.locator(".brief-stop").first().waitFor();
   const legend=page.locator(".road-legend");
   await legend.waitFor();
-  const today=page.getByRole("button",{name:"지금 주변",exact:true});
+  const today=page.getByRole("button",{name:"생활편의",exact:true});
   await today.click();
   const row=page.locator("p.today-row").filter({hasText:"시험 통제"});
   await row.waitFor();

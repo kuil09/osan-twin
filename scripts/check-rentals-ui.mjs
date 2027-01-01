@@ -43,7 +43,7 @@ async function check(width) {
   const group = page.getByRole("group", { name: "대여 종류" });
   const heading = title => page.getByRole("heading", { name: title, exact: true });
   const entry = page.getByRole("button", { name: /공구 대여·도서관 대관/ });
-  const back = page.locator(".sheet-back").filter({ hasText: "지금 주변" });
+  const back = page.locator(".sheet-back").filter({ hasText: "생활편의" });
   async function snapshot(name) {
     const selector = 'html, .home-sheet, [aria-label="대여 종류"], [aria-label="대여 종류"] button, ' +
       '[aria-label="공공시설·물품 대여"], [aria-label="공공시설·물품 대여"] :is(summary,details,a,p,ul,li)';
@@ -110,7 +110,7 @@ async function check(width) {
       name: "우리집", lat: 37.159429, lon: 127.076737, dong: "중앙동", address: "경기도 오산시",
     })));
     await page.reload({ waitUntil: "domcontentloaded" });
-    await click(page.getByRole("button", { name: "지금 주변", exact: true }));
+    await click(page.getByRole("button", { name: "생활편의", exact: true }));
     await click(entry);
     await heading(directory).waitFor();
     assert.equal(new URL(page.url()).hash, "#rentals");
@@ -132,7 +132,7 @@ async function check(width) {
     assert.equal(new URL(page.url()).hash, "");
     assert.deepEqual(errors, []);
     assert.deepEqual(external, []);
-    console.log(`PASS ${engine} ${width}px: #rentals, 도서관, 측정기, 지금 주변, 종합운동장, 뒤로가기`);
+    console.log(`PASS ${engine} ${width}px: #rentals, 도서관, 측정기, 생활편의, 종합운동장, 뒤로가기`);
   } catch (error) {
     console.error(engine, width, page.url(), errors, external);
     throw error;

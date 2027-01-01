@@ -25,7 +25,7 @@ try {
     const kst = time=>new Date("2027-01-"+time+"+09:00");
     await page.clock.setFixedTime(kst("08T19:59:59"));
     await page.goto(base,{waitUntil:"domcontentloaded"});
-    await page.getByRole("button",{name:"지금 주변",exact:true}).click();
+    await page.getByRole("button",{name:"생활편의",exact:true}).click();
     const sheet = page.locator(".detail-sheet");
     await sheet.getByText("생활쓰레기와 재활용").click();
     const state = sheet.getByRole("status").filter({hasText:/문전 배출|평소 배출/});

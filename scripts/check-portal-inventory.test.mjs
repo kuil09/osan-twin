@@ -58,7 +58,8 @@ test("직접 여는 링크마다 구현 파일·경로를 대조하고 근거 �
     const source = read(file);
     assert.ok(r["주민이 할 일"] && r["갱신 또는 점검 계획"]);
     if (!url) {
-      assert.ok(source.includes(path.split(" › ")[1] === "생활정보" ? path.split(" › ")[2] : path.split(" › ")[1]));
+      const pathParts=path.split(" › ");
+      assert.ok(source.includes(pathParts[0] === "생활편의" ? pathParts[3] : pathParts[1]),path);
       continue;
     }
     const u = new URL(url);
@@ -77,7 +78,10 @@ test("직접 여는 링크마다 구현 파일·경로를 대조하고 근거 �
   assert.equal(totals(r => r["앱 연결 판정"] === "별도 링크"),41);
   assert.deepEqual(numbers(r => r["앱 연결 판정"] === "보관본만 대조"), [26,180,426,428,436,437]);
   assert.equal(totals(r => r["앱 연결 판정"] === "관련 자료"),5);
-  for (const i of [5,19]) assert.match(row(i)["앱 이용 경로"], /^시장·의원 › 공식 기록과 현역 의원 확인/);
+  assert.deepEqual(numbers(r=>r["앱 이용 경로"].startsWith("생활편의 › 생활 안내·예약 › 생활정보 › ")),[54,78,98,324,480]);
+  assert.deepEqual(numbers(r=>r["앱 이용 경로"].startsWith("일자리·지원 › 기업·협동조합 지원 › ")),[117,159]);
+  assert.equal(row(91)["앱 이용 경로"],"일정·공지 › 공지·소식 또는 생활편의 › 날씨·안전 › 재난문자·대피시설·침수 지도 › 생활안전지도");
+  for (const i of [5,19]) assert.match(row(i)["앱 이용 경로"], /^시정·의정 › 공식 기록과 현역 의원 확인/);
   assert.equal(totals(r => r["주소 대조"] === "다른 호스트" && r["앱에서 여는 URL"]),27);
   assert.equal(totals(r => r["주소 대조"] === "다른 호스트" && r["앱에서 여는 URL"] === r["조사 근거 URL"]),11);
   assert.equal(new Set(["원문 URL","조사 근거 URL","앱에서 여는 URL"].map(k => new URL(row(163)[k]).hostname)).size,3);

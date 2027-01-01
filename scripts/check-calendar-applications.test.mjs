@@ -1,6 +1,10 @@
 // node --experimental-strip-types --test scripts/check-calendar-applications.test.mjs
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
+import { readFileSync } from "node:fs";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import ts from "typescript";
 import { test } from "node:test";
 
 const src=new URL("../src/",import.meta.url);
@@ -10,7 +14,15 @@ registerHooks({
     const url=id.startsWith("@/") ? new URL(id.slice(2),src) : new URL(id,ctx.parentURL);
     return id.endsWith(".json") ? {url:url.href,shortCircuit:true,importAttributes:{type:"json"}} : next(url.href+".ts",ctx);
   },
+  load(url,ctx,next){
+    if(!url.endsWith("/components/ApplicationList.tsx")) return next(url,ctx);
+    const {outputText}=ts.transpileModule(readFileSync(new URL(url),"utf8"),{
+      fileName:url,compilerOptions:{jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext},
+    });
+    return {format:"module",source:outputText,shortCircuit:true};
+  },
 });
+const {ApplicationList,applicationListing}=await import("../src/components/ApplicationList.tsx");
 const {agendaFor,applicationCaption,calendarDetail,formerAction}=await import("../src/lib/event-calendar.ts");
 const {calendarPath,calendarRoute}=await import("../src/lib/calendar-link.ts");
 const {loadNeighborhood}=await import("../src/lib/local-data.ts");
@@ -20,6 +32,35 @@ const at=local=>new Date(local+"+09:00");
 const school=get("school-sucheong-e-1354317"),wings=get("osan-wings-53491"),club=get("youth-onycc-242");
 const grant=get("ev-003"),housing=get("ev-013");
 const now=at("2026-12-31T12:00:00");
+
+test("#166 일자리·지원은 접수 기간, 접수 예정, 잔여 자리 문의를 중복 없이 분리한다",()=>{
+  const html=renderToStaticMarkup(React.createElement(ApplicationList,{
+    items:[...events,{...club}],now,icon:()=>null,location:row=>row.place,
+    open:()=>assert.fail("렌더링 중에는 상세를 열지 않는다"),
+  }));
+  const groups=Object.fromEntries(Array.from(html.matchAll(/<section aria-label="([^"]+)">([\s\S]*?)<\/section>/g),
+    ([,label,body])=>[label,[...body.matchAll(/data-entry="([^"]+)"/g)].map(m=>m[1])]));
+  assert.deepEqual(Object.keys(groups),["접수 중","접수 예정","신청 문의"]);
+  assert.deepEqual(groups["접수 중"],[school.id,wings.id,club.id]);
+  assert.deepEqual(groups["신청 문의"],["welfare-segyo-3225","ev-006"]);
+  assert.ok(groups["접수 예정"].includes("ev-007"));
+  assert.ok(groups["접수 예정"].includes(grant.id));
+  const all=Object.values(groups).flat();
+  assert.equal(new Set(all).size,all.length);
+  assert.match(html,/접수 기간 · 2026.11.17 – 2027.2.2/);
+  assert.match(html,/잔여 자리 문의 · 수업 기간/);
+  assert.match(html,/신청 시작 2027.01.04 10:00\s+수업 2027.01.19/);
+});
+
+test("#166 접수일·시각이 잘못된 공지는 달력에만 남기고 실제 마감 시각부터 지원에서 제외한다",()=>{
+  for(const row of [{...club,deadline:"2027-02-29"},{...club,apply_from:"2027-02-03"},
+    {...grant,apply_at:"2027-01-19T10:00:00+09:00"},{...grant,deadline_at:"2027-01-27T12:00:00+09:00"}]){
+    assert.equal(applicationListing(row,now),undefined);
+    assert.deepEqual(agendaFor([row],"2027-01-01",now).notices,[row]);
+  }
+  assert.equal(applicationListing(grant,at("2027-01-26T17:59:59")),grant);
+  assert.equal(applicationListing(grant,at("2027-01-26T18:00:00")),undefined);
+});
 
 test("#119 연말 모집 세 건을 한 번씩 마감순으로 보여주고 원문과 달력의 마감일을 유지한다",()=>{
   for(const date of ["2026-12-31","2027-01-14","2027-02-01"]){

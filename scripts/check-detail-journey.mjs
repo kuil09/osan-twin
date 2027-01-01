@@ -31,7 +31,7 @@ try {
   await page.addInitScript(v=>localStorage.setItem("osan-home",JSON.stringify(v)),home);
   await page.clock.setFixedTime(new Date("2026-12-31T11:00:00+09:00"));
   await page.goto(base,{waitUntil:"domcontentloaded"});
-  await section("행사·공지");
+  await section("일정·공지");
   await section("장기 행사");
   await section("다음 달");
   await sheet.locator(".cal-row").filter({hasText:"운암초 겨울방학 돌봄교실"}).click();
@@ -41,11 +41,16 @@ try {
   assert.equal(await school.getByRole("link",{name:/학사일정/}).count(),1);
   await shot("school");
   await close();
-  await section("모집·지원");
+  await section("일자리·지원");
+  for(const name of ["접수 중","접수 예정","신청 문의"]){
+    await sheet.getByRole("region",{name,exact:true}).waitFor();
+  }
+  const ids=await sheet.locator("button.today-row[data-entry]").evaluateAll(nodes=>nodes.map(n=>n.dataset.entry));
+  assert.equal(new Set(ids).size,ids.length);
   assert.doesNotMatch(await sheet.innerText(),/면접 준비 비용|오색전 인센티브/);
   assert.match(await sheet.innerText(),/신청 예정 2027.01.20 ~ 2027.01.26 18:00/);
   assert.doesNotMatch(await sheet.innerText(),/중앙동 문화강좌/);
-  const sounds=sheet.locator("button.today-row").filter({hasText:"소리울도서관 겨울"});
+  const sounds=sheet.getByRole("region",{name:"접수 예정",exact:true}).locator("button.today-row").filter({hasText:"소리울도서관 겨울"});
   assert.match(await sounds.innerText(),/신청 시작 2027.01.04 10:00\s+수업 2027.01.19/);
   await sounds.click();
   const file=page.waitForEvent("download");
@@ -55,13 +60,24 @@ try {
   await opening.delete();
   await shot("opening");
   await close();
-  await section("모집·지원");
+  await section("일자리·지원");
   await select("출산·입양 장려금");
   assert.match(await sheet.locator(".support-payments").innerText(),/넷째 이상[\s\S]*600만 원[\s\S]*200만 원씩 3년/);
   await sheet.getByRole("link",{name:/지원 사업 안내/}).waitFor();
   await shot("support");
   await close();
-  await section("동네 변화");
+  await section("생활편의");
+  for(const name of ["집 근처","날씨·안전","생활 안내·예약","동네 소식"]){
+    await sheet.getByRole("heading",{name,exact:true}).first().waitFor();
+  }
+  const shops=sheet.getByRole("region",{name:"동네 가게 개폐업·인허가"});
+  await shops.locator("button.today-row").first().waitFor();
+  const business=await shops.locator("button.today-row").first().getAttribute("data-entry");
+  assert.ok(business);
+  await section("공사·개발");
+  await sheet.getByRole("heading",{name:"개발 계획·사업 공고"}).waitFor();
+  assert.equal(await shops.count(),0);
+  assert.equal(await sheet.locator('[data-entry="'+business+'"]').count(),0);
   await select("운암뜰");
   await sheet.locator("a[href^='https://']").first().waitFor();
   assert.equal(await sheet.getByRole("link",{name:/시의회 회의록/}).count(),1);
@@ -69,7 +85,7 @@ try {
   await shot("change");
   await close();
   await page.clock.setFixedTime(new Date("2027-01-28T20:15:00+09:00"));
-  await section("행사·공지");
+  await section("일정·공지");
   await sheet.locator('[data-day="2027-01-30"]').click();
   await sheet.locator(".cal-selected .cal-row").filter({hasText:"김장훈"}).click();
   await shot("event");

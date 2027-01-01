@@ -68,14 +68,15 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
     if (history.state?.osanStack === session.current) history.back();
     else visit(at.current - 1);
   },[visit]);
-  const open = useCallback((panel:T|null, hash = "", adopt = false) => {
+  const open = useCallback((panel:T|null, hash = "", mode?:"adopt"|"push") => {
     if (!panel) { closeAll(); return; }
     if (!session.current) session.current = String(performance.timeOrigin) + "-" + performance.now();
     const curr = entries.current[at.current];
     const dock = ["today","apply","changes","news","officials"];
     // Bound recursive nearby-place taps, not transitions between a list
     // and its detail. A detail always needs its own parent for Back.
-    const replace = !adopt && !!curr.panel && ((dock.includes(curr.panel) && dock.includes(panel)) ||
+    // An in-sheet shortcut has a parent even when both screens are dock tabs.
+    const replace = !mode && !!curr.panel && ((dock.includes(curr.panel) && dock.includes(panel)) ||
       (curr.panel === panel && (panel !== "place" || at.current >= 10)));
     const node = document.querySelector<HTMLElement>(".detail-sheet, .site-panel");
     if (node) {
@@ -95,7 +96,7 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
     delete state.osanVideoViewer;
     delete state.osanPageViewer;
     const url = location.pathname + location.search + hash;
-    if (replace || adopt) history.replaceState(state, "", url);
+    if (replace || mode==="adopt") history.replaceState(state, "", url);
     else history.pushState(state, "", url);
     const evicted=index-history.length;
     if (evicted>0) delete entries.current[evicted];
@@ -107,7 +108,7 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
 
   useEffect(() => {
     const pop = (event: PopStateEvent) => {
-      if ((location.hash==="#jobs" || location.hash==="#videos" || location.hash==="#civic" || location.hash==="#pins" || location.hash.startsWith("#site-") || calendarView(location.hash) || cameraRoute(location.hash)) && event.state?.osanStack !== session.current) return;
+      if ((location.hash==="#benefits" || location.hash==="#rentals" || location.hash==="#jobs" || location.hash==="#videos" || location.hash==="#civic" || location.hash==="#pins" || location.hash.startsWith("#site-") || calendarView(location.hash) || cameraRoute(location.hash)) && event.state?.osanStack !== session.current) return;
       const index = event.state?.osanStack === session.current ? event.state.level : 0;
       // Forward can revisit a viewer history entry after its iframe has
       // been destroyed. Return to the still-open sheet. Never create

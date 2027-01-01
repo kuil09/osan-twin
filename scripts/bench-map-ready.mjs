@@ -117,7 +117,7 @@ try {
         let next=await sample();
         output.idle=diff(prev,next);
         prev=next;
-        const target=path==="/"?page.getByRole("button",{name:"행사·공지",exact:true}):
+        const target=path==="/"?page.getByRole("button",{name:"일정·공지",exact:true}):
           page.locator(width===390?".map-layer-toggle":".map-tools button").first();
         for(let n=0;n<4;n++){
           await target.click({timeout:5000});

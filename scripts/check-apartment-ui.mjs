@@ -31,7 +31,7 @@ try {
   const lift=panel.locator(".today-row").filter({hasText:"승강기 로프"});
   const fire=panel.locator(".today-row").filter({hasText:"소방시설 점검"});
   await page.goto(base,{waitUntil:"domcontentloaded"});
-  await press("동네 변화");
+  await press("공사·개발");
   await lift.waitFor();
   assert.match(await lift.innerText(),/업체 입찰 마감 2027\.01\.04 17:00/);
   assert.doesNotMatch(await lift.innerText(),/의견 마감|신청|모집/);
@@ -83,7 +83,7 @@ try {
   }
   await panel.locator(".sheet-close").click();
   await panel.waitFor({state:"hidden"});
-  await press("행사·공지");
+  await press("일정·공지");
   await page.clock.resume();
   await panel.locator(".cal-selected").waitFor();
   assert.doesNotMatch(await panel.innerText(),/승강기 로프|소방시설 점검/);

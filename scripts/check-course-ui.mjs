@@ -31,12 +31,20 @@ try {
       assert.ok(await sheet.evaluate(n=>n.scrollWidth<=n.clientWidth+1));
       if(out)await page.screenshot({path:out+"/"+width+"-"+name+".png",animations:"disabled"});
     };
-    const course=id=>panel.locator('[data-entry="'+id+'"]');
+    const course=id=>sheet.locator('[data-entry="'+id+'"]');
     try{
       await page.clock.setFixedTime(new Date("2026-12-31T12:00:00+09:00"));
       await page.goto(base+"/#calendar/notices",{waitUntil:"domcontentloaded"});
-      const questions=panel.getByRole("region",{name:"강좌 잔여 자리 문의"});
+      const questions=sheet.getByRole("region",{name:"신청 문의",exact:true});
       const library=course("ev-006");
+      const shortcut=panel.locator(".cal-apply-link");
+      await shortcut.waitFor();
+      assert.equal(await library.count(),0);
+      assert.equal(await course("welfare-segyo-3225").count(),0);
+      await shortcut.click();
+      await sheet.getByRole("heading",{name:"일자리·지원",exact:true}).waitFor();
+      await sheet.locator(".jobs-entry").waitFor();
+      await sheet.locator(".benefits-entry").waitFor();
       await library.waitFor();
       assert.deepEqual(await questions.locator("[data-entry]").evaluateAll(nodes=>nodes.map(n=>n.dataset.entry)),["welfare-segyo-3225","ev-006"]);
       assert.doesNotMatch(await questions.innerText(),/수강생 모집|신청 가능|접수 중/);
@@ -49,6 +57,11 @@ try {
       await snap("contact");
       await page.goBack();
       await library.waitFor();
+      assert.ok(await library.evaluate(button=>button===document.activeElement));
+      await page.goBack();
+      await shortcut.waitFor();
+      assert.equal(page.url(),base+"/#calendar/notices");
+      assert.ok(await shortcut.evaluate(button=>button===document.activeElement));
       await page.clock.setFixedTime(new Date("2027-01-20T09:00:00+09:00"));
       await page.goto(base+"/#calendar/periods",{waitUntil:"domcontentloaded"});
       await library.waitFor();
@@ -66,7 +79,10 @@ try {
       await library.waitFor();
       await panel.getByRole("button",{name:"공지·소식",exact:true}).click();
       await panel.locator(".cal-notices").waitFor();
+      await shortcut.click();
+      await sheet.getByRole("region",{name:"접수 중",exact:true}).waitFor();
       assert.equal(await questions.count(),0);
+      assert.equal(await library.count(),0);
       assert.ok(!calls.includes("/api/nearby"));
       assert.deepEqual(errors,[]);
       console.log(width,"선착순 문의·연락처, 수업과 접수 구분, 개강 후 중복 제거 OK");

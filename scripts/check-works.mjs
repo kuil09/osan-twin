@@ -49,7 +49,7 @@ try {
 
   await page.evaluate(home=>localStorage.setItem("osan-home",JSON.stringify(home)),address);
   await page.goto(base.href+"?works-test",{waitUntil:"domcontentloaded"});
-  await tap(page.getByRole("button",{name:"동네 변화",exact:true}));
+  await tap(page.getByRole("button",{name:"공사·개발",exact:true}));
   await road.waitFor();
   await shot("changes");
   await tap(region("건축 현장").getByRole("link",{name:/신장2동 신청사/}));

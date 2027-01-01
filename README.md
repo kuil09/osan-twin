@@ -6,13 +6,23 @@
 
 ## 바로 보기
 
-[오산 트윈](https://osan-twin.vercel.app/)에서 지도를 움직여 시설을 누르면 운영시간과 공지를 볼 수 있습니다. [행사·공지](https://osan-twin.vercel.app/#calendar)는 집을 등록하지 않아도 열립니다.
+[오산 트윈](https://osan-twin.vercel.app/)에서 지도를 움직여 시설을 누르면 운영시간과 공지를 볼 수 있습니다. [일정·공지](https://osan-twin.vercel.app/#calendar)는 집을 등록하지 않아도 열립니다.
 
 - 처음 열거나 **집 위치 변경**을 누르면 **현재 위치**와 **주소·아파트 검색**을 이용할 수 있습니다. 지도를 움직여 집 아이콘 아래의 점을 맞춘 뒤 **집 등록** 또는 **이 위치로 변경**을 누르세요. 주소는 일부 건물만 지원합니다. [위치와 주소 처리](docs/usage-privacy.md)
 - **일정 달력**에서 날짜와 신청 시각을 고릅니다. 이틀 이내 행사, 접수 시작과 마감, 휴관·재개관처럼 날짜가 확인된 일정을 표시합니다.
 - [**장기 행사**](https://osan-twin.vercel.app/#calendar/periods)에는 사흘 이상 이어지는 행사를 해당 월마다 한 번만 표시합니다. 방학과 강좌를 매일 열리는 행사처럼 세지 않습니다.
 - [**공지·소식**](https://osan-twin.vercel.app/#calendar/notices)은 행사 날짜가 없는 자료와 기관별 게시물입니다. [시청 연관 메뉴 조사](docs/osan-portal-inventory.md)에서 앱과 연결된 범위를 확인할 수 있습니다.
 - 지도 위 **교통 CCTV**는 오산IC 영상으로 시작합니다. 시내 교차로 2곳과 국도·고속도로 17곳을 지도와 도로별 목록에서 선택할 수 있습니다. [오산운동장사거리](https://osan-twin.vercel.app/#cctv/stadium)처럼 지점 바로가기를 열어도 해당 영상 하나만 재생합니다. 국가교통정보센터에 연결할 수 없을 때는 같은 지점의 공개 플레이어로 전환합니다. 집 좌표를 전송하지 않으며 패널을 닫거나 화면을 떠나면 재생을 중지합니다.
+
+### 메뉴에서 바로 열기
+
+| 메뉴 | 주요 동선 |
+|---|---|
+| 생활편의 | 집 근처 교통과 의료, 쓰레기 배출, [공구·공간 대여](https://osan-twin.vercel.app/#rentals) |
+| 일정·공지 | [달력](https://osan-twin.vercel.app/#calendar), 장기 행사, 날짜가 없는 공지 |
+| 일자리·지원 | [채용](https://osan-twin.vercel.app/#jobs), [생활 혜택](https://osan-twin.vercel.app/#benefits), 강좌 접수 |
+| 공사·개발 | 공사 구간, 개발 계획과 단지 공고 |
+| 시정·의정 | [오산시장·국회의원·시의회 활동](https://osan-twin.vercel.app/#civic) |
 
 ## 로컬 실행
 

@@ -54,7 +54,7 @@ export function BulletinBoard({today,items,regional}:Props) {
     </details>}
     <CityNotices today={today} exclude={seen}/>
     <a href="#civic" className="today-row">
-      <strong>시장·국회의원·시의회 활동 ›</strong>
+      <strong>오산시장·국회의원·시의회 활동 ›</strong>
       <small>회의록·보도·영상과 공식 채널</small>
     </a>
     {!!news.length && <h3>지역 소식</h3>}

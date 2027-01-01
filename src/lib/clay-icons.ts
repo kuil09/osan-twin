@@ -2,10 +2,11 @@ export type ClayIcon =
   | "home" | "bus" | "village_bus" | "bus_stop" | "pharmacy" | "clinic"
   | "school" | "library" | "community_center" | "market" | "restaurant" | "cafe"
   | "shop" | "event" | "class" | "notice" | "recruitment" | "welfare"
-  | "construction" | "development" | "trash" | "report" | "today" | "news";
+  | "construction" | "development" | "trash" | "report" | "today" | "news"
+  | "briefcase" | "assembly";
 
 export function clayIcon(name: ClayIcon) {
-  return `/clay/${name}.png`;
+  return `/clay/${name}.${name === "briefcase" || name === "assembly" ? "webp" : "png"}`;
 }
 
 export function placeIcon(name: string, category = ""): ClayIcon {
