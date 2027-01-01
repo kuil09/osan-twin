@@ -3,6 +3,10 @@ import {jobabaFeed} from "@/lib/live/jobaba";
 import {verifiedJobs,jobsCheckedAt} from "@/lib/verified-jobs";
 import {seoulDay} from "@/lib/service-day";
 
+// These public lookups use no database. Keep them close to the Korean APIs,
+// independent of the default region for transactional routes.
+export const runtime="edge";
+export const preferredRegion="icn1";
 export const dynamic="force-dynamic";
 
 export async function GET() {

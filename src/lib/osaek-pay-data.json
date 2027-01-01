@@ -1,7 +1,7 @@
 {
   "checkedOn": "2027-01-01",
   "source": "https://www.data.go.kr/data/15058640/openapi.do",
-  "method": "csv",
+  "method": "api",
   "merchants": [
     {
       "name": "(주)다올",

@@ -54,37 +54,78 @@ export function eligible(row) {
     return {name, address};
 }
 
-export async function fromApi(key, request = fetch) {
-  if (!key?.trim() || key.trim().toLowerCase() === "sample") throw new Error("정식 인증키가 필요합니다.");
-  const active = [];
-  let total;
-  const size = 1000;
-  for (let page = 1; ; page++) {
-    const url = new URL(api);
-    url.search = new URLSearchParams({ KEY: key.trim(), Type: "json", SIGUN_NM: "오산시",
-      pIndex: String(page), pSize: String(size) });
-    // Don't print API failures containing a URL or secret in the response.
-    let head, row;
-    try {
-      const response = await request(url, {signal: AbortSignal.timeout(30000), redirect: "error"});
-      if (!response.ok) throw new Error();
-      [{head}, {row}] = (await response.json()).RegionMnyFacltStus;
-    } catch {
-      throw new Error("경기데이터드림 인증 또는 응답을 확인하세요.");
-    }
-    const count = Number(head[0].list_total_count);
-    total ??= count;
-    if (head[1].RESULT.CODE !== "INFO-000" || !Number.isSafeInteger(count) || count <= 5 ||
-        count !== total || row.length !== Math.min(size, total - (page - 1) * size))
-      throw new Error("샘플 또는 불완전한 API 응답입니다.");
-    for (const r of row) {
-      if (r.SIGUN_NM !== "오산시" || !Object.keys(fields).every(k => Object.hasOwn(r,k)))
-        throw new Error("시군 필터와 열을 확인하세요.");
-      const candidate = eligible(r);
-      if (candidate) active.push(candidate);
-    }
-    if (page * size >= total) return { count: total, active };
+// This API can repeat entire rows across two pages and omit others even
+// when the sum of the page lengths agrees with list_total_count. Do not
+// confuse a repeated franchise number with two separate registrations at
+// the same address. Use the number only during this import.
+async function merchantPage(key, request, page, title) {
+  const url = new URL(api);
+  url.search = new URLSearchParams({ KEY: key, Type: "json", SIGUN_NM: "오산시",
+    pIndex: String(page), pSize: "1000", ...(title ? { CMPNM_NM: title } : {}) });
+  let head, row;
+  try {
+    const response = await request(url, {signal: AbortSignal.timeout(30000), redirect: "error"});
+    if (!response.ok) throw new Error();
+    const payload = await response.json();
+    if (title && payload?.RESULT?.CODE === "INFO-200") return { count: 0, row: [] };
+    [{head}, {row}] = payload.RegionMnyFacltStus;
+  } catch {
+    throw new Error("경기데이터드림 인증 또는 응답을 확인하세요.");
   }
+  const count = Number(head?.[0]?.list_total_count);
+  if (head?.[1]?.RESULT?.CODE !== "INFO-000" || !Number.isSafeInteger(count) ||
+      count < (title ? 1 : 6) || count > (title ? 1000 : 20000) || !Array.isArray(row) ||
+      row.length !== Math.min(1000, count - (page - 1) * 1000))
+    throw new Error("샘플 또는 불완전한 API 응답입니다.");
+  return { count, row };
+}
+
+// Resolve missed, previously published names in groups. No user's location,
+// home, search or other inputs are passed to the province.
+function missingTerms(previous, active) {
+  const lookup = matcher.indexOsaekMerchants(active);
+  const missing = previous.filter(r => !lookup(r.name, r.address)).map(r => r.name.trim());
+  const terms = new Set();
+  for (const name of missing) {
+    const word = name.match(/약국|의원|병원|마트|시장|식당|슈퍼|세탁|편의점|헤어|치킨|떡집|빵집|카페|분식|미용|김밥/)?.[0];
+    terms.add(word || name);
+  }
+  if (terms.size > 64) throw new Error("목록 변동이 큽니다. 경기도 공식 파일과 대조하세요.");
+  return [...terms];
+}
+
+export async function fromApi(key, request = fetch, previous = []) {
+  if (!key?.trim() || key.trim().toLowerCase() === "sample") throw new Error("정식 인증키가 필요합니다.");
+  const registrations = new Map();
+  const add = (rows, term) => {
+    for (const row of rows) {
+      const number = row?.FRCS_NO;
+      if (row?.SIGUN_NM !== "오산시" || !Object.keys(fields).every(k => Object.hasOwn(row,k)) ||
+          typeof number !== "string" || !number.trim() || (term && !row.CMPNM_NM?.includes(term)))
+        throw new Error("오산시 가맹점의 검색 조건과 열을 확인하세요.");
+      const candidate = eligible(row);
+      if (registrations.has(number)) {
+        const before = registrations.get(number);
+        if (before?.name !== candidate?.name || before?.address !== candidate?.address)
+          throw new Error("조회 도중 가맹 정보가 바뀌었습니다. 다시 조회하세요.");
+      } else registrations.set(number, candidate);
+    }
+  };
+  const active = () => [...registrations.values()].filter(Boolean);
+  const first = await merchantPage(key.trim(), request, 1);
+  add(first.row);
+  for (let page = 2; page <= Math.ceil(first.count / 1000); page++) {
+    const next = await merchantPage(key.trim(), request, page);
+    if (first.count !== next.count) throw new Error("조회 도중 가맹점 수가 바뀌었습니다.");
+    add(next.row);
+  }
+  const overlap = first.count - registrations.size;
+  const terms = overlap ? missingTerms(previous, active()) : [];
+  for (const term of terms) {
+    const extra = await merchantPage(key.trim(), request, 1, term);
+    add(extra.row, term);
+  }
+  return { count:first.count, active:active(), overlap, lookups:terms.length, unique:registrations.size };
 }
 
 // MS949 export. Stream records, including commas, quoted newlines and "".
@@ -159,9 +200,10 @@ async function collect() {
       new Date(stamp).toISOString().slice(0,10) !== stamp || stamp > today || extra.length))
     throw new Error("공식 파일과 기준일을 함께 지정하세요. --csv <경로> --as-of YYYY-MM-DD");
   const checkedOn = offline ? stamp : today;
-  const { count, active } = offline ? await fromCsv(createReadStream(path)) : await fromApi(key);
+  const { count, active, ...coverage } = offline ? await fromCsv(createReadStream(path))
+    : await fromApi(key, fetch, read("osaek-pay-data.json").merchants);
   const { counts, merchants } = matchOsaekRows(localPlaces(), active);
-  console.info({count, active: active.length, matched: merchants.length, counts});
+  console.info({count, ...coverage, active: active.length, matched: merchants.length, counts});
   if (!counts["시장"] || !counts["생활"] || !counts.clinics || !counts.pharmacies)
     throw new Error("업종별 결과를 확인하세요. 기존 자료를 유지합니다.");
   const snapshot = { checkedOn, source: matcher.osaekPaySource, method: offline ? "csv" : "api", merchants };

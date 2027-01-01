@@ -61,7 +61,7 @@ test("정식 키 없는 표본은 사용하지 않고 오산시 API 전 페이�
     assert.equal(url.searchParams.get("SIGUN_NM"),"오산시");
     const page = Number(url.searchParams.get("pIndex"));
     requests.push(page);
-    const row = Array.from({length:page === 1 ? 1000 : 1},(_,i)=>({...paid, CMPNM_NM:"테스트"+page+"-"+i}));
+    const row = Array.from({length:page === 1 ? 1000 : 1},(_,i)=>({...paid, FRCS_NO:page+"-"+i, CMPNM_NM:"테스트"+page+"-"+i}));
     return Response.json({RegionMnyFacltStus:[{head:[{list_total_count:1001},{RESULT:{CODE:"INFO-000"}}]},{row}]});
   };
   await assert.rejects(fromApi("",fake));
@@ -74,6 +74,39 @@ test("정식 키 없는 표본은 사용하지 않고 오산시 API 전 페이�
     {head:[{list_total_count:7000},{RESULT:{CODE:"INFO-000"}}]}, {row:Array(5).fill(paid)},
   ]})));
   await assert.rejects(fromApi("fixture",async()=>new Response("<html/>")));
+});
+
+test("페이지가 겹치면 기존 점포를 상호로 묶어 다시 대조하고 복수 가맹 등록은 여전히 제외한다", async () => {
+  const previous = ["오색 약국","세교약국","이전약국"].map(name=>({name,address:paid.REFINE_ROADNM_ADDR}));
+  const full = Array.from({length:1000},(_,i)=>({...paid,FRCS_NO:String(i),CMPNM_NM:"금암"+i}));
+  const page = (row,count=row.length)=>Response.json({RegionMnyFacltStus:[
+    {head:[{list_total_count:count},{RESULT:{CODE:"INFO-000"}}]}, {row},
+  ]});
+  const visits=[];
+  const fake = async (url, options)=>{
+    const title = url.searchParams.get("CMPNM_NM");
+    visits.push(title || url.searchParams.get("pIndex"));
+    assert.equal(url.searchParams.get("SIGUN_NM"),"오산시");
+    assert.equal(options.redirect,"error");
+    if (title) return page([
+      {...paid,FRCS_NO:"A"},{...paid,FRCS_NO:"B",CMPNM_NM:"세교약국"},
+      {...paid,FRCS_NO:"C",CMPNM_NM:"세교약국"},
+      {...paid,FRCS_NO:"D",CMPNM_NM:"이전약국",LEAD_TAX_MAN_STATE_CD:"03"},
+    ]);
+    return page(url.searchParams.get("pIndex")==="1"?full:full.slice(0,4),1004);
+  };
+  const result=await fromApi("fixture",fake,previous);
+  assert.deepEqual(visits,["1","2","약국"]);
+  assert.equal(result.overlap,4);
+  assert.equal(result.unique,1004);
+  assert.equal(result.lookups,1);
+  assert.equal(result.active.length,1003);
+  assert.deepEqual(matchOsaekRows(previous,result.active).merchants,[previous[0]]);
+  assert.doesNotMatch(JSON.stringify(result),/FRCS_NO|fixture/);
+  await assert.rejects(fromApi("fixture",async url=>url.searchParams.has("CMPNM_NM")?
+    page([{...paid,FRCS_NO:"X",CMPNM_NM:"시장"}]):fake(url,{redirect:"error"}),previous),/검색 조건/);
+  await assert.rejects(fromApi("fixture",async url=>url.searchParams.get("pIndex")==="1"?
+    page(full,1001):page([{...full[0],CMPNM_NM:"세교약국"}],1001)),/바뀌었습니다/);
 });
 
 test("파일에서 따옴표·쉼표와 나뉜 문자를 읽고 지역·휴폐업과 실제 점포 주소를 대조한다", async () => {

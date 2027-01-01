@@ -68,8 +68,9 @@ function wage(value:string) {
 
 function destination(link:unknown,government:boolean,company:string) {
   if(typeof link!=="string" || link.length>480)return;
-  const u=URL.parse(link);
-  if(!u || u.username || u.password || u.port || u.hash)return;
+  let u:URL;
+  try { u=new URL(link); } catch { return; }
+  if(u.username || u.password || u.port || u.hash)return;
   if(u.origin==="https://job.gg.go.kr" && u.pathname===(government ? "/pblcEmpmn/publicJobDetail.do":"/empmn/jobEntDtl.do")) {
     const id=u.searchParams.get("seq");
     if(id && /^\d{1,12}$/.test(id))return {id,url:u.origin+u.pathname+"?seq="+id,viaSearch:false};
@@ -146,7 +147,7 @@ async function load(table:Table,apiKey:string,date:string) {
     const query=new URLSearchParams({KEY:apiKey,Type:"json",pIndex:String(page),pSize:"1000"});
     if(table==="GGJOBABARECRUSTM")query.set("PBANC_CONT","오산");
     const response=await fetch("https://openapi.gg.go.kr/"+table+"?"+query,{
-      cache:"no-store",redirect:"error",signal:AbortSignal.timeout(Math.max(1,5300-(Date.now()-started))),
+      cache:"no-store",redirect:"error",signal:AbortSignal.timeout(Math.max(1,8200-(Date.now()-started))),
       // This API mislabels its JSON as HTML and fails on a strict Accept.
       // Ask for JSON via Type and validate the body and rows below.
       headers:{"Accept":"*/*"},
