@@ -146,19 +146,32 @@ async function load(table:Table,apiKey:string,date:string) {
   for(let page=1;page<=3;page++){
     const query=new URLSearchParams({KEY:apiKey,Type:"json",pIndex:String(page),pSize:"1000"});
     if(table==="GGJOBABARECRUSTM")query.set("PBANC_CONT","오산");
-    const response=await fetch("https://openapi.gg.go.kr/"+table+"?"+query,{
-      cache:"no-store",redirect:"error",signal:AbortSignal.timeout(Math.max(1,8200-(Date.now()-started))),
-      // This API mislabels its JSON as HTML and fails on a strict Accept.
-      // Ask for JSON via Type and validate the body and rows below.
-      headers:{"Accept":"*/*"},
-    });
-    if(!response.ok || Number(response.headers.get("content-length"))>4_000_000)throw Error("Regional jobs unavailable");
-    const raw=await response.text();
-    if(raw.length>3_500_000 || !raw.trimStart().startsWith("{"))throw Error("Unexpected jobs response");
-    const result=jobabaRows(table,JSON.parse(raw));
-    rows.push(...result.rows);
-    if(rows.length>=result.count)return {items:normalize(table,rows,date),complete:true};
-    if(result.rows.length<1000)throw Error("Unexpected page size");
+    // The first filter can span pages. Bound total wait instead of giving
+    // each page a fresh budget. Never include a request URL in diagnostics.
+    let phase="connect",status=0;
+    try {
+      const response=await fetch("https://openapi.gg.go.kr/"+table+"?"+query,{
+        cache:"no-store",redirect:"error",signal:AbortSignal.timeout(Math.max(1,15000-(Date.now()-started))),
+        // This API mislabels its JSON as HTML and fails on a strict Accept.
+        // Ask for JSON via Type and validate the body and rows below.
+        headers:{"Accept":"*/*"},
+      });
+      status=response.status;
+      phase="headers";
+      if(!response.ok || Number(response.headers.get("content-length"))>4_000_000)throw Error("Regional jobs unavailable");
+      phase="body";
+      const raw=await response.text();
+      if(raw.length>3_500_000 || !raw.trimStart().startsWith("{"))throw Error("Unexpected jobs response");
+      phase="schema";
+      const result=jobabaRows(table,JSON.parse(raw));
+      rows.push(...result.rows);
+      if(rows.length>=result.count)return {items:normalize(table,rows,date),complete:true};
+      if(result.rows.length<1000)throw Error("Unexpected page size");
+    } catch (error) {
+      const reason=error instanceof Error && ["TimeoutError","AbortError","TypeError","SyntaxError"].includes(error.name) ? error.name : "invalid";
+      console.warn("[jobs-feed]", table, page, phase, status, reason, Date.now()-started);
+      throw Error("Regional jobs unavailable");
+    }
   }
   return {items:normalize(table,rows,date),complete:false};
 }
