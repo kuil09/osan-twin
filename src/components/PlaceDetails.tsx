@@ -1,14 +1,17 @@
 import type { PlaceVideo } from "@/lib/map/post-label";
 import { VenueVideos } from "./PlaceVideos";
 import { destinationHref } from "@/lib/format";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import { distanceText, paragraphs, priceRows, roadAddress, type Price } from "@/lib/place-format";
 import type { NearbyPlace } from "./HomeApp";
 import { FacilityDetails, hasFacilityDetails } from "./FacilityDetails";
 import { OpeningHours, useLocalClock } from "./OpeningHours";
 import { seoulDay, DAY_MS } from "@/lib/service-day";
-import { isDining } from "@/lib/public-exposure";
+import { isDining, isLocalShop } from "@/lib/public-exposure";
 import "./places.css";
+
+export const OsaekPay = dynamic(() => import("./OsaekPay"), { ssr: false });
 
 export function PriceTable({offers, unit, asOf}: {offers:Price[]; unit?:string; asOf?:string}) {
   return <div className="price-table">
@@ -73,6 +76,8 @@ export function PlaceDetails({place,icon,initialDate,pinControl,videos,news}:{
     {bits.length>0 && <p className="place-bits">{bits.join(" · ")}</p>}
     <OpeningHours key={place.id+(initialDate ?? "")} place={place} initialDate={initialDate}
       showClass={!news?.items.some(item=>item.title.replace(/\s/g,"").includes("겨울독서문화교실"))} />
+    {!city && place.kind!=="library" && place.addr && isLocalShop({title:place.name, category:profile?.category}) &&
+      <OsaekPay name={place.name} address={place.addr}/>}
     {!!profile?.prices.length && <PriceTable offers={profile.prices} asOf={profile.asOf} unit={profile.priceUnit}/>}
     {description.map((line,i)=><p key={i}>{line}</p>)}
     {place.addr && <address>{roadAddress(place.addr)}</address>}

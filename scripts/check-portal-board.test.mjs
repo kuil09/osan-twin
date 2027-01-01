@@ -55,13 +55,13 @@ test("기관 웹페이지, 첨부 버튼, 매장 찾기 내부 요청으로 돌�
   const code=path=>readFileSync(new URL("../"+path,import.meta.url),"utf8");
   const server=path=>code("src/lib/"+path+".ts");
   for(const path of ["live/portal-board","osan-notices","live/notice-feed","live/events"]){
-    assert.doesNotMatch(server(path),/\bfetch(?:Text|Json)?\s*\(|parsePortal|fn_fileDataDown|<t[rd]\b|<tbody|list_tit|list\.do\?/);
+    assert.doesNotMatch(server(path),/\bfetch(?:Text|Json)?\s*\(|parsePortal|getSetCookie|downloadSheetData|fn_fileDataDown|<t[rd]\b|<tbody|list_tit|list\.do\?/);
   }
   for(const path of ["live/local-refresh","live/jobaba"]){
     assert.doesNotMatch(server(path),/list\.do\?|view\.do\?|HTMLParser|text\/html|<t[rd]\b|<tbody/);
   }
-  for(const path of ["osan_catalog.py","check-daiso-directory.py","import-jobaba.py"]){
-    assert.doesNotMatch(code("scripts/"+path),/BeautifulSoup|HTMLParser|fn_fileDataDown|selectFileDataDownload|cs\/ajax|fileDownload\.do|text\/html/);
+  for(const path of ["osan_catalog.py","check-daiso-directory.py","import-jobaba.py","build-osaek-pay.mjs"]){
+    assert.doesNotMatch(code("scripts/"+path),/BeautifulSoup|HTMLParser|getSetCookie|downloadSheetData|fn_fileDataDown|selectFileDataDownload|cs\/ajax|fileDownload\.do|text\/html/);
   }
   assert.doesNotMatch(code("scripts/check-daiso-directory.py"),/urllib\.request|\brequests\b|urlopen/);
   assert.ok(code("scripts/osan_catalog.py").includes(String.raw`https://api\.odcloud\.kr/api/`));

@@ -10,7 +10,8 @@ import ts from "typescript";
 // Render the actual component with the repository's public directory.
 registerHooks({
   resolve(id, ctx, next) {
-    if (id === "./FamilyVisit" || id === "./CityHallGuide") return next(id + ".tsx", ctx);
+    if (["./FamilyVisit","./CityHallGuide","./OsanRentals"].includes(id)) return next(id + ".tsx", ctx);
+    if (id.endsWith(".module.css")) return { url: "data:text/javascript,export default {}", shortCircuit: true };
     if (id.endsWith(".css")) return { url: "data:text/javascript,", shortCircuit: true };
     if (id.endsWith(".json")) return { ...next(id, ctx), importAttributes: { type: "json" } };
     if (id.startsWith("@/")) return next(new URL("../src/" + id.slice(2) + ".ts", import.meta.url).href, ctx);

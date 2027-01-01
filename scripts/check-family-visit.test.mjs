@@ -10,11 +10,12 @@ import ts from "typescript";
 const src = new URL("../src/", import.meta.url);
 registerHooks({
   resolve(id, ctx, next) {
+    if (id.endsWith(".module.css")) return { url: "data:text/javascript,export default {}", shortCircuit: true };
     if (id.endsWith(".css")) return { url: "data:text/javascript,", shortCircuit: true };
     if (id.endsWith(".json")) return { ...next(id, ctx), importAttributes: { type: "json" } };
     if (ctx.parentURL?.startsWith(src.href) && (id.startsWith(".") || id.startsWith("@/"))) {
       const url = id.startsWith("@/") ? new URL(id.slice(2), src) : new URL(id, ctx.parentURL);
-      return next(url.href + (id === "./FamilyVisit" || id === "./CityHallGuide" ? ".tsx" : ".ts"), ctx);
+      return next(url.href + (["./FamilyVisit","./CityHallGuide","./OsanRentals"].includes(id) ? ".tsx" : ".ts"), ctx);
     }
     return next(id, ctx);
   },

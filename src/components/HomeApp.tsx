@@ -13,7 +13,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { FacilityDetails, hasFacilityDetails, facilityCount } from "./FacilityDetails";
-import { PlaceDetails, ShopList, VisitLink, MarketDays } from "./PlaceDetails";
+import { PlaceDetails, ShopList, VisitLink, MarketDays, OsaekPay } from "./PlaceDetails";
 import { WasteGuide } from "./WasteGuide";
 import { paragraphs, distanceText, roadAddress } from "@/lib/place-format";
 import { DAY_MS, seoulDay } from "@/lib/service-day";
@@ -171,6 +171,14 @@ const sections = [
   { id: "changes", label: "동네 변화", icon: "development" },
 ] as const;
 type Section = typeof sections[number]["id"];
+const publicRoutes = {jobs:"#jobs",videos:"#videos",officials:"#civic",pins:"#pins",rentals:"#rentals"} as const;
+type PublicPanel = keyof typeof publicRoutes;
+function publicPanel(id:string|null):id is PublicPanel {
+  return !!id && Object.hasOwn(publicRoutes,id);
+}
+const routesByHash=new Map<string,PublicPanel>(
+  (Object.keys(publicRoutes) as PublicPanel[]).map(key=>[publicRoutes[key],key])
+);
 
 const HOME_KEY = "osan-home";
 
@@ -234,6 +242,9 @@ function mapPlaces(payload: Pick<NearbyPayload,"places"|"open_places"|"life_plac
   return picked;
 }
 
+const RentalDirectory = dynamic(()=>import("./RentalDirectory").then(m=>m.RentalDirectory), {
+  loading:()=> <p role="status">대여 장소를 불러오고 있어요.</p>,
+});
 const Jobs = dynamic(()=>import("./Jobs").then(m=>m.Jobs), {
   loading:()=> <p role="status">오산 일자리 공고를 열고 있어요.</p>,
 });
@@ -285,6 +296,7 @@ function SitePanel({ site, videos, pins, onClose, onBack, previous, articles, op
       {tenant && <DaisoTenant shop={tenant}/>}
       {(standalone || work) && <WorkDetail name={site.name} standalone={standalone}/>}
       {!standalone && <OpeningHours site={site} />}
+      {["vet","grocery","mart"].includes(site.model) && <OsaekPay name={site.name} address={site.address}/>}
       {site.id==="jobs-centre" && previous!=="오산 일자리" && <a href="#jobs" className="jobs-entry">오산 일자리 · 채용 공고 보기 ›</a>}
       {market && <MarketDays />}
       {!municipal && !market && paragraphs(site.note).map((paragraph,i) => <p className="small" key={i}>{paragraph}</p>)}
@@ -403,7 +415,7 @@ export function HomeApp({
   const currentVehicle = selectedVehicle(vehicles,vehicle);
   const [camera, setCamera] = useState<typeof trafficCameras.items[number]>();
   const roadFeed = useTraffic(ready);
-  type Sheet = Section | "jobs" | "videos" | "post" | "pins" | "site" | "weather" | "civic" | "vehicle" | "traffic" | "cameras" | "health" | "place" | "bus" | "life" | "venue" | "venueItem";
+  type Sheet = Section | keyof typeof publicRoutes | "post" | "site" | "weather" | "civic" | "vehicle" | "traffic" | "cameras" | "health" | "place" | "bus" | "life" | "venue" | "venueItem";
   const [civic, setCivic] = useState<HomeMarker | null>(null);
   const [savedVenue, setVenueNews] = useState<(VenueNews & {markerId:string}) | null>(null);
   const [place, setPlace] = useState<NearbyPlace | null>(null);
@@ -467,7 +479,7 @@ export function HomeApp({
     if (next!=="news" || !hash) setLinkedEntry(undefined);
     if (isUsageEvent(next)) recordUsage(next);
     if (next === "site" && adopt && hash?.startsWith("#site-osan-station")) recordUsage("station");
-    const route = next==="jobs" ? "#jobs" : next==="videos" ? "#videos" : next==="officials" ? "#civic" : next==="pins" ? "#pins" : next==="news" ? calendarHash("month") : next==="cameras" ? cameraHash(trafficCameras.items[0]) : undefined;
+    const route = publicPanel(next) ? publicRoutes[next] : next==="news" ? calendarHash("month") : next==="cameras" ? cameraHash(trafficCameras.items[0]) : undefined;
     if (next==="cameras" && !hash) setCamera(trafficCameras.items[0]);
     openPanel(next,hash ?? route,adopt);
   }, [openPanel]);
@@ -513,10 +525,11 @@ export function HomeApp({
   useEffect(() => {
     const readSite = (event?:HashChangeEvent) => {
       const route = location.hash;
-      if ((route==="#jobs" || route==="#videos" || route==="#civic" || route==="#pins") && !ownsEntry()) {
+      const panel = routesByHash.get(route);
+      if (panel && !ownsEntry()) {
         if (!event) history.replaceState(history.state,"",location.pathname+location.search);
-        if (route==="#pins") setPinView("saved");
-        setSheet(route==="#jobs" ? "jobs" : route==="#videos" ? "videos" : route==="#civic" ? "officials" : "pins",route,Boolean(event));
+        if (panel==="pins") setPinView("saved");
+        setSheet(panel,route,Boolean(event));
         return;
       }
       const cameras=cameraRoute(route);
@@ -583,7 +596,7 @@ export function HomeApp({
   // Deep links to a facility and its articles keep the same map centre.
   // The station timetable and campsite booking do not need a calendar fetch.
   const openPost=useCallback((item:MapPost)=>{ selectPost(item);setSheet("post") },[setSheet]);
-  const independent=sheet==="jobs" || sheet==="videos" || sheet==="post" || sheet==="pins" || sheet==="bus" || sheet==="place" || sheet==="civic" || sheet==="officials";
+  const independent=publicPanel(sheet) || sheet==="post" || sheet==="bus" || sheet==="place" || sheet==="civic";
   const trafficOpen=sheet==="cameras" || sheet==="traffic";
   const publicSite=(!home || editing) && (sheet==="site" || sheet==="venueItem") ? selectedSite : undefined;
   const publicOpen=(!home || editing) && (sheet==="news" || sheet==="life" || !!publicSite);
@@ -794,11 +807,11 @@ export function HomeApp({
       source:"오산시 도서관 자료실 운영시간",checked_at:branch?.checkedAt ?? "",
     });
   };
-  const publications=sheet==="jobs" ? <Jobs filter={jobFilter} change={setJobFilter} day={jobDay} chooseDay={chooseJobDay} scope={jobScope} setScope={setJobScope}/> : sheet==="videos" ? <VideoIndex videos={videos} section={videoSection} select={setVideoSection} open={openVideoPlace} retry={retryVideos}/> :
+  const publications=sheet==="rentals" ? <RentalDirectory/> : sheet==="jobs" ? <Jobs filter={jobFilter} change={setJobFilter} day={jobDay} chooseDay={chooseJobDay} scope={jobScope} setScope={setJobScope}/> : sheet==="videos" ? <VideoIndex videos={videos} section={videoSection} select={setVideoSection} open={openVideoPlace} retry={retryVideos}/> :
     sheet==="officials" ? <CivicFeed/> : sheet==="post" && post ? <LocalPost post={post} posts={posts} videos={videos} retry={retryVideos} open={openVideoPlace} onVideos={()=>setSheet("videos")}/> : null;
   const sheetClass=sheet==="jobs"?" jobs-sheet":sheet==="bus"?" bus-sheet":sheet==="pins"?" pin-sheet":sheet==="officials"?" civic-sheet":"";
   const previousLabel = previous && ({
-    jobs:"오산 일자리", today:"지금 주변", site:"시설 안내", weather:"날씨", apply:"모집·지원", news:"행사·공지", changes:"동네 변화",
+    rentals:"공구·공간 대여", jobs:"오산 일자리", today:"지금 주변", site:"시설 안내", weather:"날씨", apply:"모집·지원", news:"행사·공지", changes:"동네 변화",
     vehicle:"버스 위치", health:"병의원·약국", bus:"버스", traffic:"도로 상황", venue:"소식 목록", place:"이전 장소",
     cameras:"CCTV", civic:"시설 안내", life:"이전 소식", venueItem:"소식", pins:"우리집 고정 장소", officials:"시장·의원", videos:"오산 영상", post:post?.video?"동네 영상":"동네 글",
   })[previous];
@@ -1205,6 +1218,9 @@ export function HomeApp({
                 <span><SheetIcon name="event"/>영상으로 보는 오산 ›</span>
               </button>
               <Neighborhood lat={home.lat} lon={home.lon} />
+              <button type="button" className="today-row" onClick={()=>setSheet("rentals")}>
+                <span><SheetIcon name="library"/>공구 대여·도서관 대관 ›</span>
+              </button>
               <OsanCatalog home={home} />
               <SafetyResources enabled={safetyEnabled}/>
               <a href="#site-osan-idream" className="today-row">아이드림센터 자유놀이 예약·요금</a>

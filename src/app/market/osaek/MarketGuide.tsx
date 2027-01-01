@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo } from "react";
@@ -11,6 +12,7 @@ import s from "./market.module.css";
 
 const tabs = [["lanes", "골목별"],["shops","전체 점포"],["visit","주차·편의시설"]];
 const total = shopCount(buildings);
+const OsaekPay = dynamic(() => import("@/components/OsaekPay"), { ssr: false });
 
 function ViewIcon({list}:{list:boolean}) {
   return <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -66,6 +68,7 @@ function AddressDetails({ building, shop, choose }: { building:Building; shop?:s
       <Directions name={chosen?.name ?? "오산시 "+building.address} point={building}/>
     </div>
     <p className={s.blockHint}>{streetHint(building)}</p>
+    {chosen && <OsaekPay name={chosen.name} address={[building.address, chosen.unit].filter(Boolean).join(", ")}/>}
     {chosen && others.length>0 && <h3 className={s.others}>같은 건물의 다른 가게 {others.length}곳</h3>}
     {others.length>0 && <ul className={s.tenants}>
       {others.map(u=><li key={u.name}>

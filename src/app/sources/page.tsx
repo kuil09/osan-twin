@@ -121,6 +121,12 @@ export default async function SourcesPage() {
       {title:"대원2동 노래교실 · 벧엘교회 건물 주소", url:"https://ion.or.kr/34907/content/location", checked_at:"2026-12-31"},
       {title:"청호로 63 건물 대표점 · 지역아동센터 표준자료",url:"https://www.data.go.kr/data/15129438/standard.do",checked_at:"2026-12-31"},
     ]],
+    ["공공 대여와 지역화폐", [
+      {title:"행정안전부 공유누리 · 물품과 측정기 이용 조건",url:"https://www.eshare.go.kr/OpenApi/Info/detail.do?svcNo=1",checked_at:"2027-01-01"},
+      {title:"오산시 교육포털 · 도서관 공간 대관",url:"https://www.osanedu.go.kr/spc/spc0101/selectApplyList.do?srchwrd=도서관",checked_at:"2027-01-01"},
+      {title:"경기데이터드림 · 지역화폐 가맹점 현황",url:"https://www.data.go.kr/data/15058640/openapi.do",checked_at:"2027-01-01"},
+      {title:"오산시 · 오색전 사용처 찾기",url:"https://www.osan.go.kr/money/front/member/search.do",checked_at:"2027-01-01"},
+    ]],
     ["생활정보와 안전", [
       {title:"종량제봉투 판매소 위치 · 상호와 건물번호 대조",url:stores.locationSource.url,checked_at:stores.locationSource.asOf},
       {title:"오산시 월별 차량 등록 통계",url:"https://www.osan.go.kr/stats/monthVehicle/list.do?mId=0102020000&CATEGORY=2026"},
@@ -312,6 +318,13 @@ export default async function SourcesPage() {
           접수 기간이 명확한 공고만 담아 잡아바의 반경 검색 결과와 수가 다릅니다. 제휴사 공고는 잡아바에서 해당 회사나 직무로 좁힌 결과를 엽니다.</p>
         <p>근무지 지도는 건물과 단지의 대표 지점을 도로별로 묶었습니다. 행정동 경계는 아래 SGIS 자료를 가공했습니다.
           공고를 살펴보는 동안 집 위치와 선택한 조건을 잡아바에 보내지 않습니다. 지원 링크를 누를 때만 잡아바에 연결합니다.</p>
+      </section>
+      <section className="card" id="local-services">
+        <h2>공공 대여와 오색전</h2>
+        <p><Link prefetch={false} href="/#rentals">공구·공간 대여</Link>는 공유누리와 도서관별 안내를 대조해 정리했습니다.
+          대여소별 품목 수와 방 수는 등록 규모입니다. 남은 수량과 시간은 신청할 때 확인하세요.</p>
+        <p>오색전은 경기도 가맹 목록에서 상호와 주소가 일치한 점포에 조회일과 함께 표시합니다.
+          온누리상품권 가맹 여부는 별도이며 표시가 없는 곳도 결제가 가능할 수 있습니다.</p>
       </section>
       <DataLicenses />
       <section className="card source-groups" id="apartments" style={{scrollMarginTop:84}}>

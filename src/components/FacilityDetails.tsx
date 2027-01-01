@@ -4,6 +4,7 @@ import { bulletinId } from "@/lib/map/venue-news";
 import type { ParkSite } from "@/lib/map/parks";
 import { seoulDay } from "@/lib/service-day";
 import { CityHallGuide } from "./CityHallGuide";
+import { OsanRentals } from "./OsanRentals";
 import { FamilyVisit } from "./FamilyVisit";
 import "./facility-details.css";
 
@@ -145,6 +146,7 @@ function Services({ item, today, featured }: { item: Facility; today: string; fe
       <Link url={item.homepage}>공식 홈페이지</Link>
       {links.map(action => <Link key={action.url} url={action.url}>{action.label}</Link>)}
     </div>
+    <OsanRentals placeName={item.name}/>
     {item.padStation && <details className="sports-schedule">
       <summary>공공생리대 위치·문의</summary>
       <p>{item.padStation.placement}에 보관함이 있어요.</p>

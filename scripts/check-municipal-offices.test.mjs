@@ -22,7 +22,7 @@ new Function("require","exports",outputText)(id => {
     recentBulletins: () => [],
   };
   if (id === "@/lib/service-day") return {seoulDay:()=>({date:"2026-12-31"})};
-  return {FamilyVisit:()=>null,CityHallGuide:()=>null};
+  return {FamilyVisit:()=>null,CityHallGuide:()=>null,OsanRentals:()=>null};
 },component);
 const show = name => renderToStaticMarkup(createElement(component.FacilityDetails,{ name }));
 const directory = [
