@@ -62,6 +62,10 @@ export function neighborhoodPoints(features: Feature[], events: Events): Feature
         note: "단지 안에서 어린이집의 동과 출입구를 따로 확인하세요." }, lon, lat);
       continue;
     }
+    if (p.prec === "address_point" && p.cs === "address_book" && p.addr && p.representative) {
+      add(p, lon, lat);
+      continue;
+    }
     if (p.prec !== "exact") continue;
     if (p.t === "library") {
       const branch = branches.get(key(p.n, p.addr));

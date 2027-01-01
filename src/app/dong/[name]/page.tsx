@@ -1,4 +1,4 @@
-import { legacyServiceLayers } from "@/lib/map/legacy-layers";
+import { facilityCounts, readReviewedFacilities } from "@/lib/map/facility-assignments";
 import review from "@/lib/apt-review.json";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -12,14 +12,15 @@ type PopRow = { period: string; total_pop: number; households: number };
 export default async function DongPage({ params }: { params: Promise<{ name: string }> }) {
   const { name: raw } = await params;
   const name = decodeURIComponent(raw);
-  const [dongStats, city, stores] = await Promise.all([
-    readDataJson<{ features: Array<{ properties: Record<string, unknown> & { name: string; facilities: Record<string, number> } }> }>("dong_stats.json"),
+  const [dongStats, city, stores, locations] = await Promise.all([
+    readDataJson<{ features: Array<{ properties: Record<string, unknown> & { name: string } }> }>("dong_stats.json"),
     readDataJson<{
       population_timeseries_by_dong: Record<string, PopRow[]>;
       age_distribution: Record<string, Array<{ age_group: string; total: number; male: number; female: number }>>;
       population_dong_meta: Record<string, { historical?: boolean; note?: string }>;
     }>("city_stats.json"),
     readDataJson<{ rows: Array<[string, string, number, number, string]> }>("stores.json"),
+    readReviewedFacilities(),
   ]);
 
   const dong = dongStats.features.find((feature) => feature.properties.name === name);
@@ -69,15 +70,19 @@ export default async function DongPage({ params }: { params: Promise<{ name: str
         </article>
       </section>
 
-      <section className="card" style={{ marginTop: 14 }}>
-        <h2>시설</h2>
+      <section className="card dong-facilities" style={{ marginTop: 14 }}>
+        <h2>시설별 등록 지점</h2>
         <BarList
-          rows={Object.entries(props.facilities ?? {})
-            .filter(([key]) => !legacyServiceLayers.has(key))
-            .sort((a, b) => b[1] - a[1])
-            .map(([key, value]) => ({ label: key === "bus_stop" ? "버스정류장" : labelOf(FACILITY_TYPES, key, key), value }))}
+          rows={facilityCounts(locations.features, name).map(([key, value]) => ({
+            label: key === "bus_stop_molit" ? "버스정류장" : labelOf(FACILITY_TYPES, key, key), value,
+          }))}
           unit="곳"
         />
+        <p className="muted small">
+          시설 명부에 등록된 지점을 동별로 셉니다. 같은 주소에 여러 시설이 있을 수 있어요.
+          정류장은 국토교통부 정류장 번호별로 세며 승차가 어려운 종점도 포함합니다.
+        </p>
+        <Link href="/sources#facility-districts" className="district-method" prefetch={false}>위치와 집계 기준 보기</Link>
         <p className="muted small">
           어린이집 수는 교육부 어린이집정보공개포털에서 2026년 11월 30일 기준 정상 운영으로 공시한 시설입니다.
           화장실·전기차 충전소·무더위쉼터·보호수·CCTV는 2020년 자료여서 시설 수에서 제외했습니다.

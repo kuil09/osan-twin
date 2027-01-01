@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { readReviewedFacilities } from "@/lib/map/facility-assignments";
 import { readDataJson } from "@/lib/data";
 import { haversineM } from "@/lib/format";
 import { neighborhoodPoints, type Feature, type Events } from "@/lib/map/neighborhood-points";
@@ -15,7 +16,7 @@ const categories = [
 
 async function loadFacilities() {
   const [{ features }, events] = await Promise.all([
-    readDataJson<{ features: Feature[] }>("facilities.geojson"),
+    readReviewedFacilities(),
     readDataJson<Events>("events.json"),
   ]);
   const selected = features.filter(({ properties: p }) =>

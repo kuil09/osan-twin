@@ -87,7 +87,7 @@ test("a missing importer, new endpoint, unlisted setting, stale snapshot or brok
     writeFileSync(file,typeof body==="string"?body:JSON.stringify(body));
   };
   for (const dir of ["scripts","relay/src","migrations","public"]) mkdirSync(join(base,dir),{recursive:true});
-  for (const name of ["check-sources.mjs","facility-provenance.mjs"])
+  for (const name of ["check-sources.mjs","check-facility-districts.mjs","facility-provenance.mjs"])
     copyFileSync(new URL("./"+name, import.meta.url),join(base,"scripts/"+name));
   for (const file of ["README.md","AGENTS.md","relay/README.md","docs/architecture.md","docs/production.md","src/view.ts","scripts/check-demo.mjs"]) put(file,"");
   put("src/lib/data.ts",'export const DATA_FILES = ["events.json"];');

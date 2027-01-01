@@ -351,6 +351,20 @@ export default async function SourcesPage() {
           온누리상품권 가맹 여부는 별도이며 표시가 없는 곳도 결제가 가능할 수 있습니다.</p>
       </section>
       <DataLicenses />
+      <section className="card" id="facility-districts" style={{scrollMarginTop:84}}>
+        <h2>시설 위치와 동별 집계</h2>
+        <p>동별 시설 수는 기초 명부의 등록 지점 수입니다. 같은 건물의 시설은 각각 세고 지도에서 겹치는 이름은 줄여 보여줍니다.
+          운영 중인 시설을 찾을 때는 해당 장소의 영업시간을 확인하세요.</p>
+        <ul>
+          <li>도로명으로 위치를 정한 공장·중개업소·체육시설·실내놀이터·실내공기질 관리시설·착한가격업소는
+            {" "}<a href="https://business.juso.go.kr/jst/jstAddressCuration">행정안전부 도로명주소</a> 2026년 11월 자료의 행정동과 대조했습니다.
+            지도 경계와 다르면 주소 기준임을 따로 표시합니다.</li>
+          <li><a href="https://www.data.go.kr/data/15057023/openapi.do">경기도 공장등록 현황</a>의 위치 자료는 2025년 12월 31일 기준입니다.
+            공장 명부의 기준일과 다를 수 있습니다. 우리집 주소 검색에 쓰는 <a href="#apartments">상가·승강기 건물 자료</a>도 위치 대조에 이용했습니다.
+            주소 대표점은 실제 출입구와 떨어져 있을 수 있어요.</li>
+          <li>지도에만 있는 유치원 표식은 어린이집과 중복될 수 있어 동별 집계에서 뺐습니다. 학교와 의료기관의 전용 지도 정보는 별도 명부로 갱신합니다.</li>
+        </ul>
+      </section>
       <section className="card source-groups" id="apartments" style={{scrollMarginTop:84}}>
         <h2>아파트 단지와 주변 거리</h2>
         <p><Link href="/apt" prefetch={false}>8개 동 단지 목록</Link>에서 단지를 선택하면 주변 다섯 시설까지의 직선거리를 볼 수 있어요.</p>

@@ -2086,14 +2086,19 @@ export function CityMap({
         if (object === groups.facilities && facilityRecords[instanceId]) {
           const props = facilityRecords[instanceId].props;
           const date = facilityDate(String(props.reference_date ?? ""));
+          const locationDate = facilityDate(String(props.point_reference ?? ""));
+          const representative = props.prec === "address_point";
+          const unnamed = props.t === "kindergarten" && props.n === "kindergarten";
           setDetail({
-            title: String(props.n ?? "시설명 없음"), layer:"facilities",
+            title: unnamed ? "유치원·어린이집" : String(props.n), layer:"facilities",
             lines: [
-              `종류: ${labelOf(FACILITY_TYPES, String(props.t ?? ""))}`,
-              ...(date ? [date] : []),
-              `행정동: ${props.hd ?? "정보 없음"}`,
-              `주소: ${props.addr || "주소 없음"}`,
-              `위치: ${labelOf(COORD_PRECISIONS, String(props.prec ?? ""))}`,
+              ...(!unnamed ? [labelOf(FACILITY_TYPES, String(props.t ?? ""))] : []),
+              ...(date ? [`시설 자료 · ${date}`] : []),
+              ...(props.hd ? [`${props.boundary_dong ? "주소 기준 행정동" : "행정동"} · ${props.hd}`] : []),
+              ...(props.addr ? [String(props.addr)] : []),
+              ...(locationDate ? [`위치 자료 · ${locationDate}`] : []),
+              representative ? "도로명주소의 대표점입니다. 출입구와 다를 수 있어요." :
+                labelOf(COORD_PRECISIONS, String(props.prec ?? "")),
             ],
             tag: props.prec === "low_precision_centroid" ? "대략 위치" : props.prec === "interpolated" ? "추정" : undefined,
           });
@@ -2601,6 +2606,8 @@ export function CityMap({
                   t: String(props.t ?? ""),
                   sid: String(props.sid ?? "").replace(/^GGB/,""),
                   reference_date: String(props.reference_date ?? ""),
+                  point_reference: String(props.point_reference ?? ""),
+                  boundary_dong: String(props.boundary_dong ?? ""),
                   hd: String(props.hd ?? ""),
                   addr: String(props.addr ?? ""),
                   prec: String(props.prec ?? ""),

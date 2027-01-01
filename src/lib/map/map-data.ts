@@ -1,3 +1,4 @@
+import { readReviewedFacilities } from "./facility-assignments";
 import { legacyServiceLayers } from "./legacy-layers";
 import { readDataJson, readDataText, type DataFile } from "../data";
 import catalog from "../osan-catalog.json";
@@ -19,18 +20,19 @@ export async function readMapDataText(file: DataFile) {
     data.count = data.rows.length;
     return JSON.stringify(data);
   }
-  if (file === "facilities.geojson" || file === "buildings.geojson") {
+  if (file === "facilities.geojson") {
+    const data = await readReviewedFacilities();
+    data.features = data.features.filter(({properties:{ n, t }}) => {
+      if (legacyServiceLayers.has(t)) return false;
+      const allow = listed.get(t);
+      if (allow) return allow.has(key(n));
+      return t !== "sports_facility" || !isDining({ name: n });
+    });
+    return JSON.stringify(data);
+  }
+  if (file === "buildings.geojson") {
     const data = await readDataJson<{features: Feature[]}>(file);
-    if (file === "facilities.geojson") {
-      data.features = data.features.filter(({properties:{ n, t }}) => {
-        if (legacyServiceLayers.has(t)) return false;
-        const allow = listed.get(t);
-        if (allow) return allow.has(key(n));
-        return t !== "sports_facility" || !isDining({ name: n });
-      });
-    } else {
-      for (const {properties: p} of data.features) if (p.n) p.n = publicBuildingName(p.n);
-    }
+    for (const {properties: p} of data.features) if (p.n) p.n = publicBuildingName(p.n);
     return JSON.stringify(data);
   }
   return readDataText(file);

@@ -96,6 +96,7 @@ export function buildingFacts(record: {
 }
 
 export const COORD_PRECISIONS: Record<string, string> = {
+  address_point: "도로명주소 대표점",
   complex_center: "아파트 단지 대표 위치",
   exact: "확인된 위치",
   interpolated: "추정 위치",

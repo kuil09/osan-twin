@@ -39,7 +39,7 @@ export function dataNotice(file: string): DataNotice | undefined {
       return {
         attribution: osmCredit,
         license: odbl,
-        notice: "시설 중 ds가 osm_으로 시작하는 지점과 cs가 matched_osm인 대조 좌표에 ODbL이 적용됩니다. 오산시 자료를 추출하고 시설 유형과 행정동을 붙였습니다. 나머지 시설은 각 제공기관의 이용 조건을 확인하세요.",
+        notice: "시설 중 ds가 osm_으로 시작하는 지점과 cs가 matched_osm인 대조 좌표에 ODbL이 적용됩니다. 오산시 자료에 시설 유형과 행정동을 붙였습니다. 지도용 자료는 행정안전부 도로명주소, 경기도 공장등록 자료와 상가·승강기 주소로 일부 행정동과 위치를 대조했습니다. 나머지 시설은 각 제공기관의 이용 조건을 확인하세요.",
       };
     case "water.geojson":
     case "landuse.geojson":

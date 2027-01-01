@@ -100,7 +100,8 @@ function NearbyList({ lat, lon }: { lat: number; lon: number }) {
 
 export function NeighborhoodRow({item}: {item: Group["items"][number]}) {
   const complex = item.representative === "아파트 단지 대표점";
-  const destination = complex ? item.name + " 인근 단지 대표점" : item.name;
+  const destination = complex ? item.name + " 인근 단지 대표점" :
+    item.representative === "도로명주소 대표점" ? item.name + " 도로명주소 대표점" : item.name;
   return (
     <a className="today-row"
       href={`https://map.kakao.com/link/to/${encodeURIComponent(destination)},${item.lat},${item.lon}`}

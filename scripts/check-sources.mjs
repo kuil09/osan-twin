@@ -1,4 +1,5 @@
 // Offline repository audit. Does not read .env, send requests or change source dates.
+import { districtSections } from "./check-facility-districts.mjs";
 import { facilitySections } from "./facility-provenance.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
@@ -245,7 +246,7 @@ export function generate() {
     out.push(...facilitySections({
       features:json("data/facilities.geojson").features, catalog:json("src/lib/osan-catalog.json"),
       labels:json(manifest).ko_labels, proof:json("docs/facility-evidence.json"),
-    }));
+    }), ...districtSections(read));
   }
   out.push("","## 실행 설정의 참조 위치","","값과 등록 상태는 읽지 않는다. 사용처와 장애 시 동작은 [운영 설명](architecture.md)에서 확인한다.","",
     "| 이름 | 참조 파일 |","|---|---|");
