@@ -1,0 +1,1093 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"
+    />
+    <title>오산 트윈 · 공공데이터 검토 일람</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --teal: #076774;
+        --deep: #103743;
+        --ink: #173745;
+        --mid: #516976;
+        --line: #dbe6e9;
+        --pale: #e2f3f3;
+        --warm: #914b18;
+        --paper: #f4f8f9;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          15px/1.6 -apple-system,
+          BlinkMacSystemFont,
+          "Apple SD Gothic Neo",
+          "Malgun Gothic",
+          sans-serif;
+        word-break: keep-all;
+        overflow-wrap: anywhere;
+        letter-spacing: -0.018em;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+        letter-spacing: inherit;
+        border: 1px solid #bbced3;
+        border-radius: 9px;
+        background: white;
+        padding: 9px 13px;
+        min-height: 43px;
+      }
+      button,
+      select {
+        cursor: pointer;
+      }
+      button {
+        font-weight: 650;
+      }
+      button:disabled {
+        cursor: default;
+        opacity: 0.5;
+      }
+      button:not(:disabled):hover {
+        background: var(--pale);
+      }
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      a:focus-visible {
+        outline: 3px solid #de8828;
+        outline-offset: 2px;
+      }
+      a {
+        color: var(--teal);
+        text-decoration-line: underline;
+        text-underline-offset: 3px;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(26px, 3.2vw, 38px);
+        line-height: 1.27;
+        letter-spacing: -0.05em;
+      }
+      h2 {
+        font-size: 23px;
+        line-height: 1.42;
+        letter-spacing: -0.04em;
+      }
+      h3 {
+        font-size: 17px;
+        margin-bottom: 6px;
+      }
+      .wrap {
+        max-width: 1180px;
+        margin: auto;
+        padding: 0 28px;
+      }
+      header {
+        background: #fff;
+        border-bottom: 1px solid var(--line);
+      }
+      .top,
+      .actions,
+      .line,
+      nav,
+      .badgebar,
+      .tools,
+      .pagination,
+      .head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .top,
+      .line,
+      .pagination,
+      .head {
+        justify-content: space-between;
+      }
+      .top {
+        padding: 26px 0 24px;
+      }
+      .meta {
+        color: var(--mid);
+        font-size: 14px;
+      }
+      .brand {
+        font-size: 15px;
+        font-weight: 750;
+        color: var(--teal);
+        margin-bottom: 6px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .mark {
+        height: 24px;
+        width: 24px;
+        display: inline-block;
+      }
+      nav {
+        gap: 26px;
+        flex-wrap: nowrap;
+        overflow: auto;
+      }
+      nav button {
+        position: relative;
+        background: none;
+        border: 0;
+        border-bottom: 4px solid transparent;
+        border-radius: 0;
+        color: var(--mid);
+        white-space: nowrap;
+        padding: 12px 2px 11px;
+        font-size: 16px;
+        min-height: 52px;
+      }
+      nav button[aria-current] {
+        color: var(--teal);
+        border-color: currentColor;
+      }
+      sup {
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+        margin-left: 4px;
+      }
+      main {
+        padding-block: 24px 45px;
+      }
+      #intro {
+        color: var(--mid);
+        font-size: 15px;
+        max-width: 72ch;
+      }
+      .hint {
+        font-size: 14px;
+        color: var(--mid);
+      }
+      .caution {
+        font-size: 14px;
+        padding: 11px 15px;
+        background: #fff4e6;
+        color: #7a441a;
+        border-radius: 9px;
+        margin-bottom: 19px;
+        line-height: 1.6;
+      }
+      .caution a {
+        color: inherit;
+        font-weight: bold;
+      }
+      .head {
+        margin-bottom: 16px;
+        align-items: baseline;
+      }
+      .tools {
+        margin: 16px 0 12px;
+      }
+      .tools input {
+        flex: 1;
+        min-width: min(230px, 100%);
+      }
+      .tools select {
+        max-width: 200px;
+      }
+      .tools button {
+        color: var(--teal);
+        white-space: nowrap;
+      }
+      .line {
+        margin: 12px 0;
+        font-weight: 650;
+        min-height: 30px;
+      }
+      .line .hint {
+        font-weight: 500;
+      }
+      .card,
+      .results {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 15px;
+      }
+      .card {
+        padding: 22px 24px;
+        margin: 0 0 16px;
+      }
+      .card p {
+        margin: 6px 0;
+      }
+      .results {
+        overflow: hidden;
+      }
+      .result {
+        font: inherit;
+        padding: 18px 20px;
+        border: 0;
+        border-radius: 0;
+        border-bottom: 1px solid var(--line);
+        display: grid;
+        gap: 16px;
+        grid-template-columns: 142px minmax(0, 1.3fr) minmax(0, 1fr) 20px;
+        text-align: left;
+        width: 100%;
+        align-items: center;
+      }
+      .result:last-child {
+        border: 0;
+      }
+      .result:hover {
+        background: #f3fbfb !important;
+      }
+      .result:focus-visible {
+        outline-offset: -4px;
+      }
+      .result strong {
+        font-size: 16px;
+        line-height: 1.45;
+        display: block;
+      }
+      .additional,
+      .info {
+        font-size: 14px;
+        color: var(--mid);
+        display: block;
+        margin-top: 4px;
+      }
+      .additional {
+        margin: 0;
+      }
+      .arrow {
+        font-size: 26px;
+        color: #649097;
+        text-align: right;
+      }
+      .rank {
+        display: block;
+        font-variant-numeric: tabular-nums;
+        font-weight: bold;
+        color: #53717a;
+        margin-bottom: 3px;
+        font-size: 13px;
+      }
+      .pill {
+        display: inline-block;
+        color: #46606d;
+        background: #ecf1f4;
+        padding: 4px 9px;
+        font-size: 13px;
+        font-weight: 700;
+        border-radius: 7px;
+        max-width: 100%;
+      }
+      .p0 {
+        color: #006050;
+        background: #d9f2eb;
+      }
+      .p1 {
+        color: #25577d;
+        background: #e5f1fc;
+      }
+      .p2 {
+        color: #864614;
+        background: #ffefd9;
+      }
+      .p3 {
+        color: #7a4438;
+        background: #fbebe6;
+      }
+      .p4 {
+        color: #5a5091;
+        background: #eeecfa;
+      }
+      .pagination {
+        padding: 20px 0;
+      }
+      .pagination button {
+        min-width: 74px;
+      }
+      .pagination span {
+        font-variant-numeric: tabular-nums;
+      }
+      .empty {
+        text-align: center;
+        padding: 35px 15px;
+        line-height: 2;
+      }
+      .cover {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 12px;
+        margin: 0 0 20px;
+      }
+      .cover > div {
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 15px 18px;
+      }
+      .cover b {
+        display: block;
+        font-size: 26px;
+        letter-spacing: -0.03em;
+        font-variant-numeric: tabular-nums;
+        color: var(--teal);
+      }
+      .cover .warn b {
+        color: var(--warm);
+      }
+      dialog {
+        width: min(690px, 95vw);
+        max-height: 92dvh;
+        color: var(--ink);
+        border: 1px solid var(--line);
+        border-radius: 17px;
+        box-shadow: 0 20px 100px #12364033;
+        padding: 0;
+        overscroll-behavior: contain;
+      }
+      dialog::backdrop {
+        background: #12333f73;
+      }
+      #close {
+        padding: 6px 15px;
+      }
+      .dhead {
+        position: sticky;
+        top: 0;
+        background: white;
+        border-bottom: 1px solid var(--line);
+        margin: 0;
+        padding: 12px 24px;
+        z-index: 1;
+      }
+      .body {
+        padding: 20px 24px 24px;
+      }
+      .body h2 {
+        margin-bottom: 8px;
+      }
+      .actions {
+        margin-top: 18px;
+      }
+      .actions a {
+        display: inline-block;
+        background: var(--pale);
+        font-weight: 700;
+        border-radius: 8px;
+        padding: 8px 12px;
+        text-decoration: none;
+      }
+      dl {
+        margin: 16px 0 0;
+      }
+      dl > div {
+        display: grid;
+        grid-template-columns: 125px 1fr;
+        gap: 12px;
+        padding: 12px 0;
+        border-top: 1px solid var(--line);
+      }
+      dt {
+        color: #4d6974;
+        font-size: 14px;
+      }
+      dd {
+        margin: 0;
+      }
+      footer {
+        border-top: 1px solid var(--line);
+        font-size: 13px;
+        color: var(--mid);
+        padding: 18px 0 36px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 760px) {
+        .wrap {
+          padding: 0 16px;
+        }
+        .top {
+          gap: 6px;
+          padding: 18px 0 12px;
+        }
+        .meta {
+          font-size: 13px;
+        }
+        main {
+          padding-block: 17px;
+        }
+        nav {
+          gap: 0;
+          justify-content: space-between;
+        }
+        nav button {
+          font-size: 14px;
+          padding: 8px 1px;
+          min-height: 43px;
+        }
+        sup {
+          display: none;
+        }
+        .head {
+          gap: 6px;
+          margin-bottom: 10px;
+        }
+        .head h2 {
+          font-size: 20px;
+        }
+        .tools {
+          gap: 7px;
+        }
+        .tools input {
+          flex-basis: 100%;
+          width: 100%;
+        }
+        .tools select {
+          min-width: 0;
+          flex: 1 1 38%;
+          max-width: 100%;
+          font-size: 14px;
+          padding: 9px 7px;
+        }
+        .result {
+          padding: 14px 15px 15px;
+          grid-template-columns: 1fr 13px;
+          gap: 5px 8px;
+        }
+        .result > span:nth-child(-n + 3) {
+          grid-column: 1;
+        }
+        .arrow {
+          grid-area: 1/2/4/3;
+        }
+        .rank {
+          display: inline-block;
+          margin: 0 7px 0 0;
+        }
+        .info,
+        .additional {
+          font-size: 13px;
+        }
+        .cover {
+          grid-template-columns: 1fr 1fr;
+          gap: 8px;
+        }
+        .cover > div {
+          padding: 10px 13px;
+        }
+        .cover b {
+          font-size: 21px;
+        }
+        .cover span {
+          font-size: 13px;
+        }
+        .card,
+        .body {
+          padding: 16px;
+        }
+        dl > div {
+          grid-template-columns: 1fr;
+          gap: 2px;
+        }
+        .dhead {
+          padding: 10px 16px;
+        }
+        .caution {
+          font-size: 13px;
+        }
+        .line {
+          gap: 5px;
+        }
+        body {
+          font-size: 15px;
+        }
+        input {
+          font-size: 16px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="wrap">
+        <div class="top">
+          <div>
+            <div class="brand">
+              <svg class="mark" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#0b6875" d="M2 10 12 2l10 8v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z" />
+                <path fill="#9be1d9" d="M7 13h4v9H7zM14 13h4v4h-4z" /></svg
+              >오산 트윈
+            </div>
+            <h1>공공데이터 검토 일람</h1>
+          </div>
+          <div class="meta">2027. 1. 2. 조사 · 기기에서만 검색</div>
+        </div>
+        <nav aria-label="검토 항목">
+          <button data-page="choice">도입 판단<sup>25</sup></button>
+          <button data-page="all">전국 일람<sup>257,505</sup></button>
+          <button data-page="std">표준 검증<sup>300</sup></button>
+          <button data-page="about">범위와 한계</button>
+        </nav>
+      </div>
+    </header>
+    <div class="wrap">
+      <main>
+        <div id="note" class="caution">
+          연계데이터는 검색 합계 269,025건 중 기관·제목·원문 주소 조합 153,620개를 확인했습니다.
+          <a href="#about">차이 115,405건의 내역</a>
+        </div>
+        <div class="head">
+          <h2 id="heading" tabindex="-1"></h2>
+          <p id="intro"></p>
+        </div>
+        <div id="tools" class="tools">
+          <input
+            type="search"
+            id="query"
+            aria-label="목록 검색"
+            placeholder="이름, 기관, 키워드, 목록 번호로 검색"
+            autocomplete="off"
+          />
+          <select id="kind" aria-label="유형"></select>
+          <select id="reach" aria-label="지역 근거"></select>
+          <select id="topic" aria-label="활용 주제"></select>
+          <select id="status" aria-label="검토 판정"></select>
+          <button id="reset">초기화</button>
+        </div>
+        <div id="count" class="line" aria-live="polite"></div>
+        <div id="rows" class="results"></div>
+        <div id="pages" class="pagination" hidden>
+          <button id="prev">이전</button><span id="number"></span><button id="next">다음</button>
+        </div>
+        <div id="about" hidden></div>
+        <noscript>자바스크립트를 켜거나 근거자료 ZIP의 CSV 파일을 이용하세요.</noscript>
+      </main>
+      <footer>
+        공공데이터포털 및 제공기관의 공개 자료를 오산 트윈 이용 관점에서 검토했습니다. 외부 원문을 열면 인터넷
+        연결이 필요합니다.
+      </footer>
+    </div>
+    <dialog id="detail" aria-labelledby="subject">
+      <div class="line dhead"><span id="type"></span><button id="close">닫기</button></div>
+      <div id="body" class="body"></div>
+    </dialog>
+    <script>
+      "use strict";
+      const DATA = __PORTAL_DATA__;
+      const PACK = __PORTAL_PACKED__;
+      const by = (id) => document.getElementById(id);
+      function node(name, text = "", cls = "") {
+        const n = document.createElement(name);
+        n.textContent = String(text);
+        if (cls) n.className = cls;
+        return n;
+      }
+      function link(text, url) {
+        try {
+          const a = node("a", text + " ↗");
+          const u = new URL(url);
+          if (!["http:", "https:"].includes(u.protocol) || u.username || u.password) return "";
+          a.href = u.href;
+          a.rel = "noreferrer noopener";
+          a.target = "_blank";
+          return a;
+        } catch {
+          return "";
+        }
+      }
+      const fmt = (n) => Number(n).toLocaleString("ko-KR");
+      const folded = (t) => String(t).normalize("NFKC").toLowerCase().replace(/\s+/g, "");
+      const tones = {
+        "우선 검증": "p0",
+        "오산 행 확인": "p0",
+        "시범 대조": "p1",
+        "추가 확인": "p2",
+        보류: "p3",
+        "교정 반영": "p4",
+        "상한 5만 행": "p2",
+        "오산시 발행": "p0",
+        "기관 원문 대조 필요": "p2",
+      };
+      const pill = (t) => node("span", t, "pill " + (tones[t] || ""));
+      function dl(target, pairs) {
+        const d = node("dl");
+        for (const [key, value] of pairs) {
+          if (value === "" || value == null) continue;
+          const box = node("div");
+          box.append(node("dt", key), node("dd", value));
+          d.append(box);
+        }
+        target.append(d);
+      }
+      function section(title, ...paragraphs) {
+        const s = node("section", "", "card");
+        s.append(node("h3", title));
+        for (const v of paragraphs) s.append(node("p", v));
+        return s;
+      }
+      function about() {
+        const parent = by("about");
+        parent.replaceChildren();
+        const grid = node("div", "", "cover");
+        for (const s of DATA.scope) {
+          const d = node("div");
+          d.append(
+            node("span", s.자료유형),
+            node("b", fmt(s.수신)),
+            node("span", "검색 합계 " + fmt(s.검색서비스), "hint"),
+          );
+          if (+s.차이) d.className = "warn";
+          grid.append(d);
+        }
+        parent.append(grid);
+        const src = section(
+          "같은 날에도 집계 기준이 다릅니다",
+          "포털 화면의 총 377,926건은 파일 91,212건, API 12,189건, 표준 기관별 13,089행, 연계 261,436건입니다. 화면과 검색서비스는 집계 시점과 단위가 달라 직접 빼지 않았습니다.",
+          "전국 일람은 검색서비스의 파일·API·표준 목록 ID와 수신한 연계 조합을 합친 257,505행입니다. 일차 검토는 제목·기관·키워드·지역 단서와 앱의 기존 근거를 비교했습니다. 각 데이터의 전체 원본을 읽거나 25만 건을 개별 심사한 결과로 해석할 수 없습니다.",
+        );
+        const refs = node("div", "", "actions");
+        for (const [name, url] of [
+          ["포털 목록", "https://www.data.go.kr/tcs/dss/selectDataSetList.do"],
+          ["검색서비스", "https://www.data.go.kr/data/15160586/openapi.do"],
+          ["11월 공식 목록", "https://www.data.go.kr/data/15062804/fileData.do"],
+          ["7월 기관별 목록", "https://www.data.go.kr/data/15121937/fileData.do"],
+        ])
+          refs.append(link(name, url));
+        src.append(refs);
+        parent.append(src);
+        const gap = section(
+          "연계데이터의 집계와 확인 범위",
+          "검색서비스에서 수정월을 나눠 전체 건수를 대조했습니다. 일부 요청은 HTTP 200이지만 결과 코드 04를 반환했습니다. 수신한 정보에는 포털 번호가 없어 기관·제목·전체 원문 URL이 일치하면 하나로 합쳤습니다. 미수신과 동일 조합 중복은 구분할 수 없습니다.",
+        );
+        dl(
+          gap,
+          DATA.meta.linked.map((s) => [
+            s[1],
+            fmt(s[2]) + "건 중 " + fmt(s[3]) + "개 조합 확인 · 차이 " + fmt(s[4]),
+          ]),
+        );
+        gap.append(
+          node(
+            "p",
+            "별도로 상세 원문만 확인한 3건은 수신 합계에서 뺐습니다. 아래에서 직접 확인할 수 있습니다.",
+            "hint",
+          ),
+        );
+        for (const r of DATA.manual.filter((x) => !x.비교키))
+          gap.append(node("br"), link(r.원문ID + " " + r.제목, r.포털URL));
+        parent.append(
+          gap,
+          section(
+            "표준 종류와 기관별 기록",
+            "제공 표준 20차 300종, 항목 6,555개를 대조했습니다. 검색서비스에만 더 있는 전국영재교육기관 15180130은 통합 내려받기 0행으로 300종에 넣지 않았습니다.",
+            "226종에서 확인한 2,110,580행 중 시군구·주소로 확인한 오산 소재는 102종 11,464행입니다. 18종은 5만 행 상한, 11종은 통합 파일이 비어 있었고 74종은 기관 링크를 별도로 확인해야 합니다. 위치명·제공 코드로 추가 검증한 사고지역 55행과 가로수길 6행은 따로 기록했습니다.",
+            "2026년 7월 표준 기관별 메타자료는 12,428행입니다. 현재 포털의 기관 행 수와 같은 시점의 완전한 명부는 확보하지 못했습니다.",
+          ),
+          section(
+            "실제 도입 전 확인",
+            "우선 검증은 오산 자료의 실체와 주민 필요를 확인한 항목입니다. 시범 대조는 주소·기간·허락 등 확인이 더 필요한 유형입니다. 추가 확인은 원본 접근이나 사용 조건부터 해결해야 합니다.",
+            "요금·트래픽의 11월 표기는 2026년 11월 말 공식 목록 기준입니다. 운영 승인과 별도 조건은 각 제공처에서 재확인해야 합니다. 목록 수정일과 실제 자료 기준일을 분리했습니다.",
+          ),
+        );
+      }
+
+      const captions = {
+        choice: [
+          "먼저 검토할 기능",
+          "우선 검증 7개 · 시범 대조 9개 · 추가 확인 3개 · 보류·중복 5개 · 교정 반영 1개",
+        ],
+        all: ["전국 메타데이터 일람", "도입 검토 대상과 오산 관련 자료가 먼저 나옵니다."],
+        std: ["표준 300종의 지역 검증", "주소나 시군구명으로 오산 소재가 확인된 102종을 먼저 보여줍니다."],
+        about: ["자료를 어떻게 셌나요", "2027년 1월 2일 한국시간 조회 기준"],
+      };
+      const filters = ["kind", "reach", "topic", "status"];
+      const list = by("rows"),
+        perPage = 30;
+      let mode = "choice",
+        seq = 0,
+        current = 0,
+        available = [],
+        matched = [],
+        loading = null,
+        all = [],
+        ready = false,
+        problem = "",
+        timer = 0;
+      function opts(id, desc, values) {
+        const parent = by(id);
+        parent.replaceChildren();
+        parent.hidden = !desc;
+        if (!desc) return;
+        parent.add(new Option(desc, ""));
+        for (const value of [...new Set(values)].filter(Boolean)) parent.add(new Option(value, value));
+      }
+      function buildFilters() {
+        opts("kind", "유형 전체", mode === "std" ? ["포털 배포", "기관 링크"] : Object.keys(TYPES));
+        opts("reach", "", "");
+        opts("topic", "", "");
+        opts("status", "", "");
+        if (mode === "all") {
+          for (const [id, k, t] of [
+            ["reach", 16, "지역 근거 전체"],
+            ["topic", 17, "활용 주제 전체"],
+            ["status", 19, "판정 전체"],
+          ]) {
+            opts(
+              id,
+              t,
+              Array.from(new Set(available.map((r) => r[k]))).sort((a, b) => a.localeCompare(b, "ko")),
+            );
+          }
+        }
+        if (mode === "choice")
+          opts(
+            "status",
+            "판정 전체",
+            DATA.choices.map((r) => r.판정),
+          );
+        if (mode === "std") {
+          opts("reach", "오산 근거 전체", ["주소·시군구 확인", "좌표·기관 단서", "7월 오산시 발행"]);
+          opts(
+            "status",
+            "파일 상태 전체",
+            available.map((r) => r.파일대조),
+          );
+        }
+      }
+      const TYPES = {
+        파일데이터: "fileData",
+        "오픈 API": "openapi",
+        표준데이터셋: "standard",
+        연계데이터: "linkedData",
+      };
+      function address(kind, id) {
+        return id && /^\d+$/.test(id) ? `https://www.data.go.kr/data/${id}/${TYPES[kind]}.do` : "";
+      }
+      const cache = new Map();
+      function summary(r) {
+        if (mode === "choice")
+          return [r.판정, r.제안, r.시민경험, r.오산근거, "검토 " + String(r.순위).padStart(2, "0")];
+        if (mode === "std")
+          return [
+            +r.오산지역행 > 0 ? "오산 행 확인" : r.파일대조,
+            r.목록명,
+            r.소관기관 + " · " + r.갱신주기,
+            r.오산지역행 !== ""
+              ? `소재 확인 ${fmt(r.오산지역행)}행 · 고유 시내 좌표 ${fmt(r.고유시내좌표)}개 · ${r.지역행시점}`
+              : r.파일대조,
+            r.목록키,
+          ];
+        return [
+          r[19],
+          r[3],
+          [r[4], r[8], r[10]].filter(Boolean).join(" · "),
+          [r[16], r[17]].join(" · "),
+          r[1] || r[0],
+        ];
+      }
+      function show(r) {
+        const box = by("body");
+        box.replaceChildren();
+        const [status, title] = summary(r);
+        by("type").replaceChildren(pill(status));
+        let h = node("h2", title);
+        h.id = "subject";
+        box.append(h);
+        const act = node("div", "", "actions");
+        if (mode === "choice") {
+          box.append(node("p", r.시민경험));
+          dl(box, [
+            ["오산 근거", r.오산근거],
+            ["자료 시점", r.시점],
+            ["우선 작업", r.먼저할일],
+            ["표시 제한", r.출시제한],
+            ["갱신 제안", r.갱신제안],
+            ["비용과 권리", r.요금과권리],
+          ]);
+          act.append(link(r.자료유형 + " " + r.대표ID, r.공식URL));
+          for (const url of r.추가URL.split(" ").filter(Boolean))
+            act.append(link("추가 근거 " + url.split("/").at(-2), url));
+        } else if (mode === "std") {
+          dl(box, [
+            ["표준 소관", r.소관기관],
+            ["자료 제공", r.제공방식 + " · " + r.갱신주기],
+            ["실제 확인", r.파일대조],
+            ["반환 행", r.반환행],
+            ["오산 소재 행", r.오산지역행],
+            ["시내 좌표 완비 행", r.시내좌표완비행],
+            ["고유 시내 좌표", r.고유시내좌표],
+            ["시외 좌표 행", r.시외좌표행],
+            ["좌표만 일치", r.좌표만일치],
+            ["기관만 일치", r.제공기관만일치],
+            ["소재 충돌", r.소재충돌행],
+            [
+              "오산 기준일",
+              r.최근기준일
+                ? r.가장이른기준일 === r.최근기준일
+                  ? r.최근기준일
+                  : r.가장이른기준일 + " ~ " + r.최근기준일
+                : "",
+            ],
+            ["표준 항목 수", r.항목수],
+            ["7월 기관 기록", r.기관메타행_7월 + "행 · 오산시 발행 " + r.오산시발행행_7월 + "행"],
+          ]);
+          box.append(
+            node(
+              "p",
+              "빈 자료나 반출 상한이 있는 파일에서 오산 행이 없더라도 지역 서비스가 없다고 볼 수 없습니다. 좌표쌍 개수는 시설 수와 다를 수 있습니다.",
+              "hint",
+            ),
+          );
+          act.append(link("표준 " + r.목록키, r.원문URL));
+        } else {
+          dl(box, [
+            ["목록 유형", r[0]],
+            ["목록키", r[1]],
+            [r[5] === "표준 소관" ? "표준 소관" : "제공기관", r[4]],
+            ["분류", [...new Set([r[6], r[7]])].filter(Boolean).join(" · ")],
+            ["목록 수정일", r[8]],
+            ["키워드", r[9]],
+            ["제공 방식", [r[10], r[11]].filter(Boolean).join(" · ")],
+            ["지역 근거", r[16]],
+            ["주제", r[17]],
+            ["기존 앱", r[18]],
+            ["판정 근거", r[20]],
+            ["표준 오산 행", r[21]],
+            ["오산 기준일", r[22]],
+            ["이용 조건", r[12] || "원기관에서 별도 확인"],
+            ["갱신 주기 · 11월", r[13]],
+            ["비용 · 11월", r[14]],
+            ["트래픽 · 11월", r[15]],
+            ["심의 · 11월", r[24]],
+            ["이용 조건 · 11월", r[25]],
+            ["연계 비교키", r[2] ? "L-" + r[2] : ""],
+          ]);
+          if (r[1]) act.append(link("포털 원문", address(r[0], r[1])));
+          if (r[23]) act.append(link("제공처 원문", r[23]));
+          if (r[2] && !r[1])
+            box.append(
+              node("p", "연계 응답에 포털 번호가 없어 이 자료에만 사용하는 비교키를 붙였습니다.", "hint"),
+            );
+        }
+        box.append(act);
+        const modal = by("detail");
+        modal.showModal();
+        modal.scrollTop = 0;
+        by("close").focus();
+      }
+      async function decode() {
+        if (typeof DecompressionStream === "undefined") throw Error("gzip unsupported");
+        for (const chunk of PACK.chunks) {
+          const data = atob(chunk[2]);
+          const bin = new Uint8Array(data.length);
+          for (let j = 0; j < data.length; j++) bin[j] = data.charCodeAt(j);
+          const stream = new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"));
+          const rows = JSON.parse(await new Response(stream).text());
+          if (chunk[1] !== rows.length) throw Error("row count");
+          for (const r of rows) {
+            for (const i of PACK.fields) r[i] = PACK.labels[r[i]];
+            all.push(r);
+          }
+          chunk[2] = "";
+          if (mode === "all") by("count").textContent = "기기에서 목록을 여는 중 · " + fmt(all.length) + "행";
+        }
+        if (all.length !== Object.values(DATA.meta.received).reduce((a, b) => a + b, 0))
+          throw Error("missing rows");
+        const pri = new Map(DATA.choices.map((r) => [r.대표ID, +r.순위]));
+        const rank = (r) =>
+          pri.get(r[1]) ||
+          (r[16].startsWith("오산")
+            ? 27
+            : r[16] === "도시공사 발행"
+              ? 28
+              : r[18]
+                ? 29
+                : r[16] === "타지역 명시"
+                  ? 99
+                  : r[16] === "경기권 단서"
+                    ? 35
+                    : 40);
+        const ordered = Array.from({ length: 100 }, () => []);
+        for (const r of all) ordered[rank(r)].push(r);
+        all = ordered.flat();
+        ready = true;
+      }
+      function render() {
+        const block = document.createDocumentFragment();
+        const from = current * perPage;
+        by("count").replaceChildren(
+          node("span", fmt(matched.length) + "건"),
+          node(
+            "span",
+            matched.length
+              ? `${fmt(from + 1)}~${fmt(Math.min(from + perPage, matched.length))} · 항목을 눌러 원문과 근거 보기`
+              : "",
+            "hint",
+          ),
+        );
+        for (const r of matched.slice(from, from + perPage)) {
+          const [tag, name, info, other, index] = summary(r);
+          const b = node("button", "", "result");
+          b.setAttribute("aria-haspopup", "dialog");
+          const left = node("span");
+          left.append(node("span", index, "rank"), pill(tag));
+          const middle = node("span");
+          middle.append(node("strong", name), node("span", info, "info"));
+          const arrow = node("span", "›", "arrow");
+          arrow.setAttribute("aria-hidden", "true");
+          b.append(left, middle, node("span", other, "additional"), arrow);
+          b.addEventListener("click", () => show(r));
+          block.append(b);
+        }
+        if (!matched.length)
+          block.append(node("p", "일치하는 항목이 없습니다. 검색어나 필터를 줄여 보세요.", "empty"));
+        list.replaceChildren(block);
+        by("pages").hidden = matched.length <= perPage;
+        by("prev").disabled = !current;
+        by("next").disabled = from + perPage >= matched.length;
+        by("number").textContent = fmt(current + 1) + " / " + fmt(Math.ceil(matched.length / perPage));
+      }
+      function filter() {
+        if (mode === "about" || (mode === "all" && !ready)) return;
+        const q = by("query").value.trim().split(/\s+/).map(folded).filter(Boolean);
+        const [kind, reach, topic, status] = filters.map((id) => by(id).value);
+        matched = available.filter((r) => {
+          if (mode === "choice" && ((kind && kind !== r.자료유형) || (status && status !== r.판정)))
+            return false;
+          if (mode === "std") {
+            if ((kind && kind !== r.제공방식) || (status && status !== r.파일대조)) return false;
+            if (reach === "주소·시군구 확인" && !+r.오산지역행) return false;
+            if (reach === "좌표·기관 단서" && !(+r.좌표만일치 || +r.제공기관만일치)) return false;
+            if (reach === "7월 오산시 발행" && !+r.오산시발행행_7월) return false;
+          }
+          if (
+            mode === "all" &&
+            ((kind && r[0] !== kind) ||
+              (reach && r[16] !== reach) ||
+              (topic && r[17] !== topic) ||
+              (status && r[19] !== status))
+          )
+            return false;
+          if (!q.length) return true;
+          if (!cache.has(r))
+            cache.set(
+              r,
+              folded(
+                mode === "all"
+                  ? [r[1], r[3], r[4], r[6], r[7], r[9], r[17], r[2]].join("|")
+                  : Object.values(r).join("|"),
+              ),
+            );
+          return q.every((t) => cache.get(r).includes(t));
+        });
+        current = 0;
+        render();
+      }
+      async function page(name) {
+        let token = ++seq;
+        clearTimeout(timer);
+        mode = name;
+        current = 0;
+        document.querySelectorAll("nav button").forEach((b) => {
+          if (b.dataset.page === name) b.setAttribute("aria-current", "page");
+          else b.removeAttribute("aria-current");
+        });
+        by("heading").textContent = captions[name][0];
+        by("intro").textContent = captions[name][1];
+        by("query").value = "";
+        by("pages").hidden = true;
+        by("tools").hidden = true;
+        for (const k of ["count", "rows", "note"]) by(k).hidden = name === "about";
+        by("about").hidden = name !== "about";
+        by("count").textContent = "";
+        list.replaceChildren();
+        if (name === "about") {
+          about();
+          return;
+        }
+        if (name === "all" && !ready) {
+          loading ??= decode().catch(() => {
+            problem =
+              "압축 목록을 열 수 없습니다. 최신 브라우저에서 열거나 근거자료 ZIP의 01~04 CSV를 사용하세요.";
+          });
+          await loading;
+          if (token !== seq) return;
+          if (problem) {
+            list.append(node("p", problem, "empty"));
+            return;
+          }
+        }
+        available =
+          name === "all"
+            ? all
+            : name === "choice"
+              ? DATA.choices
+              : DATA.standard
+                  .slice()
+                  .sort((a, b) => (+b.오산지역행 > 0) - (+a.오산지역행 > 0) || a.연번 - b.연번);
+        buildFilters();
+        by("tools").hidden = false;
+        filter();
+      }
+      function go() {
+        const target = location.hash.slice(1);
+        page(Object.hasOwn(captions, target) ? target : "choice");
+      }
+      for (const b of document.querySelectorAll("nav button"))
+        b.addEventListener("click", () => {
+          location.hash = b.dataset.page;
+        });
+      by("query").addEventListener("input", () => {
+        clearTimeout(timer);
+        timer = setTimeout(filter, 160);
+      });
+      for (const id of filters) by(id).addEventListener("change", filter);
+      by("reset").onclick = () => {
+        by("query").value = "";
+        for (const id of filters) by(id).value = "";
+        filter();
+        by("query").focus();
+      };
+      for (const [id, offset] of [
+        ["prev", -1],
+        ["next", 1],
+      ])
+        by(id).onclick = () => {
+          current += offset;
+          render();
+          by("tools").scrollIntoView({ block: "start" });
+          list.querySelector("button")?.focus({ preventScroll: true });
+        };
+      by("close").onclick = () => by("detail").close();
+      by("detail").onclick = (e) => {
+        if (e.target === by("detail")) {
+          const r = e.target.getBoundingClientRect();
+          if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+            e.target.close();
+        }
+      };
+      window.addEventListener("hashchange", go);
+      go();
+    </script>
+  </body>
+</html>
