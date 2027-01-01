@@ -85,10 +85,12 @@ flowchart TD
 | 제보·통계 | `OSAN_ENABLE_COMMUNITY`, `OSAN_REVIEW_TOKEN` | [권한 조건](../src/lib/community-mode.ts)을 모두 만족해야 원격 제보가 열린다. [사용 집계](../src/app/api/usage/route.ts)는 별도 동의와 고정된 이벤트 어휘만 허용한다. |
 | 광고 | `NEXT_PUBLIC_OSAN_AD_HOSTING`, `NEXT_PUBLIC_OSAN_AD_RELEASE`, `NEXT_PUBLIC_OSAN_AD_WEATHER` | 브라우저에 공개되는 검토 설정이다. [광고 조건](../src/components/ReviewedAdSlot.tsx)과 동의가 충족되기 전에는 광고를 요청하지 않는다. |
 | 공공 중계 | `DATA_PROXY_BASE`, `OSAN_LIVE_BUSES`, `OSAN_DISABLE_LIVE_BUSES` | 주소의 미설정과 명시적인 빈 문자열은 다르다. [proxy.ts](../src/lib/live/proxy.ts)와 [its.ts](../src/lib/live/its.ts)의 운영 호스트 예외를 확인한다. 실시간 버스는 disable 1 또는 live 0으로 끌 수 있다. |
-| 교통·통합키 | `DATA_GO_KR_KEY`, `GBIS_API_KEY`, `ITS_API_KEY`, `ITS_CCTV_API_KEY`, `ITS_CCTV_APPROVED_AT` | 앱 직결과 Worker 비밀을 구별한다. CCTV는 서비스 승인과 관측 지점 매칭이 필요하다. 중계 승인을 확인할 때는 [Worker 설명](../relay/README.md)을 따른다. |
+| 교통·통합키 | `DATA_GO_KR_KEY`, `GBIS_API_KEY`, `ITS_API_KEY`, `ITS_CCTV_API_KEY`, `ITS_CCTV_APPROVED_AT` | 운영 앱은 교통·기상·대기·수위·의료 원본으로 직결하지 않는다. 중계가 없으면 실시간 조회를 중단한다. CCTV는 서비스 승인과 관측 지점 매칭이 필요하다. 중계 승인을 확인할 때는 [Worker 설명](../relay/README.md)을 따른다. |
 | 기상·수위·대기 | `KMA_APIHUB_KEY`, `KMA_AUTHKEY`, `AIRKOREA_API_KEY`, `HRFCO_API_KEY` | [직결 키 선택](../src/lib/live/keys.ts)과 Worker의 설정을 따로 확인한다. 관측 누락을 수위 0이나 맑음으로 치환하지 않는다. |
 | 안전 | `OSAN_SAFETY_RELAY_ENABLED`, `SAFEKOREA_ENABLED`, `SAFEKOREA_API_KEY`, `SAFEKOREA_APPROVED_DAILY`, `SAFEKOREA_COST`, `SAFEKOREA_DAILY_CAP`, `SAFEKOREA_CACHE` | 앱과 중계기의 승인·비용 조건이 따로 있다. 현재 승인 및 전용 Durable Object 배치 전으로 공식 조회 링크를 안내한다. |
-| Worker 바인딩 | `CAMERA_CACHE`, `GBIS_CACHE`, `HRFCO_CACHE`, `ITS_CACHE`, `TAGO_CACHE`, `RATE_LIMITER` | [wrangler.jsonc](../relay/wrangler.jsonc)의 클래스·마이그레이션·호출 제한 설정을 해당 코드와 대조한다. |
+| 교통 월별 한도 | `ITS_TRAFFIC_MONTHLY_LIMIT`, `ITS_EVENTS_MONTHLY_LIMIT` | Worker의 선택적 서비스별 상한이다. 미설정·형식 오류 시 월 900회, 0이면 새 호출을 멈춘다. 해당 서비스의 실제 승인량과 다른 소비자를 확인하고 설정한다. |
+| 공유 관측 캐시 | `PUBLIC_READINGS_CACHE` | 기상·대기·의료 디렉터리를 원본별로 저장한다. 바인딩·저장 실패 시 중계에서 503을 반환하고 원본을 직접 호출하지 않는다. |
+| Worker 바인딩 | `CAMERA_CACHE`, `GBIS_CACHE`, `HRFCO_CACHE`, `ITS_CACHE`, `PUBLIC_READINGS_CACHE`, `TAGO_CACHE`, `RATE_LIMITER` | [wrangler.jsonc](../relay/wrangler.jsonc)의 클래스·마이그레이션·호출 제한 설정을 해당 코드와 대조한다. |
 | 교육·일자리·혜택·오색전 | `NEIS_API_KEY`, `GG_OPENAPI_KEY`, `ODCLOUD_SERVICE_KEY` | 서버에서만 사용한다. [오색전 가맹점](community-data.md#오색전-사용처-조회)은 공개 필드만 날짜별로 공유한다. 나이스와 경기 포털은 정식 키로 API 요청을 만들고 정부24는 인증 헤더를 쓴다. 키가 없으면 학교 링크·편집 자료·검토한 저장본 범위로 제한한다. |
 | 공공대여 | `ESHARE_API_KEY`, `ESHARE_LIST_API_KEY`, `ESHARE_DETAIL_API_KEY` | 동기화 도구에만 사용한다. [공유누리 승인 확인 이슈](https://github.com/kuil09/osan-twin/issues/169)에서 목록과 상세 서비스의 승인 여부를 각각 관리한다. |
 | 영상 | `YOUTUBE_DATA_API_KEY` | 공식 임베드 사전 확인에 사용한다. 없으면 임베드 허용을 임의로 가정하지 않는다. |

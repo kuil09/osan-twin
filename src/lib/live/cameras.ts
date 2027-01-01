@@ -154,7 +154,7 @@ async function requestDirectory(base: string): Promise<unknown> {
   return text.length <= 1_000_000 ? JSON.parse(text) : null;
 }
 
-const cameraKey = () => process.env.ITS_CCTV_API_KEY?.trim() || itsKey();
+const cameraKey = () => process.env.VERCEL_ENV === "production" ? "" : process.env.ITS_CCTV_API_KEY?.trim() || itsKey();
 
 export function cameraService(read = requestIts, credential = cameraKey, relay = requestDirectory) {
   // Two road classes per refresh, at most 744 calls per continuously running instance in 31 days.

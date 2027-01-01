@@ -4,6 +4,7 @@ import { homeDistrict } from "@/lib/home-candidate";
 import archive from "@/lib/live/osaek-reviewed.json";
 import apartments from "../../../../data/apt_profiles.json";
 import addresses from "@/lib/home-addresses.json";
+import { providerJson, providerKey, retryHeaders } from "@/lib/live/provider-request";
 import { cached } from "@/lib/live/cache";
 import { activeMerchant, readRegister } from "@/lib/live/osaek-register";
 import { type PayFeed, directoryEntry, makeStoreList, reviewDirectory, datedReview } from "@/lib/live/osaek-directory";
@@ -17,6 +18,7 @@ const noStore = { "Cache-Control":"no-store" };
 // provider's unfiltered pages out of both the data cache and error messages.
 const shared = unstable_cache(async (day:string) => {
   const {count,active} = await readRegister(process.env.GG_OPENAPI_KEY ?? "", {
+    request:{json:(url,init)=>providerJson("gg","RegionMnyFacltStus",url,init)},
     project:row=>directoryEntry(row,activeMerchant),
     signal:AbortSignal.timeout(42000),
   });
@@ -41,7 +43,8 @@ export async function GET(request:Request) {
     return Response.json({error:"오산시 전체 가맹점만 제공합니다."},{status:400,headers:noStore});
   const day = seoulDay(new Date()).date;
   const reviewed = datedReview(archive, day);
-  if (process.env.GG_OPENAPI_KEY?.trim()) {
+  const key = providerKey(process.env.GG_OPENAPI_KEY);
+  if (key) {
     // Collapse cold requests on each instance. Hold a failed result for five
     // minutes as well, so a slow upstream can't turn each tap into a full scan.
     const data = await cached("osaek-directory:"+day,300_000,()=>shared(day).catch((error:unknown)=>{
@@ -56,5 +59,5 @@ export async function GET(request:Request) {
     if (data) return response(data,day);
   }
   if (reviewed) return response(reviewed,day,true);
-  return Response.json({error:"오색전 가맹점 목록을 불러오지 못했어요."},{status:503,headers:noStore});
+  return Response.json({error:"오색전 가맹점 목록을 불러오지 못했어요."},{status:503,headers:retryHeaders("gg","RegionMnyFacltStus")});
 }

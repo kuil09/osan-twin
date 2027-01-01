@@ -1,8 +1,11 @@
 function env(name: string) {
+  // Production transit, water, weather and health use the metered relay.
+  // A missing relay must never multiply the allowance per server instance.
+  if (process.env.VERCEL_ENV === "production") return "";
   return (process.env[name] ?? "").trim();
 }
 
-/** Direct data.go.kr calls. Unused while DATA_PROXY_BASE is set. */
+/** Direct data.go.kr calls. Local operations only. */
 export function dataGoKrKey() {
   return env("DATA_GO_KR_KEY") || env("GBIS_API_KEY");
 }

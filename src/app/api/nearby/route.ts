@@ -18,7 +18,7 @@ export async function GET(request: Request) {
 
 // Keep residential coordinates out of URLs, referrers and ordinary access logs.
 export async function POST(request: Request) {
-  if (request.headers.get("content-type")?.split(";")[0] !== "application/x-www-form-urlencoded" ||
+  if (new URL(request.url).search || request.headers.get("content-type")?.split(";")[0] !== "application/x-www-form-urlencoded" ||
       Number(request.headers.get("content-length")) > 128) return new Response(null,{status:400});
   const body = await request.text();
   if (body.length > 128) return new Response(null,{status:400});
@@ -28,10 +28,13 @@ export async function POST(request: Request) {
 async function responseFor(searchParams: URLSearchParams) {
   const lat = coordinate(searchParams, "lat");
   const lon = coordinate(searchParams, "lon");
-  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+  // Older clients sent one district hint. Never use it instead of the coordinates.
+  const legacy = searchParams.get("dong");
+  if (searchParams.size !== (legacy === null ? 2 : 3) ||
+      (legacy !== null && !/^[가-힣0-9]{1,10}동$/.test(legacy)) ||
+      !Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
     return NextResponse.json({ error: "위도와 경도를 올바르게 입력해 주세요." }, { status: 400 });
   }
-  // Older saved homes can include the pilot apartment's district.
   const dong = homeDistrict(lon, lat);
   if (!dong) return NextResponse.json({ error: "오산시 안의 위치를 선택해 주세요." }, { status: 400 });
   after(kickLocalRefresh);

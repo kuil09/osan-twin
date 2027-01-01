@@ -1,3 +1,4 @@
+import { providerJson, providerKey } from "./provider-request";
 import { benefits, type BenefitsFeed, type BenefitUpdate } from "../benefits";
 import { cached } from "./cache";
 
@@ -38,20 +39,21 @@ async function lookup(id: string, key: string) {
     url.search = new URLSearchParams({
       page: "1", perPage: "1", returnType: "JSON", "cond[서비스ID::EQ]": id,
     }).toString();
-    const response = await fetch(url, {
+    const item = await providerJson("gov24", "serviceDetail", url, {
       headers: { Authorization: "Infuser " + decodeURIComponent(key) },
       redirect: "error", cache: "no-store", signal: AbortSignal.timeout(4000),
+    }, async response => {
+      const raw = await response.text();
+      if (raw.length > 200_000) throw Error("Unexpected benefit size");
+      return JSON.parse(raw);
     });
-    if (!response.ok) throw Error("Benefit service unavailable");
-    const raw = await response.text();
-    if (raw.length > 200_000) throw Error("Unexpected benefit size");
-    return { item: benefitUpdate(id, JSON.parse(raw)), at: Date.now() };
+    return { item: benefitUpdate(id, item), at: Date.now() };
   });
 }
 
 export async function benefitsFeed(): Promise<BenefitsFeed> {
-  const key = process.env.ODCLOUD_SERVICE_KEY?.trim();
-  if (!key || /^(sample|test|null|undefined)$/i.test(key)) return { items: [], checkedAt: null, partial: true };
+  const key = providerKey(process.env.ODCLOUD_SERVICE_KEY);
+  if (!key) return { items: [], checkedAt: null, partial: true };
   return cached("gov24:public", retryMs, async () => {
     const items: BenefitUpdate[] = [];
     const times: number[] = [];

@@ -1,4 +1,5 @@
 import { xmlToJson } from "./xml.ts";
+import { retryDeadline } from "./relay-guard.ts";
 
 // ITS CCTV public directory, scoped to Osan. Never proxy viewer-provided URLs,
 // expose the upstream credential, follow redirects or store a camera recording.
@@ -13,7 +14,7 @@ const classes=["ex","its"] as const;
 const MAX_CALLS=900;
 type RoadClass=typeof classes[number];
 type Camera={cctvName:string; coordX:number; coordY:number; cctvUrl:string; cctvType?:Rendition};
-type Group={status:string; detail?:ReturnType<typeof providerDetail>; rendition?:Rendition; rows:Camera[]; reported:number; rejected:Record<string,number>};
+type Group={status:string; retryAt?:number; detail?:ReturnType<typeof providerDetail>; rendition?:Rendition; rows:Camera[]; reported:number; rejected:Record<string,number>};
 type Directory={month:string;calls:number;attemptedAt:number;next:number;dedicated?:boolean;rendition?:string;groups?:Group[]};
 type Credential={ITS_API_KEY?:string; ITS_CCTV_API_KEY?:string; ITS_CCTV_APPROVED_AT?:string};
 type Row=Record<string,unknown>;
@@ -114,6 +115,11 @@ async function read(type:RoadClass,key:string,rendition:Rendition):Promise<Group
     const res=await fetch("https://openapi.its.go.kr:9443/cctvInfo?"+query,{
       redirect:"manual",headers:{"User-Agent":"osan-digital-twin/2.0",Accept:"application/xml, text/xml, application/json;q=0.8","Content-Type":"text/xml;charset=UTF-8"},signal:AbortSignal.timeout(6_000),
     });
+    if(res.status===429 || (res.status===503 && res.headers.has("Retry-After"))){
+      await res.body?.cancel().catch(()=>{});
+      const wait=res.status===429 ? 2*HOUR : 15*60_000;
+      return {...rejected("http-"+res.status),retryAt:retryDeadline(res.headers.get("Retry-After"),Date.now(),wait)};
+    }
     const auth=res.status===401 || res.status===403;
     if((!auth && res.status!==200) || Number(res.headers.get("content-length"))>1_000_000){
       await res.body?.cancel();
@@ -164,7 +170,10 @@ export class TrafficCameraCache {
     // A newly provisioned, separate service key must not be held back by
     // the previous service's denial. Never reset the call budget.
     const sameSource=(st.dedicated ?? false)===dedicated && st.rendition===HLS_HTTPS;
-    if(st.groups?.length && st.groups.every(blocked)) {
+    // An approval timestamp is not permission to ignore a provider hold.
+    const hold=st.groups?.find(group=>group.retryAt)?.retryAt;
+    if(hold) st.next=hold;
+    else if(st.groups?.length && st.groups.every(blocked)) {
       // One inexpensive check per day while the account lacks this service.
       // A newly approved service on the same key invalidates only denials
       // predating approval. No public request parameter can force a refresh.
@@ -189,10 +198,22 @@ export class TrafficCameraCache {
       const old=previous?.[index];
       const rendition=old && outage(old) && old.rendition!==CLIP_HTTPS ? CLIP_HTTPS : HLS_HTTPS;
       const group=await read(type,key,rendition);
+      if(group.detail==="quota"){
+        // Only the provider's explicit monthly-limit message reaches this case.
+        group.retryAt=Date.UTC(kst.getUTCFullYear(),kst.getUTCMonth()+1,1)-9*HOUR;
+      }
       st.groups.push({...group,rendition});
+      if(group.retryAt){
+        // The whole pair was reserved before I/O. Release only an unsent class.
+        st.calls-=classes.length-index-1;
+        st.next=group.retryAt;
+        break;
+      }
     }
-    if(st.groups.every(blocked)) st.next=now+24*HOUR;
-    else if(st.groups.every(transient)) st.next=now+15*60_000;
+    if(!st.groups.some(group=>group.retryAt)){
+      if(st.groups.every(blocked)) st.next=now+24*HOUR;
+      else if(st.groups.every(transient)) st.next=now+15*60_000;
+    }
     await this.state.storage.put("osan",st);
     return st;
   }

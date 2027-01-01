@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import directory from "@/lib/school-directory.json";
-import { pollJson } from "@/lib/live/client-cache";
+import { invalidateJson, pollJson } from "@/lib/live/client-cache";
 import { DAY_MS, seoulDay } from "@/lib/service-day";
 import { plusDays, schoolsAt, type MealSchool, type MealResult, type MealFact } from "@/lib/school-meals";
 import styles from "./school-meals.module.css";
@@ -39,10 +39,10 @@ function Menu({ school, date, today, chooseDate }: {
   const [data, setData] = useState<MealResult | null>();
   const [next, setNext] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  useEffect(() => pollJson<MealResult>(
-    `/api/school-meals?school=${school.code}&date=${date}`,
+  const path = `/api/school-meals?school=${school.code}&date=${date}`;
+  useEffect(() => pollJson<MealResult>(path,
     15 * 60_000, result => setData(result?.date === date ? result : null), 60_000,
-  ), [school.code, date, attempt]);
+  ), [path, date, attempt]);
 
   if (data?.source === "school-link") {
     return <a className={styles.link} href={school.url + "&schDt=" + encodeURIComponent(date)}
@@ -61,6 +61,7 @@ function Menu({ school, date, today, chooseDate }: {
     </div>
     {data === undefined ? <p>식단을 불러오고 있어요.</p> : data === null
       ? <p>학교 식단을 불러오지 못했어요. <button type="button" onClick={() => {
+        invalidateJson(path);
         setData(undefined);
         setAttempt(n => n + 1);
       }}>다시 시도</button></p>

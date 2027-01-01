@@ -182,6 +182,7 @@ test("권한 오류·요청 실패·불완전한 학사일정은 503으로 처�
     assert.equal(response.status, 503);
     assert.equal(response.headers.get("cache-control"), "no-store");
     assert.doesNotMatch(await response.text(), /test-only-neis-value|ERROR-290|KEY=|go\.kr/);
+    t.mock.timers.tick(15*60_000); // Each case starts after the provider-level hold.
   }
   assert.equal(calls.mock.callCount(), 4);
 });

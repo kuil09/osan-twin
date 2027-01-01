@@ -61,7 +61,7 @@ import type { Activity, HoursMap } from "@/lib/live/hours";
 import { useMapWeather } from "@/lib/live/use-map-weather";
 import type { WeatherView } from "@/lib/live/openmeteo";
 import { sites, type Site } from "@/lib/map/sites";
-import { pollJson } from "@/lib/live/client-cache";
+import { invalidateJson, pollJson } from "@/lib/live/client-cache";
 import { daisoTenants } from "@/lib/map/daiso";
 import { DaisoDetails, DaisoTenant } from "./Daiso";
 import { OpeningHours } from "./OpeningHours";
@@ -793,7 +793,7 @@ export function HomeApp({
     </>
   ) : null;
 
-  const retrySchedule=()=>{setPublicSchedule(undefined);setPublicRetry(n=>n+1)};
+  const retrySchedule=()=>{invalidateJson("/api/calendar");setPublicSchedule(undefined);setPublicRetry(n=>n+1)};
   const schedule=sheet==="news" && (scheduleItems || (!linkedEntry && calendar.view==="notices")
     ? <EventCalendar safetyEnabled={safetyEnabled} state={calendar} showPeriods={day=>changeView("periods",day)}
         showApplications={()=>setSheet("apply",undefined,"push")}

@@ -42,7 +42,9 @@ try {
         await page.locator(".map-status").waitFor({state:"hidden"});
         await page.waitForFunction(()=>document.querySelector(".map-labels button"));
         assert.equal(requests.length,mode==="retry"?2:1,mode+" "+requests);
-        assert.ok(requests.every(s=>s===(mode==="plain"?"?view=map":"?view=map&format=gzip")));
+        const expected = mode === "plain" ? /^\?view=map&v=[a-f0-9]{24}$/ : /^\?view=map&format=gzip&v=[a-f0-9]{24}$/;
+        assert.match(requests[0], expected);
+        assert.equal(new Set(requests).size, 1);
       }
       const hint=page.locator('link[rel="preload"][href^="/api/data/"]');
       const prefetched=["gzip","retry"].includes(mode);
@@ -50,6 +52,8 @@ try {
       if(prefetched) {
         assert.equal(await hint.getAttribute("fetchpriority"),"low");
         assert.equal(await hint.getAttribute("as"),"fetch");
+        assert.equal(await hint.getAttribute("referrerpolicy"),"no-referrer");
+        assert.equal(await hint.getAttribute("href"), "/api/data/buildings.geojson" + requests[0]);
       }
       if(mode==="gzip") assert.equal(await page.evaluate(()=>performance.getEntriesByType("resource")
         .find(e=>e.name.includes("/api/data/buildings.geojson"))?.initiatorType),"link");

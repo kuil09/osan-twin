@@ -1,26 +1,59 @@
-type Entry = { pending: Promise<unknown>; finishedAt: number | null; retryAt?: number };
-const responses = new Map<string, Entry>();
+type Entry<T> = {
+  pending: Promise<T>;
+  finishedAt: number | null;
+  expiresAt: number;
+  blockedUntil: number;
+  failed: boolean;
+};
+const responses = new Map<string, Entry<unknown>>();
+const cooldown = 30_000;
 
-// Only public, same-origin feeds belong here. Keep in-flight requests across
-// Strict Mode replays and quick switches between the map and home screen.
-export function cachedJson<T>(url: string, ttlMs: number, timeoutMs=20_000): Promise<T> {
+function retryAfter(response: Response) {
+  if (response.status !== 429 && response.status !== 503) return 0;
+  const raw = response.headers?.get("Retry-After")?.trim();
+  if (!raw) return 0;
+  const now = Date.now();
+  const until = /^\d+$/.test(raw) ? now + Number(raw) * 1000 : Date.parse(raw);
+  return Number.isFinite(until) && until > now ? until : 0;
+}
+
+// Only public same-origin feeds belong here. Deadlines belong to the shared
+// request, even if its last consumer unmounts before the response arrives.
+export function cachedRequest<T>(url: string, ttlMs: number, options: {
+  timeoutMs?: number;
+  cache?: RequestCache;
+  retryMs?: number;
+  expiresAt?: (value: T, at: number) => number;
+} = {}): Readonly<Entry<T>> {
   const hit = responses.get(url);
-  if (hit && (hit.finishedAt === null || (Date.now() - hit.finishedAt < ttlMs && (hit.retryAt == null || Date.now() < hit.retryAt)))) {
-    return hit.pending as Promise<T>;
-  }
-  // Do not pin an unresolved request forever across tabs within the app.
-  const signal = typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(timeoutMs) : undefined;
-  const pending = fetch(url, {signal}).then(response => {
-    if (!response.ok) throw new Error(`Feed HTTP ${response.status}`);
+  const now = Date.now();
+  if (hit && (hit.finishedAt === null ||
+      (now < hit.expiresAt && (hit.failed || now - hit.finishedAt < ttlMs)))) return hit as Entry<T>;
+
+  const controller = new AbortController();
+  const timeout = globalThis.setTimeout(() => controller.abort(), options.timeoutMs ?? 20_000);
+  const pending = fetch(url, {signal:controller.signal, ...(options.cache && {cache:options.cache})}).then(response => {
+    if (!response.ok) {
+      entry.blockedUntil = retryAfter(response);
+      throw new Error(`Feed HTTP ${response.status}`);
+    }
     return response.json() as Promise<T>;
   }).then(value => {
-    entry.finishedAt = Date.now();
+    if (controller.signal.aborted || value == null) throw new Error("No valid feed");
+    const at = Date.now();
+    const deadline = options.expiresAt?.(value, at);
+    entry.finishedAt = at;
+    entry.expiresAt = deadline != null && Number.isFinite(deadline) ? Math.min(at + ttlMs, deadline) : at + ttlMs;
     return value;
   }).catch(error => {
-    responses.delete(url);
+    entry.failed = true;
+    entry.finishedAt = Date.now();
+    // Reuse the *failure*, never an older success. A remount gets an explicit
+    // error immediately without issuing another automatic request.
+    entry.expiresAt = Math.max(entry.blockedUntil, entry.finishedAt + Math.min(options.retryMs ?? cooldown, cooldown));
     throw error;
-  });
-  const entry: Entry = { pending, finishedAt: null };
+  }).finally(() => globalThis.clearTimeout(timeout));
+  const entry: Entry<T> = { pending, finishedAt: null, expiresAt: 0, blockedUntil: 0, failed: false };
   responses.delete(url);
   responses.set(url, entry);
   // Bound retained bus route combinations without evicting in-flight calls.
@@ -30,16 +63,20 @@ export function cachedJson<T>(url: string, ttlMs: number, timeoutMs=20_000): Pro
       if (responses.size <= 32) break;
     }
   }
-  return pending;
+  return entry;
 }
 
-// A manual retry must bypass partial payloads without forking a request
-// already in progress in another panel.
+export function cachedJson<T>(url: string, ttlMs: number, timeoutMs=20_000): Promise<T> {
+  return cachedRequest<T>(url, ttlMs, {timeoutMs}).pending;
+}
+
+// Explicit retries bypass partial payloads and soft failures. They still
+// join existing requests and honor a server's Retry-After deadline.
 export function invalidateJson(url: string) {
-  if (responses.get(url)?.finishedAt != null) responses.delete(url);
+  const entry = responses.get(url);
+  if (entry?.finishedAt != null && Date.now() >= entry.blockedUntil) responses.delete(url);
 }
 
-// Resume at the original expiry, even when joining another view's request.
 export function pollJson<T>(url: string, ttlMs: number, receive: (data: T | null) => void,
   retryMs = ttlMs, incomplete?: (value: T) => boolean, refreshBy?: (value: T) => number, timeoutMs?:number) {
   let timer = 0;
@@ -51,27 +88,24 @@ export function pollJson<T>(url: string, ttlMs: number, receive: (data: T | null
     if (stopped || loading || document.visibilityState !== "visible") return;
     const remaining = due - Date.now();
     if (remaining > 0) {
-      timer = window.setTimeout(refresh, remaining);
+      timer = window.setTimeout(refresh, Math.min(remaining, 2_147_483_647));
       return;
     }
     loading = true;
-    void cachedJson<T>(url, ttlMs, timeoutMs).catch(() => null).then(value => {
-      if (stopped) return;
+    const entry = cachedRequest<T>(url, ttlMs, {timeoutMs, retryMs, expiresAt(value, at) {
+      let deadline = at + (incomplete?.(value) ? Math.min(retryMs, ttlMs) : ttlMs);
+      // A past source deadline must not turn an unavailable feed into a tight loop.
+      const by = refreshBy?.(value);
+      if (by != null && Number.isFinite(by)) deadline = Math.min(deadline, Math.max(at + retryMs, by));
+      return deadline;
+    }});
+    void entry.pending.catch(() => null).then(value => {
       loading = false;
-      const entry = responses.get(url);
-      if (value == null) {
-        due = Date.now() + retryMs;
-      } else {
-        const at = entry?.finishedAt ?? Date.now();
-        // Partial JSON is useful immediately, but must not remain fresh for
-        // the entire normal TTL when a consumer remounts or the tab wakes.
-        const early = incomplete?.(value);
-        due = at + (early ? Math.min(retryMs, ttlMs) : ttlMs);
-        // Some feeds expire at the source, even after a very recent fetch.
-        // A past deadline must not turn an unavailable feed into a tight loop.
-        if (refreshBy) due = Math.min(due, Math.max(at + retryMs, refreshBy(value)));
-        if (entry && due < at + ttlMs) entry.retryAt = due;
-      }
+      if (stopped || document.visibilityState !== "visible") return;
+      const at = entry.finishedAt ?? Date.now();
+      due = value == null
+        ? entry.blockedUntil ? entry.expiresAt : Math.max(entry.expiresAt, at + retryMs)
+        : Math.min(at + ttlMs, entry.expiresAt);
       receive(value);
       refresh();
     });

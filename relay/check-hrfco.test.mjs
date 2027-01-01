@@ -251,3 +251,44 @@ test("기존 숫자 형태의 시도 기록도 배포 뒤 남은 제한시간을
   assert.equal((await response.json()).diagnostic.reason,"unavailable");
   assert.equal(f.source.reads,0);
 });
+
+test("수위 429 대기는 재시작해도 유지하고 남은 시간을 같은 값으로 전달한다",async t=>{
+  const f=fixture(t);
+  f.source.levels=()=>new Response(key,{status:429,headers:{"Retry-After":new Date(start+120*minute).toUTCString()}});
+  const first=await f.read();
+  assert.equal(first.headers.get("Retry-After"),"7200");
+  await f.finish();
+  f.restore();
+  t.mock.timers.tick(10*minute);
+  const again=await f.read();
+  assert.equal(again.headers.get("Retry-After"),"6600");
+  assert.equal((await again.json()).diagnostic.reason,"http-429");
+  assert.equal(f.source.reads,1);
+  f.source.levels=()=>reply({...point,ymdhm:"202703010200"});
+  t.mock.timers.tick(110*minute);
+  const recovered=await f.read();
+  assert.equal(recovered.status,200);
+  assert.equal(f.source.reads,2);
+});
+
+test("수위 관측소 설명 요청에 429가 발생해도 수위는 갱신하고 설명은 대기한다",async t=>{
+  const f=fixture(t);
+  f.source.info=()=>new Response(key,{status:429,headers:{"Retry-After":"7200"}});
+  assert.equal((await f.read()).status,200);
+  await f.finish();
+  f.restore();
+  t.mock.timers.tick(60*minute);
+  f.source.levels=()=>reply({...point,ymdhm:"202703010100"});
+  assert.equal((await f.read()).status,200);
+  await f.finish();
+  assert.equal(f.source.metadata,1);
+  assert.equal(f.source.reads,2);
+  t.mock.timers.tick(60*minute);
+  f.source.info=()=>reply(station);
+  f.source.levels=()=>reply({...point,ymdhm:"202703010200"});
+  await f.read();
+  await f.finish();
+  assert.equal(f.source.metadata,2);
+  assert.equal((await (await f.read()).json()).thresholds.attention,2.9);
+  assert.equal(JSON.stringify([[...f.db],f.logs]).includes(key),false);
+});

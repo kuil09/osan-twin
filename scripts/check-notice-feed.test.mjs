@@ -19,7 +19,8 @@ registerHooks({
 const {noticeKey, scheduleNotices} = await import("../src/lib/live/notice-feed.ts");
 const {collectNotices,kickLocalRefresh,prepareLocalNotices,refreshedNotices,refreshHealth}=await import("../src/lib/live/local-refresh.ts");
 const {mealSchools}=await import("../src/lib/school-meals.ts");
-const {GET}=await import("../src/app/api/life/route.ts");
+const {GET:lifeRoute}=await import("../src/app/api/life/route.ts");
+const GET=()=>lifeRoute(new Request("https://example.invalid/api/life"));
 const now=new Date("2026-12-31T12:00:00+09:00");
 const today = "2026-12-31";
 const hr=3600_000;
@@ -43,7 +44,8 @@ function configure(t, key) {
   });
 }
 
-const {GET:calendar}=await import("../src/app/api/calendar/route.ts");
+const {GET:calendarRoute}=await import("../src/app/api/calendar/route.ts");
+const calendar=()=>calendarRoute(new Request("https://example.invalid/api/calendar"));
 const {POST:nearby}=await import("../src/app/api/nearby/route.ts");
 
 function coldWorker(t,read) {
@@ -53,6 +55,7 @@ function coldWorker(t,read) {
   process.env.DATABASE_URL="test-only";
   const reset=()=>{
     delete globalThis.osanNextNoticeCheck;
+    delete globalThis.osanLeaseMisses;
     delete globalThis.osanNoticeState;
     delete globalThis.osanNoticeRead;
   };
@@ -158,7 +161,23 @@ test("DB 장애 시 정적 응답과 5분 재시도 제한, 복구 시 48시간 
   await prepareLocalNotices();
   assert.deepEqual(refreshedNotices(),[]);
   await kickLocalRefresh();
-  assert.equal(queries.length,5);
+  assert.equal(queries.length,4);
+  assert.match(queries.at(-1)[0],/^select payload/);
+  t.mock.timers.tick(299999);
+  await kickLocalRefresh();
+  assert.equal(queries.length,4);
+  t.mock.timers.tick(1);
+  await kickLocalRefresh();
+  assert.equal(queries.length,6);
+  assert.match(queries.at(-1)[0],/neis-calendar-lease-v1/);
+  t.mock.timers.tick(15*60000-1);
+  await kickLocalRefresh();
+  assert.equal(queries.length,6);
+  t.mock.timers.tick(1);
+  saved=fixture(0);
+  await kickLocalRefresh();
+  assert.equal(queries.length,7);
+  assert.equal(globalThis.osanLeaseMisses,undefined);
 });
 
 test("키가 없거나 샘플이면 게시판·API·DB를 조회하지 않고 저장된 자동 자료도 쓰지 않는다", async t => {

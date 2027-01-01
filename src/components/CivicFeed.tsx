@@ -3,7 +3,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { combine, duringTerm, filterActivities, reviewed, type Feed } from "@/lib/civic-feed";
 import { publication } from "@/lib/civic-publication";
-import { pollJson } from "@/lib/live/client-cache";
+import { invalidateJson, pollJson } from "@/lib/live/client-cache";
 import { CivicPeople } from "./CivicPeople";
 import { DAY_MS, seoulDay } from "@/lib/service-day";
 import selection from "@/lib/civic.json";
@@ -116,7 +116,7 @@ export function CivicFeed({titled=false}:{titled?:boolean}) {
     <CivicActivities feed={feed} feedback={failed &&
       <div className="civic-retry" role="status">
         <span>새 글을 불러오지 못했어요.</span>
-        <button type="button" onClick={()=>{setFailed(false);setRetry(n=>n+1)}}>다시 시도</button>
+        <button type="button" onClick={()=>{setFailed(false);invalidateJson("/api/civic-feed");setRetry(n=>n+1)}}>다시 시도</button>
       </div>
     }/>
   </section>;

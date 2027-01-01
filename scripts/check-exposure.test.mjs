@@ -316,3 +316,40 @@ test("실제 저장본의 민간 기사가 달력과 8개 동의 지역 소식�
   }
   assert.equal(calls.mock.callCount(),0);
 });
+
+
+test("운영에서 중계를 우회하지 않고 수집 시각이 유효한 완전한 의료 목록만 반영한다",async t=>{
+  const env = ["VERCEL_ENV","DATA_GO_KR_KEY","GBIS_API_KEY","ITS_API_KEY","AIRKOREA_API_KEY","KMA_AUTHKEY","HRFCO_API_KEY","DATA_PROXY_BASE"];
+  const before=env.map(key=>process.env[key]);
+  t.after(()=>env.forEach((key,i)=>{if(before[i]==null) delete process.env[key];else process.env[key]=before[i]}));
+  for(const name of env) process.env[name]="fixture";
+  delete process.env.DATA_PROXY_BASE;
+  process.env.VERCEL_ENV="production";
+  const keys=await import("../src/lib/live/keys.ts");
+  for(const get of Object.values(keys)) assert.equal(get(),"");
+  const {getOpenPlaces: read}=await import("../src/lib/live/places.ts?relay-test");
+  const now=Date.parse("2027-02-10T12:00:00+09:00");
+  t.mock.timers.enable({apis:["Date"],now});
+  const fetched=new Date(now-5*3600_000).toISOString();
+  const calls=t.mock.method(globalThis,"fetch",async address=>{
+    const {origin,pathname,search}=new URL(address);
+    assert.equal(origin,"https://osan-twin-data.under-09.workers.dev");
+    assert.equal(search,"?pageNo=1&numOfRows=500");
+    const item={hpid:"fixture",dutyName:"테스트",dutyAddr:"경기도 오산시",wgs84Lat:37.15,wgs84Lon:127.07};
+    const totalCount=pathname==="/nmc/clinic" ? 2 : 1;
+    return Response.json({response:{body:{items:{item},totalCount}}},{headers:{"X-Fetched-At":fetched}});
+  });
+  const jobs=[];
+  const save=job=>jobs.push(job());
+  const initial=await read("preview.invalid",save);
+  assert.equal(calls.mock.callCount(),0);
+  for (const host of ["osan-twin.vercel.app","osan-twin.vercel.app:443"]) await read(host,save);
+  await Promise.all(jobs);
+  const updated=await read("osan-twin.vercel.app",save);
+  assert.equal(calls.mock.callCount(),2);
+  const directory=(data,kind)=>[...data[kind+"s"],...data.others.filter(r=>r.kind===kind)];
+  assert.deepEqual(directory(updated,"clinic"),directory(initial,"clinic"));
+  const list=[...updated.pharmacies,...updated.others.filter(p=>p.kind==="pharmacy")];
+  assert.equal(list.length,1);
+  assert.equal(list[0].checked_at,fetched);
+});

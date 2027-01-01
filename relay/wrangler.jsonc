@@ -49,6 +49,10 @@
       {
         "name": "CAMERA_CACHE",
         "class_name": "TrafficCameraCache"
+      },
+      {
+        "name": "PUBLIC_READINGS_CACHE",
+        "class_name": "PublicReadingCache"
       }
     ]
   },
@@ -76,6 +80,12 @@
       "new_sqlite_classes": [
         "HrfcoCache",
         "TrafficCameraCache"
+      ]
+    },
+    {
+      "tag": "v5-public-readings-budget",
+      "new_sqlite_classes": [
+        "PublicReadingCache"
       ]
     }
   ],

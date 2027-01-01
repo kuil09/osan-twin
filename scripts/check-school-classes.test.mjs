@@ -50,6 +50,7 @@ const load = (school, offset = 0) => request(`school=${school.code}&week=${offse
 
 function mock(t, respond, now = "2027-01-03T15:00:00Z") {
   t.mock.timers.enable({ apis: ["Date"], now: Date.parse(now) });
+  t.after(() => { delete globalThis.osanOriginLanes; });
   process.env.NEIS_API_KEY = "fixture-secret";
   t.after(() => { delete process.env.NEIS_API_KEY; });
   const calls = [];
@@ -241,6 +242,10 @@ test("정상 빈 결과, 인증 장애, 일부 자료만 가능한 경우를 구
   assert.equal(failure.status, 503);
   assert.equal(failure.headers.get("Cache-Control"), "no-store");
   assert.doesNotMatch(await failure.text(), /fixture-secret|ERROR-290/);
+  const blockedAt = calls.length;
+  assert.equal((await load(high, 0)).status,503);
+  assert.equal(calls.length, blockedAt);
+  t.mock.timers.tick(15*60_000);
   const partial = await load(high, 0);
   assert.equal(partial.status, 200);
   assert.equal(partial.headers.get("Cache-Control"), "no-store");

@@ -7,7 +7,9 @@ export const dynamic = "force-dynamic";
 
 // A shared calendar link doesn't require a residential point. It uses the
 // shared NEIS schedule cache and never calls transport or medical providers.
-export async function GET() {
+export async function GET(request: Request) {
+  if (new URL(request.url).search) return Response.json({error:"전체 달력만 제공합니다."},
+    {status:400,headers:{"Cache-Control":"no-store"}});
   after(kickLocalRefresh);
   const [{today,events}, news] = await Promise.all([
     prepareLocalNotices().then(()=>loadNeighborhood(undefined,refreshedNotices())),

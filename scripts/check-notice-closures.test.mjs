@@ -91,6 +91,7 @@ test("완전한 API 결과로 해당 학교만 교체하며 오류 때는 유효
   const key=process.env.NEIS_API_KEY;
   process.env.NEIS_API_KEY="unit-test";
   t.after(()=>{if(key===undefined)delete process.env.NEIS_API_KEY;else process.env.NEIS_API_KEY=key;});
+  t.mock.timers.enable({apis:["Date"],now:+now});
   let phase="fresh";
   t.mock.method(globalThis,"fetch",async input=>{
     const s=mealSchools.find(x=>x.code===input.searchParams.get("SD_SCHUL_CODE"));
@@ -112,11 +113,13 @@ test("완전한 API 결과로 해당 학교만 교체하며 오류 때는 유효
   phase="offline";
   const retained=await collectNotices(previous,new Date(+now+3600000));
   assert.deepEqual(retained.items,fresh.items);
+  t.mock.timers.tick(10_000);
   phase="empty";
   const cleared=await collectNotices(previous,new Date(+now+3600000));
   assert.equal(cleared.items.length,3);
   assert.equal(cleared.items.find(item=>item.place===school.name),undefined);
   for(phase of ["denied","restricted"]){
+    t.mock.timers.tick(15*60_000);
     const blocked=await collectNotices(previous,new Date(+now+3600000));
     assert.deepEqual(blocked.items,[]);
     assert.ok(Object.values(blocked.sources).every(x=>x.status==="denied"));

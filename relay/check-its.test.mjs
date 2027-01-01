@@ -8,12 +8,13 @@ const key = "test-only-private-key";
 const speed = (createdDate, roadName="시험로") => ({roadName, createdDate, speed:"30"});
 const ok = items => Response.json({body:{items}});
 
-function fixture(t, handler, prior, time=start) {
+function fixture(t, handler, prior, time=start, env={}) {
   let state=prior, now=time;
   t.mock.method(Date, "now", () => now);
   const send=t.mock.method(globalThis,"fetch",handler);
   const storage={get:async()=>structuredClone(state),put:async(_,s)=>{state=structuredClone(s)}};
-  const cache=new ItsCache({storage},{ITS_API_KEY:key});
+  env.ITS_API_KEY=key;
+  const cache=new ItsCache({storage},env);
   return {
     read:async(service="traffic")=>{
       const res=await cache.fetch(new Request("https://test.invalid/?service="+service));
@@ -195,4 +196,155 @@ test("기존 대기 만료 시에도 일할 한도와 월 사용량을 보존한
   assert.equal(f.calls(),0);
   assert.equal(f.state().nextAttemptAt,start+60*minute);
   assert.equal(f.state().lastAttemptAt,start);
+});
+
+// #179 ITS provider contract, (신)교통소통정보 §3.2.2. Use local, synthetic
+// responses only. The deployment has a distinct object for each service.
+const march = start-minute;
+const april = Date.parse("2027-04-01T00:00:00+09:00");
+const prior=(calls,month="2027-03")=>({calls,month,failures:0,nextAttemptAt:0});
+const limits=(traffic,events)=>({ITS_TRAFFIC_MONTHLY_LIMIT:traffic,ITS_EVENTS_MONTHLY_LIMIT:events});
+const quota=(status=200)=>Response.json({response:{header:{resultCode:"4001",resultMsg:key}}},{status});
+
+for (const [month,days] of [["2027-02",28],["2028-02",29],["2027-04",30],["2027-03",31]]) {
+  test(month+" 한국 월말 마지막 예산을 열고 다음 달 첫 시도까지 기존 5분 대기를 지킨다",async t=>{
+    const end=Date.parse(month+"-01T00:00:00+09:00")+days*86400000;
+    const f=fixture(t,()=>ok([]),prior(899,month),end-1);
+    const {refresh}=await f.read("events");
+    assert.equal(refresh.pacedCap,900);
+    assert.equal(refresh.upstreamCallsThisMonth,900);
+    f.advance(1);
+    const next=await f.read("events");
+    assert.equal(next.refresh.upstreamCallsThisMonth,0);
+    assert.equal(next.refresh.pacedCap,30);
+    assert.equal(f.calls(),1);
+    f.advance(5*minute-1);
+    assert.equal((await f.read("events")).refresh.upstreamCallsThisMonth,1);
+  });
+}
+
+test("31일에 승인량 8928이면 첫 슬롯부터 마지막까지 매 5분 요청을 허용한다",async t=>{
+  const f=fixture(t,()=>ok([]),prior(0),march,limits("30","8928"));
+  for(let i=0;i<31*288;i++) {
+    const {refresh}=await f.read("events");
+    assert.equal(refresh.monthlyCap,8928);
+    assert.equal(refresh.upstreamCallsThisMonth,i+1);
+    assert.ok(refresh.pacedCap<=8928);
+    f.advance(5*minute);
+  }
+  assert.equal(f.calls(),8928);
+});
+
+test("소통 승인값만 바꾸면 돌발은 기본값을 유지하고 잘못된 문자열로 증액되지 않는다",async t=>{
+  const env=limits("10000",undefined);
+  const f=fixture(t,()=>ok([]),prior(900),april-minute,env);
+  assert.equal((await f.read("events")).refresh.monthlyCap,900);
+  for(const invalid of [undefined,"","   ","10000.1","1e4","+10000","-1","10,000","99999999999999999",10000]) {
+    env.ITS_TRAFFIC_MONTHLY_LIMIT=invalid;
+    assert.equal((await f.read()).refresh.monthlyCap,900);
+  }
+  assert.equal(f.calls(),0);
+  env.ITS_TRAFFIC_MONTHLY_LIMIT="10000";
+  const {refresh}=await f.read();
+  assert.equal(refresh.monthlyCap,10000);
+  assert.equal(refresh.upstreamCallsThisMonth,901);
+  assert.equal(f.calls(),1);
+});
+
+test("소액·중지 설정을 존중하고 미예약 대체 포트는 차감하지 않는다",async t=>{
+  const env=limits("0","2");
+  const f=fixture(t,()=>new Response(null,{status:302}),prior(0),march,env);
+  assert.equal((await f.read()).refresh.pacedCap,0);
+  assert.equal(f.calls(),0);
+  env.ITS_TRAFFIC_MONTHLY_LIMIT="1";
+  assert.equal((await f.read()).refresh.upstreamCallsThisMonth,1);
+  assert.equal(f.state().lastTransport,"https:9443");
+  f.advance(4*60*minute);
+  await f.read();
+  assert.equal(f.calls(),1);
+});
+
+for(const [label,respond] of [
+  ["HTTP 200",()=>quota()],
+  ["HTTP 401",()=>quota(401)],
+  ["XML 403",()=>new Response("<header><resultCode>4001</resultCode></header>",{status:403})],
+  ["한도 안내",()=>Response.json({header:{resultCode:4009,resultMsg:"월간 API 호출 한도를 초과하였습니다."}})],
+]) {
+  test(label+" 월 한도 초과는 즉시 대체 포트를 중단하고 다음 한국 월까지 기다린다",async t=>{
+    let sends=0;
+    const f=fixture(t,()=>++sends===1?respond():ok([]),prior(12),march);
+    const first=await f.read("events");
+    assert.equal(first.stale,true);
+    assert.equal(f.state().nextAttemptAt,april);
+    assert.equal(first.refresh.upstreamCallsThisMonth,13);
+    f.advance(april-march-1);
+    await f.read("events");
+    assert.equal(f.calls(),1);
+    f.advance(1);
+    const next=await f.read("events");
+    assert.equal(next.stale,false);
+    assert.equal(next.refresh.upstreamCallsThisMonth,1);
+    assert.equal(f.calls(),2);
+  });
+}
+
+test("4001 후 승인 상한 증설 시에도 누적 건수와 5분 간격을 지킨다",async t=>{
+  const env=limits(undefined,"901");
+  let sends=0;
+  const f=fixture(t,()=>++sends===1?quota():ok([]),prior(12),march,env);
+  await f.read("events");
+  env.ITS_EVENTS_MONTHLY_LIMIT="900";
+  await f.read("events");
+  assert.equal(f.state().nextAttemptAt,april);
+  env.ITS_EVENTS_MONTHLY_LIMIT="9000";
+  f.advance(5*minute-1);
+  await f.read("events");
+  assert.equal(f.calls(),1);
+  f.advance(1);
+  const [a,b]=await Promise.all([f.read("events"),f.read("events")]);
+  assert.deepEqual(a,b);
+  assert.equal(a.refresh.upstreamCallsThisMonth,14);
+  assert.equal(a.stale,false);
+});
+
+test("전월에 보낸 4001이 자정 후 도착하더라도 새 달의 호출은 막지 않는다",async t=>{
+  let sent=0;
+  const f=fixture(t,()=>{
+    if(++sent===1){f.advance(2000);return quota(401);}
+    return ok([]);
+  },prior(898),april-1000);
+  const first=await f.read("events");
+  assert.equal(first.refresh.upstreamCallsThisMonth,0);
+  f.advance(5*minute);
+  assert.equal((await f.read("events")).stale,false);
+  assert.equal(f.calls(),2);
+});
+
+test("일반 429와 4005 거부는 월 제한으로 오인하지 않고 기존 오류 대기를 보존한다",async t=>{
+  const env=limits(undefined,"900");
+  const f=fixture(t,()=>Response.json({header:{resultCode:4005}},{status:429}),prior(1),march,env);
+  await f.read("events");
+  assert.equal(f.state().nextAttemptAt,march+5*minute);
+  f.advance(5*minute);
+  await f.read("events");
+  assert.equal(f.state().nextAttemptAt,march+15*minute);
+  env.ITS_EVENTS_MONTHLY_LIMIT="9000";
+  f.advance(6*minute);
+  await f.read("events");
+  assert.equal(f.calls(),2);
+});
+
+test("대체 포트 4001은 두 시도 모두 차감하고 기존 소통 관측은 10분만 유지한다",async t=>{
+  let sent=0;
+  const f=fixture(t,()=>[ok([speed("20270301000000")]),new Response(null,{status:503}),quota(401)][sent++],
+    prior(0),march);
+  assert.equal((await f.read()).count,1);
+  f.advance(5*minute);
+  const held=await f.read();
+  assert.equal(held.ageSeconds,300);
+  assert.equal(held.refresh.upstreamCallsThisMonth,3);
+  assert.equal(f.state().nextAttemptAt,april);
+  f.advance(5*minute);
+  assert.deepEqual((await f.read()).items,[]);
+  assert.equal(f.calls(),3);
 });

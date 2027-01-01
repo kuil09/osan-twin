@@ -1,3 +1,4 @@
+import { providerJson, providerKey, retryHeaders } from "@/lib/live/provider-request";
 import { cached } from "@/lib/live/cache";
 import { seoulDay } from "@/lib/service-day";
 import { dayMenus, mealSchools, neisMenus, plusDays, type MealSchool } from "@/lib/school-meals";
@@ -14,12 +15,9 @@ function neis(school: MealSchool, today: string, key: string) {
       KEY: key, Type: "json", pSize: "100", ATPT_OFCDC_SC_CODE: "J10", SD_SCHUL_CODE: school.code,
       MLSV_FROM_YMD: today.replaceAll("-", ""), MLSV_TO_YMD: through.replaceAll("-", ""),
     }).toString();
-    const data = await fetch(url, {
+    const data = await providerJson<Parameters<typeof neisMenus>[0]>("neis", "mealServiceDietInfo", url, {
       cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8_000),
-    }).then(response => {
-      if (!response.ok) throw Error();
-      return response.json();
-    }).catch(() => { throw Error("NEIS meals unavailable"); });
+    });
     return neisMenus(data, school, today, through);
   });
 }
@@ -40,11 +38,11 @@ export async function GET(request: Request) {
 
   // NEIS explicitly limits keyless requests to samples. Never use them in
   // production. The school website is a user-facing link only.
-  const key = process.env.NEIS_API_KEY?.trim();
+  const key = providerKey(process.env.NEIS_API_KEY);
   const midnight = Date.parse(plusDays(today, 1) + "T00:00:00+09:00");
   const seconds = Math.max(0, Math.min(600, Math.floor((midnight - Date.now()) / 1000)));
   const headers = { "Cache-Control": `public, max-age=0, s-maxage=${seconds}, must-revalidate` };
-  if (!key || /^sample(?:[\s_-]*key)?$/i.test(key)) {
+  if (!key) {
     return Response.json({ source: "school-link", date }, { headers });
   }
   try {
@@ -52,7 +50,7 @@ export async function GET(request: Request) {
     return Response.json(dayMenus(rows, date, plusDays(date, 13)), { headers });
   } catch {
     return Response.json({ error: "학교 식단을 불러오지 못했어요." }, {
-      status: 503, headers: { "Cache-Control": "no-store" },
+      status: 503, headers: retryHeaders("neis", "mealServiceDietInfo"),
     });
   }
 }

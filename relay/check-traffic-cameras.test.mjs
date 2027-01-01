@@ -199,3 +199,42 @@ test("승인 뒤에도 거절되면 하루 대기를 복원하며 승인으로 �
   assert.equal((await ctx.read()).refresh.calls,900);
   assert.equal(ctx.io.mock.callCount(),4);
 });
+
+test("ITS 429 응답 직후 두 번째 종류를 요청하지 않고 지정 대기를 지킨다",async t=>{
+  let limited=true;
+  const ctx=setup(t,()=>limited ? new Response("private-provider-text",{status:429,headers:{"Retry-After":"14400"}})
+    : Response.json({body:{items:[camera]}}));
+  const result=await ctx.read();
+  assert.equal(ctx.io.mock.callCount(),1);
+  assert.equal(result.refresh.calls,1);
+  assert.equal(result.reports[0].status,"http-429");
+  assert.doesNotMatch(JSON.stringify(ctx.state()),/private-provider/);
+  ctx.change(4*3600_000-1);
+  ctx.env.ITS_CCTV_APPROVED_AT=new Date(Date.now()-1).toISOString();
+  await ctx.read();
+  assert.equal(ctx.io.mock.callCount(),1);
+  limited=false;
+  ctx.change(1);
+  const next=await ctx.read();
+  assert.equal(next.refresh.calls,3);
+  assert.equal(next.items.length,2);
+});
+
+test("ITS 월간 한도 응답은 다음 한국 월까지 중단하고 기존 정상 그룹의 2시간 만료를 유지한다",async t=>{
+  const ctx=setup(t,type=>type==="ex"?Response.json({body:{items:[camera]}})
+    :Response.json({header:{resultCode:"4009",resultMsg:"월간 API 호출 한도를 초과했습니다."}},{status:401}));
+  const result=await ctx.read();
+  assert.equal(result.items.length,1);
+  assert.equal(result.reports[1].detail,"quota");
+  ctx.change(2*3600_000);
+  assert.equal((await ctx.read()).items.length,0);
+  ctx.change(29*24*3600_000);
+  await ctx.read();
+  assert.equal(ctx.io.mock.callCount(),2);
+  ctx.change(36*3600_000-1);
+  await ctx.read();
+  assert.equal(ctx.io.mock.callCount(),2);
+  ctx.change(1);
+  assert.equal((await ctx.read()).refresh.calls,2);
+  assert.equal(ctx.io.mock.callCount(),4);
+});

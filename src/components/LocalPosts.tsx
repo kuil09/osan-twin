@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { pollJson } from "@/lib/live/client-cache";
+import { invalidateJson, pollJson } from "@/lib/live/client-cache";
 import { VideoCard } from "./PlaceVideos";
 import type { MapPost, PlaceVideo } from "@/lib/map/post-label";
 import { DAY_MS, seoulDay } from "@/lib/service-day";
@@ -54,7 +54,7 @@ export function useLocalPosts() {
       stopVideos?.();
     };
   },[attempt]);
-  return {posts,videos,retryVideos:()=>{setVideos(undefined);retry(n=>n+1)}};
+  return {posts,videos,retryVideos:()=>{invalidateJson("/api/place-videos");setVideos(undefined);retry(n=>n+1)}};
 }
 
 export function LocalPost({post,posts,videos,retry,open,onVideos}:{

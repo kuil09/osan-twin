@@ -1,3 +1,4 @@
+import { retryHeaders } from "@/lib/live/provider-request";
 import { loadSchoolClasses } from "@/lib/live/school-classes";
 import { schoolWeek, timetableService } from "@/lib/school-classes";
 import { mealSchools, plusDays } from "@/lib/school-meals";
@@ -26,6 +27,6 @@ export async function GET(request: Request) {
     return Response.json(result, { headers });
   } catch {
     return Response.json({ error: "학교 시간표와 학급 정보를 불러오지 못했어요." },
-      { status: 503, headers: noStore });
+      { status: 503, headers: retryHeaders("neis", timetableService(school), "classInfo", "schoolMajorinfo") });
   }
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { cachedJson } from "@/lib/live/client-cache";
+import { cachedJson, invalidateJson } from "@/lib/live/client-cache";
 import { addressGroup, catalogFacet, catalogSections, groupedFees, type CatalogId, type CatalogSection } from "@/lib/catalog-sections";
 import { haversineM } from "@/lib/format";
 import { roadAddress, distanceText } from "@/lib/place-format";
@@ -42,7 +42,7 @@ export function OsanCatalog({home}:{home:Location}) {
     ) :
       failed ? <div className="nearby-outage" role="status">
         <span>목록을 불러오지 못했어요.</span>
-        <button className="nearby-retry" type="button" onClick={()=>{fail(false);retry(n=>n+1)}}>다시 시도</button>
+        <button className="nearby-retry" type="button" onClick={()=>{invalidateJson("/api/osan-catalog/" + category);fail(false);retry(n=>n+1)}}>다시 시도</button>
       </div> : <p role="status">목록을 불러오는 중이에요.</p>}
   </details>;
 }

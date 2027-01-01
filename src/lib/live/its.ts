@@ -116,10 +116,12 @@ async function sharedTraffic(key: string): Promise<ItsTrafficPayload | null> {
   type Slot = { month_kst: string; calls: number; snapshot: ItsTrafficPayload | null };
   // A conditional UPDATE reserves one attempt across workers before any I/O.
   // A failed or interrupted call consumes the slot, but keeps the last sample.
+  // Migration 003 caps this separate, non-relay counter at 900. The final
+  // allowance interval (900 - 30 + 1) must start before the KST month ends.
   const [slot] = await sql<Slot>(`
     with clock as (select now() at time zone 'Asia/Seoul' as kst),
       budget as (select to_char(kst,'YYYY-MM') as month,
-        30 + floor(870 * extract(epoch from kst - date_trunc('month', kst))
+        30 + floor((900 - 30 + 1) * extract(epoch from kst - date_trunc('month', kst))
           / extract(epoch from (date_trunc('month', kst) + interval '1 month') - date_trunc('month', kst))) as allowance
         from clock)
     update its_traffic_refresh set

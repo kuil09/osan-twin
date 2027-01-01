@@ -1,4 +1,6 @@
 
+import { retryDeadline } from "./relay-guard.ts";
+
 const GAUGE = "1101645";
 const TTL = 600;
 const INFO_TTL = 24 * 60 * 60;
@@ -18,22 +20,24 @@ const REASONS = [
   "invalid-response", "no-recent-observation", "pending", "interrupted", "unavailable",
 ] as const;
 type Reason = typeof REASONS[number];
-type Attempt = {at: number; reason: Reason};
+type Attempt = {at: number; reason: Reason; retryAt?: number};
 type Diagnostic = {reason: Reason; attemptedAt: string; retryAfterSeconds: number};
 
-function diagnostic(at: number, reason: Reason): Diagnostic {
+function diagnostic(at: number, reason: Reason, retryAt = 0): Diagnostic {
   return {
     reason,
     attemptedAt: new Date(at).toISOString(),
-    retryAfterSeconds: Math.max(0, Math.ceil((at + TEN_MINUTES - Date.now()) / 1000)),
+    retryAfterSeconds: Math.max(0, Math.ceil((Math.max(at + TEN_MINUTES, retryAt) - Date.now()) / 1000)),
   };
 }
 
 class UpstreamError extends Error {
   reason: Reason;
-  constructor(reason: Reason) {
+  retryAt?: number;
+  constructor(reason: Reason, retryAt?: number) {
     super("HRFCO request failed");
     this.reason = reason;
+    this.retryAt = retryAt;
   }
 }
 
@@ -106,8 +110,11 @@ async function request(env: HrfcoEnv, suffix: string, signal = AbortSignal.timeo
       signal,
     });
     if (!res.ok) {
-      await res.body?.cancel();
-      throw new UpstreamError(httpReason(res.status));
+      await res.body?.cancel().catch(()=>{});
+      const retry = res.headers.get("Retry-After");
+      const until = retry && [429,503].includes(res.status)
+        ? retryDeadline(retry, Date.now(), TEN_MINUTES) : undefined;
+      throw new UpstreamError(httpReason(res.status),until);
     }
     const max = 5 * 1024 * 1024;
     let text = "";
@@ -214,7 +221,8 @@ async function gaugeInfo(env: HrfcoEnv): Promise<GaugeInfo | null> {
       thresholds: hasThresholds ? thresholds : null,
     };
     return JSON.parse(scrub(JSON.stringify(info), env)) as GaugeInfo;
-  } catch {
+  } catch (error) {
+    if (error instanceof UpstreamError && error.retryAt) throw error;
     console.error(JSON.stringify({ message: "HRFCO info unavailable" }));
     return null;
   }
@@ -295,12 +303,13 @@ export class HrfcoCache {
     // Numeric attempts predate persisted failure details. Keep their cooldown.
     const at = typeof attempted === "number" ? attempted : attempted?.at ?? 0;
     const last = Math.max(at, sample?.fetched ?? 0);
-    if (last <= now && now - last < TEN_MINUTES) {
+    const retryAt = typeof attempted === "object" ? attempted.retryAt ?? 0 : 0;
+    if (last <= now && (now - last < TEN_MINUTES || now < retryAt)) {
       let problem: Diagnostic | undefined;
       if (!sample || at > sample.fetched) {
         let reason = typeof attempted === "object" ? attempted.reason : "unavailable";
         if (reason === "pending" && now - at > 15_000) reason = "interrupted";
-        problem = diagnostic(at, reason);
+        problem = diagnostic(at, reason, retryAt);
       } else if (now - currentTime(sample) >= 6 * TEN_MINUTES) {
         problem = diagnostic(last, "no-recent-observation");
       }
@@ -309,11 +318,23 @@ export class HrfcoCache {
     await store.put("attempt", {at:now, reason:"pending"});
     let metadata = info;
     if (!metadata) {
-      this.state.waitUntil(gaugeInfo(this.env).then(async value => {
+      // A metadata outage must neither poll the daily listing every ten
+      // minutes nor prevent the observation endpoint from refreshing.
+      const refreshInfo = async () => {
+        if ((await store.get<number>("infoRetryAt") ?? 0) > now) return;
+        const earliest = now + 60 * 60_000;
+        await store.put("infoRetryAt",earliest);
+        const value = await gaugeInfo(this.env).catch(async error => {
+          if (error instanceof UpstreamError && error.retryAt && error.retryAt > earliest) {
+            await store.put("infoRetryAt",error.retryAt);
+          }
+          return null;
+        });
         if (!value) return;
         metadata = value;
         await store.put("info", {info:value,expires:Date.now()+INFO_TTL*1000});
-      }).catch(()=>{}));
+      };
+      this.state.waitUntil(refreshInfo().catch(()=>{}));
     }
     const refresh = this.update(now, sample);
     this.state.waitUntil(refresh.catch(()=>{}));
@@ -342,8 +363,9 @@ export class HrfcoCache {
       return {sample:fresh, hit:false};
     } catch (error) {
       const reason = error instanceof UpstreamError ? error.reason : "unavailable";
-      await this.state.storage.put("attempt", {at,reason});
-      return {sample, hit:true, problem:diagnostic(at, reason)};
+      const retryAt = error instanceof UpstreamError ? error.retryAt : undefined;
+      await this.state.storage.put("attempt", {at,reason,retryAt});
+      return {sample, hit:true, problem:diagnostic(at,reason,retryAt)};
     }
   }
 
@@ -382,7 +404,10 @@ export async function hrfcoCachedWaterlevel(url: URL, env: Pick<Env, "HRFCO_CACH
       const detail = JSON.parse(body)?.diagnostic;
       const at = Date.parse(detail?.attemptedAt);
       if (REASONS.includes(detail?.reason) && Number.isFinite(at) && at <= Date.now()) {
-        return errorResponse(503, cors, diagnostic(at, detail.reason));
+        const seconds = detail.retryAfterSeconds;
+        const until = Number.isSafeInteger(seconds) && seconds > 0 && seconds <= 86400
+          ? Date.now() + seconds * 1000 : 0;
+        return errorResponse(503, cors, diagnostic(at, detail.reason, until));
       }
       return errorResponse(503,cors);
     }

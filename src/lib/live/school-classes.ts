@@ -1,4 +1,5 @@
 import "server-only";
+import { providerJson, providerKey } from "@/lib/live/provider-request";
 import { cached } from "@/lib/live/cache";
 import {
   checkNeisSchool, schoolClasses, schoolLessonDate, schoolMajors, schoolTimetables, schoolYear, timetableService,
@@ -34,12 +35,9 @@ async function rowsFor(
       KEY: key, Type: "json", pIndex: String(page), pSize: String(pageSize),
       ATPT_OFCDC_SC_CODE: "J10", SD_SCHUL_CODE: school.code, ...filters,
     }).toString();
-    // The cache must not retain native errors containing the upstream URL.
-    const data = await fetch(url, { cache: "no-store", redirect: "error", signal: budget.signal })
-      .then(response => {
-        if (!response.ok) throw Error();
-        return response.json();
-      }).catch(() => { throw Error("NEIS unavailable"); });
+    const data = await providerJson("neis", service, url, {
+      cache: "no-store", redirect: "error", signal: budget.signal,
+    }, response => response.json());
     if (page === 1 && data?.RESULT?.CODE === "INFO-200" && !data[service]) return [];
     const records = data?.[service];
     const head = records?.[0]?.head;
@@ -83,8 +81,8 @@ async function rowsFor(
 }
 
 export async function loadSchoolClasses(school: MealSchool, week: SchoolWeek): Promise<SchoolClassResult> {
-  const key = process.env.NEIS_API_KEY?.trim();
-  if (!key || /^sample(?:[\s_-]*key)?$/i.test(key)) {
+  const key = providerKey(process.env.NEIS_API_KEY);
+  if (!key) {
     return { ...week, source: "school-link", classes: null, timetables: null, majors: null };
   }
 

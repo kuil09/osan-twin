@@ -1,6 +1,6 @@
 "use client";
 
-import { cachedJson } from "@/lib/live/client-cache";
+import { cachedJson, invalidateJson } from "@/lib/live/client-cache";
 import { useLayoutEffect, useState } from "react";
 import type { PlaceVideo } from "@/lib/map/post-label";
 import { useMediaDialog, useMediaViewer } from "./useMediaDialog";
@@ -31,6 +31,7 @@ export default function YouTubePlayer({item}:{item:PlaceVideo}) {
   async function checkAndOpen() {
     const button=openButton.current;
     if(!button || status==="loading")return;
+    if(status==="error")invalidateJson("/api/place-videos/players");
     setStatus("loading");
     try {
       const {ids}=await cachedJson<{ids:string[]}>("/api/place-videos/players",5*60_000);

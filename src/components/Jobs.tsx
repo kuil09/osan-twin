@@ -8,7 +8,7 @@ import {useEffect,useState} from "react";
 import {currentJobs,jobDate,cityHiring,type JobFilter,type CityJobs} from "@/lib/jobs";
 import {verifiedJobs,jobsCheckedAt} from "@/lib/verified-jobs";
 import {seoulDay} from "@/lib/service-day";
-import {pollJson} from "@/lib/live/client-cache";
+import {invalidateJson,pollJson} from "@/lib/live/client-cache";
 import {useLocalClock} from "@/lib/use-local-clock";
 import styles from "./jobs.module.css";
 
@@ -102,9 +102,9 @@ export function Jobs({filter,change,day,chooseDay,scope,setScope}:Selection) {
   const [failed,setFailed]=useState(false);
   const [attempt,retry]=useState(0);
   useEffect(()=>pollJson<CityJobs>("/api/jobs",30*60_000,value=>{
-    if(value && Array.isArray(value.items))setMore(value);
+    setMore(value && Array.isArray(value.items) ? value : undefined);
     setFailed(!value || !Array.isArray(value.items) || value.partial);
-  },5*60_000,value=>value.partial),[attempt]);
+  },5*60_000,value=>!Array.isArray(value.items) || value.partial),[attempt]);
   const jobs=currentJobs(verifiedJobs,more?.items??[],now.getTime());
   const matches=(f:JobFilter,row:Row)=>f==="전체" || (f==="접수 예정" ? row.upcoming : row.job.category===f);
   const regional=jobs.filter(row=>row.job.jobaba);
@@ -169,7 +169,7 @@ export function Jobs({filter,change,day,chooseDay,scope,setScope}:Selection) {
     {!jobs.length && !failed && more===undefined && <p role="status">오산 채용 공고를 불러오고 있어요.</p>}
     {failed && <p className={styles.failure} role="status">
       {jobs.length ? "잡아바 최신 공고를 모두 불러오지 못했어요." : "오산 채용 공고를 불러오지 못했어요."}{" "}
-      <button className={styles.retry} type="button" onClick={()=>{setFailed(false);retry(i=>i+1)}}>다시 시도</button>
+      <button className={styles.retry} type="button" onClick={()=>{invalidateJson("/api/jobs");setFailed(false);retry(i=>i+1)}}>다시 시도</button>
     </p>}
     <h3>다른 일자리 찾기</h3>
     <div className={styles.links}>

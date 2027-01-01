@@ -7,8 +7,8 @@
 | `/gbis/location?routeId=...` | one of 137 Osan GBIS route IDs | adaptive, at least 2 minutes (see GBIS budget) |
 | `/gbis/arrival?stationId=...` | one of 472 allowed GBIS stop IDs | 90 seconds with spare allowance, otherwise adaptive |
 | `/airkorea?stationName=오산동` | `stationName` defaults to 오산동 | 10 minutes |
-| `/nmc/pharmacy` | `pageNo`, `numOfRows` (1–500) | 12 hours |
-| `/nmc/clinic` | `pageNo`, `numOfRows` (1–500) | 12 hours |
+| `/nmc/pharmacy` | `pageNo` (1–4), `numOfRows` (500 only) | 12 hours |
+| `/nmc/clinic` | `pageNo` (1–4), `numOfRows` (500 only) | 12 hours |
 | `/tago/location?routeId=...` | one mapped TAGO route or its numeric GBIS ID | adaptive, at least 30 seconds |
 | `/tago/locations?routeIds=...` | up to 10 mapped IDs separated by commas | same per-route cache as `/tago/location` |
 | `/tago/routes` | `pageNo` (1–9999), `numOfRows` (1–500) only. The Worker sets `cityCode=31140` | 12 hours |
@@ -23,14 +23,41 @@
 
 KMA weather uses the Worker secret `KMA_AUTHKEY`. The default grid is Osan city hall. Allowed (nx, ny) cells are (60,118), (60,119), (61,117), (61,118), (61,119), (62,117), (62,118). If either coordinate is supplied, both are required.
 
-ITS road and incident APIs use `ITS_API_KEY`. Request [CCTV 화상자료](https://www.its.go.kr/opendata/opendataList?service=cctv) for the same key or configure the separate Worker secret `ITS_CCTV_API_KEY`. A successful traffic request alone does not establish CCTV access. Each upstream directory refresh reserves two calls, including unsuccessful attempts. A cache hit does not consume this allowance. If both classes are blocked, the relay waits 24 hours. If both encounter transient errors, the next attempt is eligible after 15 minutes. The monthly allowance still applies. The global monthly ceiling is 900 per service. Authorization errors use fixed categories and numeric codes, with no upstream message. After confirmation of a new grant on the existing key, set `ITS_CCTV_APPROVED_AT` in `wrangler.jsonc` to the UTC approval time and redeploy. Only cached denials older than that instant are rechecked early. The monthly allowance and successful responses are unchanged.
+ITS road and incident APIs use `ITS_API_KEY`. Request [CCTV 화상자료](https://www.its.go.kr/opendata/opendataList?service=cctv) for the same key or configure the separate Worker secret `ITS_CCTV_API_KEY`. A successful traffic request alone does not establish CCTV access. Each upstream directory refresh reserves two calls. A 429 or a 503 with a delay stops the pair and releases only the unsent request. The minimum hold is two hours for 429 and 15 minutes for a delayed 503. A longer requested delay is honored for up to one day. An explicit monthly quota response pauses both road classes until the next month in Korea. A camera approval timestamp never overrides these pauses. A cache hit does not consume this allowance. If both classes are blocked, the relay waits 24 hours. If both encounter transient errors, the next attempt is eligible after 15 minutes. The monthly allowance still applies. The global monthly ceiling is 900 per service. Authorization errors use fixed categories and numeric codes, with no upstream message. After confirmation of a new grant on the existing key, set `ITS_CCTV_APPROVED_AT` in `wrangler.jsonc` to the UTC approval time and redeploy. Only cached denials older than that instant are rechecked early. The monthly allowance and successful responses are unchanged.
 
 HRFCO water levels use the Worker secret `HRFCO_API_KEY`. Automatic traces are disabled because they record outbound URL paths and the HRFCO key is part of the path.
 
 NMC and TAGO route lists default to page 1 with 500 rows. NMC XML is converted to JSON while preserving text values such as opening times.
-The water-level cache keeps an observation for less than one hour and limits refresh attempts to once per 10 minutes. Check `diagnostic.reason` and `diagnostic.retryAfterSeconds` when available. Data requests share a rate limit of 600 per IP per minute. A successful `/health` response confirms only that the Worker is reachable.
+The water-level cache keeps an observation for less than one hour and limits refresh attempts to once per 10 minutes. Metadata failure pauses the metadata request for one hour while readings continue independently. Each honors a longer 429 or 503 `Retry-After` for up to one day. Check `diagnostic.reason` and `diagnostic.retryAfterSeconds` when available. Data requests share a rate limit of 600 per IP per minute. A successful `/health` response confirms only that the Worker is reachable.
 
-KMA, NMC and AirKorea use `caches.default`. A hit returns the remaining TTL. Failed responses bypass this cache, as do KMA responses without a successful result code. The bus endpoints return early in [handle](src/index.ts) and use Durable Objects. For their actual intervals see [GBIS](src/gbis.ts) and [TAGO](src/tago.ts).
+## KMA, AirKorea and NMC call budgets
+
+[PublicReadingCache](src/public-readings.ts) owns the upstream calls. The four named objects share requests globally within KMA, AirKorea, NMC clinics and NMC pharmacies respectively. Equivalent defaults share a slot. On a regional `caches.default` miss, simultaneous readers of one slot join one refresh. Rejected queries, fresh hits, concurrent followers and blocked attempts spend no provider calls. A missing binding, a failed reservation or unavailable storage returns HTTP 503. There is no unmetered fallback.
+
+These are local KST-day ceilings based on the app's data needs. Check actual provider grants and other consumers before rolling out or increasing any limit.
+
+| Source | Counter | Daily ceiling | Initial allowance | Reason |
+|---|---|---:|---:|---|
+| KMA | per grid, shared by all three products | 72 per grid, 504 across seven grids | 8 | 24 hourly observations, 24 hourly short forecasts and 8 three-hour forecasts leave room for 16 failed attempts or cold starts |
+| AirKorea | Osan-dong station | 168 | 8 | At most 144 ten-minute refreshes on a normal day plus 24 attempts for failures |
+| NMC | per service and page | 4 per page, 16 per service | 2 | Two twelve-hour refreshes plus two spare attempts. The app requests up to four 500-row pages per service |
+
+- An attempt is durably reserved before network I/O, including on timeouts and interruptions. The allowance is `min(cap, initial + floor(cap × elapsed fraction of the KST day))`. The initial burst is part of the cap. The first deployment starts with no history of requests made outside these objects.
+- KMA shares the published issue until the next scheduled release. Its edge and browser TTL is at most the interval in the table above and ends no later than the next release. Up to three secondary-grid refreshes may overlap, leaving space for the three default city-hall products. The gateway makes one attempt with a timeout of 4.8 s for KMA, 6.5 s for AirKorea and 10 s for NMC. It never follows redirects.
+- A failed slot waits 1, 2, 4, 8 then 15 minutes. HTTP 401, 403, 429 and provider code 22 pause that family for at least 30 minutes. Longer valid `Retry-After` values are observed for up to 24 hours. Failed responses have HTTP 503, `Retry-After` in seconds and `Cache-Control: no-store`. A client that received a normal result must still check observation age.
+- Only validated public data fields are retained. Invalid bodies, raw gateway messages and credentials are excluded. NMC accepts page 1 through 4 with exactly 500 rows per page, matching the application. Body limits are checked while streaming. Only complete payloads are published after all 96 KiB chunks are saved.
+
+## Migration and offline checks
+
+Migration `v5-public-readings-budget` appends the SQLite-backed `PublicReadingCache` and `PUBLIC_READINGS_CACHE` binding. Keep all previous migration tags, object names and existing secrets. The ITS, CCTV, GBIS, TAGO and river object names and quota stores are unchanged. Regenerate Worker types from the new configuration as part of integration.
+
+From the repository root, Node 22.17+ runs the offline fixtures without production credentials. The tests cover concurrent readers, cache restart, KST rollover, busy operations, error holds, credential filtering and transport failures.
+
+```sh
+node --experimental-strip-types --test relay/check-*.test.mjs
+```
+
+The bus endpoints return early in [handle](src/index.ts) and use their own Durable Objects. See [GBIS](src/gbis.ts) and [TAGO](src/tago.ts) for refresh intervals.
 
 ## Deploy
 
@@ -58,7 +85,9 @@ printf %s "$DATA_GO_KR_KEY" | npx wrangler secret put DATA_GO_KR_KEY
 - Locations count distinct routes requested in the preceding 30 minutes. Arrivals count distinct stops requested in the preceding 2 minutes. The adaptive interval in milliseconds is `max(minimum, ceil(86400000 × active IDs / 850))`. Its minimum is 120 seconds for locations and 60 seconds for arrivals. Triple this interval during 00:00–04:59 KST.
 - For arrivals only, when the current cumulative allowance minus attempts used exceeds 45, the interval is 90 seconds even at night. This preserves the budget and backoff checks. The app still hides predictions after 120 seconds.
 - Successful empty results, including `4` and `04`, replace previous entries. On an upstream error or a blocked refresh the relay returns the last successful entry with HTTP 200 and `X-Stale: 1` if available. A cache miss under those conditions returns 503 with a reason and `Retry-After` of 30–600 seconds.
-- Provider code 22 pauses the affected service for 30 minutes or until KST midnight, whichever comes first. Other failures trigger per-ID exponential backoff from 1 to 15 minutes.
+- GBIS and TAGO location hits can skip storing a repeated activity timestamp within 15 seconds. This bounds hot-key writes while keeping the existing refresh intervals. Budget charges, successful observations and error holds are persisted immediately.
+- Matching requests share one job per ID. The existing service and entry keys are reused. Only durable updates are serialized. Distinct IDs may refresh in parallel, up to three requests per service. Another cold miss returns `busy` and `Retry-After: 30` without using an attempt. Cache hits and the other service can still proceed. Each upstream request has a 7.5 s deadline.
+- Provider code 22 pauses the affected service for 30 minutes or until its KST quota day ends, whichever comes first. HTTP 401, 403 and 429 impose a service-wide hold for 30 minutes or a longer `Retry-After` of up to 24 hours, including across midnight. Other failures trigger per-ID exponential backoff from 1 to 15 minutes. Successful requests already underway cannot cancel that hold.
 
 Inspect `X-Cache`, `X-Fetched-At`, `X-Age` (seconds), `X-Stale`, `X-Empty` and `X-Stale-Reason` when present. The `X-GBIS-` headers report `Upstream-Called`, `Refresh-Seconds`, `Active-Keys`, `Budget-Used` and `Budget-Limit`. A short browser poll interval never guarantees a new provider observation.
 
@@ -69,6 +98,8 @@ Inspect `X-Cache`, `X-Fetched-At`, `X-Age` (seconds), `X-Stale`, `X-Empty` and `
 - Route lists cover Osan (`31140`). Position lookups require the licensing city from [TAGO_ROUTE_CITY](src/tago-routes.ts), which covers 60 routes. A numeric GBIS route ID is accepted only when its `GGB` form has that mapping. An unknown route returns 400, including in a batch.
 - For positions the daily cap is 8,500 calls and the initial allowance is 500. For route lists the values are 40 and 10. Each cumulative allowance is `min(cap, initial + floor(cap × elapsed fraction of the KST day))`. Requests for a batch share cached entries, but each distinct route that needs an upstream call consumes one attempt.
 - The per-route interval in milliseconds is `max(30000, ceil(86400000 × active routes / 8500))`, tripled during 00:00–04:59 KST. Count routes requested in the previous 30 minutes. The route list is cached for 12 hours per page and page size.
+- Each TAGO operation has a separate queue. The ten-second request window includes time waiting behind other requests. A late batch returns any cached entries and marks unavailable routes as `busy`. Unsent attempts are not charged. Route-list pagination keeps transient activity records only for recently charged page combinations.
+- TAGO code 22 pauses its operation for 30 minutes or until the next KST quota day. HTTP 401, 403 or 429 pause it for at least 30 minutes, and HTTP 503 with a delay pauses it for at least one minute. Longer `Retry-After` values are honored through midnight for up to one day. Numeric provider errors are limited to three digits and response streams to 2 MiB.
 - Single results use the provider JSON shape. Check `X-Fetched-At`, `X-Age`, `X-Stale`, `X-Empty` and `X-Stale-Reason` when present. A stale result can have HTTP 200. `X-TAGO-City-Code` identifies the city, and the `X-TAGO-` budget and interval headers mirror GBIS.
 - In a batch, inspect each element of `routes` for `routeId`, `cityCode`, `status`, `cache`, `fetchedAt`, `ageSeconds`, `stale`, `empty`, `reason` and `data`. HTTP 200 means at least one route succeeded, including cached entries. If no requested entry is available, the cache returns 503 and the Worker sets `Retry-After` to 60 seconds.
 
@@ -96,7 +127,7 @@ Inspect `X-Cache`, `X-Fetched-At`, `X-Age` (seconds), `X-Stale`, `X-Empty` and `
 ### ITS 도로 소통과 돌발 정보
 
 - `/its/traffic`, `/its/events`는 각 서비스의 기존 Durable Object와 월간 사용량을 그대로 사용합니다. 요청이 있을 때만 5분 이상 간격으로 갱신하며 실패하면 5분부터 최대 60분까지 대기 시간을 두 배씩 늘립니다. 이전 배포가 기록한 재시도 시각도 존중합니다.
-- KST 기준 월별 서비스당 최대 900회입니다. 각 HTTPS 시도 직전에 누적 한도 `min(900, 30 + floor(870 × 이달 경과시간 / 이달 전체시간))`를 검사해 예약합니다. 기본 포트 9443과 대체 포트 443은 따로 차감합니다. 리디렉션을 따라가지 않고, 4xx는 다른 포트로 재시도하지 않습니다. 수요가 많으면 5분보다 갱신이 늦어질 수 있습니다.
+- 한국시간 월별 서비스당 기본 900회입니다. 소통 `ITS_TRAFFIC_MONTHLY_LIMIT`와 돌발 `ITS_EVENTS_MONTHLY_LIMIT`는 해당 서비스에 승인된 범위 안에서만 설정합니다. 미설정이나 잘못된 형식은 기본값, 0은 호출 중단입니다. `C`는 월 상한(최대 17,856), `I = min(C, 30)`입니다. 각 HTTPS 시도 직전에 `min(C, I + floor((C - I + 1) × 이달 경과시간 / 이달 전체시간))`까지 예약할 수 있습니다. 기본 포트 9443과 대체 포트 443은 따로 차감합니다. 리디렉션을 따라가지 않고, 4xx는 다른 포트로 재시도하지 않습니다. 수요가 많으면 5분보다 갱신이 늦어질 수 있습니다.
 - `fetchedAt`은 최근 채택한 응답의 확인 시각입니다. `observedAt`은 반환된 도로 구간 중 가장 이른 관측 시각이며 돌발은 확인 시각을 사용합니다. `ageSeconds`는 이 기준으로 계산합니다. 도로의 `createdDate`는 KST 14자리여야 하며 누락, 잘못된 날짜, 수집 당시 미래 시각, 관측 후 10분 이상인 행은 제외합니다. 돌발의 정상 빈 목록은 이전 기록을 지웁니다.
 - 장애 중에도 매 응답마다 남은 유효 시간을 검사합니다. 유효한 자료가 없으면 HTTP 503과 `stale: true`, `items: []`를 반환합니다. 원본 응답은 전달하지 않습니다. 소통 정보와 돌발 정보는 각각 독립적으로 처리하세요.
 - 네트워크 없는 회귀 검사 (저장소 루트, Node 22.17+) — `node --experimental-strip-types --test relay/check-its.test.mjs`.

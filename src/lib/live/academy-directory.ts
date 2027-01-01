@@ -2,7 +2,8 @@ import type { Academy } from "../academies";
 import type { academyRecord } from "../academy-records";
 
 type Row = Record<string, unknown>;
-type Request = typeof fetch;
+// CLI and unit tests supply raw fetch. The server supplies its guarded JSON reader.
+type Request = typeof fetch | { json(url: URL, init: RequestInit): Promise<unknown> };
 const ordering = new Intl.Collator("ko", { numeric: true });
 
 async function region(key: string, district: string, date: string, project: typeof academyRecord,
@@ -14,15 +15,19 @@ async function region(key: string, district: string, date: string, project: type
   // comparison is available only to the offline importer.
   const maxPages = district ? 8 : 50;
   for (let i=1; i<=maxPages; i++) {
+    signal.throwIfAborted();
     const url = new URL("https://open.neis.go.kr/hub/acaInsTiInfo");
     url.search = new URLSearchParams({
       KEY: key, Type: "json", ATPT_OFCDC_SC_CODE: "J10", pIndex: String(i), pSize: "1000",
       ...(district ? { ADMST_ZONE_NM: district } : {}),
     }).toString();
-    const data = await request(url, { redirect: "error", cache: "no-store", signal }).then(res=>{
-      if (!res.ok) throw Error();
-      return res.json();
-    }).catch(()=>{ throw Error("나이스 학원 명부를 받지 못했습니다."); });
+    const init: RequestInit = { redirect: "error", cache: "no-store", signal };
+    const data = typeof request !== "function" ? await request.json(url,init) :
+      await request(url,init).then(res=>{
+        if (!res.ok) throw Error();
+        return res.json();
+      }).catch(()=>{ throw Error("나이스 학원 명부를 받지 못했습니다."); });
+    signal.throwIfAborted();
     const result = data?.acaInsTiInfo;
     const head = result?.[0]?.head;
     const total = head?.[0]?.list_total_count;
@@ -52,9 +57,14 @@ async function region(key: string, district: string, date: string, project: type
 export async function readAcademies(key: string, date: string, project: typeof academyRecord,
     auditProvince=false, request: Request=fetch) {
   if (!key?.trim() || /^sample/i.test(key.trim())) throw Error("정식 키가 필요합니다.");
-  const signal = AbortSignal.timeout(auditProvince ? 120_000 : 12_000);
+  const stop = new AbortController();
+  const signal = AbortSignal.any([stop.signal,AbortSignal.timeout(auditProvince ? 120_000 : 12_000)]);
   const zones = auditProvince ? [""] : ["오산시", "화성시"];
-  const sources = await Promise.all(zones.map(d=>region(key.trim(), d, date, project, request, signal)));
+  const sources = await Promise.all(zones.map(d=>region(key.trim(), d, date, project, request, signal)))
+    .catch(error=>{
+      stop.abort();
+      throw error;
+    });
   const items = sources.flatMap(s=>s.items).sort((a,b)=>ordering.compare(a.name,b.name)||a.id.localeCompare(b.id));
   if (!items.some(s=>s.kind === "학원") || !items.some(s=>s.kind === "교습소") ||
       new Set(items.map(it=>it.id)).size !== items.length) throw Error("오산시 학원·교습소 명부를 대조하세요.");

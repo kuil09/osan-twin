@@ -1,4 +1,5 @@
 import { unstable_cache } from "next/cache";
+import { blockedUntil, ProviderFailure, providerJson, providerKey } from "./provider-request";
 import { sql } from "@/lib/db";
 import { homeDistrict } from "@/lib/home-candidate";
 import { readIncoming, seoulToday, shiftSeoulDate } from "@/lib/incoming";
@@ -26,6 +27,7 @@ const memory = globalThis as unknown as {
   osanNoticeState?: Refresh;
   osanNoticeJob?: Promise<void>;
   osanNextNoticeCheck?: number;
+  osanLeaseMisses?: number;
 };
 
 const schools: CalendarSchool[] = mealSchools.flatMap(({ code, name }) => {
@@ -36,8 +38,7 @@ const schools: CalendarSchool[] = mealSchools.flatMap(({ code, name }) => {
 });
 
 function apiKey() {
-  const key = process.env.NEIS_API_KEY?.trim();
-  return key && !/^sample(?:[\s_-]*key)?$/i.test(key) ? key : undefined;
+  return providerKey(process.env.NEIS_API_KEY);
 }
 
 function usable(state: Refresh | undefined, now: number) {
@@ -65,20 +66,15 @@ export function refreshHealth() {
   return { refreshed_at: state?.refreshed_at ?? null, sources: state?.sources ?? {} };
 }
 
-class PermissionDenied extends Error {}
-
 async function readSchedule(school: CalendarSchool, from: string, to: string, key: string) {
   const url = new URL(scheduleEndpoint);
   url.search = new URLSearchParams({
     Type: "json", KEY: key, ATPT_OFCDC_SC_CODE: "J10", SD_SCHUL_CODE: school.code, pSize: "1000",
     AA_FROM_YMD: from.replaceAll("-", ""), AA_TO_YMD: to.replaceAll("-", ""),
   }).toString();
-  const response = await fetch(url, { cache: "no-store", redirect: "error", signal: AbortSignal.timeout(4_000) });
-  if (response.status === 401 || response.status === 403) throw new PermissionDenied();
-  if (!response.ok) throw Error("NEIS schedule unavailable");
-  const result: ScheduleReply = await response.json();
-  if (["ERROR-290", "INFO-300"].includes(result?.RESULT?.CODE ?? "")) throw new PermissionDenied();
-  return result;
+  return providerJson<ScheduleReply>("neis", "SchoolSchedule", url, {
+    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(4_000),
+  });
 }
 
 export async function collectNotices(previous: Refresh | undefined, now: Date): Promise<Refresh> {
@@ -105,9 +101,10 @@ export async function collectNotices(previous: Refresh | undefined, now: Date): 
       replace.add(school.name);
       rows.push(...items);
     } catch (error) {
-      if (error instanceof PermissionDenied) denied = true;
+      const restricted = error instanceof ProviderFailure && error.reason === "denied";
+      if (restricted) denied = true;
       state.sources[school.code] = {
-        status: error instanceof PermissionDenied ? "denied" : "failed", titles: 0, checked_at: checked,
+        status: restricted ? "denied" : "failed", titles: 0, checked_at: checked,
       };
     }
   }));
@@ -152,22 +149,44 @@ export async function prepareLocalNotices() {
   await snapshotRead().ready;
 }
 
+function deferLeaseRetry() {
+  const minutes = [1, 5, 15, 30];
+  const index = memory.osanLeaseMisses ?? 0;
+  memory.osanNextNoticeCheck = Date.now() + minutes[index] * 60_000;
+  memory.osanLeaseMisses = Math.min(index + 1, minutes.length - 1);
+}
+
 async function refresh() {
   if (!process.env.DATABASE_URL?.trim()) {
+    const resume = blockedUntil("neis", "SchoolSchedule");
+    if (resume > Date.now()) {
+      memory.osanNextNoticeCheck = resume;
+      return;
+    }
     memory.osanNextNoticeCheck = Date.now() + TTL;
     const state = await shared();
     memory.osanNextNoticeCheck = Math.max(Date.now() + 60_000, Date.parse(state.refreshed_at) + TTL);
     memory.osanNoticeState = state;
     return;
   }
-  if (await snapshotRead().result) return;
+  if (await snapshotRead().result) {
+    delete memory.osanLeaseMisses;
+    return;
+  }
+  // Do not take the two-hour lease if this instance cannot send a request.
+  const resume = blockedUntil("neis", "SchoolSchedule");
+  if (resume > Date.now()) {
+    memory.osanNextNoticeCheck = Math.min(resume, Date.now() + TTL);
+    return;
+  }
+  // Give the winner a minute to publish. The first follow-up only reads its
+  // snapshot, subsequent misses back off without adding any DB statements.
+  if (memory.osanLeaseMisses === 1) return deferLeaseRetry();
   const lease = await sql(`insert into local_refresh (id,payload,updated_at) values ('neis-calendar-lease-v1','{}',now())
     on conflict (id) do update set updated_at=now()
     where local_refresh.updated_at <= now()-interval '2 hours' returning id`);
-  if (!lease.length) {
-    memory.osanNextNoticeCheck = Date.now() + 60_000;
-    return;
-  }
+  if (!lease.length) return deferLeaseRetry();
+  delete memory.osanLeaseMisses;
   memory.osanNextNoticeCheck = Date.now() + TTL;
   const next = await collectNotices(memory.osanNoticeState, new Date());
   memory.osanNoticeState = next;

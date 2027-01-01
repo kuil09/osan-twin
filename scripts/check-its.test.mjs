@@ -132,7 +132,8 @@ test("중계는 HTTPS만 사용하며 리디렉션과 거부를 구분하고 쿼
   assert.equal(ports.length,2);
 });
 
-test("중계는 월별 예산이 소진되면 추가 호출과 만료 표본 노출을 막는다", async t => {
+test("중계는 월중 허용량이 소진되면 추가 호출과 만료 표본 노출을 막는다", async t => {
+  t.mock.timers.enable({apis:["Date"],now:Date.parse("2027-03-16T12:00:00+09:00")});
   const { ItsCache } = await import("../relay/src/its.ts");
   let state = {
     calls:899, failures:0, nextAttemptAt:0,
@@ -229,4 +230,41 @@ test("#144 돌발 0건은 이전 통제 해제이며 실패시 마지막 유효 
     load.mock.mockImplementation(()=>({fetchedAt:at(130_000),...invalid}));
     assert.equal(await (await worker()).getItsEvents(),null);
   }
+});
+
+test("단독 SQL은 한국 월말의 900번째 시도와 다음 달 5분 대기 경계를 지킨다",async t=>{
+  const db=new PGlite();
+  t.after(()=>db.close());
+  await db.exec(readFileSync(new URL("../migrations/003_its_traffic.sql",import.meta.url),"utf8"));
+  // Freeze PostgreSQL's clock only. Preserve the actual reservation query.
+  const monthStart=Date.parse("2027-04-01T00:00:00+09:00");
+  let now=monthStart-6*60_000;
+  harness.sql=async(text,params)=>{
+    const sql=text.replaceAll("now()", "'"+new Date(now).toISOString()+"'::timestamptz");
+    return (await db.query(sql,params)).rows;
+  };
+  process.env.DATABASE_URL="fixture";
+  harness.credential=sample;
+  harness.status=503;
+  await db.exec("update its_traffic_refresh set month_kst='2027-03', calls=899");
+  const calls=async()=> (await harness.sql("select calls from its_traffic_refresh"))[0].calls;
+  const before=harness.reads;
+  const load=async()=> (await worker()).getItsTraffic();
+  await Promise.all([load(),load()]);
+  assert.equal(harness.reads,before+1);
+  assert.equal(await calls(),900);
+  now=monthStart-1;
+  await load();
+  assert.equal(harness.reads,before+1);
+  assert.equal(await calls(),900);
+  now=monthStart;
+  await load();
+  assert.equal(await calls(),1);
+  now+=5*60_000-1;
+  await load();
+  assert.equal(await calls(),1);
+  now+=1;
+  await load();
+  assert.equal(await calls(),2);
+  assert.equal(harness.reads,before+3);
 });

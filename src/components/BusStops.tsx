@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { pollJson } from "@/lib/live/client-cache";
+import { invalidateJson, pollJson } from "@/lib/live/client-cache";
 import { GBIS_SEARCH } from "@/lib/live/bus-positions";
 import { HOME_RADIUS_M } from "@/lib/home-range";
 import { alternatives, stopDirectory, stopMarkers, stopName, stopDirection, stopKey, stopsFrom,
@@ -23,7 +23,7 @@ export function useStopDirectory(origin?:{lat:number;lon:number}|null,fallback?:
   const rows=useMemo(()=>stopDirectory(data,local),[data,local]);
   const markers=useMemo(()=>stopMarkers(rows),[rows]);
   const all=useMemo(()=>stopsFrom(rows,origin),[rows,origin]);
-  return {all,markers,failed,retry:()=>{setFailed(false);setAttempt(n=>n+1)}};
+  return {all,markers,failed,retry:()=>{invalidateJson("/api/bus-stops");setFailed(false);setAttempt(n=>n+1)}};
 }
 
 export function StopDetails({data,stop,all,select,home,pins,initialDate,onPin,closeButton}:{

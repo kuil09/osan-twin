@@ -1,3 +1,4 @@
+import {ProviderFailure,providerJson, providerKey} from "./provider-request";
 import {cached} from "./cache";
 import {validWhen,type Job} from "../jobs";
 import {seoulDay,DAY_MS} from "../service-day";
@@ -143,6 +144,7 @@ function normalize(table:Table,rows:Row[],day:string) {
 async function load(table:Table,apiKey:string,date:string) {
   const rows:Row[]=[];
   const started=Date.now();
+  const signal=AbortSignal.timeout(15_000);
   for(let page=1;page<=3;page++){
     const query=new URLSearchParams({KEY:apiKey,Type:"json",pIndex:String(page),pSize:"1000"});
     if(table==="GGJOBABARECRUSTM")query.set("PBANC_CONT","오산");
@@ -150,26 +152,30 @@ async function load(table:Table,apiKey:string,date:string) {
     // each page a fresh budget. Never include a request URL in diagnostics.
     let phase="connect",status=0;
     try {
-      const response=await fetch("https://openapi.gg.go.kr/"+table+"?"+query,{
-        cache:"no-store",redirect:"error",signal:AbortSignal.timeout(Math.max(1,15000-(Date.now()-started))),
+      if (Date.now() - started >= 15_000) throw Error("Regional jobs deadline");
+      const payload=await providerJson("gg",table,"https://openapi.gg.go.kr/"+table+"?"+query,{
+        cache:"no-store",redirect:"error",signal,
         // This API mislabels its JSON as HTML and fails on a strict Accept.
         // Ask for JSON via Type and validate the body and rows below.
         headers:{"Accept":"*/*"},
+      },async response=>{
+        status=response.status;
+        phase="headers";
+        if(Number(response.headers.get("content-length"))>4_000_000)throw Error("Regional jobs unavailable");
+        phase="body";
+        const raw=await response.text();
+        if(raw.length>3_500_000 || !raw.trimStart().startsWith("{"))throw Error("Unexpected jobs response");
+        return JSON.parse(raw);
       });
-      status=response.status;
-      phase="headers";
-      if(!response.ok || Number(response.headers.get("content-length"))>4_000_000)throw Error("Regional jobs unavailable");
-      phase="body";
-      const raw=await response.text();
-      if(raw.length>3_500_000 || !raw.trimStart().startsWith("{"))throw Error("Unexpected jobs response");
       phase="schema";
-      const result=jobabaRows(table,JSON.parse(raw));
+      const result=jobabaRows(table,payload);
       rows.push(...result.rows);
       if(rows.length>=result.count)return {items:normalize(table,rows,date),complete:true};
       if(result.rows.length<1000)throw Error("Unexpected page size");
     } catch (error) {
-      const reason=error instanceof Error && ["TimeoutError","AbortError","TypeError","SyntaxError"].includes(error.name) ? error.name : "invalid";
-      console.warn("[jobs-feed]", table, page, phase, status, reason, Date.now()-started);
+      const reason=error instanceof ProviderFailure ? error.reason : "invalid";
+      const code=error instanceof ProviderFailure ? error.status || status : status;
+      if(code || reason==="invalid")console.warn("[jobs-feed]", table, page, phase, code, reason, Date.now()-started);
       throw Error("Regional jobs unavailable");
     }
   }
@@ -179,12 +185,11 @@ async function load(table:Table,apiKey:string,date:string) {
 const baseline=tables.map(table=>normalize(table,file[table],file.date));
 export async function jobabaFeed(now:number) {
   const today=seoulDay(new Date(now)).date;
-  const key=process.env.GG_OPENAPI_KEY?.trim();
-  const configured=key && !/^(sample|test|null|undefined)$/i.test(key);
+  const key=providerKey(process.env.GG_OPENAPI_KEY);
   const usable=file.date<=today && Date.parse(today)-Date.parse(file.date)<14*DAY_MS;
   const sources=await Promise.all(tables.map(async(table,i)=>{
     const saved=usable?baseline[i]:[];
-    if(!configured)return {items:saved,at:null,partial:false};
+    if(!key)return {items:saved,at:null,partial:false};
     // Merge concurrent requests and cap upstream failures as well as successes.
     const live=await cached("jobaba:"+table+":"+today,6*3600_000,async()=>({...await load(table,key,today),at:Date.now()})).catch(()=>null);
     const replace=table==="JobFndtnPublJob" && live?.complete;

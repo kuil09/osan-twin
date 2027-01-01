@@ -140,10 +140,14 @@ test("나이스 48개교 중 조사표에 있는 44개교와 대학 2곳의 자�
   const notices = read("src/lib/live/notice-feed.ts");
   for (const code of [schedule,meals]) {
     assert.match(code,/process\.env\.NEIS_API_KEY/);
-    assert.match(code,/\^sample/);
-    assert.equal(code.match(/\bfetch\s*\(/g)?.length,1);
+    assert.match(code,/providerKey\(process\.env\.NEIS_API_KEY\)/);
+    assert.doesNotMatch(code,/\bfetch\s*\(/);
+    assert.match(code,/\bproviderJson(?:<[^;]+?>)?\("neis",\s*"(?:SchoolSchedule|mealServiceDietInfo)"/);
     assert.match(code,/redirect:\s*"error"/);
   }
+  const requests=read("src/lib/live/provider-request.ts");
+  assert.match(requests,/\^sample/);
+  assert.equal(requests.match(/\bfetch\s*\(/g)?.length,1);
   assert.match(schedule,/new URL\(scheduleEndpoint\)/);
   assert.ok(notices.includes("https://open.neis.go.kr/hub/SchoolSchedule"));
   assert.ok(meals.includes("https://open.neis.go.kr/hub/mealServiceDietInfo"));

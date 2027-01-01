@@ -16,22 +16,25 @@ export function activeMerchant(row:GgMerchant) {
 }
 
 type ReadOptions<T> = {
-  request?: typeof fetch;
+  request?: typeof fetch | { json(url: URL, init: RequestInit): Promise<unknown> };
   project:(row:GgMerchant) => T | undefined;
   // Only the offline tool may look up missing terms from a previous snapshot.
   recover?: (rows:T[])=>string[];
   signal?: AbortSignal;
 };
 
-async function merchantPage(key:string, request:typeof fetch, page:number, size:number, signal?:AbortSignal, title?:string) {
+async function merchantPage(key:string, request:NonNullable<ReadOptions<unknown>["request"]>, page:number, size:number, signal?:AbortSignal, title?:string) {
   const url = new URL("https://openapi.gg.go.kr/RegionMnyFacltStus");
   url.search = new URLSearchParams({ KEY:key, Type:"json", SIGUN_NM:"오산시",
     pIndex:String(page), pSize:String(size), ...(title ? { CMPNM_NM:title } : {}) }).toString();
   let head, row;
   try {
-    const response = await request(url, {signal:signal ?? AbortSignal.timeout(30000), redirect:"error", cache:"no-store"});
-    if (!response.ok) throw new Error();
-    const payload = await response.json();
+    const init:RequestInit = {signal:signal ?? AbortSignal.timeout(30000), redirect:"error", cache:"no-store"};
+    const payload = typeof request !== "function" ? await request.json(url,init) :
+      await request(url,init).then(response=>{
+        if (!response.ok) throw new Error();
+        return response.json();
+      });
     if (title && payload?.RESULT?.CODE === "INFO-200") return { count:0, row:[] };
     [{head}, {row}] = payload.RegionMnyFacltStus;
   } catch {

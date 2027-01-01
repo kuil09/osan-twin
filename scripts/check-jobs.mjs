@@ -25,7 +25,7 @@ async function datedFeed(){
   try{
     delete process.env.GG_OPENAPI_KEY;
     Date.now=()=>Date.parse("2027-01-01T20:00:00+09:00");
-    return await (await GET()).json();
+    return await (await GET(new Request("http://localhost/api/jobs"))).json();
   }finally{
     Date.now=clock;
     if(key!==undefined)process.env.GG_OPENAPI_KEY=key;

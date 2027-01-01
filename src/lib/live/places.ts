@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { fetchGatewayText, sanitizeError } from "@/lib/live/sanitize";
 import { dataGoKrKey } from "@/lib/live/keys";
-import { dataProxyBase, proxyUrl } from "@/lib/live/proxy";
+import { busProxyBase } from "@/lib/live/proxy";
 import { dataGoKrUrl, gatewayCode } from "@/lib/live/service-key";
 import { libraryHours, medicalHours, openState, activity, type HoursMap } from "@/lib/live/hours";
 import branches from "../map/municipal-libraries.json";
@@ -41,15 +41,6 @@ let pharmacies: PlaceFile | null = null;
 let clinics: PlaceFile | null = null;
 let refreshedAt = 0;
 let refreshJob: Promise<void> | null = null;
-
-function keyOf() {
-  if (dataProxyBase()) return "";
-  return dataGoKrKey();
-}
-
-function canRefreshPlaces() {
-  return Boolean(keyOf() || dataProxyBase());
-}
 
 async function readPlaces(file: string) {
   return JSON.parse(await readFile(path.join(DATA, file), "utf8")) as PlaceFile;
@@ -119,16 +110,15 @@ function parseItems(text: string, clinic: boolean): Place[] {
   return blocks.filter((item) => item.name && item.addr.includes("오산시") && Number.isFinite(item.lat) && Number.isFinite(item.lon));
 }
 
-async function fetchPlacePages(base: string, apiKey: string, clinic: boolean) {
+async function fetchPlacePages(base: string, apiKey: string, clinic: boolean, relay: string) {
   const items: Place[] = [];
   let page = 1;
   let total = Infinity;
+  let collectedAt = Date.now();
+  const ids = new Set<string>();
   while ((page - 1) * 500 < total && page <= 4) {
-    const url = dataProxyBase()
-      ? proxyUrl(clinic ? "/nmc/clinic" : "/nmc/pharmacy", {
-          pageNo: String(page),
-          numOfRows: "500",
-        })
+    const url = relay
+      ? `${relay}/nmc/${clinic ? "clinic" : "pharmacy"}?pageNo=${page}&numOfRows=500`
       : apiKey
         ? dataGoKrUrl(base, apiKey, {
             Q0: "경기도",
@@ -143,55 +133,66 @@ async function fetchPlacePages(base: string, apiKey: string, clinic: boolean) {
     const code = gatewayCode(text);
     if (code && code !== "00" && code !== "0") throw new Error(code);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    if (relay) {
+      // Collection time belongs to the source page, even when the city
+      // directory was served from a shared edge or Durable Object cache.
+      const fetched = Date.parse(response.headers.get("X-Fetched-At") ?? "");
+      if (!Number.isFinite(fetched) || fetched > Date.now() + 60_000 || Date.now() - fetched > DAY_MS) {
+        throw new Error("invalid source date");
+      }
+      collectedAt = Math.min(collectedAt, fetched);
+    }
     const parsed = parseItems(text, clinic);
+    const totalMatch = text.match(/<totalCount>\s*(\d+)\s*<\/totalCount>/) || text.match(/"totalCount"\s*:\s*"?(\d+)/);
+    const reported = totalMatch ? Number(totalMatch[1]) : NaN;
+    if (!Number.isSafeInteger(reported) || reported <= 0 || reported > 2000 ||
+        (page > 1 && reported !== total) || parsed.length !== Math.min(500, reported - items.length)) {
+      throw new Error("partial directory");
+    }
+    for (const place of parsed) {
+      if (!place.id || ids.has(place.id) || !place.lat || !place.lon) throw new Error("invalid place");
+      ids.add(place.id);
+    }
     items.push(...parsed);
-    const totalMatch = text.match(/<totalCount>\s*(\d+)\s*<\/totalCount>/) || text.match(/"totalCount"\s*:\s*(\d+)/);
-    total = totalMatch ? Number(totalMatch[1]) : parsed.length;
-    if (!parsed.length) break;
+    total = reported;
     page += 1;
   }
-  if (!items.length) throw new Error("empty");
-  return items;
+  if (items.length !== total) throw new Error("incomplete directory");
+  return { items, collected_at: new Date(collectedAt).toISOString() };
 }
 
-async function refreshPlaces() {
-  const apiKey = keyOf();
-  if (!canRefreshPlaces()) return;
-  const bundledPharmacies = pharmacies ?? (await readPlaces("pharmacies.json"));
-  const bundledClinics = clinics ?? (await readPlaces("clinics.json"));
-  try {
-    const items = await fetchPlacePages(
-      "https://apis.data.go.kr/B552657/ErmctInsttInfoInqireService/getParmacyListInfoInqire",
-      apiKey,
-      false,
-    );
-    pharmacies = { ...bundledPharmacies, collected_at: new Date().toISOString(), items };
-  } catch (error) {
-    sanitizeError(error, apiKey);
-    pharmacies = bundledPharmacies;
+async function refreshPlaces(relay: string, apiKey: string) {
+  async function directory(clinic: boolean, existing: PlaceFile) {
+    try {
+      const fresh = await fetchPlacePages(
+        clinic ? "https://apis.data.go.kr/B552657/HsptlAsembySearchService/getHsptlMdcncListInfoInqire"
+          : "https://apis.data.go.kr/B552657/ErmctInsttInfoInqireService/getParmacyListInfoInqire",
+        apiKey, clinic, relay,
+      );
+      if (Date.parse(fresh.collected_at) < Date.parse(existing.collected_at)) return existing;
+      return { ...existing, ...fresh };
+    } catch (error) {
+      sanitizeError(error, apiKey);
+      return existing;
+    }
   }
-  try {
-    const items = await fetchPlacePages(
-      "https://apis.data.go.kr/B552657/HsptlAsembySearchService/getHsptlMdcncListInfoInqire",
-      apiKey,
-      true,
-    );
-    clinics = { ...bundledClinics, collected_at: new Date().toISOString(), items };
-  } catch (error) {
-    sanitizeError(error, apiKey);
-    clinics = bundledClinics;
-  }
+  if (!clinics || !pharmacies) return;
+  [pharmacies, clinics] = await Promise.all([directory(false, pharmacies), directory(true, clinics)]);
   refreshedAt = Date.now();
 }
 
-async function ensurePlaces() {
+type Schedule = (job: () => Promise<void>) => void;
+async function ensurePlaces(host: string, schedule: Schedule) {
   if (!pharmacies) pharmacies = await readPlaces("pharmacies.json");
   if (!clinics) clinics = await readPlaces("clinics.json");
-  if (canRefreshPlaces() && Date.now() - refreshedAt >= DAY_MS && !refreshJob) {
-    refreshJob = refreshPlaces().finally(() => {
-      refreshJob = null;
-    });
-  }
+  const relay = busProxyBase(host);
+  const apiKey = relay ? "" : dataGoKrKey();
+  if ((!relay && !apiKey) || Date.now() - refreshedAt < DAY_MS || refreshJob) return;
+  // Keep slow source calls out of time-to-first-render. Next's after()
+  // keeps this work alive after the response in serverless production.
+  const job = refreshPlaces(relay, apiKey).finally(() => { refreshJob = null; });
+  refreshJob = job;
+  schedule(() => job);
 }
 
 function decorate(place: Place, now: Date, kind: "pharmacy" | "clinic", collected: string) {
@@ -215,8 +216,8 @@ function decorate(place: Place, now: Date, kind: "pharmacy" | "clinic", collecte
   };
 }
 
-export async function getOpenPlaces() {
-  await ensurePlaces();
+export async function getOpenPlaces(host = "", schedule: Schedule = job => { void job(); }) {
+  await ensurePlaces(host, schedule);
   const now = new Date();
   const events = JSON.parse(await readFile(path.join(DATA, "events.json"), "utf8")) as {
     verified_services: { libraries: Library[] };

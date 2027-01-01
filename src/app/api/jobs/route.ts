@@ -7,7 +7,10 @@ import {seoulDay} from "@/lib/service-day";
 export const preferredRegion="icn1";
 export const dynamic="force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
+  if (new URL(request.url).search) {
+    return Response.json({error:"오산시 전체 일자리만 제공합니다."}, {status:400,headers:{"Cache-Control":"no-store"}});
+  }
   const regional=await jobabaFeed(Date.now());
   const now=Date.now();
   const rows=currentJobs(verifiedJobs,regional.items,now);

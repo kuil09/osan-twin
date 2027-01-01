@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { cachedJson } from "./client-cache";
+import { cachedRequest } from "./client-cache";
 import { seoulDay } from "../service-day";
 import type { ArrivalItem } from "./arrivals";
 import type { NextSchedule, StationRoute } from "./bus-schedule";
@@ -21,12 +21,51 @@ type Feed = {
 };
 
 const validity = 120_000;
+const interval = 30_000;
 
-// One static, day-specific request when opening a stop. Navigating back or
-// the slow-live fallback joins the same request, independent of GBIS polls.
+function validThrough(feed: Feed, now: number) {
+  const checked = Date.parse(feed.checked_at ?? "");
+  const refresh = Date.parse(feed.refresh_at ?? "");
+  if (feed.status !== "ok" || !Number.isFinite(checked) || checked > now + interval) return 0;
+  return Math.min(checked + validity, Number.isFinite(refresh) ? refresh : Infinity);
+}
+
+function currentFeed(feed: Feed) {
+  const now = Date.now();
+  if (validThrough(feed, now) > now) return feed;
+  if (feed.status === "ok") return { ...feed, arrivals: [], status: "stale" as const };
+  return feed.arrivals.length ? { ...feed, arrivals: [] } : feed;
+}
+
+function predictions(id: string) {
+  return cachedRequest<Feed>("/api/arrivals?stationId=" + encodeURIComponent(id), 600_000, {
+    cache: "no-store", timeoutMs: 12_000, retryMs: interval,
+    expiresAt(next, now) {
+      if (next.station_id !== id || !Array.isArray(next.arrivals) ||
+          !["ok", "limited", "unavailable", "stale"].includes(next.status)) throw new Error("Invalid arrival feed");
+      const valid = validThrough(next, now);
+      if (valid > now) return Math.min(now + interval, valid);
+      const refresh = Date.parse(next.refresh_at ?? "");
+      if ((next.status === "limited" || next.status === "stale") && Number.isFinite(refresh)) {
+        const max = next.status === "limited" ? 600_000 : 90_000;
+        return Math.min(now + max, Math.max(now + interval, refresh));
+      }
+      return now + interval;
+    },
+  });
+}
+
+// One static, day-specific request for the stop and slow-live fallback.
 function timetable(id: string, date: string) {
-  return cachedJson<Feed>("/api/arrivals?stationId=" + encodeURIComponent(id) +
-    "&only=timetable&day=" + date, 3600_000);
+  return cachedRequest<Feed>("/api/arrivals?stationId=" + encodeURIComponent(id) +
+    "&only=timetable&day=" + date, 3600_000, {
+    expiresAt(data, now) {
+      if (data.station_id !== id || data.schedule_date !== date || !Array.isArray(data.routes)) {
+        throw new Error("Invalid timetable");
+      }
+      return now + 3600_000;
+    },
+  }).pending;
 }
 
 export function useArrivals(stationId?: string, showJourney = false) {
@@ -36,130 +75,119 @@ export function useArrivals(stationId?: string, showJourney = false) {
   useEffect(() => {
     if (!stationId || !showJourney) return;
     let active = true;
-    void timetable(stationId, day).then(data => {
-      if (active && data.station_id === stationId && data.schedule_date === day && data.routes?.length) setDetails(data);
-    }).catch(() => { /* The live response also carries the direction and times. */ });
-    return () => { active = false; };
+    let loading = false;
+    const load = () => {
+      if (document.hidden || loading || day !== seoulDay(new Date()).date) return;
+      loading = true;
+      void timetable(stationId, day).then(data => {
+        if (active && data.routes?.length) setDetails(data);
+      }).catch(() => { loading = false; });
+    };
+    load();
+    document.addEventListener("visibilitychange", load);
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", load);
+    };
   }, [stationId, showJourney, day]);
 
   useEffect(() => {
-    if (!stationId) {
-      setFeed(undefined);
-      return;
-    }
+    setFeed(undefined);
+    if (!stationId) return;
     const id = stationId;
-    let active = true;
+    let generation = 0;
     let timer = 0;
     let expiry = 0;
-    let request: AbortController | null = null;
-
-    const url = "/api/arrivals?stationId=" + encodeURIComponent(id);
-    let local: AbortController | null = null;
+    let fallback = 0;
+    let local = 0;
     let timetableDay = "";
-    // A slow live request must not hold up today's and tomorrow's departures.
-    // This fallback reads only bundled data, never a second GBIS request.
+
+    // The fallback reads only bundled data, never a second GBIS request.
     async function localTimetable() {
-      if (!active || document.hidden || local || timetableDay === seoulDay(new Date()).date) return;
-      const controller = new AbortController();
-      local = controller;
-      const deadline = window.setTimeout(() => controller.abort(), 5000);
+      const date = seoulDay(new Date()).date;
+      if (document.hidden || timetableDay === date) return;
+      const token = ++local;
       try {
-        const data = await timetable(id, seoulDay(new Date()).date);
-        if (!active || controller.signal.aborted || data.station_id !== id ||
-            data.schedule_date !== seoulDay(new Date()).date || !data.routes?.length) return;
-        timetableDay = data.schedule_date;
-        setFeed(prev => ({
-          ...data, station_id: id, status: prev?.status ?? "loading", arrivals: [], checked_at: null,
-        }));
+        const data = await timetable(id, date);
+        if (token !== local || document.hidden || !data.routes?.length || date !== seoulDay(new Date()).date) return;
+        timetableDay = date;
+        setFeed(prev => {
+          const live = prev?.station_id === id ? currentFeed(prev) : undefined;
+          return { ...data, station_id: id, status: live?.status ?? "loading",
+            arrivals: live?.arrivals ?? [], checked_at: live?.checked_at ?? null, refresh_at: live?.refresh_at };
+        });
       } catch {
         // The official stop search is always available in BusPanel.
-      } finally {
-        window.clearTimeout(deadline);
-        if (local === controller) local = null;
       }
     }
 
     const load = async () => {
-      if (document.hidden || !active || request) return;
-      const controller = new AbortController();
-      request = controller;
-      const fallback = window.setTimeout(localTimetable, 1500);
-      const deadline = window.setTimeout(() => controller.abort(), 12_000);
-      let delay = 30_000;
+      if (document.hidden) return;
+      const token = ++generation;
+      const entry = predictions(id);
+      fallback = window.setTimeout(localTimetable, 1500);
       try {
-        const response = await fetch(url, {
-          signal: controller.signal, cache: "no-store",
-        });
-        if (!response.ok) throw new Error();
-        const next: Feed = await response.json();
-        if (!active || request !== controller) return;
-        if (controller.signal.aborted || next.station_id !== id || !Array.isArray(next.arrivals)) throw new Error();
-        local?.abort();
+        const next = await entry.pending;
+        if (token !== generation || document.hidden) return;
+        local++;
         timetableDay = next.schedule_date ?? "";
-        const age = Date.now() - Date.parse(next.checked_at ?? "");
-        const fresh = next.status === "ok" && age >= -30_000 && age < validity;
         window.clearTimeout(expiry);
-        if (fresh) {
-          setFeed(next);
+        const current = currentFeed(next);
+        setFeed(current);
+        if (current.status === "ok") {
+          const remaining = validThrough(current, Date.now()) - Date.now();
           expiry = window.setTimeout(() => {
-            setFeed(prev => prev === next ? { ...prev, arrivals: [], status: "stale" } : prev);
-          }, validity - age);
-        } else {
-          setFeed({ ...next, arrivals: [], status: next.status === "ok" ? "stale" : next.status });
-          if ((next.status === "limited" || next.status === "stale") && next.refresh_at) {
-            // A stop's adaptive relay period may shorten. Recheck a stale
-            // sample at least every 90s, without hammering the relay.
-            const max = next.status === "limited" ? 600_000 : 90_000;
-            delay = Math.min(max, Math.max(delay, Date.parse(next.refresh_at) - Date.now() || delay));
-          }
+            setFeed(prev => prev?.station_id === id ? currentFeed(prev) : prev);
+          }, Math.max(0, remaining));
         }
+        if (timetableDay && timetableDay !== seoulDay(new Date()).date) void localTimetable();
       } catch {
-        if (!active || request !== controller) return;
-        void localTimetable();
-        // Keep the local timetable through a failed refresh of this platform only.
+        if (token !== generation || document.hidden) return;
+        // Never substitute a previous prediction for a failed refresh.
         setFeed(prev => ({
           ...(prev?.station_id === id ? prev : {}), station_id: id,
           status: "unavailable", arrivals: [], checked_at: null,
         }));
+        void localTimetable();
       } finally {
-        window.clearTimeout(deadline);
-        window.clearTimeout(fallback);
-        if (request === controller) {
-          request = null;
-          if (active && !document.hidden) timer = window.setTimeout(load, delay);
+        if (token === generation) {
+          window.clearTimeout(fallback);
+          if (!document.hidden) {
+            const remaining = Math.min(entry.expiresAt - Date.now(), 2_147_483_647);
+            timer = window.setTimeout(load, Math.max(0, remaining));
+          }
         }
       }
     };
 
     function pause() {
+      // Invalidate only this subscriber. Other views and immediate remounts
+      // still share the bounded network request and its original deadline.
+      generation++;
+      local++;
       window.clearTimeout(timer);
-      window.clearTimeout(expiry);
-      local?.abort();
-      local = null;
-      request?.abort();
-      request = null;
+      window.clearTimeout(fallback);
     }
     function visibility() {
       pause();
       if (!document.hidden) {
-        setFeed(prev => prev && { ...prev, status: "loading", arrivals: [], checked_at: null });
+        setFeed(prev => prev && currentFeed(prev));
         void load();
       }
     }
-    setFeed(undefined);
     void load();
     document.addEventListener("visibilitychange", visibility);
     return () => {
-      active = false;
       pause();
+      window.clearTimeout(expiry);
       document.removeEventListener("visibilitychange", visibility);
     };
   }, [stationId]);
 
   // During a platform switch React renders before effect cleanup.
-  const current = feed?.station_id === stationId ? feed : undefined;
+  const current = feed && feed.station_id === stationId ? currentFeed(feed) : undefined;
   const full = showJourney && details?.station_id === stationId && details?.schedule_date === day ? details : undefined;
-  const schedule = full ?? current;
+  const schedule = full ?? (current?.schedule_date && current.schedule_date !== day ? undefined : current);
   return {
     arrivals: current?.arrivals ?? [],
     arrivalStatus: current?.status ?? (stationId ? "loading" : ""),

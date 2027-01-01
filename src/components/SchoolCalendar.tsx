@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { pollJson } from "@/lib/live/client-cache";
+import { invalidateJson, pollJson } from "@/lib/live/client-cache";
 import type { SchoolCalendarResult, SchoolEvent } from "@/lib/school-calendar";
 import { plusDays, type MealSchool } from "@/lib/school-meals";
 import { seoulDay } from "@/lib/service-day";
@@ -55,17 +55,17 @@ function Days({ items, today, school }: { items: SchoolEvent[]; today: string; s
 function CalendarPanel({ school }: { school: MealSchool }) {
   const [data, setData] = useState<SchoolCalendarResult | null>();
   const [attempt, setAttempt] = useState(0);
+  const path = "/api/school-calendar?school=" + encodeURIComponent(school.code);
   useEffect(() => {
-    const path = "/api/school-calendar?school=" + encodeURIComponent(school.code);
     return pollJson<SchoolCalendarResult>(path, 5 * 60_000, setData, 30_000, undefined,
       value => Date.parse(plusDays(value.from, 1) + "T00:00:00+09:00"));
-  }, [school.code, attempt]);
+  }, [path, attempt]);
 
   return <section className={styles.calendar} aria-label={school.name + " 학사일정"} aria-busy={data === undefined}>
     {data === undefined ? <p role="status">학사일정을 불러오고 있어요.</p>
       : data === null ? <div className={styles.retry} role="status">
           <p>학사일정을 불러오지 못했어요.</p>
-          <button type="button" onClick={() => { setData(undefined); setAttempt(n => n + 1); }}>다시 시도</button>
+          <button type="button" onClick={() => { invalidateJson(path); setData(undefined); setAttempt(n => n + 1); }}>다시 시도</button>
         </div>
       : data.source === "school-link" ? <p>학사일정은 학교 홈페이지에서 확인해 주세요.</p>
       : <>

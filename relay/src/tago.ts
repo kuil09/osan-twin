@@ -7,6 +7,7 @@
 // daily upstream-call counters, and decides when an upstream call is allowed.
 
 import { TAGO_ROUTE_CITY } from "./tago-routes";
+import { readBounded, retryDeadline } from "./relay-guard.ts";
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -25,7 +26,8 @@ const ACTIVE_WINDOW = 30 * MINUTE;
 const ERROR_BACKOFF_BASE = 1 * MINUTE;
 const ERROR_BACKOFF_MAX = 15 * MINUTE;
 const QUOTA_BACKOFF = 30 * MINUTE;
-const UPSTREAM_TIMEOUT = 15000;
+// The app waits 12s for the complete batch, including time in the queue.
+const REQUEST_WINDOW = 10_000;
 const MAX_BODY = 2 * 1024 * 1024;
 export const TAGO_OSAN_CITY = "31140";
 export const TAGO_BATCH_MAX = 10;
@@ -102,10 +104,10 @@ function redact(s: string, env: Env): string {
 
 type UpstreamOutcome =
   | { kind: "ok"; body: string; empty: boolean }
-  | { kind: "quota"; detail: string }
+  | { kind: "quota"; retryAt?: number }
   | { kind: "error"; detail: string };
 
-async function fetchTago(service: TagoService, id: string, env: Env): Promise<UpstreamOutcome> {
+async function fetchTago(service: TagoService, id: string, env: Env, remaining: number): Promise<UpstreamOutcome> {
   let key: string;
   try {
     key = encodedKey(env);
@@ -128,20 +130,26 @@ async function fetchTago(service: TagoService, id: string, env: Env): Promise<Up
       method: "GET",
       redirect: "manual",
       headers: { "User-Agent": "osan-digital-twin/2.0", Accept: "application/json" },
-      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT),
+      signal: AbortSignal.timeout(remaining),
     });
-    const text = redact((await res.text()).slice(0, MAX_BODY), env).replace(/^\uFEFF/, "").trim();
+    if ([401, 403, 429].includes(res.status) || (res.status === 503 && res.headers.has("Retry-After"))) {
+      await res.body?.cancel().catch(() => {});
+      return { kind: "quota", retryAt: retryDeadline(res.headers.get("Retry-After"), Date.now(),
+        res.status === 503 ? ERROR_BACKOFF_BASE : QUOTA_BACKOFF) };
+    }
+    const text = redact(await readBounded(res, MAX_BODY), env);
     let data: unknown;
     try {
       data = JSON.parse(text);
     } catch {
       const m = /<(?:returnReasonCode|resultCode)>\s*(\d+)\s*</.exec(text);
-      const code = m ? m[1] : "";
-      if (code === "22") return { kind: "quota", detail: "code 22" };
+      const code = m && m[1].length <= 3 ? m[1] : "";
+      if (code === "22") return { kind: "quota" };
       return { kind: "error", detail: "non-JSON upstream response HTTP " + res.status + (code ? " code " + code : "") };
     }
-    const code = resultCode(data);
-    if (code === "22") return { kind: "quota", detail: "code 22" };
+    const raw = resultCode(data);
+    const code = /^\d{1,3}$/.test(raw) ? raw : "";
+    if (code === "22") return { kind: "quota" };
     if (res.ok && ["0", "00", "3", "03"].includes(code)) {
       const body = obj(obj(obj(data)?.response)?.body);
       const items = obj(body?.items)?.item;
@@ -171,7 +179,7 @@ type ItemResult = {
 export class TagoCache {
   private state: DurableObjectState;
   private env: Env;
-  private chain: Promise<unknown> = Promise.resolve();
+  private chain: Record<TagoService, Promise<unknown>> = { location: Promise.resolve(), routes: Promise.resolve() };
 
   constructor(state: DurableObjectState, env: Env) {
     this.state = state;
@@ -184,14 +192,16 @@ export class TagoCache {
     const ids = (url.searchParams.get("ids") ?? "").split(",").filter(Boolean);
     const valid = service === "location"
       ? ids.length > 0 && ids.length <= TAGO_BATCH_MAX && ids.every((id) => TAGO_ROUTE_CITY.has(id))
-      : service === "routes" && ids.length === 1 && /^\d{1,4}:\d{1,3}$/.test(ids[0]);
-    if (!valid) return Response.json({ error: "bad tago cache request" }, { status: 400 });
-    const run = this.chain.then(() => this.getMany(service, ids));
-    this.chain = run.catch(() => undefined);
+      : service === "routes" && ids.length === 1 && /^[1-9]\d{0,3}:[1-9]\d{0,2}$/.test(ids[0])
+        && Number(ids[0].split(":")[1]) <= 500;
+    if (!valid || request.method !== "GET" || url.searchParams.size !== 2) return Response.json({ error: "bad tago cache request" }, { status: 400 });
+    const deadline = Date.now() + REQUEST_WINDOW;
+    const run = this.chain[service].then(() => this.getMany(service, ids, deadline));
+    this.chain[service] = run.catch(() => undefined);
     return run;
   }
 
-  private async getMany(service: TagoService, ids: string[]): Promise<Response> {
+  private async getMany(service: TagoService, ids: string[], deadline: number): Promise<Response> {
     const now = Date.now();
     const day = kstDay(now);
     const stateKey = "svc:" + service;
@@ -199,13 +209,26 @@ export class TagoCache {
       budget: { day, calls: 0, blockedUntil: 0 },
       keys: {},
     };
-    if (st.budget.day !== day) st.budget = { day, calls: 0, blockedUntil: 0 };
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(st.budget.day) || st.budget.day > day ||
+        !Number.isSafeInteger(st.budget.calls) || st.budget.calls < 0 || !Number.isFinite(st.budget.blockedUntil)) {
+      throw Error("Invalid TAGO budget");
+    }
+    const rollDay = (t: number) => {
+      const current = kstDay(t);
+      if (st.budget.day < current) st.budget = { day: current, calls: 0, blockedUntil: st.budget.blockedUntil };
+    };
+    rollDay(now);
 
     const wanted = new Set(ids);
     for (const [k, v] of Object.entries(st.keys)) {
-      if (now - v.lastRequestedAt > ACTIVE_WINDOW && !wanted.has(k)) delete st.keys[k];
+      // Pagination has millions of valid combinations. Only retain page keys
+      // that actually spent budget recently, never denied requests or hits.
+      if (service === "routes" ? !v.lastAttemptAt || now - v.lastAttemptAt > ACTIVE_WINDOW
+        : now - v.lastRequestedAt > ACTIVE_WINDOW && !wanted.has(k)) delete st.keys[k];
     }
-    for (const id of ids) {
+    const touch = service === "location" && ids.some(id =>
+      !st.keys[id] || now - st.keys[id].lastRequestedAt >= 15_000);
+    for (const id of service === "location" ? ids : []) {
       const ks = st.keys[id] ?? { lastRequestedAt: now, failures: 0, nextAttemptAt: 0 };
       ks.lastRequestedAt = now;
       st.keys[id] = ks;
@@ -217,7 +240,7 @@ export class TagoCache {
     const results: ItemResult[] = [];
     let upstreamCalls = 0;
     for (const id of [...new Set(ids)]) {
-      const ks = st.keys[id];
+      const ks = st.keys[id] ?? { lastRequestedAt: now, failures: 0, nextAttemptAt: 0 };
       const entryKey = "e:" + service + ":" + id;
       let entry = await this.state.storage.get<Entry>(entryKey);
       const age = entry ? now - entry.fetchedAt : Infinity;
@@ -225,27 +248,42 @@ export class TagoCache {
       let reason = "";
       if (!entry || age >= ttl) {
         const t = Date.now();
+        rollDay(t);
         if (t < st.budget.blockedUntil) reason = "quota-backoff";
         else if (t < ks.nextAttemptAt) reason = "error-backoff";
         else if (st.budget.calls >= budget) reason = "daily-budget";
         else if (st.budget.calls >= tagoAllowance(service, t)) reason = "paced";
+        else if (t >= deadline) reason = "busy";
         else {
           st.budget.calls += 1;
-          upstreamCalls += 1;
           ks.lastAttemptAt = t;
+          ks.nextAttemptAt = t + ERROR_BACKOFF_BASE;
+          st.keys[id] = ks;
           await this.state.storage.put(stateKey, st);
-          const outcome = await fetchTago(service, id, this.env);
-          if (outcome.kind === "ok") {
+          const remaining = deadline - Date.now();
+          const outcome = remaining > 0 ? await fetchTago(service, id, this.env, remaining) : null;
+          if (outcome) upstreamCalls += 1;
+          if (!outcome) {
+            // The queue or the durable reservation used our remaining time.
+            // Nothing was sent, so do not charge a call or back off the route.
+            st.budget.calls--;
+            delete st.keys[id];
+            await this.state.storage.put(stateKey, st);
+            reason = "busy";
+          } else if (outcome.kind === "ok") {
             entry = { body: outcome.body, fetchedAt: Date.now(), empty: outcome.empty };
             ks.failures = 0;
             ks.nextAttemptAt = 0;
             await this.state.storage.put(entryKey, entry);
             cacheState = age === Infinity ? "MISS" : "REFRESH";
           } else if (outcome.kind === "quota") {
-            st.budget.blockedUntil = Math.min(kstDayStart(t) + DAY, Date.now() + QUOTA_BACKOFF);
+            const until = outcome.retryAt ?? Math.min(kstDayStart(t) + DAY, Date.now() + QUOTA_BACKOFF);
+            st.budget.blockedUntil = Math.max(st.budget.blockedUntil, until);
             st.budget.lastQuotaErrorAt = Date.now();
-            reason = "upstream-code-22";
-            console.error(JSON.stringify({ message: "TAGO quota exceeded (code 22)", service }));
+            ks.nextAttemptAt = 0;
+            reason = outcome.retryAt ? "quota-backoff" : "upstream-code-22";
+            // Persist the hold before another cache read or an interrupted batch.
+            await this.state.storage.put(stateKey, st);
           } else {
             ks.failures += 1;
             ks.nextAttemptAt = Date.now() + Math.min(ERROR_BACKOFF_BASE * 2 ** (ks.failures - 1), ERROR_BACKOFF_MAX);
@@ -273,12 +311,14 @@ export class TagoCache {
         body: entry.body,
       });
     }
-    await this.state.storage.put(stateKey, st);
+    if (upstreamCalls || (touch && results.every(result => result.cache === "HIT"))) {
+      await this.state.storage.put(stateKey, st);
+    }
 
     return Response.json({
       service,
       ttlSeconds: Math.round(ttl / 1000),
-      activeKeys: active,
+      activeKeys: Object.keys(st.keys).length,
       budgetUsed: st.budget.calls,
       budgetLimit: budget,
       upstreamCalls,

@@ -126,9 +126,9 @@ async function fetchGbis(apiKey: string) {
   return { arrivals: arrivals.slice(0, 30) };
 }
 
-async function fetchIts() {
+async function fetchIts(host: string) {
   const { getItsEvents, getItsTraffic, slowRoads } = await import("@/lib/live/its");
-  const [traffic, events] = await Promise.all([getItsTraffic(), getItsEvents()]);
+  const [traffic, events] = await Promise.all([getItsTraffic(host), getItsEvents(host)]);
   return {
     traffic_links: traffic ? slowRoads(traffic.items, 12) : [],
     incidents: events?.items.slice(0, 12) ?? [],
@@ -172,9 +172,10 @@ function lastValidAirHour(items: Array<Record<string, unknown>>) {
   return items.find((item) => usableMeasure(item.pm10Value) || usableMeasure(item.pm25Value)) ?? null;
 }
 
-async function fetchAirKorea(apiKey: string) {
-  const url = dataProxyBase()
-    ? proxyUrl("/airkorea", { stationName: "오산동" })
+async function fetchAirKorea(apiKey: string, host: string) {
+  const base = host ? busProxyBase(host) : dataProxyBase();
+  const url = base
+    ? `${base}/airkorea?${new URLSearchParams({ stationName: "오산동" })}`
     : apiKey
       ? "https://apis.data.go.kr/B552584/ArpltnInforInqireSvc/getMsrstnAcctoRltmMesureDnsty?" +
         new URLSearchParams({
@@ -197,9 +198,9 @@ async function fetchAirKorea(apiKey: string) {
 
 async function loadFeed(id: (typeof SPECS)[number]["id"], apiKey: string, host: string) {
   if (id === "gbis_bus") return fetchGbis(apiKey);
-  if (id === "its_traffic") return fetchIts();
+  if (id === "its_traffic") return fetchIts(host);
   if (id === "kma_weather") return apiKey && !dataProxyBase() ? fetchKma(apiKey) : getKmaWeather(host);
-  if (id === "airkorea") return fetchAirKorea(apiKey);
+  if (id === "airkorea") return fetchAirKorea(apiKey, host);
   if (id === "hrfco_water") return getWaterLevel(apiKey, host);
   throw new Error("지원하지 않는 자료입니다");
 }
@@ -211,11 +212,11 @@ export async function getKeyedFeeds(waterOnly = false, host = ""): Promise<FeedS
     const apiKey = directKey(spec.env);
     const proxied = spec.id === "hrfco_water"
       ? Boolean(waterRelayUrl(host, apiKey))
-      : spec.id === "kma_weather" && host
+      : host
         ? Boolean(busProxyBase(host))
         : Boolean(dataProxyBase());
     // Emergency messages use the dedicated, opt-in /api/safety route only.
-    if (spec.id === "gbis_bus" || (spec.id === "its_traffic" && !dataProxyBase()) || (!apiKey && !proxied)) {
+    if (spec.id === "gbis_bus" || (spec.id === "its_traffic" && !proxied) || (!apiKey && !proxied)) {
       out.push({
         id: spec.id,
         label: spec.label,

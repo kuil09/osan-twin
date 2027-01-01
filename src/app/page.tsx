@@ -3,6 +3,7 @@ import { safetyEndpoint } from "@/lib/live/safety-relay";
 import { communityEnabled, localReview } from "@/lib/community-mode";
 import { HomeApp } from "@/components/HomeApp";
 import { readDataJson } from "@/lib/data";
+import { mapFileUrl } from "@/lib/map/initial-files";
 import { homePoint, loadPilot } from "@/lib/local-data";
 import { getSnapshotWeather } from "@/lib/live/openmeteo";
 
@@ -15,8 +16,8 @@ export const dynamic = "force-dynamic";
 const preloadBuildingLayer = [
   'if (location.pathname === "/" && !location.hash && typeof DecompressionStream !== "undefined") {',
   'const layer = document.createElement("link");',
-  'layer.rel="preload";layer.as="fetch";layer.crossOrigin="anonymous";layer.fetchPriority="low";',
-  'layer.href="/api/data/buildings.geojson?view=map&format=gzip";',
+  'layer.rel="preload";layer.as="fetch";layer.crossOrigin="anonymous";layer.fetchPriority="low";layer.referrerPolicy="no-referrer";',
+  `layer.href=${JSON.stringify(mapFileUrl("buildings.geojson", true))};`,
   'document.head.appendChild(layer);',
   '}',
 ].join("");

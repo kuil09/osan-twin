@@ -2,6 +2,7 @@ import type { Academy, AcademyFeed } from "@/lib/academies";
 import { academyRecord } from "@/lib/academy-records";
 import { locateAcademies, readAcademies, type Building } from "@/lib/live/academy-directory";
 import directory from "@/lib/live/academy-directory.json";
+import { providerJson, providerKey, retryHeaders } from "@/lib/live/provider-request";
 import { cached, cachedAt } from "@/lib/live/cache";
 import { DAY_MS, seoulDay } from "@/lib/service-day";
 
@@ -21,12 +22,14 @@ export async function GET(request: Request) {
   if (new URL(request.url).searchParams.size)
     return Response.json({ error:"오산시 전체 목록만 제공합니다." }, { status:400, headers:noStore });
   const day = seoulDay(new Date()).date;
-  const key = process.env.NEIS_API_KEY?.trim();
-  if (key && !/^sample/i.test(key)) {
+  const key = providerKey(process.env.NEIS_API_KEY);
+  if (key) {
     const id = "academies-v1:"+day;
     try {
       const items = await cached(id,halfDay,async () => {
-        const live = await readAcademies(key,day,academyRecord);
+        const live = await readAcademies(key,day,academyRecord,false,{
+          json:(url,init)=>providerJson("neis","acaInsTiInfo",url,init),
+        });
         // Wholesale changes need the independent full-province comparison.
         if (live.items.length < archive.items.length * .8) throw Error("학원 명부 대조 필요");
         return live.items;
@@ -40,7 +43,7 @@ export async function GET(request: Request) {
   }
   const age = (Date.parse(day)-Date.parse(archive.asOf))/DAY_MS;
   if (!Number.isFinite(age) || age < 0 || age > 90)
-    return Response.json({ error:"오산시 학원 명부를 갱신하지 못했어요." }, {status:503,headers:noStore});
+    return Response.json({ error:"오산시 학원 명부를 갱신하지 못했어요." }, {status:503,headers:retryHeaders("neis","acaInsTiInfo")});
   const items = archive.items.map(row=>{
     const item={...row};
     if (age>0) delete item.paused;

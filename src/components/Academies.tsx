@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { AcademyFeed } from "@/lib/academies";
 import { clayIcon } from "@/lib/clay-icons";
 import { destinationHref } from "@/lib/format";
-import { pollJson } from "@/lib/live/client-cache";
+import { invalidateJson, pollJson } from "@/lib/live/client-cache";
 import styles from "./academies.module.css";
 
 type Academy = AcademyFeed["items"][number];
@@ -151,6 +151,7 @@ export function Academies() {
         <div className={styles.message}>
           <p role="status">교육청 목록을 불러오지 못했어요.</p>
           <button type="button" className={styles.more} onClick={() => {
+            invalidateJson("/api/academies");
             setFailed(false);
             setAttempt(value => value + 1);
           }}>다시 시도</button>

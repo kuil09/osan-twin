@@ -4,7 +4,9 @@ import { prepareLocalNotices, kickLocalRefresh, refreshHealth, refreshedNotices 
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
+  if (new URL(request.url).search) return NextResponse.json({error:"오산시 전체 생활 정보만 제공합니다."},
+    {status:400,headers:{"Cache-Control":"no-store"}});
   after(kickLocalRefresh);
   await prepareLocalNotices();
   const data = await loadNeighborhood(undefined, refreshedNotices());

@@ -1,3 +1,4 @@
+import { providerJson, providerKey, retryHeaders } from "@/lib/live/provider-request";
 import { cached, cachedAt } from "@/lib/live/cache";
 import { neisSchedule, schedulePageSize, type SchoolCalendarResult } from "@/lib/school-calendar";
 import { mealSchools, plusDays } from "@/lib/school-meals";
@@ -17,8 +18,8 @@ export async function GET(request: Request) {
 
   const from = seoulDay(new Date()).date;
   const to = plusDays(from, 60);
-  const key = process.env.NEIS_API_KEY?.trim();
-  if (!key || /^sample(?:[\s_-]*key)?$/i.test(key)) {
+  const key = providerKey(process.env.NEIS_API_KEY);
+  if (!key) {
     return Response.json({ source: "school-link", from, to, items: null } satisfies SchoolCalendarResult, { headers: noStore });
   }
 
@@ -31,17 +32,10 @@ export async function GET(request: Request) {
         ATPT_OFCDC_SC_CODE: "J10", SD_SCHUL_CODE: school.code,
         AA_FROM_YMD: from.replaceAll("-", ""), AA_TO_YMD: to.replaceAll("-", ""),
       }).toString();
-      // Upstream errors can contain the complete URL. Keep them out of
-      // both the response and the shared cache's short failure cooldown.
-      try {
-        const response = await fetch(url, {
-          cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8_000),
-        });
-        if (!response.ok) throw Error();
-        return neisSchedule(await response.json(), school, from, to);
-      } catch {
-        throw Error("School calendar unavailable");
-      }
+      const data = await providerJson<Parameters<typeof neisSchedule>[0]>("neis", "SchoolSchedule", url, {
+        cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8_000),
+      });
+      return neisSchedule(data, school, from, to);
     });
     const midnight = Date.parse(plusDays(from, 1) + "T00:00:00+09:00");
     const expiry = Math.min(midnight, (cachedAt(cacheKey) ?? Date.now()) + serverTtl);
@@ -50,6 +44,6 @@ export async function GET(request: Request) {
       headers: { "Cache-Control": `public, max-age=0, s-maxage=${seconds}, must-revalidate` },
     });
   } catch {
-    return Response.json({ error: "학사일정을 불러오지 못했어요." }, { status: 503, headers: noStore });
+    return Response.json({ error: "학사일정을 불러오지 못했어요." }, { status: 503, headers: retryHeaders("neis", "SchoolSchedule") });
   }
 }

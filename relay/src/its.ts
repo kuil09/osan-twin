@@ -1,6 +1,6 @@
 // ITS 국가교통정보센터 (신)교통소통정보 / 돌발상황정보 relay.
-// Quota is 1,000 calls per month per service, so one Durable Object keeps a single
-// global copy of each feed plus a monthly upstream-call counter.
+// One Durable Object per service shares observations and charged attempts.
+// 900 is our conservative default, not a published allowance for every ITS key.
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -30,7 +30,9 @@ const ITS_HOST = "openapi.its.go.kr";
 const REFRESH = 5 * MINUTE;
 const MAX_AGE = 10 * MINUTE;
 const ERROR_BACKOFF_MAX = HOUR;
-const MONTHLY_CAP = 900;
+const DEFAULT_MONTHLY_CAP = 900;
+// Two HTTPS transports per five-minute slot in the longest possible month.
+const MAX_USEFUL_CAP = 2 * 31 * 24 * HOUR / REFRESH;
 const UPSTREAM_TIMEOUT = 6000; // Both attempts must fit the 15s app deadline.
 const MAX_BODY = 5 * 1024 * 1024;
 
@@ -50,6 +52,7 @@ type State = {
   nextAttemptAt: number;
   month: string;
   calls: number;
+  deniedAtLimit?: number;
   lastError?: string;
   lastTransport?: string;
 };
@@ -64,14 +67,37 @@ function kstMonth(now: number): string {
   return d.getUTCFullYear() + "-" + String(d.getUTCMonth() + 1).padStart(2, "0");
 }
 
-// Reserve roughly one day of calls upfront. Each transport, including a
-// fallback request crossing midnight, is charged in its actual KST month.
-function pacedCap(now: number) {
+// Configure only a verified monthly budget for this particular service.
+// HTTP input is never a source of quota settings. Zero pauses upstream calls.
+function approvedLimit(env: Env, service: ItsService) {
+  const settings = env as Env & { ITS_TRAFFIC_MONTHLY_LIMIT?: string; ITS_EVENTS_MONTHLY_LIMIT?: string };
+  const raw = service === "traffic" ? settings.ITS_TRAFFIC_MONTHLY_LIMIT : settings.ITS_EVENTS_MONTHLY_LIMIT;
+  if (typeof raw !== "string" || !/^(0|[1-9]\d*)$/.test(raw.trim())) return undefined;
+  const limit = Number(raw);
+  return Number.isSafeInteger(limit) ? Math.min(limit, MAX_USEFUL_CAP) : undefined;
+}
+
+function monthBounds(now: number) {
   const d = new Date(now + KST);
   const year = d.getUTCFullYear(), month = d.getUTCMonth();
   const start = Date.UTC(year, month, 1) - KST;
   const end = Date.UTC(year, month + 1, 1) - KST;
-  return Math.min(MONTHLY_CAP, 30 + Math.floor(870 * (now - start) / (end - start)));
+  return { start, end };
+}
+
+function pacedCap(now: number, limit: number) {
+  const { start, end } = monthBounds(now);
+  const initial = Math.min(limit, 30);
+  // [start,end) never reaches 100%. Include a final interval at the full cap.
+  return Math.min(limit, initial + Math.floor((limit - initial + 1) * (now - start) / (end - start)));
+}
+
+function releaseDenial(st: State) {
+  if (st.deniedAtLimit === undefined) return;
+  delete st.deniedAtLimit;
+  delete st.lastError;
+  st.nextAttemptAt = 0;
+  st.failures = 0;
 }
 
 function rollMonth(st: State, now: number) {
@@ -79,6 +105,7 @@ function rollMonth(st: State, now: number) {
   if (st.month !== month) {
     st.month = month;
     st.calls = 0;
+    releaseDenial(st);
   }
 }
 
@@ -176,9 +203,24 @@ function headerOf(data: unknown): Record<string, unknown> | undefined {
   return h && typeof h === "object" ? (h as Record<string, unknown>) : undefined;
 }
 
+// ITS (신)교통소통정보 v1.0 §3.2.2. HTTP status alone (including 401 and
+// 429) does not distinguish a monthly limit from an unrelated rejection.
+function monthlyDenial(data: unknown) {
+  if (!data || typeof data !== "object") return false;
+  const header = headerOf(data) ?? data as Record<string, unknown>;
+  const message = header.resultMsg ?? header.resultMessage;
+  return String(header.resultCode ?? "").trim() === "4001" ||
+    (typeof message === "string" && message.replace(/\s/g, "").includes("월간API호출한도를초과"));
+}
+
+function denialBody(text: string) {
+  if (text.startsWith("<")) return /<resultCode>\s*4001\s*<\/resultCode>/.test(text);
+  try { return monthlyDenial(JSON.parse(text)); } catch { return false; }
+}
+
 type FetchOutcome =
   | { ok: true; data: unknown; transport: string }
-  | { ok: false; error: string; transport: string };
+  | { ok: false; error: string; transport: string; quota?: boolean };
 
 // Each transport consumes budget, even on timeout. Never follow a redirect or
 // copy its Location, response text or exception message into diagnostics.
@@ -186,12 +228,14 @@ async function fetchIts(service: ItsService, key: string, reserve: () => Promise
   const spec = SERVICES[service];
   const query = new URLSearchParams({ apiKey: key, ...spec.params, ...bboxParams(spec.bbox) });
   const failures: string[] = [];
+  let transport = "https:9443";
   for (const port of [9443, 443]) {
     if (!await reserve()) {
       failures.push("monthly upstream call cap reached");
       break;
     }
-    const transport = "https:" + port;
+    transport = "https:" + port;
+    const quota = { ok: false, error: "ITS monthly quota exceeded", transport, quota: true } as const;
     try {
       const res = await fetch("https://" + ITS_HOST + ":" + port + spec.path + "?" + query, {
         method: "GET",
@@ -201,9 +245,17 @@ async function fetchIts(service: ItsService, key: string, reserve: () => Promise
       });
       if (!res.ok) {
         failures.push(transport + " HTTP " + res.status);
+        // Even an unreadable 4xx must never fall through to the second port.
+        if (res.status >= 400 && res.status < 500) {
+          if (Number(res.headers.get("content-length")) > MAX_BODY) {
+            await res.body?.cancel().catch(() => {});
+          } else {
+            const text = await res.text().catch(() => "");
+            if (text.length <= MAX_BODY && denialBody(text.trim())) return quota;
+          }
+          break;
+        }
         await res.body?.cancel();
-        // Repeating a rejection or rate limit on a second port is not helpful.
-        if (res.status >= 400 && res.status < 500) break;
         continue;
       }
       const text = (await res.text()).replace(/^\uFEFF/, "").trim();
@@ -213,9 +265,11 @@ async function fetchIts(service: ItsService, key: string, reserve: () => Promise
       }
       let data: unknown;
       try { data = JSON.parse(text); } catch {
+        if (text.startsWith("<") && denialBody(text)) return quota;
         failures.push(transport + " non-JSON response");
         break;
       }
+      if (monthlyDenial(data)) return quota;
       const header = headerOf(data);
       const normalized = JSON.stringify(data);
       if ((header && !/^0+$/.test(String(header.resultCode))) || normalized.includes(key) ||
@@ -235,7 +289,7 @@ async function fetchIts(service: ItsService, key: string, reserve: () => Promise
       failures.push(transport + (timeout ? " timeout" : " connection failed"));
     }
   }
-  return { ok: false, error: failures.join("; "), transport: failures.length > 1 ? "https:9443,443" : "https:9443" };
+  return { ok: false, error: failures.join("; "), transport: transport === "https:443" ? "https:9443,443" : transport };
 }
 
 export class ItsCache {
@@ -269,8 +323,15 @@ export class ItsCache {
       month: kstMonth(now),
       calls: 0,
     };
-    rollMonth(st, now);
+    const configured = approvedLimit(this.env, service);
+    const limit = configured ?? DEFAULT_MONTHLY_CAP;
     const previousDeadline = st.nextAttemptAt;
+    rollMonth(st, now);
+    // An explicitly increased approval may lift a 4001 hold, but must not
+    // reset attempts, bypass the five-minute floor or shorten other backoff.
+    if (configured !== undefined && st.deniedAtLimit !== undefined && configured > st.deniedAtLimit) {
+      releaseDenial(st);
+    }
     migrateBackoff(st, now);
     if (st.nextAttemptAt !== previousDeadline) await this.state.storage.put("state", st);
     const key = (this.env as unknown as { ITS_API_KEY?: string }).ITS_API_KEY?.trim() ?? "";
@@ -280,13 +341,13 @@ export class ItsCache {
     if (now - last >= REFRESH && now >= st.nextAttemptAt) {
       if (!key) {
         refreshError = "ITS credential is not configured";
-      } else if (st.calls >= pacedCap(now)) {
+      } else if (st.calls >= pacedCap(now, limit)) {
         refreshError = "monthly upstream call budget not available";
       } else {
         const outcome = await fetchIts(service, key, async () => {
           const attempt = Date.now();
           rollMonth(st, attempt);
-          if (st.calls >= pacedCap(attempt)) return false;
+          if (st.calls >= pacedCap(attempt, limit)) return false;
           st.calls++;
           st.lastAttemptAt = attempt;
           await this.state.storage.put("state", st);
@@ -305,6 +366,12 @@ export class ItsCache {
           st.failures = 0;
           st.nextAttemptAt = 0;
           st.lastError = undefined;
+        } else if (!outcome.ok && outcome.quota) {
+          // Charge and block the month of the actual transport, even if
+          // its HTTP response arrives after midnight in the next month.
+          st.deniedAtLimit = limit;
+          st.nextAttemptAt = monthBounds(st.lastAttemptAt ?? now).end;
+          st.lastError = outcome.error;
         } else {
           st.failures++;
           st.nextAttemptAt = completed + Math.min(REFRESH * 2 ** (st.failures - 1), ERROR_BACKOFF_MAX);
@@ -323,8 +390,8 @@ export class ItsCache {
         intervalMinutes: REFRESH / MINUTE,
         month: st.month,
         upstreamCallsThisMonth: st.calls,
-        pacedCap: pacedCap(at),
-        monthlyCap: MONTHLY_CAP,
+        pacedCap: pacedCap(at, limit),
+        monthlyCap: limit,
       },
     };
     const sample = observation(service, st.snapshot, at);

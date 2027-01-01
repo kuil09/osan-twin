@@ -15,7 +15,8 @@ const {verifiedJobs}=await import("../src/lib/verified-jobs.ts");
 const {currentJobs,validWhen}=await import("../src/lib/jobs.ts");
 const {jobabaFeed,jobabaJob,jobabaRows}=await import("../src/lib/live/jobaba.ts");
 const {workplaceFor}=await import("../src/lib/job-locations.ts");
-const {GET}=await import("../src/app/api/jobs/route.ts");
+const {GET:jobsRoute}=await import("../src/app/api/jobs/route.ts");
+const GET=(query="")=>jobsRoute(new Request("https://example.invalid/api/jobs"+query));
 const listed=when=>currentJobs(verifiedJobs,[],Date.parse(when+"+09:00"));
 const row=(t,id)=>listed(t).find(r=>r.job.id===id);
 
@@ -119,6 +120,8 @@ test("인증 전에는 외부 호출이 없고, 인증 후 공식 API에만 묶�
     assert.equal((await offline.json()).items.length,34);
     assert.equal(calls.length,0);
     process.env.GG_OPENAPI_KEY="test-fixture";
+    assert.equal((await GET("?x=1")).status,400);
+    assert.equal(calls.length,0);
     const result=await Promise.all([GET(),GET(),GET()]);
     const data=await result[0].json();
     assert.equal(data.partial,true);
