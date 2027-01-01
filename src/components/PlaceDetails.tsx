@@ -76,15 +76,15 @@ export function PlaceDetails({place,icon,initialDate,pinControl,videos,news}:{
     {bits.length>0 && <p className="place-bits">{bits.join(" · ")}</p>}
     <OpeningHours key={place.id+(initialDate ?? "")} place={place} initialDate={initialDate}
       showClass={!news?.items.some(item=>item.title.replace(/\s/g,"").includes("겨울독서문화교실"))} />
+    <div className="visit-actions place-actions">
+      {place.tel && !city && <a href={"tel:"+place.tel}>전화 {place.tel}</a>}
+      <VisitLink name={place.name} lat={place.lat} lon={place.lon}/>
+    </div>
+    {place.addr && <address>{roadAddress(place.addr)}</address>}
     {!city && place.kind!=="library" && place.addr && isLocalShop({title:place.name, category:profile?.category}) &&
       <OsaekPay name={place.name} address={place.addr}/>}
     {!!profile?.prices.length && <PriceTable offers={profile.prices} asOf={profile.asOf} unit={profile.priceUnit}/>}
     {description.map((line,i)=><p key={i}>{line}</p>)}
-    {place.addr && <address>{roadAddress(place.addr)}</address>}
-    <div className="visit-actions">
-      {place.tel && !city && <a href={"tel:"+place.tel}>전화 {place.tel}</a>}
-      <VisitLink name={place.name} lat={place.lat} lon={place.lon}/>
-    </div>
     {city ? <FacilityDetails name={place.name} excludeNotices={news?.items} featured={news?.content}/> : news?.content}
     {place.kind==="library" && <VenueVideos name={place.name} videos={videos}/>}
   </section>;

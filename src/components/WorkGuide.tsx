@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+import { clayIcon } from "@/lib/clay-icons";
 import { activeWorks, workAt, pastWork } from "@/lib/map/works";
 import { seoulDay } from "@/lib/service-day";
 import { useLocalClock } from "@/lib/use-local-clock";
@@ -47,8 +49,10 @@ export function WorkList({openFacility}:{openFacility?:(name:string)=>void}) {
       if (!rows.length) return null;
       const title=kind==="도로" ? "도로 공사" : kind==="건축" ? "건축 현장" : "시설 공사와 이용 제한";
       return <section key={kind} className={styles.group} aria-label={title}>
-        <h3>{title} <span>{rows.length}</span></h3>
-        {kind==="도로" && <p className={styles.note}>공사명을 눌러 우회·보행 안내를 확인하세요. 실시간 차로 통제는 현장 상황에 따라 달라져요.</p>}
+        <h3><Image alt="" unoptimized width={26} height={26}
+          src={clayIcon(kind==="도로" ? "construction" : kind==="건축" ? "development" : "community_center")}/>
+          {title} <span>{rows.length}</span></h3>
+        {kind==="도로" && <p className={styles.note}>우회로와 보행 안내는 공사별로 확인하세요. 실제 통제는 현장 상황에 따라 달라져요.</p>}
         {rows.map(entry=>{
           const {name,point,when}=entry.work;
           const content=<><span><strong>{name}</strong>

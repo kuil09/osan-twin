@@ -109,8 +109,6 @@
   .register-page[data-picking=true] {grid-template-columns:minmax(0,1fr) clamp(260px,42vw,400px);grid-template-rows:minmax(0,1fr)}
   .home-page.register-page .home-sheet.register-sheet {margin:0;max-height:100%;border-radius:0;padding-inline:13px}
   .home-page.register-page .register-map .traffic-controls {top:auto;bottom:8px;right:8px}
-  .register-page .register-actions .sheet-icon {display:none}
-  .register-page .register-actions > button {font-size:.78rem}
   .register-page .register-map .traffic-controls .road-legend {display:none}
   .register-page .register-map .traffic-controls button:has(.road-legend)::after {display:inline-block}
 }
@@ -134,8 +132,6 @@
   .register-page .home-finder svg {display:none}
   .register-page .register-map .traffic-controls button {padding-inline:6px;gap:3px;font-size:.76rem}
   .register-page .register-map .traffic-controls {right:5px;max-width:calc(100% - 10px)}
-  .register-page .register-actions {gap:4px}
-  .register-page .register-actions:has(.video-open) > button {font-size:.74rem;letter-spacing:-.04em;padding-inline:0}
   .home-page.register-page .home-sheet.register-sheet {padding-inline:8px}
   .register-sheet .dist-row {display:none}
 }

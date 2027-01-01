@@ -50,12 +50,13 @@ export function ApplicationList({items,now,location,open,icon}:{
   return (["접수 중","접수 예정","신청 문의"] as const).map(status=>{
     const matching=rows.filter(row=>row.status===status);
     return matching.length ? <section key={status} aria-label={status}>
-      <h3>{status} · {matching.length}건</h3>
+      <h3 className="application-heading">참여 모집 <span>{status} {matching.length}건</span></h3>
       {matching.map(({item,when,linked})=>
-        <button type="button" key={item.id} data-entry={item.id} className="today-row"
+        <button type="button" key={item.id} data-entry={item.id} className="today-row story-row"
           onClick={event=>{event.currentTarget.focus({preventScroll:true});open(item,linked)}}>
-          <span>{icon(item)}{courseTitle(item)}</span>
-          <span className="small muted date-lines">{[when,location(item)].filter(Boolean).join(" · ")}</span>
+          {icon(item)}<strong>{courseTitle(item)}</strong>
+          {when && <span className="date-lines application-date">{when}</span>}
+          {location(item) && <span className="small muted">{location(item)}</span>}
         </button>)}
     </section> : null;
   });

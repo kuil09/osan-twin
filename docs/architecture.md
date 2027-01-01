@@ -34,6 +34,7 @@ flowchart TD
 
 - **진입과 이동**은 [홈](../src/app/page.tsx)에서 [HomeApp](../src/components/HomeApp.tsx)으로 이어진다. 패널 상태, 해시 직접 진입과 이전 화면 복원은 [usePanelStack](../src/components/usePanelStack.ts)과 함께 읽는다. 고정 링크를 바꿀 때는 집을 등록하기 전과 등록한 후를 모두 확인한다. `/search`는 홈으로 이동한다. 주소 입력은 집을 정할 때 사용한다.
 - **지도**는 [CityMap](../src/components/CityMap.tsx)과 [지도 모듈](../src/lib/map/)에서 그린다. 파일이 있다고 첫 화면에 모두 전송되는 것은 아니다. [초기 레이어](../src/lib/map/initial-files.ts), 가공된 지도용 응답과 순차 생성 경로를 구분한다. 세부 화면은 가능하면 열릴 때 읽는다.
+- **모바일 이동**은 [우리집](../src/components/HomeApp.tsx)에서 결정한다. 처음 방문하면 집 등록 아래에 위치 없이도 쓸 수 있는 다섯 메뉴를 둔다. 등록 뒤에는 생활편의, 일정·공지, 일자리·지원, 공사·개발, 시정·의정의 다섯 탭을 쓴다. 도로 상황과 CCTV는 지도에서 같은 화면으로 연다. 집에 초점을 맞추고 상세를 닫았을 때만 요약을 보인다. 아침 버스 예측은 해당 요약이나 정류장 상세가 보일 때만 요청한다. 뒤로 가기는 [화면 이력](../src/components/usePanelStack.ts)의 `data-entry`로 목록의 선택 위치와 초점을 되돌린다. 닫기는 지도로 돌아간다. 작은 화면은 [카메라](../src/lib/map/camera.ts)가 요약과 교통 버튼에 가리지 않는 공간으로 집을 투영한다. 등록 중에는 지도의 정중앙이 기준이다.
 - **주변 데이터**는 [우리집 범위](../src/lib/home-range.ts)의 기본 900m, 가게 2km와 패널별 범위를 확인한다. 집 좌표로 조회할 때 브라우저는 URL에 주소를 넣지 않고 [nearby](../src/app/api/nearby/route.ts)와 [neighborhood](../src/app/api/neighborhood/route.ts)에 POST 본문으로 전달한다. 서버는 범위와 형식을 검사한다. 집별 응답을 공개 CDN에 캐시하지 않는다. 공개 정류장 ID나 학교 코드는 집 좌표와 분리한다.
 - **실시간과 보관본**은 [API 경로](../src/app/api/)에서 [실시간 모듈](../src/lib/live/)과 [편집 데이터](../src/lib/local-data.ts)를 결합한다. 저장소의 갱신 시각과 서비스의 조회 시각은 다르다. `/api/data/[file]`은 [허용 이름과 필드](../src/lib/data.ts)만 전달하며, `events.json`은 편집 필터를 통과한 공개 응답으로 다시 구성한다. `public/` 파일은 URL로 바로 읽힌다. 여기에는 키나 가공 전 자료를 두지 않는다.
 - **공개 도구**는 [llms.txt](../public/llms.txt), [WebMCP 안내](../public/webmcp.md), [공개 기능 구현](../src/lib/public-tools.ts)을 함께 본다. 신규 데이터 노출은 허용 목록과 실제 호출 입력을 대조한다.
@@ -154,6 +155,7 @@ git diff -- docs/data-sources.md docs/source-catalog.json data/manifest.json
 curl -fsS https://osan-twin.vercel.app/api/jobs | node -e 'const p=JSON.parse(require("node:fs").readFileSync(0,"utf8"));console.log(p.jobaba?.mode,p.partial,p.items.length,p.checkedAt)'
 curl -fsS https://osan-twin.vercel.app/api/benefits | node -e 'const p=JSON.parse(require("node:fs").readFileSync(0,"utf8"));console.log(p.partial,p.items.length,p.checkedAt)'
 # 로컬 운영 빌드 실행 후 브라우저 검증 예
+node scripts/check-mobile-navigation.mjs http://localhost:3000
 node scripts/check-jobs.mjs http://localhost:3000
 node scripts/check-benefits.mjs http://localhost:3000 --webkit
 node scripts/check-school-meals.mjs http://localhost:3000

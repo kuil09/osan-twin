@@ -13,15 +13,6 @@
 .video-tabs button[aria-pressed="true"] {
   background:var(--primary); color:var(--on-primary); box-shadow:var(--pressed);
 }
-.home-page .register-actions .video-open {
-  border-radius:16px;border:1px solid var(--control-edge);background:var(--surface-soft);
-  font-weight:700;color:var(--ink);font-size:.9rem;white-space:nowrap;
-}
-.home-page .register-actions:has(.video-open) button {min-width:0;padding-inline:2px}
-@media(max-width:470px) {
-  .home-page .register-actions:has(.video-open) .sheet-icon {display:none}
-  .home-page .register-actions:has(.video-open) button {font-size:.81rem}
-}
 .video-entry span {display:flex;align-items:center;gap:8px;min-height:32px;color:var(--primary-strong);font-weight:700}
 .video-card {
   display:grid; grid-template-columns:minmax(0,1fr); justify-items:start;

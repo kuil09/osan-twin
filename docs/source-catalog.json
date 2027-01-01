@@ -204,7 +204,7 @@
     "files": ["src/lib/osan-catalog.json", "src/lib/bag-stores.json", "src/lib/map/parking.json", "public/osan-portal-inventory.csv"],
     "routes": ["osan-catalog", "osan-catalog/[category]"],
     "code": ["src/lib/catalog-sections.ts", "src/lib/waste.ts", "scripts/osan_catalog.py", "scripts/link-bag-stores.py", "scripts/check-portal-releases.mjs", "docs/osan-releases.json", "docs/osan-file-audit.json"],
-    "tests": ["scripts/check-portal-inventory.test.mjs", "scripts/check-waste.test.mjs", "scripts/check-portal-releases.test.mjs", "scripts/check-city-info.mjs"],
+    "tests": ["scripts/check-portal-inventory.test.mjs", "scripts/check-city-round3.test.mjs", "scripts/check-waste.test.mjs", "scripts/check-portal-releases.test.mjs", "scripts/check-city-info.mjs"],
     "views": ["src/components/OsanCatalog.tsx", "src/components/WasteGuide.tsx", "src/components/BusinessSupport.tsx", "src/components/osan-catalog.css"]
   },
   {
@@ -282,7 +282,7 @@
     "files": ["src/lib/civic.json", "src/lib/live/civic-council.json", "src/lib/live/civic-leaders.json"],
     "routes": ["civic-feed", "local-posts"],
     "code": ["src/lib/civic-feed.ts", "src/lib/civic-publication.ts", "src/lib/civic-records.ts", "src/lib/live/civic-posts.ts", "src/lib/live/map-posts.ts", "src/lib/live/map-libraries.ts", "src/lib/live/civic-reading.ts", "src/lib/live/feed-field.ts", "src/lib/map/post-label.ts"],
-    "tests": ["scripts/check-civic-feed.test.mjs", "scripts/check-civic-posts.test.mjs", "scripts/check-map-post.test.mjs"],
+    "tests": ["scripts/check-civic-feed.test.mjs", "scripts/check-civic-people.mjs", "scripts/check-civic-posts.test.mjs", "scripts/check-map-post.test.mjs"],
     "views": ["src/components/CivicFeed.tsx", "src/components/CivicPeople.tsx", "src/components/CivicFacebook.tsx", "src/components/LocalPosts.tsx"]
   },
   {
@@ -386,7 +386,7 @@
     "files": ["data/manifest.json", "data/pilot.json", "data/cleanup.json", "public/licenses/pretendard.txt", "public/file.svg", "public/globe.svg", "public/next.svg", "public/vercel.svg", "public/window.svg"],
     "routes": [],
     "code": ["src/lib/live/cache.ts", "src/lib/live/client-cache.ts", "src/lib/live/proxy.ts", "src/lib/live/service-key.ts", "src/lib/live/sanitize.ts", "src/lib/public-tools.ts", "relay/src/index.ts", "relay/src/xml.ts", "relay/wrangler.jsonc", "scripts/migrate.mjs", "next.config.ts", "vercel.json", "public/llms.txt", "public/webmcp.md", "src/lib/format.ts", "src/lib/labels.ts", "scripts/check-sources.mjs", "package.json", "scripts/check-source-site.mjs", "scripts/prepare-web-release.py"],
-    "tests": ["scripts/check-live-cache.test.mjs", "scripts/check-public-tools.test.mjs", "scripts/check-source-dates.test.mjs", "scripts/check-source-catalog.test.mjs", "scripts/check-source-site.test.mjs", "scripts/check-web-release.test.mjs"],
+    "tests": ["scripts/check-mobile-navigation.mjs", "scripts/check-detail-journey.mjs", "scripts/check-daily-dates.mjs", "scripts/check-home-finder.mjs", "scripts/check-home-pins.mjs", "scripts/check-weather-ui.mjs", "scripts/check-traffic-ui.mjs", "scripts/check-theme.mjs", "scripts/check-live-cache.test.mjs", "scripts/check-public-tools.test.mjs", "scripts/check-source-dates.test.mjs", "scripts/check-source-catalog.test.mjs", "scripts/check-source-site.test.mjs", "scripts/check-web-release.test.mjs"],
     "views": ["src/components/HomeApp.tsx", "src/components/usePanelStack.ts", "src/components/PublicTools.tsx", "src/components/AppShell.tsx", "src/app/layout.tsx", "src/app/page.tsx", "src/app/map/page.tsx", "src/app/search/page.tsx", "src/app/sources/page.tsx"]
   }
 ]

@@ -44,7 +44,10 @@
 .home-page .place-head:has(.pin-control) img {width:36px;height:36px}
 .home-page .pin-sheet:focus {outline:none}
 .home-page:has(.pin-sheet,.civic-sheet) :is(.daily-brief,.home-top) {display:none}
-.home-page .home-dock img {object-fit:contain}
+.home-page .home-dock img {object-fit:contain;width:32px;height:32px}
+.home-page .home-dock button {min-height:58px;justify-content:center;font-size:.83rem;font-weight:550;cursor:pointer}
+.home-page .home-dock button[aria-pressed=true] {font-weight:750}
+.home-page .home-dock button:focus-visible {outline:3px solid var(--focus)}
 @media (max-width:415px) {
   .home-page .home-dock {gap:3px}
   .home-page .home-dock button {letter-spacing:-.02em}
@@ -55,13 +58,7 @@
   .pin-button {padding-inline:7px;gap:2px;font-size:.8rem}
   .pin-button svg {width:15px}
   .home-page .home-dock {gap:2px;padding-inline:5px}
-  .home-page .home-dock button {font-size:.7rem}
-}
-.home-page .register-actions .civic-open {font-size:.93rem}
-@media(max-width:400px) {
-  .home-page .register-actions {gap:5px}
-  .home-page .register-actions button {min-width:0;padding:8px 3px;font-size:.85rem}
-  .home-page .register-actions .sheet-icon {display:none}
+  .home-page .home-dock button {font-size:.76rem;letter-spacing:-.045em}
 }
 @media(min-width:820px){
   .home-page .home-sheet.pin-sheet,.home-page .home-sheet.bus-sheet {max-height:calc(100% - 90px)}

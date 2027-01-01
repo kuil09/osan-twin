@@ -71,6 +71,10 @@ try {
     await sheet.getByRole("heading",{name,exact:true}).first().waitFor();
   }
   const shops=sheet.getByRole("region",{name:"동네 가게 개폐업·인허가"});
+  const summary=shops.locator("summary");
+  await summary.waitFor();
+  assert.equal(await shops.locator("button.today-row").first().isVisible(),false);
+  await summary.click();
   await shops.locator("button.today-row").first().waitFor();
   const business=await shops.locator("button.today-row").first().getAttribute("data-entry");
   assert.ok(business);

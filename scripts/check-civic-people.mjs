@@ -79,6 +79,7 @@ try {
     }
   }
   await enter();
+  await page.getByRole("button",{name:"주제·지역"}).tap();
   await page.getByRole("button",{name:"교통 비교"}).tap();
   const topics=page.locator(".civic-topics");
   const filter=topics.getByRole("button",{name:"교통 비교"});

@@ -9,6 +9,7 @@
 }
 .civic-feed h2 { font-size: 1.16rem; margin: 8px 0; }
 .civic-roles, .civic-topics { display: grid; gap: 4px; }
+.civic-topics[hidden] {display:none}
 .civic-roles {
   grid-template-columns: .72fr 1fr 1fr .88fr;
   padding: 4px;
@@ -56,6 +57,11 @@
 }
 .civic-retry { background: var(--caution-soft); padding: 6px 10px; border-radius: 12px; }
 .civic-count button, .civic-retry button { flex: none; text-decoration: underline; text-underline-offset: 3px; }
+.civic-count .civic-refine {padding:6px 10px; text-decoration:none; border:1px solid var(--line); margin-left:auto}
+.civic-count .civic-refine[aria-expanded=true] {background:var(--primary-soft)}
+.civic-count {flex-wrap:wrap; margin-bottom:6px}
+.civic-feed .civic-story small {display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.civic-feed .civic-story small b {background:var(--surface-soft);padding:3px 8px;border-radius:9px}
 .civic-feed .civic-story { border-top: 1px solid var(--line); border-bottom: 0; padding-block: 12px; gap: 3px; }
 .civic-story :is(small,span), .civic-references { font-size: .82rem; color: var(--muted); }
 .civic-story small b { color: var(--primary-strong); }

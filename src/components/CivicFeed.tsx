@@ -50,6 +50,7 @@ export function CivicActivities({feed,feedback}:{feed:Feed;feedback?:ReactNode})
   const [selected,setRole]=useState("전체");
   const role=duringTerm(selected,today) ? selected : "전체";
   const items=feed.items.filter(i=>duringTerm(i.role,today) && i.date<=today);
+  const [filters,showFilters]=useState(false);
   const [topic,setTopic]=useState("");
   const [area,setArea]=useState("");
   const areas=[...new Set(items.flatMap(item=>item.areas ?? []))].sort();
@@ -61,7 +62,7 @@ export function CivicActivities({feed,feedback}:{feed:Feed;feedback?:ReactNode})
       {roles.filter(r=>r==="전체" || duringTerm(r,today)).map(r=><button type="button" key={r} aria-pressed={role===r} onClick={()=>setRole(r)}>{r}</button>)}
     </div>
     <CivicPeople key={role} role={role} today={today} feed={feed} feedback={feedback} preferList={Boolean(topic||district)}>
-      <div className="civic-topics" role="group" aria-label="주제와 지역">
+      <div className="civic-topics" hidden={!filters} role="group" aria-label="주제와 지역">
         {["예산","교통","교육"].map(t=>
           <button key={t} type="button" aria-pressed={topic===t} onClick={()=>setTopic(topic===t?"":t)}>{t} 비교</button>)}
         {areas.length>0 && <select aria-label="원문에서 확인한 관련 동" value={district} onChange={e=>setArea(e.target.value)}>
@@ -71,6 +72,8 @@ export function CivicActivities({feed,feedback}:{feed:Feed;feedback?:ReactNode})
       </div>
       <div className="civic-count">
         <span role="status">{[role==="시의회" ? "시의회 전체 활동" : role+" 활동",topic,district].filter(Boolean).join(" · ")} {filtered.length}건 · 최신순</span>
+        <button type="button" className="civic-refine" aria-expanded={filters}
+          onClick={()=>showFilters(value=>!value)}>주제·지역</button>
         {(topic||district||role!=="전체") && <button type="button" onClick={clear}>필터 해제</button>}
       </div>
       {!filtered.length && <p>선택한 조건으로 확인된 활동이 없어요.</p>}
@@ -92,7 +95,7 @@ export function CivicActivities({feed,feedback}:{feed:Feed;feedback?:ReactNode})
   </>;
 }
 
-export function CivicFeed() {
+export function CivicFeed({titled=false}:{titled?:boolean}) {
   // The reviewed selection is usable even before the first response. Never
   // present the device's clock as the time a remote channel was checked.
   const [reviewedFeed]=useState<Feed>(()=>({
@@ -109,7 +112,7 @@ export function CivicFeed() {
   },60_000,result=>result.partial===true,result=>result.refreshAt ?? Infinity),[retry,reviewedFeed]);
 
   return <section className="civic-feed" aria-label="오산시장·국회의원·시의회 활동">
-    <h2>오산시장·국회의원·시의회 활동</h2>
+    {!titled && <h2>오산시장·국회의원·시의회 활동</h2>}
     <CivicActivities feed={feed} feedback={failed &&
       <div className="civic-retry" role="status">
         <span>새 글을 불러오지 못했어요.</span>

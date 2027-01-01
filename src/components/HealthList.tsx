@@ -1,4 +1,6 @@
 "use client";
+import Image from "next/image";
+import { clayIcon } from "@/lib/clay-icons";
 import { useLocalClock } from "./OpeningHours";
 import { DAY_MS, seoulDay } from "@/lib/service-day";
 import { healthTime } from "@/lib/home-health";
@@ -38,7 +40,8 @@ export function HealthList({places,selected,onDate,onOpen,previous,kind,onKind}:
     <div className="health-kind" role="group" aria-label="시설 종류">
       {groups.map(({type,name,description,rows})=>
         <button key={type} type="button" aria-pressed={active.type===type} disabled={!rows.length} onClick={()=>onKind(type)}>
-          <b>{name} {rows.length}곳</b>{description && <small>{description}</small>}
+          <Image unoptimized src={clayIcon(type)} width={28} height={28} alt=""/>
+          <span><b>{name} {rows.length}곳</b>{description && <small>{description}</small>}</span>
         </button>
       )}
     </div>
@@ -46,7 +49,8 @@ export function HealthList({places,selected,onDate,onOpen,previous,kind,onKind}:
     {(tomorrow || day.holiday || previous) && <p className="small">방문 전 전화로 {day.holiday ? "공휴일 " : ""}운영시간과 접수 마감을 확인하세요.</p>}
     {!active.rows.length && <p>이 범위에 등록된 병의원이나 약국이 없어요.</p>}
     <section aria-label={active.name}>
-      {active.rows.map(({place,available,text})=><button key={place.id} type="button" className="health-row" onClick={()=>onOpen(place,day.date)}>
+      {active.rows.map(({place,available,text})=><button key={place.id} type="button" className="health-row" data-entry={place.id}
+        onClick={event=>{event.currentTarget.focus({preventScroll:true});onOpen(place,day.date)}}>
         <span><b>{place.name}</b>{place.dist_m!=null && <small>{place.dist_m}m</small>}</span>
         {text && (!previous || tomorrow) && <strong data-open={available}>{text}</strong>}
       </button>)}

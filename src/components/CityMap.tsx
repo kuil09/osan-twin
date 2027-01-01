@@ -27,7 +27,7 @@ import { compactHeadline, focusedPost, postIdle, postRadius, postSlot, type MapP
 export type { MapPost } from "@/lib/map/post-label";
 import "./map-post.css";
 import { hostBuildingMask } from "@/lib/map/host-buildings";
-import { handleMapKey, placeMapCamera, trafficCameraView } from "@/lib/map/camera";
+import { handleMapKey, homeViewOffset, placeMapCamera, trafficCameraView } from "@/lib/map/camera";
 import { clearStopCentres, layoutFacilities } from "@/lib/map/facility-layout";
 import { hoursBasis, type Activity, type HoursMap } from "@/lib/live/hours";
 import type { NearbyPlace } from "@/lib/nearby";
@@ -1310,6 +1310,10 @@ export function CityMap({
     labelHost.replaceChildren(textLabels);
     let homeButton: HTMLButtonElement | undefined;
     let scenery: ReturnType<typeof miniatureScene> | undefined;
+    let homePanels:{left:number;top:number;right:number;bottom:number}[]=[];
+    const obstructed=(x:number, half:number, top:number, bottom:number)=>
+      !previousView && variantRef.current==="home" &&
+      homePanels.some(box=>x+half>box.left && x-half<box.right && top<box.bottom && bottom>box.top);
     const drawLabels = () => {
       if (!detailRef.current) selectedMark = "";
       const width = container.clientWidth;
@@ -1356,12 +1360,13 @@ export function CityMap({
           if (site?.model === "vet" && !inNeighborhood()) continue;
           if (priority && !tenant && (!site || ["vet","grocery","post","education"].includes(site.model))) continue;
           const stationFocus = stationSpace && pin.kind === "station" && pin.name === activeRef.current;
-          const ceiling = stationFocus ? 19 : previousView ? 24 : variant === "home" ? previouslyNear ? (mobile ? 221 : x<504 ? 215 : 39) : 26 : minTop;
+          const ceiling = stationFocus ? 19 : previousView ? 24 : variant === "home" ? 26 : minTop;
           if (stationSpace && x+65 > stationSpace.width) continue;
           if (x < 18 || x > width-18 || y < ceiling-42 || y > bottom+10) continue;
           const signX = THREE.MathUtils.clamp(x, 70, width-70);
           const anchorY = stationFocus ? Math.max(ceiling,y-25) : work || tenant || site?.daiso ? y-18 : y;
           const signY = [0,-25,-47,23].map(delta=>anchorY+delta).find(cy=>cy>=ceiling && cy<=bottom && !coversHome(signX,cy-23,cy+23) &&
+            !obstructed(signX,81,cy-26,cy+26) &&
             !occupied.some(o=>Math.abs(o.x-signX)<138 && Math.abs(o.y-cy)<52));
           if (signY == null) continue;
           if (tenant && building && selected !== site) {
@@ -1467,7 +1472,7 @@ export function CityMap({
           }
           homeAnchor = picking ? {rawX:width/2, rawY:height/2} : projected.find(item => item.marker.kind === "home");
           projected.sort((a, b) => rank(a.marker) - rank(b.marker) || a.distance - b.distance);
-          const top = previousView || previouslyNear === false ? 46 : variantRef.current === "home" ? (mobile ? 263 : 72) : variantRef.current === "register" ? 125 : minTop + 36;
+          const top = previousView || previouslyNear === false || variantRef.current === "home" ? 46 : variantRef.current === "register" ? 125 : minTop + 36;
           const bottom = stationSpace?.height ?? cameraSpace?.height ?? height - (variantRef.current === "home" ? 92 : variantRef.current === "register" ? registerBottom : 18);
           const offsets = [[0, 0], [0, -26], [-35, 0], [35, 0], [0, 28], [0,-52], [-48,-32], [48,-32], [-48,32], [48,32]];
           let liveCount = 0, stopCount = 0, landmarksPlaced = false;
@@ -1505,7 +1510,8 @@ export function CityMap({
                 (x+58 > cameraSpace.width || y+4 > cameraSpace.height)) return false;
               if (y < top || y > bottom || Math.abs(x - rawX) > 52 || coversHome(x,y-(activity?.text || number ? 43 : 29),y)) return false;
               if (variantRef.current === "register" && !previousView && Math.abs(x - width / 2) < 72 && Math.abs(y - height / 2) < 65) return false;
-              if (!previousView && previouslyNear && variantRef.current === "home" && !mobile && x < 489 && y < 262) return false;
+              // A clipped two-line label can leave just a time, without the place name.
+              if (obstructed(x,inset,y-(activity?.text || number || marker.kind==="stop" ? 49 : 34),y+3)) return false;
               return !occupied.some(other => {
                 if (activity?.text && other.timeBottom != null) {
                   return Math.abs(other.x-x) < 145 && Math.abs(other.timeBottom-y) < 43;
@@ -2315,6 +2321,7 @@ export function CityMap({
     let cameraSpace: {width:number; height:number; centerY:number; focal:number} | undefined;
     // A sheet covers the lower map on a phone and the right edge on a desktop.
     // Shift the camera frustum, not the facility or its geographic coordinates.
+    let homeOffset={dx:0,dy:0};
     const fitPreview = () => {
       const width = container.clientWidth, height = container.clientHeight;
       cameraSpace = undefined;
@@ -2358,6 +2365,21 @@ export function CityMap({
             clampTarget();
           }
         }
+      } else if (variantRef.current==="home" && width && height && !previousView) {
+        const host=container.closest(".map-page");
+        const brief=host?.querySelector<HTMLElement>(".daily-brief");
+        // Retain the projection when a drag hides the brief. Changing it
+        // mid-gesture would move the point under the pointer.
+        if(host) {
+          const origin=container.getBoundingClientRect();
+          const controls=host.querySelectorAll(".daily-brief,.home-chip,.home-dock,.traffic-controls");
+          homePanels=Array.from(controls,el=>el.getBoundingClientRect()).filter(r=>r.width && r.height)
+            .map(r=>({left:r.left-origin.left,right:r.right-origin.left,top:r.top-origin.top,bottom:r.bottom-origin.top}));
+          if(brief?.offsetHeight) homeOffset=homeViewOffset(width,height,homePanels);
+        }
+        const {dx,dy}=homeOffset;
+        if(dx || dy) camera.setViewOffset(width,height,dx,dy,width,height);
+        else if(camera.view?.enabled) camera.clearViewOffset();
       } else if (camera.view?.enabled) camera.clearViewOffset();
       requestPresent();
     };
@@ -2368,6 +2390,10 @@ export function CityMap({
       if (activeSheet) {
         previewObserver.observe(container);
         previewObserver.observe(activeSheet);
+      } else if (variantRef.current==="home") {
+        previewObserver.observe(container);
+        container.closest(".map-page")?.querySelectorAll(".daily-brief,.home-dock,.traffic-controls")
+          .forEach(el=>previewObserver.observe(el));
       }
       fitPreview();
     };

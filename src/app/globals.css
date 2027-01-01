@@ -688,7 +688,7 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 .next-closure { display:inline-block; margin: 4px 0 4px 9px; color:var(--coral-ink); font-size: .83rem; font-weight:700; }
 .opening-days { display:flex; max-width:100%; gap:5px; overflow-x:auto; margin:9px 0; padding:2px 1px 5px; scroll-snap-type:x proximity; }
 .opening-days button {
-  flex:1 0 42px; min-height:51px; border-radius:13px; background:var(--surface-inset); color:var(--ink);
+  flex:1 0 44px; min-height:51px; border-radius:13px; background:var(--surface-inset); color:var(--ink);
   padding:4px 6px; display:grid; justify-items:center; gap:2px; border:1px solid transparent; scroll-snap-align:start;
 }
 .opening-days span { font-size:.73rem; }

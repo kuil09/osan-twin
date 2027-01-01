@@ -73,3 +73,26 @@ export function trafficCameraView(
   if (radius > 5600) return;
   return {x:point.x+nearest.x/2, z:point.z+nearest.z/2, radius};
 }
+
+type Overlay = { left:number; top:number; right:number; bottom:number };
+
+// The bouncing home marker is anchored at its foot. Find the nearest clear
+// projection for that point, including the shadow and top of the jump.
+export function homeViewOffset(width:number, height:number, panels:Overlay[]) {
+  const side=33, above=88, below=6;
+  const cx=width/2, cy=height/2;
+  const xs=[cx,...panels.flatMap(box=>[box.left-side,box.right+side])];
+  const ys=[cy,...panels.flatMap(box=>[box.top-below,box.bottom+above])];
+  let best=Infinity, dx=0, dy=0;
+  for(const x of xs) for(const y of ys) {
+    if(x<side || x>width-side || y<above || y>height-below) continue;
+    if(panels.some(box=>x+side>box.left && x-side<box.right && y+below>box.top && y-above<box.bottom)) continue;
+    const distance=(x-cx)**2+(y-cy)**2;
+    if(distance>=best) continue;
+    best=distance;
+    dx=cx-x;
+    dy=cy-y;
+    if(!distance) return {dx,dy};
+  }
+  return {dx,dy};
+}

@@ -26,13 +26,14 @@ export function useStopDirectory(origin?:{lat:number;lon:number}|null,fallback?:
   return {all,markers,failed,retry:()=>{setFailed(false);setAttempt(n=>n+1)}};
 }
 
-export function StopDetails({data,stop,all,select,home,pins,initialDate,onPin}:{
+export function StopDetails({data,stop,all,select,home,pins,initialDate,onPin,closeButton}:{
+  closeButton?:React.ReactNode;
   data:ReturnType<typeof useArrivals>; stop?:Platform; all:Platform[];
   select:(stop:BusStop)=>void; home:boolean; pins:string[]; initialDate?:string; onPin?:()=>void;
 }) {
   const near=useMemo(()=>stop ? alternatives(all,stop,home) : [],[all,stop,home]);
   if(!stop) return <p role="status">정류장 위치를 불러오고 있어요.</p>;
-  const pin=<PinButton key={stop.station_id} pins={pins} id={stopKey(stop)} name={stopName(stop)} changed={onPin}/>;
+  const pin=<><PinButton key={stop.station_id} pins={pins} id={stopKey(stop)} name={stopName(stop)} changed={onPin}/>{closeButton}</>;
   if(!stop.boarding) return <BusPanel data={data} stop={stop} stops={near} initialDate={initialDate}
     home={home} selectedNearby={stop.dist_m<=HOME_RADIUS_M} pinControl={pin} onSelect={select}/>;
   return <section className="bus-panel" data-station-id={stop.station_id} aria-label="정류장 위치">

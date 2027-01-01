@@ -12,7 +12,7 @@ registerHooks({
       ? next("./project.ts", context) : next(specifier, context);
   },
 });
-const { placeMapCamera, handleMapKey, trafficCameraView } = await import("../src/lib/map/camera.ts");
+const { placeMapCamera, handleMapKey, homeViewOffset, trafficCameraView } = await import("../src/lib/map/camera.ts");
 const terrain = JSON.parse(readFileSync(new URL("../data/terrain.json", import.meta.url), "utf8"));
 const project = makeProjector(terrain.bounds);
 const point = (lon, lat) => {
@@ -100,4 +100,25 @@ test("오산IC와 경부선 오산 지점은 재생 패널 밖에서 각각 선�
     assert.equal(trafficCameraView(a,[],orbit,frame),undefined);
     assert.equal(trafficCameraView(a,[{x:9000,z:9000}],orbit,frame),undefined);
   }
+});
+
+test("우리집 투영은 요약·도로·메뉴가 가리는 영역을 피해도 실제 지면 위치를 가리킨다",()=>{
+  const box=(left,top,right,bottom)=>({left,top,right,bottom});
+  for(const [w,h,panels] of [
+    [320,423,[box(12,70,308,235),box(163,270,308,322),box(12,338,308,413)]],
+    [568,263,[box(12,12,318,167),box(350,12,556,64),box(405,75,556,127),box(12,178,556,253)]],
+    [375,657,[box(12,70,363,269),box(178,498,363,554),box(12,563,363,647)]],
+  ]) {
+    const {dx,dy}=homeViewOffset(w,h,panels);
+    const camera=new THREE.PerspectiveCamera(45,w/h,1,1000);
+    camera.position.set(0,125,125);
+    camera.lookAt(0,0,0);
+    camera.updateMatrixWorld();
+    camera.setViewOffset(w,h,dx,dy,w,h);
+    const p=new THREE.Vector3().project(camera);
+    const x=w*(1+p.x)/2,y=h*(1-p.y)/2;
+    assert.ok(Math.abs(x+dx-w/2)<.001 && Math.abs(y+dy-h/2)<.001);
+    for(const b of panels) assert.ok(x+32<=b.left || x-32>=b.right || y+5<=b.top || y-87>=b.bottom);
+  }
+  assert.deepEqual(homeViewOffset(1440,880,[box(12,72,445,240)]),{dx:0,dy:0});
 });

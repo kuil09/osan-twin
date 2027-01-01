@@ -14,7 +14,7 @@
   background: var(--cal-wash); padding: 3px; border-radius: 15px;
 }
 .home-page .calendar-sheet .calendar-switch button {
-  flex:1; min-width:0; padding:4px 2px; min-height:38px;
+  flex:1; min-width:0; padding:4px 2px; min-height:44px;
   color: var(--muted); font-size: .875rem; letter-spacing: -.02em; font-weight:650;
 }
 .home-page .calendar-sheet .calendar-switch button[aria-pressed=true] {
@@ -26,12 +26,12 @@
 .cal-body { font-variant-numeric:tabular-nums; }
 .cal-month {display:flex;gap:6px;align-items:center;margin:6px 0}
 .cal-month button {
-  border:0;background:none;border-radius:14px;width:42px;height:42px;
+  border:0;background:none;border-radius:14px;width:44px;height:44px;
   font-size:1.8rem;line-height:1;display:flex;align-items:center;justify-content:center;
 }
 .cal-month button:disabled {color:var(--disabled)}
 .cal-month button.cal-today {
-  margin-left:auto; width:auto; padding:0 13px; min-height:38px;
+  margin-left:auto; width:auto; padding:0 13px; min-height:44px;
   font-size:.86rem; font-weight:700; color:var(--cal-accent); background:var(--cal-wash);
 }
 .home-page .calendar-sheet .cal-month h3 {margin:0;font-size:1.18rem;letter-spacing:-.04em}
@@ -42,7 +42,7 @@
 .cal-week {color:var(--muted); font-weight:600; font-size:.8rem; padding-bottom:4px}
 .cal-grid button {
   display:flex; flex-direction:column;align-items:center;justify-content:center;
-  padding:4px 0 2px;gap:3px; font-weight:650;min-height:42px;
+  padding:4px 0 2px;gap:3px; font-weight:650;min-height:44px;
   background:transparent;border:0;border-radius:13px;position:relative;
 }
 .cal-grid [data-week="6"] {color:var(--saturday)}
@@ -94,7 +94,7 @@
   .cal-next > button:first-child:hover {text-decoration:underline}
 }
 @media (max-width:819px) {
-  .home-shell .home-page:has(.home-top) .home-sheet.detail-sheet.dock-sheet.calendar-sheet {
+  .home-shell .home-page .home-sheet.detail-sheet.dock-sheet.calendar-sheet {
     height: min(710px,calc(100% - 112px - env(safe-area-inset-bottom)));
     max-height:calc(100% - 112px - env(safe-area-inset-bottom));
   }
@@ -102,7 +102,7 @@
 }
 @media (max-width:364px), (min-width:820px) and (max-width:870px) {
   .home-page .calendar-sheet .calendar-switch button {font-size:.8rem}
-  .home-page .calendar-sheet .panel-actions .sheet-close {padding-inline:4px;min-width:43px;}
+  .home-page .calendar-sheet .panel-actions .sheet-close {padding-inline:4px;min-width:44px;}
   .cal-month {gap:2px}
   .home-page .calendar-sheet .cal-month h3 {font-size:1.05rem}
   .home-shell .home-page .home-sheet.calendar-sheet {padding-inline:12px}

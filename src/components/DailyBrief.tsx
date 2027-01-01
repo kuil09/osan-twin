@@ -24,6 +24,7 @@ type Props<E, P> = {
   stopDistance?: number;
   routeNumbers?: string[];
   arrival?: { vehicle_type?:string; route_name: string | null; predict_min: string | null; next_stop?: string | null };
+  onArrivalNeeded?:(needed:boolean)=>void;
   arrivalAt: string | null;
   arrivalStatus: string;
   home: Parameters<typeof tomorrowNotice>[0];
@@ -55,6 +56,9 @@ export function DailyBrief<E extends Event, P extends Pharmacy>(props: Props<E, 
   const evening = day.minute >= 17 * 60;
   const period = day.date + (evening ? "pm" : "am");
   const night = choice?.period === period ? choice.night : evening;
+  const {onArrivalNeeded}=props;
+  const needsArrival=!night && !!stop && (!props.failure || props.failure.previous);
+  useEffect(()=>{onArrivalNeeded?.(needsArrival)},[needsArrival,onArrivalNeeded]);
   const notice = night ? tomorrowNotice(props.home,events,tomorrow.date) : undefined;
   const event = notice?.item;
   const stationLink = night ? "#site-osan-station/tomorrow" : "#site-osan-station";
@@ -86,11 +90,11 @@ export function DailyBrief<E extends Event, P extends Pharmacy>(props: Props<E, 
   const route = arrival?.route_name?.trim();
   const predicted = arrivalStatus === "ok" && age >= -30000 && age < 120000 && route && minutes && /^\d+$/.test(minutes);
   const routes = [...new Set(props.routeNumbers?.map(n => String(n).trim()).filter(Boolean))];
-  const sample = routes.slice(0, 2).join(" · ") + (routes.length > 2 ? ` 외 ${routes.length - 2}개` : "");
   const showArrival = predicted && route.length <= 7;
   const bus = showArrival
     ? `${route.replace(/번$/, "") + "번 · "}${Number(minutes) <= 1 ? "곧 도착" : minutes + "분 후"}`
-    : sample.length > 15 || /[가-힣]{4}/.test(sample) ? `경유 ${routes.length}개 노선` : sample || "버스 시간표";
+    : routes.length===1 && routes[0].length<=6 ? routes[0].replace(/번$/,"")+"번 시간표" :
+      routes.length ? `노선 ${routes.length}개` : "버스 시간표";
   const nextStop = (showArrival && arrival?.next_stop) || props.stopDirection;
   const example=props.example;
   const other=props.other;
@@ -155,7 +159,7 @@ export function DailyBrief<E extends Event, P extends Pharmacy>(props: Props<E, 
         {night && stop && <button type="button" onClick={() => props.onDay("bus",dateForPanel)}>내일 버스 시간표</button>}
         {(!night || event) && <a href={stationLink}>오산역 시간표</a>}
         <button type="button" className="brief-health" onClick={() => props.onDay("health",dateForPanel)}>
-          <strong>{night ? "내일 병의원·약국" : "병의원·약국 목록"} 보기 ›</strong>
+          <strong>{night ? "내일 병의원·약국" : "병의원·약국"} ›</strong>
           <small>{props.failure ? props.loaded ? "이전 목록 · 시간 확인" : "연결 후 확인할 수 있어요" : health}</small>
         </button>
       </div>

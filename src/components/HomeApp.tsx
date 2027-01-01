@@ -40,7 +40,7 @@ import { LocalPost, useLocalPosts } from "./LocalPosts";
 import { municipalEntries } from "@/lib/map/municipal";
 import type { MapPost, PlaceVideo } from "@/lib/map/post-label";
 import { VenueVideos, VideoIndex, type VideoSection } from "./PlaceVideos";
-import { PinButton } from "./PinButton";
+import { PinButton, PinIcon } from "./PinButton";
 import { placeKey, schoolMarker, useHomePins } from "@/lib/home-pins";
 import { homePlatform, otherPlatform, stopKey } from "@/lib/stop-directory";
 import { homeDistance } from "@/lib/home-range";
@@ -218,6 +218,15 @@ function placeMarker(item: NearbyPlace): HomeMarker[] {
 
 function SheetIcon({ name }: { name: ClayIcon }) {
   return <Image unoptimized className="sheet-icon" src={clayIcon(name)} alt="" width={30} height={30} />;
+}
+
+function ServiceTile({icon, title, hint, label, open}:{
+  icon:ClayIcon; title:string; hint:string; label?:string; open:()=>void;
+}) {
+  return <button className="service-tile" type="button" aria-label={label} data-entry={"service-"+icon}
+    onClick={event=>{event.currentTarget.focus({preventScroll:true});open()}}>
+    <SheetIcon name={icon}/><strong>{title}</strong><small>{hint}</small>
+  </button>;
 }
 
 function joinBits(parts: Array<string | null | undefined | false>) {
@@ -502,7 +511,10 @@ export function HomeApp({
   });
   const selectedStop=sheet==="bus" && stopId ? stops.all.find(s=>s.station_id===stopId) : undefined;
   const busStop=sheet==="bus" && stopId ? selectedStop : mainStop;
-  const bus=useArrivals(busStop?.boarding ? undefined : busStop?.station_id, sheet === "bus");
+  const showBrief=registered && nearHome && !sheet;
+  const [arrivalNeeded,setArrivalNeeded]=useState(false);
+  const watchStop=sheet==="bus" || (showBrief && arrivalNeeded);
+  const bus=useArrivals(watchStop && !busStop?.boarding ? busStop?.station_id : undefined, sheet === "bus");
   const { arrivals, arrivalAt, arrivalStatus } = bus;
   const setSheet = useCallback((next:Sheet|null,hash?:string,mode?:"adopt"|"push") => {
     if (next==="pay") setPayView(newPayView());
@@ -804,7 +816,6 @@ export function HomeApp({
       : !unavailable && <p role="status">행사와 공지를 불러오고 있어요.</p>);
 
   const applications=sheet==="apply" && <>
-      <h2><SheetIcon name="briefcase" />일자리·지원</h2>
       <button className="jobs-entry" type="button" onClick={()=>setSheet("jobs")}>
         <Image src="/clay/briefcase.webp" alt="" width={40} height={40} unoptimized/><span><strong>오산 일자리</strong><small>공공·민간 채용 · 근무지 지도 · 마감 달력</small></span><span aria-hidden="true">›</span>
       </button>
@@ -836,6 +847,15 @@ export function HomeApp({
       </>}
       <BusinessSupport />
     </>;
+  const previousLabel = previous && ({
+    pay:"오색전 가맹점", merchant:"가맹점 위치", schools:"오산 학교", academies:"학원·교습소", benefits:"생활 혜택", rentals:"공구·공간 대여", jobs:"오산 일자리", today:"생활편의", site:"시설 안내", weather:"날씨", apply:"일자리·지원", news:"일정·공지", changes:"공사·개발",
+    vehicle:"버스 위치", health:"병의원·약국", bus:"버스", traffic:"도로 상황·CCTV", venue:"소식 목록", place:"이전 장소",
+    cameras:"CCTV", civic:"시설 안내", life:"이전 소식", venueItem:"소식", pins:"우리집 고정 장소", officials:"시정·의정", videos:"오산 영상", post:post?.video?"동네 영상":"동네 글",
+  })[previous];
+  // When a return action exists it gets its own row above the title.
+  const inlineClose=!previousLabel && (sheet==="weather" ||
+    (!unavailable && ((sheet==="bus" && busStop) || (sheet==="place" && place))))
+    ? <button className="sheet-close" type="button" onClick={closeSite}>닫기</button> : null;
   const resetChoice=()=>setChoice("");
   const pinPanel=sheet==="pins" && <HomePins pins={pins} view={pinView} home={registered}
     setView={next=>{
@@ -847,7 +867,7 @@ export function HomeApp({
     choosePlace={openPlace} chooseStop={s=>openBus(s.station_id)}
     chooseSite={s=>{setSite(s);setSheet("site","#site-"+s.id)}}
     chooseCivic={m=>{setCivic(m);setSheet("civic")}}/>;
-  const busPanel=sheet==="bus" && <StopDetails key={busDate} initialDate={busDate} data={bus} stop={busStop}
+  const busPanel=sheet==="bus" && <StopDetails key={busDate} initialDate={busDate} data={bus} stop={busStop} closeButton={inlineClose}
     all={stops.all} home={registered} pins={pins} onPin={resetChoice}
     select={s=>{
       setStopId(s.station_id);
@@ -856,7 +876,7 @@ export function HomeApp({
   const placePanel=(articles?:LifeItem[])=>sheet==="place" && place && <PlaceDetails videos={videos} place={place}
     icon={markerImage(place)} initialDate={placeDate}
     news={articles?.length ? {items:articles,content:<VenueArticles items={articles} open={openArticle}/>} : undefined}
-    pinControl={place.kind!=="shop" && <PinButton key={place.id} id={placeKey(place)} name={place.name} pins={pins}/>}/>;
+    pinControl={<>{place.kind!=="shop" && <PinButton key={place.id} id={placeKey(place)} name={place.name} pins={pins}/>}{inlineClose}</>}/>;
   const civicPanel=sheet==="civic" && civic && <CivicPlacePanel marker={civic} home={registered?home:null} pins={pins}/>;
   const openVideoPlace=(item:PlaceVideo)=>{
     const site=sites.find(s=>s.id===item.video.site);
@@ -912,19 +932,20 @@ export function HomeApp({
         setSheet("civic");
       }}/> :
     sheet==="academies" ? <Academies/> : sheet==="benefits" ? <Benefits/> : sheet==="rentals" ? <RentalDirectory/> : sheet==="jobs" ? <Jobs filter={jobFilter} change={setJobFilter} day={jobDay} chooseDay={chooseJobDay} scope={jobScope} setScope={setJobScope}/> : sheet==="videos" ? <VideoIndex videos={videos} section={videoSection} select={setVideoSection} open={openVideoPlace} retry={retryVideos}/> :
-    sheet==="officials" ? <CivicFeed/> : sheet==="post" && post ? <LocalPost post={post} posts={posts} videos={videos} retry={retryVideos} open={openVideoPlace} onVideos={()=>setSheet("videos")}/> : null;
+    sheet==="officials" ? <CivicFeed titled/> : sheet==="post" && post ? <LocalPost post={post} posts={posts} videos={videos} retry={retryVideos} open={openVideoPlace} onVideos={()=>setSheet("videos")}/> : null;
   const educationSheet=sheet==="schools" || sheet==="academies" ||
     (sheet==="civic" && civic?.id.startsWith("civic:school:"));
   const sheetClass=sheet==="pay"?" pay-sheet":sheet==="merchant"?" merchant-sheet":educationSheet?" education-sheet":sheet==="jobs"?" jobs-sheet":sheet==="bus"?" bus-sheet":sheet==="pins"?" pin-sheet":sheet==="officials"?" civic-sheet":"";
-  const previousLabel = previous && ({
-    pay:"오색전 가맹점", merchant:"가맹점 위치", schools:"오산 학교", academies:"학원·교습소", benefits:"생활 혜택", rentals:"공구·공간 대여", jobs:"오산 일자리", today:"생활편의", site:"시설 안내", weather:"날씨", apply:"일자리·지원", news:"일정·공지", changes:"공사·개발",
-    vehicle:"버스 위치", health:"병의원·약국", bus:"버스", traffic:"도로 상황·CCTV", venue:"소식 목록", place:"이전 장소",
-    cameras:"CCTV", civic:"시설 안내", life:"이전 소식", venueItem:"소식", pins:"우리집 고정 장소", officials:"시정·의정", videos:"오산 영상", post:post?.video?"동네 영상":"동네 글",
-  })[previous];
   const inlineCameraClose = sheet==="cameras" && !previousLabel ? closeSite : undefined;
   const trafficPanel = trafficOpen && <Traffic feed={roadFeed} cameras={sheet==="cameras"} camera={camera}
     onCamera={chooseCamera} closeCamera={inlineCameraClose}/>;
-  const trafficHeading = sheet==="traffic" && !previousLabel && <h2>도로 상황·CCTV</h2>;
+  const currentTab=sections.find(({id})=>id===sheet);
+  const heading=sheet==="traffic" ? <h2>도로 상황·CCTV</h2>
+    : sheet==="pins" ? <h2><PinIcon filled/>우리집 고정 장소</h2>
+    : sheet==="health" ? <h2><SheetIcon name="clinic"/>집 근처 병의원·약국</h2>
+    : currentTab && sheet!=="news" ? <h2><SheetIcon name={currentTab.icon}/>{sheet==="officials" ? "오산시장·국회의원·시의회 활동" : currentTab.label}</h2>
+    : null;
+  const panelHeading=!previousLabel && heading;
   const activeMarker = merchant?.labels.length ? "pay:"+merchant.labels.indexOf(merchant.focus) :
     sheet==="bus" && busStop ? stopKey(busStop) :
     sheet==="cameras" && camera ? "camera:"+camera.id :
@@ -1004,19 +1025,21 @@ export function HomeApp({
           onMarker={selectPlaceMarker}/>
         </div>
         {independent ? <section className={"home-sheet detail-sheet"+sheetClass} key={sheet+String(depth)} aria-label="상세 안내">
-          <div className="panel-actions">
+          {!inlineClose && <div className="panel-actions">
+            {panelHeading}
             {previousLabel && <button className="sheet-back" type="button" onClick={back}>‹ {previousLabel}</button>}
             <button type="button" className="sheet-close" onClick={closeSite}>닫기</button>
-          </div>
-          {busPanel}{pinPanel}{placePanel()}{civicPanel}{publications}
+          </div>}
+          {previousLabel && heading}{busPanel}{pinPanel}{placePanel()}{civicPanel}{publications}
         </section> : publicOpen ?
           <section className={sheet==="news" ? "home-sheet detail-sheet calendar-sheet dock-sheet public-schedule" : "home-sheet detail-sheet"}
             key={sheet+String(depth)} aria-label={sheet==="news"?"일정·공지":"상세 안내"}>
             <div className="panel-actions">
-              {calendarTabs}
+              {calendarTabs}{panelHeading}
               {sheet!=="news" && previousLabel && <button type="button" className="sheet-back" onClick={back}>‹ {previousLabel}</button>}
               <button className="sheet-close" type="button" onClick={()=>setSheet(null)}>닫기</button>
             </div>
+            {previousLabel && heading}
             {sheet==="news" && calendar.view==="month" && <button type="button" className="today-row" onClick={()=>setSheet("schools")}>
               <span><SheetIcon name="school"/>학교별 일정·급식·시간표 ›</span>
             </button>}
@@ -1026,7 +1049,7 @@ export function HomeApp({
           </section> : trafficOpen ?
           <section className="home-sheet detail-sheet" key={sheet} aria-label="교통 정보">
             {!inlineCameraClose && <div className="panel-actions">
-              {trafficHeading}
+              {panelHeading}
               {previousLabel && <button className="sheet-back" type="button" onClick={back}>‹ {previousLabel}</button>}
               <button className="sheet-close" type="button" onClick={() => setSheet(null)}>닫기</button>
             </div>}
@@ -1061,21 +1084,23 @@ export function HomeApp({
             {editing && <button type="button" className="edit-house" onClick={()=>{
               setEditing(false); setNearHome(true); setRecenter(n=>n+1);
             }}>취소</button>}
-            {!editing && <button className="calendar-open" type="button" onClick={()=>{setCalendar({view:"month"});setSheet("news")}}>
-              <SheetIcon name="today"/>일정·공지
-            </button>}
-            {!editing && <button className="jobs-open" type="button" onClick={()=>setSheet("jobs")}>일자리</button>}
-            {!editing && <button className="pay-open" type="button" onClick={()=>setSheet("pay")}>오색전</button>}
-            {!editing && <button className="civic-open" type="button" onClick={()=>setSheet("officials")}>
-              <SheetIcon name="assembly"/>시정·의정
-            </button>}
-            {!editing && <button className="video-open" type="button" onClick={()=>setSheet("videos")}>오산 영상</button>}
             {registerMap==="failed"
               ? <button className="home-save" type="button" onClick={()=>{
                   setRegisterMap("loading");
                   setMapAttempt(n=>n+1);
                 }}>지도 다시 불러오기</button>
-              : <button className="home-save" type="button" onClick={saveHome} disabled={position.pending || !!position.error || !candidate.inside || registerMap!=="ready"}>{editing ? "이 위치로 변경" : "집 등록"}</button>}
+              : <button className="home-save" type="button" onClick={saveHome} disabled={position.pending || !!position.error || !candidate.inside || registerMap!=="ready"}><SheetIcon name="home"/>{editing ? "이 위치로 변경" : "집 등록"}</button>}
+            {!editing && <nav className="visitor-links" aria-label="집 등록 없이 둘러보기">
+              <button className="calendar-open" type="button" onClick={()=>{setCalendar({view:"month"});setSheet("news")}}>
+                <SheetIcon name="today"/>일정·공지
+              </button>
+              <button className="jobs-open" type="button" onClick={()=>setSheet("jobs")}><SheetIcon name="briefcase"/>일자리</button>
+              <button className="pay-open" type="button" onClick={()=>setSheet("pay")}><span aria-hidden="true" className={payStyle.card}/>오색전</button>
+              <button className="civic-open" type="button" onClick={()=>setSheet("officials")}>
+                <SheetIcon name="assembly"/>시정·의정
+              </button>
+              <button className="video-open" type="button" onClick={()=>setSheet("videos")}><SheetIcon name="event"/>오산 영상</button>
+            </nav>}
           </div>
         </section>}
       </main>
@@ -1148,9 +1173,9 @@ export function HomeApp({
   const businesses=sheet==="today"
     ? orderForHome(home,(nearby?.life?.businesses ?? []).filter(item=>!applicationTiming(item,now).expired)) : [];
   const localRows=(items:LifeItem[])=>items.map(item=>
-    <button key={item.id} data-entry={item.id} className="today-row" type="button"
+    <button key={item.id} data-entry={item.id} className="today-row story-row" type="button"
       onClick={event=>{event.currentTarget.focus({preventScroll:true});setLife(item);setSheet("life")}}>
-      <span><SheetIcon name={lifeIcon(item)} />{item.title}</span>
+      <SheetIcon name={lifeIcon(item)}/><strong>{item.title}</strong>
       <span className="small muted date-lines">{joinBits([
         item.kind==="change" ? lifeWhen(item,now) || item.affected : lifeWhen(item,now),feedPlace(item),
       ])}</span>
@@ -1170,7 +1195,7 @@ export function HomeApp({
       .filter(({distance})=>distance <= 2000).sort((a,b)=>a.distance-b.distance).slice(0,4) ?? [];
   return (
     <main className="map-page home-page">
-      {nearHome && !trafficOpen && !preview && sheet!=="pins" && sheet!=="officials" && <div className="home-top">
+      {showBrief && <div className="home-top">
         <div className="home-chip">
           <Image unoptimized width={38} height={38} src={clayIcon("home")} alt="" />
           <span>
@@ -1185,7 +1210,7 @@ export function HomeApp({
           }}>집 위치 변경</button>
         </div>
       </div>}
-      <div hidden={!nearHome || trafficOpen || !!preview || sheet==="pins" || sheet==="officials" || sheet==="videos"}><DailyBrief
+      <div hidden={!showBrief}><DailyBrief onArrivalNeeded={setArrivalNeeded}
         stopNo={mainStop?.station_no} example={mainStop?.directionExamples?.[0]}
         other={otherPlatform(stops.all,mainStop,pins)} onOther={openBus}
         stopAlternatives={stops.all.filter(s=>!s.boarding && s.dist_m<=HOME_RADIUS_M).length}
@@ -1215,9 +1240,9 @@ export function HomeApp({
       />
       {site && <SitePanel videos={videos} pins={pins} key={site.id} site={site} onClose={closeSite} onBack={back} previous={previousLabel} articles={siteArticles} openArticle={openArticle} />}
       {!sheet && !site && <TrafficBar feed={roadFeed} onOpen={setSheet} />}
-      {!site && (!sheet || sections.some(section => section.id === sheet)) && <nav className="home-dock" aria-label="동네 정보">
+      {!site && (!sheet || currentTab) && <nav className="home-dock" aria-label="동네 정보">
         {sections.map(({ id, label, icon }) => (
-          <button key={id} data-section={id} type="button" aria-pressed={sheet === id} onClick={() => {
+          <button key={id} data-section={id} type="button" aria-pressed={sheet === id} aria-expanded={sheet===id} onClick={() => {
             if (id===previous && sheet!==id) { back(); return; }
             if (id==="news" && sheet!==id) setCalendar({view:"month"});
             setSheet(sheet === id ? null : id);
@@ -1228,9 +1253,9 @@ export function HomeApp({
       </nav>}
 
       {!site && sheet ? (
-        <section key={sheet+depth} aria-label="상세 안내" className={`home-sheet detail-sheet${sections.some(({ id }) => id === sheet) ? " dock-sheet" : ""}${sheet === "news" ? " calendar-sheet" : ""}${sheetClass}`}>
-          {!inlineCameraClose && <div className="panel-actions">
-            {calendarTabs}{trafficHeading}
+        <section key={sheet+depth} data-panel={sheet} aria-label="상세 안내" className={`home-sheet detail-sheet${currentTab ? " dock-sheet" : ""}${sheet === "news" ? " calendar-sheet" : ""}${sheetClass}`}>
+          {!inlineCameraClose && !inlineClose && <div className="panel-actions">
+            {calendarTabs}{panelHeading}
             {previousLabel && !(sheet==="news" && previous==="news") && <button type="button" className="sheet-back" onClick={back}>‹ {previousLabel}</button>}
             <button className="sheet-close" type="button" onClick={() => setSheet(null)}>닫기</button>
           </div>}
@@ -1243,11 +1268,10 @@ export function HomeApp({
               </button>
             </div>
           )}
-          {civicPanel}{pinPanel}{publications}
+          {previousLabel && heading}{civicPanel}{pinPanel}{publications}
           {trafficPanel}
-          {sheet === "weather" && <WeatherPanel weather={weather} air={air} tomorrow={weatherDate===seoulDay(new Date(Date.now()+DAY_MS)).date} />}
+          {sheet === "weather" && <WeatherPanel closeButton={inlineClose} weather={weather} air={air} tomorrow={weatherDate===seoulDay(new Date(Date.now()+DAY_MS)).date} />}
           {sheet === "health" && <>
-            <h2>집 근처 병의원·약국</h2>
             {!nearby && !unavailable && <p role="status">집 근처 병의원과 약국을 찾고 있어요.</p>}
             {nearby && <HealthList kind={healthKind} onKind={setHealthKind} places={health} selected={healthDate} onDate={setHealthDate} onOpen={openPlace} previous={!!unavailable} />}
           </>}
@@ -1301,7 +1325,6 @@ export function HomeApp({
           {schedule}
           {applications}
           {sheet==="changes" && <>
-            <h2><SheetIcon name="development" />공사·개발</h2>
             <WorkList openFacility={name=>{
               const facility=sites.find(s=>s.name===name);
               if(facility) { setSite(facility);setSheet("site","#site-"+facility.id);return; }
@@ -1314,7 +1337,6 @@ export function HomeApp({
           </>}
           {sheet === "today" ? (
             <>
-              <h2><SheetIcon name="home" />생활편의</h2>
               <button type="button" className={payStyle.entry} data-entry="osaek-pay" onClick={e=>{
                 e.currentTarget.focus({preventScroll:true});setSheet("pay");
               }}>
@@ -1323,37 +1345,40 @@ export function HomeApp({
                 <span aria-hidden="true">›</span>
               </button>
               <h3>집 근처</h3>
+              <div className="service-pair">
+                <ServiceTile icon="bus_stop" title="버스 정류장" hint="방향별 도착·시간표" open={showStops}/>
+                <ServiceTile icon="clinic" title="병의원·약국" hint="오늘·내일 운영시간"
+                  label="집 근처 병의원·약국 운영시간" open={()=>openDaily("health")}/>
+              </div>
               <Neighborhood lat={home.lat} lon={home.lon} />
-              <button className="today-row" type="button" onClick={showStops}>버스 정류장 전체 보기 · 방향별 도착과 시간표 ›</button>
-              <button className="today-row" type="button" onClick={() => openDaily("health")}>집 근처 병의원·약국 운영시간</button>
               <ShopList items={shops} selected={shopCategory} onSelect={setShopCategory} onOpen={openPlace} onLoad={loadShops} loading={loadingShops} loaded={!!directory} />
               <h3>학교·교육</h3>
-              <button type="button" className="today-row" onClick={()=>setSheet("schools")}>
-                <span><SheetIcon name="school"/>학교 급식·학사일정·시간표 ›</span>
-              </button>
-              <button type="button" className="today-row" onClick={()=>setSheet("academies")}>
-                <span><SheetIcon name="class"/>학원·교습소와 교습비 ›</span>
-              </button>
+              <div className="service-pair">
+                <ServiceTile icon="school" title="학교" hint="급식·학사일정·시간표" open={()=>setSheet("schools")}/>
+                <ServiceTile icon="class" title="학원·교습소" hint="위치·교습비" label="학원·교습소와 교습비" open={()=>setSheet("academies")}/>
+              </div>
               <h3>날씨·안전</h3>
-              <button type="button" className="today-row" onClick={() => openDaily("weather")}>{todayWeatherLabel(weather)}</button>
+              <button type="button" className="today-row service-link" onClick={() => openDaily("weather")}>{todayWeatherLabel(weather)}</button>
               <WaterLevelPanel />
               <SafetyResources enabled={safetyEnabled}/>
               <IncidentRows lat={home.lat} lon={home.lon} />
               <h3>생활 안내·예약</h3>
               <WasteGuide address={home.address}/>
-              <button type="button" className="today-row" onClick={()=>setSheet("rentals")}>
-                <span><SheetIcon name="library"/>공구 대여·도서관 대관 ›</span>
+              <button type="button" className="today-row service-link" onClick={()=>setSheet("rentals")}>
+                <span><SheetIcon name="library"/>공구 대여·도서관 대관</span>
               </button>
-              <a href="#site-osan-idream" className="today-row">아이드림센터 자유놀이 예약·요금</a>
-              <a href="#site-malgeumteo-camping" className="today-row">맑음터공원 캠핑장 예약·요금</a>
+              <a href="#site-osan-idream" className="today-row service-link"><span><SheetIcon name="welfare"/>아이드림센터 자유놀이 예약·요금</span></a>
+              <a href="#site-malgeumteo-camping" className="today-row service-link"><span><SheetIcon name="event"/>맑음터공원 캠핑장 예약·요금</span></a>
               <OsanCatalog home={home} />
               <h3>동네 소식</h3>
-              <button className="today-row video-entry" type="button" onClick={()=>setSheet("videos")}>
-                <span><SheetIcon name="event"/>영상으로 보는 오산 ›</span>
+              <button className="today-row video-entry service-link" type="button" onClick={()=>setSheet("videos")}>
+                <span><SheetIcon name="news"/>영상으로 보는 오산</span>
               </button>
               {!!businesses.length && <section aria-label="동네 가게 개폐업·인허가">
-                <h4>가게 개업·폐업과 인허가 · {businesses.length}건</h4>
-                {localRows(businesses)}
+                <details className="local-business">
+                  <summary><SheetIcon name="shop"/>가게 개업·폐업과 인허가 <b>{businesses.length}</b></summary>
+                  {localRows(businesses)}
+                </details>
               </section>}
               {localReview && <LocalReview />}
             </>

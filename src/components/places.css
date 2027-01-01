@@ -35,6 +35,7 @@
 .weather-primary {font-weight:750;font-size:1.55rem}
 .forecast > span:last-child {color:var(--primary-strong);font-size:.86rem;}
 .weather-panel {font-variant-numeric:tabular-nums}
+.home-page .weather-panel > .panel-actions {margin-inline:0}
 .home-page .shop-list {margin-top:8px}
 .home-page .shop-list summary {font-weight:700; padding-block:14px; cursor:pointer}
 .home-page .shop-filter {
@@ -59,14 +60,6 @@
   .home-shell .home-page .home-sheet.site-panel {max-height:calc(100% - 52px);height:auto}
   .home-shell .home-page .home-sheet.station-panel {height:min(800px,calc(100% - 52px))}
 }
-@media(max-width:819px) and (min-height:540px) {
-  .home-shell .home-page:has(.home-top) .home-sheet.detail-sheet {
-    max-height:min(62%,calc(100% - 238px - env(safe-area-inset-top)));
-  }
-  .home-shell .home-page:has(.home-top) .home-sheet.detail-sheet.dock-sheet {
-    max-height:min(62%,calc(100% - 332px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
-  }
-}
 @media(max-height:539px) and (max-width:819px) {
   .home-page:has(.detail-sheet) .daily-brief {display:none}
   .home-page .register-sheet {max-height:50%}
@@ -90,17 +83,38 @@
 .home-page .health-list .health-row strong {flex:0 1 auto;min-width:5.6rem;text-align:right;text-wrap:balance}
 .home-page .health-list .small {line-height:1.55;margin:8px 0}
 
+/* Home registration is the primary action. Public destinations stay available without saving. */
 .register-actions {display:flex;gap:8px;align-items:stretch}
-.register-actions > button {flex:1;min-height:46px}
-.register-actions :is(.calendar-open,.civic-open,.jobs-open,.pay-open) {
-  display:flex;align-items:center;justify-content:center;gap:6px;
-  border-radius:16px;border:1px solid var(--control-edge);background:var(--surface-soft);
-  color:var(--ink);font-weight:700;cursor:pointer;white-space:nowrap;
+.register-actions:has(.visitor-links) {display:grid;grid-template-columns:minmax(0,1fr)}
+.register-actions .home-save {
+  display:flex;align-items:center;justify-content:center;gap:8px;min-width:0;
+  padding:8px 12px;min-height:46px;font-size:1rem;cursor:pointer;
 }
-.register-actions .sheet-icon {width:26px;height:26px;margin:0}
-.register-actions .home-save {background:var(--primary);cursor:pointer}
+.register-actions .sheet-icon {width:26px;height:26px;margin:0;object-fit:contain}
+.visitor-links {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+.visitor-links button {
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  padding:4px 0;min-width:0;min-height:44px;line-height:1.25;letter-spacing:-.025em;
+  font-size:clamp(.78rem,3.55vw,.9rem);font-weight:650;cursor:pointer;
+  border:0;background:none;color:var(--ink);border-radius:12px;
+}
+.visitor-links button:hover,.visitor-links button:focus-visible {background:var(--primary-hover)}
+.visitor-links .pay-open > span {flex:0 0 19px;width:28px;margin:3px 0 4px}
+@media(max-height:675px),(min-width:820px) and (max-height:840px) {
+  .register-actions:has(.visitor-links) {gap:3px}
+  .visitor-links :is(.sheet-icon, .pay-open > span) {display:none}
+  .visitor-links button {color:var(--primary-strong)}
+  .register-actions .home-save {min-height:44px;padding:6px}
+}
 @media(max-height:630px) {
   .register-actions {position:sticky;bottom:0;background:var(--surface);box-shadow:0 -6px 10px var(--surface)}
+}
+@media (max-height:560px) and (min-width:460px) {
+  .visitor-links {gap:1px}
+  .visitor-links button {font-size:.75rem;letter-spacing:-.045em}
+}
+@media(max-height:380px),(min-width:820px) and (max-height:665px) {
+  .register-sheet:has(.visitor-links) .dist-row {display:none}
 }
 
 .home-page .article-title {display:flex;align-items:flex-start;line-height:1.4}
@@ -129,13 +143,6 @@
 :is(.jobs-entry,.benefits-entry) img + span {flex:1}
 :is(.jobs-entry,.benefits-entry) small { display:block; font-size:.86rem; margin-top:3px; font-weight:500; }
 :is(.jobs-entry,.benefits-entry) > span:last-child { font-size:1.4rem; }
-.register-actions .jobs-open {font-size:.92rem}
-@media(max-width:390px) {
-  .home-page .register-actions:has(.jobs-open) {gap:4px}
-  .home-page .register-actions:has(.jobs-open) > button {padding-inline:0;flex:1 0 auto;font-size:clamp(.75rem,3.55vw,.83rem);letter-spacing:-.04em}
-  .home-page .register-actions:has(.jobs-open) > .home-save {width:auto}
-}
-
 .site-panel .branch-tenant, .branch-info details a {
   display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap;
   padding:12px 0; gap:4px 10px; text-decoration:none; border-top:1px solid var(--line);
@@ -155,10 +162,9 @@
 /* A dock list on a phone needs room for several choices. Bring back the home
    brief immediately when the list closes, without losing its active day. */
 @media(max-width:819px) {
-  .home-shell .home-page:has(.home-top) .home-sheet.detail-sheet.dock-sheet:not(.calendar-sheet) {
+  .home-shell .home-page .home-sheet.detail-sheet.dock-sheet:not(.calendar-sheet) {
     max-height:calc(100% - 112px - env(safe-area-inset-bottom));
   }
-  .home-page:has(.dock-sheet) :is(.home-top,.daily-brief) {visibility:hidden}
   .home-page :is(.jobs-entry,.benefits-entry) small {word-break:keep-all;line-height:1.45}
   .home-page .benefits-entry .sheet-icon {width:40px;height:40px}
 }
@@ -221,30 +227,99 @@
   }
   .home-shell .home-page:has(.pay-sheet) .home-sheet.detail-sheet.pay-sheet {height:calc(100% - 32px)}
 }
-.home-page .register-actions .pay-open {color:var(--primary-strong);background:var(--primary-soft)}
-.home-shell .home-page .register-actions:has(.pay-open) {
-  display:grid;
-  grid-template-columns:1.22fr 1fr 1fr 1.22fr 1.22fr 1.08fr;
-  gap:4px;
-}
-.home-shell .home-page .register-actions:has(.pay-open) > button {
-  width:auto;
-  min-width:0;
-  min-height:44px;
-  padding:5px 0;
-  font-size:clamp(.75rem,3.35vw,.89rem);
-  letter-spacing:-.04em;
-  white-space:normal;
-  word-break:keep-all;
-}
-.home-shell .home-page .register-actions:has(.pay-open) .sheet-icon {display:none}
-@media(max-width:359px),(min-width:460px) and (max-height:560px) {
-  .home-shell .home-page .register-actions:has(.pay-open) {grid-template-columns:repeat(3,minmax(0,1fr))}
-  .home-shell .home-page .register-actions:has(.pay-open) > button {font-size:.85rem}
-}
 @media(max-width:359px) and (max-height:530px),(max-height:360px) {
   .register-sheet:has(.pay-open) .dist-row {display:none}
 }
 @media(max-width:459px) and (max-height:530px) {
   .home-shell .register-page .home-clay-marker.home-target img {width:32px;height:32px}
+}
+
+/* Keep the action and its description together when Korean labels wrap. */
+.home-page .panel-actions h2 .sheet-icon {margin:0;width:27px;height:27px}
+.home-page .panel-actions .sheet-close {flex:none}
+.home-page .home-sheet :is(.place-head,.bus-panel-head):has(> .sheet-close) {
+  position:sticky;top:-10px;z-index:4;flex-wrap:nowrap;gap:6px;
+  margin:0 -4px 10px;padding:3px 0 5px;background:var(--surface);border-bottom:1px solid var(--line);
+}
+.home-page .home-sheet :is(.place-head,.bus-panel-head):has(> .sheet-close) h2 {
+  flex-wrap:nowrap;overflow-wrap:anywhere;margin:0;font-size:1.07rem;
+}
+.home-page :is(.place-head,.bus-panel-head) > .sheet-close {
+  position:static;flex:none;font-size:.91rem;border-radius:12px;
+}
+.home-page :is(.place-head,.bus-panel-head) > .sheet-close:is(:hover,:focus-visible) {background:var(--primary-hover)}
+.home-page .place-head:not(:has(.pin-control)) > .sheet-close {margin-left:auto}
+@media (max-width:360px) {
+  .home-page :is(.place-head,.bus-panel-head):has(> .sheet-close) img {width:28px;height:28px}
+}
+.service-pair {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 12px}
+.service-tile {
+  display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 7px;align-content:start;
+  align-items:center;text-align:left;min-height:72px;padding:11px 10px;
+  color:var(--ink);background:var(--surface-soft);cursor:pointer;
+  border-radius:16px;border:1px solid var(--line);line-height:1.4;
+}
+.service-tile strong {font-size:.95rem;letter-spacing:-.03em}
+.service-tile small {grid-column:1/-1;font-size:.81rem;color:var(--muted)}
+.service-tile .sheet-icon {width:29px;height:29px;margin:0}
+.service-tile:hover {background:var(--primary-hover);border-color:var(--primary)}
+.home-page .home-sheet .service-link {
+  position:relative; display:flex; min-height:54px; font-size:.94rem; font-weight:650;
+  padding-right:20px; text-decoration:none; color:var(--primary-strong);
+}
+.home-page .service-link .sheet-icon {width:26px;height:26px}
+.home-page .home-sheet .story-row {
+  position:relative; display:grid; grid-template-columns:32px minmax(0,1fr);
+  gap:3px 9px; padding:12px 18px 12px 0;cursor:pointer;line-height:1.45;
+}
+.story-row > span,.story-row > strong {grid-column:2}
+.story-row > strong {font-size:.96rem}
+.story-row > .sheet-icon {grid-row:1 / span 2;align-self:start;margin:0}
+.story-row .application-date {color:var(--primary-strong);font-size:.86rem;font-variant-numeric:tabular-nums}
+.home-page .application-heading {display:flex;align-items:center;gap:8px}
+.application-heading span,.local-business summary b {
+  display:inline-flex;border-radius:18px;color:var(--primary-strong);
+  background:var(--primary-soft);font-size:.82rem;padding:3px 9px;font-weight:700;
+}
+.home-page .home-sheet[data-panel=today] > :is(.shop-list,.city-list,.local-business),
+.home-page .cal-notices > .city-list {
+  padding:0 12px; margin:8px 0; border:1px solid var(--line); border-radius:14px;
+}
+.home-page .home-sheet :is(.shop-list,.city-list,.local-business) > summary {
+  display:flex;align-items:center;gap:6px;line-height:1.45;
+  font-weight:650;font-size:.94rem;cursor:pointer;list-style:none;padding-block:12px;min-height:48px;
+}
+.home-sheet :is(.shop-list,.city-list,.local-business) > summary::-webkit-details-marker {display:none}
+.home-page .home-sheet :is(.shop-list,.city-list,.local-business) > summary::after,
+.home-sheet :is(.service-link,.story-row)::after {
+  content:"";display:block;height:7px;width:7px;flex:none;
+  border-right:2px solid var(--primary);border-bottom:2px solid var(--primary);
+  transform:rotate(45deg);margin:-3px 4px 0 auto;
+}
+.home-page .home-sheet :is(.shop-list,.city-list,.local-business)[open] > summary::after {transform:rotate(225deg)}
+.home-sheet :is(.service-link,.story-row)::after {position:absolute;top:50%;right:2px;transform:rotate(-45deg)}
+.home-page .health-kind button {display:flex;align-items:center;justify-content:center;gap:6px}
+.home-page .health-list .health-row strong {
+  font-size:.81rem;min-width:0;flex:none;border-radius:10px;padding:6px 8px;
+  background:var(--surface-inset);color:var(--muted);max-width:48%;line-height:1.45;
+}
+.home-page .health-list .health-row strong[data-open=true] {background:var(--primary-soft);color:var(--open-ink)}
+.home-page .place-actions:not(:empty) {display:flex;gap:8px;margin-block:12px 8px}
+.home-page .place-actions a {justify-content:center;flex:auto;min-height:46px;font-weight:700}
+.home-page .place-actions a[href^="tel:"] {background:var(--primary);color:var(--on-primary)}
+.home-page .weather-now {
+  background:var(--surface-soft);border:1px solid var(--line);border-radius:18px;
+  padding:14px;line-height:1.5;margin-top:10px;
+}
+.weather-now dl {display:flex;gap:5px;margin:10px 0;flex-wrap:wrap}
+.weather-now dl:empty {display:none}
+.weather-now dl div {flex:1;min-width:66px;text-align:center;padding:6px;background:var(--surface);border-radius:12px}
+.weather-now dd {margin:0;font-weight:740;font-size:.98rem;color:var(--primary-strong)}
+.weather-now dt,.weather-now small {font-size:.82rem;color:var(--muted)}
+.home-page .weather-now h3 {margin:0 0 4px}
+@media(max-width:359px) {
+  .service-tile {gap:4px;padding:9px 7px}
+  .service-tile strong {font-size:.89rem}
+  .service-tile small {font-size:.78rem}
+  .service-tile .sheet-icon {width:24px;height:24px}
 }

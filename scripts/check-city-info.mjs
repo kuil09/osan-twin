@@ -106,7 +106,7 @@ try {
       checkedAt:"2027-01-01 03:58",refreshed:true,councilRefreshed:true}}));
   await page.locator('.cal-notices a[href="#civic"]').click();
   const civic=page.locator(".civic-feed");
-  await civic.getByRole("heading",{name:"오산시장·국회의원·시의회 활동"}).waitFor();
+  await page.locator(".civic-sheet").getByRole("heading",{name:"오산시장·국회의원·시의회 활동"}).waitFor();
   assert.equal(new URL(page.url()).hash,"#civic");
   const filter=name=>civic.locator(".civic-roles, .civic-topics, .civic-count").getByRole("button",{name,exact:true});
   const cards=civic.locator("article.today-row");
@@ -142,6 +142,8 @@ try {
   await chooser.selectOption("");
   assert.equal(activityLoads,2);
   assert.ok((await cards.locator("small").allTextContents()).every(s=>s.includes("시의회")));
+  assert.equal(await filter("예산 비교").count(),0);
+  await filter("주제·지역").click();
   await filter("예산 비교").click();
   await cards.nth(1).waitFor();
   assert.equal(await filter("시의회").getAttribute("aria-pressed"),"true");

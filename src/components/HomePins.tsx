@@ -9,7 +9,7 @@ import { distanceText } from "@/lib/place-format";
 import { sites, type Site } from "@/lib/map/sites";
 import type { HomeMarker } from "./CityMap";
 import type { NearbyPlace } from "./HomeApp";
-import { PinButton, PinIcon } from "./PinButton";
+import { PinButton } from "./PinButton";
 
 const SchoolMeals=dynamic(()=>import("./SchoolMeals").then(m=>m.SchoolMeals));
 const station=sites.find(s=>s.id==="osan-station")!;
@@ -79,7 +79,6 @@ export function HomePins({pins,home,view,setView,all,places,civics,stopError,ret
     </PinRow>;
   };
   return <div className="pin-list">
-    <h2><PinIcon filled/> 우리집 고정 장소</h2>
     <div role="group" className="pin-tabs" aria-label="우리집 장소 종류">
       {([["saved","고정 "+pins.length],["stops","버스 정류장"],["care","병의원·약국"]] as const).map(([id,label])=>
         <button type="button" key={id} aria-pressed={view===id} onClick={()=>setView(id)}>{label}</button>)}

@@ -147,9 +147,9 @@
 .register-page .register-bar button { pointer-events:auto; }
 .home-page .home-top {width:min(434px,calc(100% - 24px)); pointer-events:none;}
 .home-page .home-chip {max-width:100%; padding:4px 5px 4px 9px; font-size:.94rem;}
-.home-chip span {min-width:0;}
+.home-chip span {min-width:0;line-height:1.25}
 .home-chip strong,.home-chip em {white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
-.home-page .edit-house { flex:none; pointer-events:auto; color:var(--primary-strong); border:0; padding:0 11px; min-height:40px; border-radius:14px; background:var(--primary-soft); font-weight:650; font-size:.8rem; }
+.home-page .edit-house { flex:none; pointer-events:auto; color:var(--primary-strong); border:0; padding:0 11px; min-height:44px; border-radius:14px; background:var(--primary-soft); font-weight:650; font-size:.8rem; }
 .home-page .sheet-close {min-width:48px; min-height:44px; color:var(--primary-strong); font-weight:650; right:9px; top:6px; z-index:1;}
 .home-page .home-sheet {word-break:keep-all; overflow-wrap:anywhere; overscroll-behavior:contain; padding-bottom:calc(22px + env(safe-area-inset-bottom));}
 .home-page .detail-sheet > h2:first-of-type,.home-page .place-head,.traffic-view h2 {padding-right:50px;}
@@ -196,6 +196,7 @@
 .map-feed.with-roads .road-coverage {font-size:.6875rem; white-space:normal; word-break:keep-all;}
 
 .home-page .home-sheet .panel-actions h2 {
+  display:flex;align-items:center;gap:8px;
   margin:0; padding:4px; font-size:1.08rem; letter-spacing:-.02em;
 }
 .road-summary {
