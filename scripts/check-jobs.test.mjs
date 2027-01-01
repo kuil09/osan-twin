@@ -101,14 +101,17 @@ test("인증 전에는 외부 호출이 없고, 인증 후 공식 API에만 묶�
   const realFetch=global.fetch,realNow=Date.now;
   const calls=[];
   Date.now=()=>epoch;
-  global.fetch=async url=>{
+  global.fetch=async (url,options)=>{
     const u=new URL(url);
     calls.push(u.pathname);
+    assert.equal(options.headers.Accept,"*/*");
+    assert.equal(options.cache,"no-store");
+    assert.equal(options.redirect,"error");
     assert.equal(u.origin,"https://openapi.gg.go.kr");
     assert.equal(u.searchParams.get("KEY"),"test-fixture");
     assert.equal(u.searchParams.get("Type"),"json");
     if(u.pathname!=="/"+table)return new Response("blocked",{status:401});
-    return Response.json({[table]:[{head:[{list_total_count:2},{RESULT:{CODE:"INFO-000"}}]},{row:[sample,sample]}]});
+    return new Response(JSON.stringify({[table]:[{head:[{list_total_count:2},{RESULT:{CODE:"INFO-000"}}]},{row:[sample,sample]}]}),{headers:{"Content-Type":"text/html;charset=UTF-8"}});
   };
   try {
     delete process.env.GG_OPENAPI_KEY;

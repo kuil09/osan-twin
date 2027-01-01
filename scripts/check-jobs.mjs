@@ -1,6 +1,36 @@
 // node scripts/check-jobs.mjs http://localhost:3486 [--webkit]
 import assert from "node:assert/strict";
 import {mkdir} from "node:fs/promises";
+import {readFileSync} from "node:fs";
+import {registerHooks,stripTypeScriptTypes} from "node:module";
+
+// Exercise the real feed independently of the fixed KST deadlines in the UI journey.
+const src=new URL("../src/",import.meta.url);
+registerHooks({
+  resolve(id,ctx,next) {
+    if(!ctx.parentURL?.startsWith(src.href)||!(id.startsWith("@/")||id.startsWith(".")))return next(id,ctx);
+    const url=id.startsWith("@/")?new URL(id.slice(2),src):new URL(id,ctx.parentURL);
+    if(id.endsWith(".json"))return {url:url.href,importAttributes:{type:"json"},shortCircuit:true};
+    return next(url.href+".ts",ctx);
+  },
+  load(url,ctx,next) {
+    if(!url.startsWith(src.href)||!url.endsWith(".ts"))return next(url,ctx);
+    return {format:"module",source:stripTypeScriptTypes(readFileSync(new URL(url),"utf8")),shortCircuit:true};
+  },
+});
+const {currentJobs}=await import("../src/lib/jobs.ts");
+async function datedFeed(){
+  const {GET}=await import("../src/app/api/jobs/route.ts");
+  const key=process.env.GG_OPENAPI_KEY, clock=Date.now;
+  try{
+    delete process.env.GG_OPENAPI_KEY;
+    Date.now=()=>Date.parse("2027-01-01T20:00:00+09:00");
+    return await (await GET()).json();
+  }finally{
+    Date.now=clock;
+    if(key!==undefined)process.env.GG_OPENAPI_KEY=key;
+  }
+}
 import {chromium,webkit} from "playwright-core";
 const base=new URL(process.argv[2] || "http://localhost:3486");
 assert.ok(["localhost","127.0.0.1"].includes(base.hostname) || base.origin==="https://osan-twin.vercel.app");
@@ -25,6 +55,23 @@ async function shot(name){
   assert.deepEqual(await page.locator(".register-actions,.jobs-sheet,[data-job],.jobs-entry").evaluateAll(nodes=>nodes.filter(n=>n.scrollWidth>n.clientWidth+1).map(n=>n.tagName)),[]);
 }
 try {
+  const feed=await page.request.get(base.origin+"/api/jobs");
+  assert.equal(feed.status(),200);
+  const live=await feed.json();
+  assert.ok(Array.isArray(live.items));
+  assert.equal(typeof live.partial,"boolean");
+  assert.equal(new Set(live.items.map(x=>x.id)).size,live.items.length);
+  assert.equal(currentJobs([],live.items,Date.parse(feed.headers().date)).length,live.items.length);
+  for(const job of live.items.filter(x=>x.jobaba))assert.equal(new URL(job.url).origin,"https://job.gg.go.kr");
+  assert.doesNotMatch(JSON.stringify(live),/합격자|합격 발표|입찰|최종 합격|e-mail|"lat"|"lon"|openapi\.gg\.go\.kr|[?&]KEY=/);
+  if(process.argv.includes("--require-api")){
+    assert.equal(live.jobaba.mode,"api");
+    assert.equal(live.partial,false);
+    assert.ok(Number.isFinite(Date.parse(live.checkedAt)));
+  }
+  console.log("live job feed",live.items.length,live.jobaba.mode,"partial",live.partial);
+  const snapshot=await datedFeed();
+  await page.route("**/api/jobs",r=>r.fulfill({json:snapshot}));
   await page.clock.setFixedTime(new Date("2027-01-01T20:00:00+09:00"));
   await page.goto(base.href,{waitUntil:"domcontentloaded"});
   await page.locator(".home-save:enabled").waitFor();
@@ -40,7 +87,7 @@ try {
   assert.equal(typeof body.partial,"boolean");
   assert.ok(Array.isArray(body.items));
   assert.doesNotMatch(JSON.stringify(body),/합격자|합격 발표|입찰|최종 합격|e-mail|"lat"|"lon"/);
-  console.log("public jobs feed",body.items.length,"partial",body.partial);
+  console.log("dated UI fixture",body.items.length,"partial",body.partial);
   await row("osan-u-99").waitFor();
   await shot("list");
   const week=panel.getByRole("region",{name:"7일간 마감 일정"});
@@ -128,6 +175,7 @@ try {
   await page.evaluate(()=>localStorage.setItem("osan-home",JSON.stringify({
     name:"우리집",lat:37.159429,lon:127.076737,dong:"중앙동",address:"경기도 오산시"
   })));
+  await page.unroute("**/api/jobs");
   await page.route("**/api/jobs",r=>r.fulfill({status:503,json:{}}));
   await page.goto(base.origin+"/?jobs-test",{waitUntil:"domcontentloaded"});
   await click(page.getByRole("button",{name:"모집·지원",exact:true}));

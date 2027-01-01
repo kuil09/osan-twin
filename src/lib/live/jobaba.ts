@@ -147,7 +147,9 @@ async function load(table:Table,apiKey:string,date:string) {
     if(table==="GGJOBABARECRUSTM")query.set("PBANC_CONT","오산");
     const response=await fetch("https://openapi.gg.go.kr/"+table+"?"+query,{
       cache:"no-store",redirect:"error",signal:AbortSignal.timeout(Math.max(1,5300-(Date.now()-started))),
-      headers:{"Accept":"application/json, text/plain"},
+      // This API mislabels its JSON as HTML and fails on a strict Accept.
+      // Ask for JSON via Type and validate the body and rows below.
+      headers:{"Accept":"*/*"},
     });
     if(!response.ok || Number(response.headers.get("content-length"))>4_000_000)throw Error("Regional jobs unavailable");
     const raw=await response.text();
