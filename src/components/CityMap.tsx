@@ -1453,11 +1453,11 @@ export function CityMap({
               if (marker.activity?.text) addTimeLabel(button,marker.label,marker.activity.text,marker.activity.tone);
               if (marker.newsCount) {
                 button.classList.add("news-count");
-                button.setAttribute("aria-label", marker.label + " 소식 " + marker.newsCount + "건");
+                button.setAttribute("aria-label", [marker.label,marker.activity?.text,"소식 "+marker.newsCount+"건"].filter(Boolean).join(" · "));
                 const badge = document.createElement("b");
                 badge.className = "news-badge";
                 badge.textContent = String(marker.newsCount);
-                button.append(badge);
+                button.insertBefore(badge,button.querySelector("small"));
               }
               button.addEventListener("click", (event) => {
                 event.stopPropagation();
@@ -2874,7 +2874,10 @@ export function CityMap({
       const list = current ?? (livePayloadRef.current?.places ?? []).map((p): OpenPlace => ({
         ...p, open:null, closing_soon:false, closes_at:null, activity:{tone:"unknown",text:""},
       }));
-      medicalRef.current?.(current ? {items:current,generated_at:places?.generated_at} : null);
+      // Retain library identities for map news even when the status refresh
+      // fails. Medical recommendations must still fall back to nearby data.
+      const directory = current ?? list.filter(p=>p.kind==="library");
+      medicalRef.current?.(directory.length ? {items:directory,generated_at:places?.generated_at} : null);
       publishLive({ places:list });
       setDetail(previous => {
         if (!previous?.placeId) return previous;

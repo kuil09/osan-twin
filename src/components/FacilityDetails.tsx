@@ -126,7 +126,7 @@ function SportsVisit({ item, today }: { item: Facility; today: string }) {
   </>;
 }
 
-function Services({ item, today }: { item: Facility; today: string }) {
+function Services({ item, today, featured }: { item: Facility; today: string; featured?:ReactNode }) {
   const recent = recentBulletins(item, today);
   const older = (item.notices ?? []).filter(n => n.date <= today && !recent.includes(n))
     .sort((a, b) => b.date.localeCompare(a.date));
@@ -153,10 +153,11 @@ function Services({ item, today }: { item: Facility; today: string }) {
         <Link url="https://www.gg.go.kr/contents/contents.do?ciIdx=1358&menuId=3162">경기도 공공생리대 지도</Link>
       </div>
     </details>}
-    {(item.noticeUrl || recent.length > 0) && <div className="facility-boards">
-      {recent.length > 0 && <b>최근 공지</b>}
+    {(item.noticeUrl || recent.length > 0 || featured) && <div className="facility-boards">
+      {(recent.length > 0 || featured) && <b>최근 공지</b>}
       {item.noticeUrl && <Link url={item.noticeUrl}>{boardTitle(item.noticeUrl)}</Link>}
     </div>}
+    {featured}
     {recent.length > 0 && <NoticeRows items={recent} board={item.noticeUrl} />}
     {older.length > 0 && <details className="facility-archive">
       <summary>이전 공지</summary>
@@ -186,7 +187,7 @@ function ParkInfo({ park, main }: { park: ParkSite; main?: Facility }) {
   </div>;
 }
 
-export function FacilityDetails({ name, excludeNotices }: { name: string; excludeNotices?: ListedNotice[] }) {
+export function FacilityDetails({ name, excludeNotices, featured }: { name: string; excludeNotices?: ListedNotice[]; featured?:ReactNode }) {
   const { main, park, tenants } = visibleFacilities(name, excludeNotices);
   if (!main && !park && !tenants.length) return null;
   const today = seoulDay(new Date()).date;
@@ -194,7 +195,7 @@ export function FacilityDetails({ name, excludeNotices }: { name: string; exclud
     {park && <ParkInfo park={park} main={main} />}
     {main && <>
       {park && <h3>{main.name === "죽미체육공원" ? "체육시설 대관" : "기념관 관람"}</h3>}
-      <Services item={main} today={today} />
+      <Services item={main} today={today} featured={featured} />
     </>}
     {tenants.length > 0 && <>
       <h3>{main || park ? "같은 건물의 시설" : "이용할 시설을 선택하세요"}</h3>

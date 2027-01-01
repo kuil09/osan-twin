@@ -53,7 +53,10 @@ export function MarketDays() {
   </section>;
 }
 
-export function PlaceDetails({place,icon,initialDate,pinControl,videos}:{videos?:PlaceVideo[]|null;pinControl?:React.ReactNode;place:NearbyPlace;icon:string;initialDate?:string}) {
+export function PlaceDetails({place,icon,initialDate,pinControl,videos,news}:{
+  videos?:PlaceVideo[]|null;pinControl?:React.ReactNode;place:NearbyPlace;icon:string;initialDate?:string;
+  news?:{items:{title:string;url?:string|null}[];content:React.ReactNode};
+}) {
   const {profile} = place;
   const city = hasFacilityDetails(place.name);
   const bits = [profile?.category, profile?.designation, place.child_ok && "아이 동반 가능"].filter(Boolean);
@@ -68,7 +71,8 @@ export function PlaceDetails({place,icon,initialDate,pinControl,videos}:{videos?
       {pinControl}
     </div>
     {bits.length>0 && <p className="place-bits">{bits.join(" · ")}</p>}
-    <OpeningHours key={place.id+(initialDate ?? "")} place={place} initialDate={initialDate} />
+    <OpeningHours key={place.id+(initialDate ?? "")} place={place} initialDate={initialDate}
+      showClass={!news?.items.some(item=>item.title.replace(/\s/g,"").includes("겨울독서문화교실"))} />
     {!!profile?.prices.length && <PriceTable offers={profile.prices} asOf={profile.asOf} unit={profile.priceUnit}/>}
     {description.map((line,i)=><p key={i}>{line}</p>)}
     {place.addr && <address>{roadAddress(place.addr)}</address>}
@@ -76,8 +80,8 @@ export function PlaceDetails({place,icon,initialDate,pinControl,videos}:{videos?
       {place.tel && !city && <a href={"tel:"+place.tel}>전화 {place.tel}</a>}
       <VisitLink name={place.name} lat={place.lat} lon={place.lon}/>
     </div>
+    {city ? <FacilityDetails name={place.name} excludeNotices={news?.items} featured={news?.content}/> : news?.content}
     {place.kind==="library" && <VenueVideos name={place.name} videos={videos}/>}
-    {city && <FacilityDetails name={place.name}/>}
   </section>;
 }
 

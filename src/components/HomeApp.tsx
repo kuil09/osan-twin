@@ -717,7 +717,9 @@ export function HomeApp({
       setStopId(s.station_id);
       if (registered && s.dist_m<=HOME_RADIUS_M) setChoice(s.station_id);
     }}/>;
-  const placePanel=sheet==="place" && place && <PlaceDetails videos={videos} place={place} icon={markerImage(place)} initialDate={placeDate}
+  const placePanel=(articles?:LifeItem[])=>sheet==="place" && place && <PlaceDetails videos={videos} place={place}
+    icon={markerImage(place)} initialDate={placeDate}
+    news={articles?.length ? {items:articles,content:<VenueArticles items={articles} open={openArticle}/>} : undefined}
     pinControl={place.kind!=="shop" && <PinButton key={place.id} id={placeKey(place)} name={place.name} pins={pins}/>}/>;
   const civicPin=(marker:HomeMarker)=><PinButton key={marker.id} id={marker.id} name={marker.label} pins={pins}/>;
   const civicPanel=sheet==="civic" && civic && <CivicPlacePanel marker={civic} home={registered?home:null} pinControl={civicPin(civic)}/>;
@@ -811,7 +813,7 @@ export function HomeApp({
             {previousLabel && <button className="sheet-back" type="button" onClick={back}>‹ {previousLabel}</button>}
             <button type="button" className="sheet-close" onClick={closeSite}>닫기</button>
           </div>
-          {busPanel}{pinPanel}{placePanel}{civicPanel}{publications}
+          {busPanel}{pinPanel}{placePanel()}{civicPanel}{publications}
         </section> : publicOpen ?
           <section className={sheet==="news" ? "home-sheet detail-sheet calendar-sheet dock-sheet public-schedule" : "home-sheet detail-sheet"}
             key={sheet+String(depth)} aria-label={sheet==="news"?"행사·공지":"상세 안내"}>
@@ -873,11 +875,16 @@ export function HomeApp({
   }
 
   const openPlaces = nearby?.open_places ?? [];
+  // Nearby recommendations stop at 900 m. Use the same citywide branch IDs
+  // as the library meshes, including closed branches, before grouping news.
+  const libraries = pinPlaces.filter(p=>p.kind==="library");
+  const mapDirectory = [...mapPlaces(nearby).filter(p=>p.kind!=="library"), ...libraries];
   const markers: HomeMarker[] = [
     { id: "home", kind: "home", lat: home.lat, lon: home.lon, label: "", image: clayIcon("home") },
-    ...mapPlaces(nearby).flatMap((item) => item.lat == null || item.lon == null ? [] : [{
+    ...mapDirectory.flatMap((item) => item.lat == null || item.lon == null ? [] : [{
       id: item.id,
       kind: item.kind,
+      place: item.kind==="library" ? item : undefined,
       lat: item.lat,
       lon: item.lon,
       label: item.name, activity: item.activity,
@@ -891,17 +898,6 @@ export function HomeApp({
     if (!markers.some(marker=>marker.image===point.image && haversineM(marker.lat,marker.lon,point.lat,point.lon)<3))
       markers.push({...point});
   }
-  // A library with news can be closed or outside the eight featured places.
-  // Keep the library model so the notice stays attached to its actual venue.
-  for (const place of nearby?.places ?? []) {
-    const { lat, lon } = place;
-    if (place.kind !== "library" || lat == null || lon == null || markers.some(m => m.id === place.id)) continue;
-    if (!lifeItems.some(item => item.lat != null && item.lon != null && haversineM(item.lat, item.lon, lat, lon) < 3)) continue;
-    markers.push({
-      id: place.id, kind: "library", lat, lon, label: place.name, activity: place.activity, image: markerImage(place),
-      open: Boolean(place.open), closingSoon: place.closing_soon,
-    });
-  }
   const today = seoulDay(new Date()).date;
   const venueGroups = groupVenueNews(lifeItems.filter(item => item.kind !== 'business' || !isDining(item)), markers, [
     ...openPlaces, ...(nearby?.places ?? []), ...(nearby?.life_places ?? []),
@@ -909,7 +905,7 @@ export function HomeApp({
   const venueNews=currentVenue(savedVenue,venueGroups,!!scheduleItems,now);
   const siteArticles = site && [...venueGroups.values()].find(group=>group.venue && group.name===site.name)?.items;
   const venueCivic = venueNews && markers.find(m=>m.label===venueNews.name && m.id.startsWith("civic:"));
-  const venuePlace = venueNews && [...openPlaces, ...(nearby?.places ?? []), ...(nearby?.life_places ?? [])]
+  const venuePlace = venueNews && [...libraries, ...openPlaces, ...(nearby?.places ?? []), ...(nearby?.life_places ?? [])]
     .find(p => p.name===venueNews.name && p.lat===venueNews.lat && p.lon===venueNews.lon);
   for (const marker of markers) {
     if (marker.kind !== "life" && marker.kind !== "library") continue;
@@ -941,6 +937,7 @@ export function HomeApp({
       setPinView("saved");setSheet("pins");
       return;
     }
+    if (marker.kind==="library" && marker.place) { openPlace(marker.place); return; }
     const news = venueGroups.get(marker.id);
     if (news) {
       setVenueNews({...news,markerId:marker.id});
@@ -983,7 +980,7 @@ export function HomeApp({
     sheet === "place" && place?.lat != null && place.lon != null && !(place.kind === "shop" && isDining(place)) ? {lat:place.lat,lon:place.lon} :
     sheet === "civic" ? civic ?? undefined : sheet === "venue" ? venueNews ?? undefined : undefined);
   const siblings = !place || place.lat == null || place.lon == null ? [] :
-    (place.kind === "shop" ? shops : place.kind==="library" ? nearby?.places : health)?.flatMap(item =>
+    (place.kind === "shop" ? shops : place.kind==="library" ? libraries : health)?.flatMap(item =>
       item.kind !== place.kind || item.id === place.id || item.lat == null || item.lon == null ||
       (place.kind === "shop" && isDining(place) !== isDining(item)) ? [] :
         [{item, distance:haversineM(place.lat!,place.lon!,item.lat,item.lon)}])
@@ -1091,7 +1088,7 @@ export function HomeApp({
           {busPanel}
           {sheet === "place" && place ? (
             <>
-              {placePanel}
+              {placePanel(place.kind==="library" ? venueGroups.get(place.id)?.items : undefined)}
               {communityEnabled && place.kind==="shop" && <ShopFeedback key={place.id} id={place.id} name={place.name} />}
               {siblings.length > 0 && <h3>{place.name}에서 가까운 {place.kind === "pharmacy" ? "약국" : place.kind === "clinic" ? "병의원" : place.kind === "library" ? "도서관" : isDining(place) ? "음식점" : "가게"}</h3>}
               {siblings.map(({item,distance}) => (

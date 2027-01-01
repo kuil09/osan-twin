@@ -63,8 +63,11 @@ type Venue<T> = {name:string;lat:number;lon:number;venue:boolean;items:T[]};
 export function currentVenue<T extends Article>(selected:(Venue<T>&{markerId:string})|null,
   groups:Map<string,Venue<T>>,loaded:boolean,now:Date):Venue<T>|null {
   if(!selected)return null;
-  // A featured library may gain or lose its own marker when places reorder.
+  // A branch may acquire its official name after its directory finishes
+  // loading. Keep an already opened notice attached through the ID change.
   const latest=groups.get(selected.markerId) ?? [...groups.values()].find(g=>
-    g.name===selected.name && g.lat===selected.lat && g.lon===selected.lon);
+    (g.name===selected.name && g.lat===selected.lat && g.lon===selected.lon) ||
+    (selected.name.endsWith("도서관") && g.name.endsWith("도서관") &&
+      selected.items.some(prev=>g.items.some(next=>next.id===prev.id))));
   return latest ?? {...selected,items:loaded ? [] : currentEvents(selected.items,now)};
 }

@@ -168,3 +168,18 @@ test("종강일 없는 3개월 과정을 장기 행사에 두되 종강일과 �
   assert.match(exhibitionToday(find("art-5443"),morning),/조명 22:00/);
   assert.equal(exhibitionToday(find("art-5443"),time("2027-01-18T10:00:00")),"");
 });
+
+test("#153 시립도서관 목록이 늦어도 열어 둔 소리울 공지를 유지하고 다른 시설과 섞지 않는다",()=>{
+  const story=find("ev-007"), alert=find("library-soriul-564394");
+  const name="오산시 소리울도서관";
+  const branch={label:name,id:name,kind:"library",lat:story.lat,lon:story.lon};
+  const marker={...branch,label:"다른 시설",kind:"life",id:"other"};
+  const items=[story,alert,{...story,id:"other-story",place:marker.label}];
+  const [markerId,early]=[...groupVenueNews(items,[],[],[])][0];
+  const opened={...early,markerId};
+  const groups=groupVenueNews(items,[marker,branch],[],[]);
+  assert.equal(groups.size,2);
+  assert.deepEqual(groups.get(branch.id).items,[story,alert]);
+  assert.equal(currentVenue(opened,groups,true,morning).name,name);
+  assert.deepEqual(currentVenue(opened,groupVenueNews(items.slice(2),[marker],[],[]),true,morning).items,[]);
+});

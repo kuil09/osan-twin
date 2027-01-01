@@ -25,7 +25,7 @@ export function useLocalClock() {
 }
 
 type Place = { kind:string; checked_at?:string; tel?:string; name?:string; hours?:HoursMap; breaks?:HoursMap; hours_text?:string|null; activity?:Activity };
-export function OpeningHours({site,place,initialDate}: {site?:Site;place?:Place;initialDate?:string}) {
+export function OpeningHours({site,place,initialDate,showClass=true}: {site?:Site;place?:Place;initialDate?:string;showClass?:boolean}) {
   const now = useLocalClock();
   const today = seoulDay(now);
   const [chosen, choose] = useState(()=>({ date:today.date, offset:initialDate===seoulDay(new Date(now.getTime()+DAY_MS)).date ? 1 : 0 }));
@@ -34,7 +34,7 @@ export function OpeningHours({site,place,initialDate}: {site?:Site;place?:Place;
   const clinic = kind === "clinic" || kind === "vet";
   const name = site?.name ?? place?.name ?? "";
   const library = kind === "library" && isCityLibrary(name) ? name : "";
-  const course = library && libraryClass(library, today.date);
+  const course = showClass && library && libraryClass(library, today.date);
   const verb = clinic ? "진료" : kind === "library" ? "이용" : "영업";
   const closed = clinic ? "휴진" : kind === "library" ? "휴관" : "휴무";
   const days = Array.from({length:10},(_,i) => {
