@@ -677,6 +677,7 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 .opening-days button[aria-pressed=true]:not(.day-off) { color: var(--on-primary); background:var(--primary); }
 .opening-plan { display:flex; gap:4px 10px; flex-wrap:wrap; align-items:baseline; font-size:.9rem; }
 .opening small { color:var(--muted); }
+.opening > small { display:block; margin-top:4px; }
 
 .home-shell .site-panel.camping-panel { max-height: min(58%, 580px); }
 .civic-place { padding: 6px 2px; }

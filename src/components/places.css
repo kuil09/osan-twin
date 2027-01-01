@@ -106,3 +106,13 @@
 .home-page .article-title {display:flex;align-items:flex-start;line-height:1.4}
 .home-page .article-title .sheet-icon {flex:0 0 30px;width:30px;height:30px}
 .home-page .article-title span {min-width:0;word-break:keep-all;overflow-wrap:anywhere}
+
+.home-page .market-entry {
+  display:flex; align-items:center; gap:11px; margin:12px 0; padding:10px 13px 10px 9px;
+  border-radius:18px; border:1px solid #abd1d6; background:linear-gradient(115deg,#e6f8f4,#deeff7);
+  color:var(--primary-strong); box-shadow:var(--inset);
+}
+.home-page .market-entry:hover {background:var(--primary-soft);text-decoration:none}
+.market-entry strong,.market-entry small {display:block}
+.market-entry small {color:var(--slate);font-size:.82rem}
+.market-entry > span:last-child {margin-left:auto;font-size:1.55rem;line-height:1}

@@ -11,6 +11,7 @@
 - [장기 행사와 전시](https://osan-twin.vercel.app/#calendar/periods): 기간 중 쉬는 날이 있을 수 있습니다.
 - [공공시설과 공원 JSON](https://osan-twin.vercel.app/api/municipal): 시설별 연락처, 공식 홈페이지, 공지 게시판, 공원 관리기관입니다.
 - [오산 날씨 JSON](https://osan-twin.vercel.app/api/live): weather의 observed_at과 estimated를 확인하세요. snapshot은 현재 날씨로 안내하지 마세요.
+- [오산오색시장 골목 지도](https://osan-twin.vercel.app/market/osaek)는 다섯 골목의 온누리 가맹점과 주차장·화장실·정류장을 안내합니다. 표시된 위치는 도로명주소 기준이며 점포별 실시간 영업 여부는 제공하지 않습니다.
 
 ## 교통
 

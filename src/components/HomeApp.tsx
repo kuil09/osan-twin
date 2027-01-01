@@ -10,6 +10,7 @@ import { isDining } from "@/lib/public-exposure";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { FacilityDetails, hasFacilityDetails, facilityCount } from "./FacilityDetails";
 import { PlaceDetails, ShopList, VisitLink, MarketDays } from "./PlaceDetails";
 import { WasteGuide } from "./WasteGuide";
@@ -248,6 +249,13 @@ function SitePanel({ site, videos, pins, onClose, onBack, previous, articles, op
         <h2>{site.name}</h2>
         <PinButton id={"site:"+site.id} name={site.name} pins={pins}/>
       </div>
+      {market && (
+        <Link className="market-entry" href="/market/osaek" prefetch={false}>
+          <Image src="/clay/market.png" width={52} height={52} alt=""/>
+          <span><strong>시장 안 지도</strong><small>다섯 골목 · 점포 · 주차장 · 화장실</small></span>
+          <span aria-hidden="true">›</span>
+        </Link>
+      )}
       <p className="small muted">{site.category} · {roadAddress(site.address)}</p>
       <OpeningHours site={site} />
       {market && <MarketDays />}
