@@ -1312,7 +1312,7 @@ export function CityMap({
     let scenery: ReturnType<typeof miniatureScene> | undefined;
     let homePanels:{left:number;top:number;right:number;bottom:number}[]=[];
     const obstructed=(x:number, half:number, top:number, bottom:number)=>
-      !previousView && variantRef.current==="home" &&
+      !previousView && variantRef.current!=="city" &&
       homePanels.some(box=>x+half>box.left && x-half<box.right && top<box.bottom && bottom>box.top);
     const drawLabels = () => {
       if (!detailRef.current) selectedMark = "";
@@ -2322,6 +2322,7 @@ export function CityMap({
     // A sheet covers the lower map on a phone and the right edge on a desktop.
     // Shift the camera frustum, not the facility or its geographic coordinates.
     let homeOffset={dx:0,dy:0};
+    const overlaySelector=".daily-brief,.home-chip,.home-dock,.traffic-controls,.register-bar";
     const fitPreview = () => {
       const width = container.clientWidth, height = container.clientHeight;
       cameraSpace = undefined;
@@ -2365,17 +2366,19 @@ export function CityMap({
             clampTarget();
           }
         }
-      } else if (variantRef.current==="home" && width && height && !previousView) {
+      } else if (variantRef.current!=="city" && width && height && !previousView) {
         const host=container.closest(".map-page");
         const brief=host?.querySelector<HTMLElement>(".daily-brief");
         // Retain the projection when a drag hides the brief. Changing it
         // mid-gesture would move the point under the pointer.
         if(host) {
           const origin=container.getBoundingClientRect();
-          const controls=host.querySelectorAll(".daily-brief,.home-chip,.home-dock,.traffic-controls");
+          const controls=host.querySelectorAll(overlaySelector);
           homePanels=Array.from(controls,el=>el.getBoundingClientRect()).filter(r=>r.width && r.height)
             .map(r=>({left:r.left-origin.left,right:r.right-origin.left,top:r.top-origin.top,bottom:r.bottom-origin.top}));
-          if(brief?.offsetHeight) homeOffset=homeViewOffset(width,height,homePanels);
+          // Keep the registration crosshair on the exact centre of the map.
+          if(variantRef.current==="register") homeOffset={dx:0,dy:0};
+          else if(brief?.offsetHeight) homeOffset=homeViewOffset(width,height,homePanels);
         }
         const {dx,dy}=homeOffset;
         if(dx || dy) camera.setViewOffset(width,height,dx,dy,width,height);
@@ -2390,9 +2393,9 @@ export function CityMap({
       if (activeSheet) {
         previewObserver.observe(container);
         previewObserver.observe(activeSheet);
-      } else if (variantRef.current==="home") {
+      } else if (variantRef.current!=="city") {
         previewObserver.observe(container);
-        container.closest(".map-page")?.querySelectorAll(".daily-brief,.home-dock,.traffic-controls")
+        container.closest(".map-page")?.querySelectorAll(overlaySelector)
           .forEach(el=>previewObserver.observe(el));
       }
       fitPreview();

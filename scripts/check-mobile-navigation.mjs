@@ -27,6 +27,11 @@ try {
       return route.fulfill({json:{station_id:p.get("stationId"),status:"unavailable",arrivals:[],checked_at:null}});
     });
     await page.route(/\/api\/(live|traffic|buses)(?:\?|$)/,r=>r.fulfill({status:503,json:{}}));
+    const freshTraffic=width<=375 || height<=375;
+    if(freshTraffic) await page.route("**/api/traffic**",r=>r.fulfill({json:{
+      roads:[{road:"경부고속도로",speed:14},{road:"경기대로",speed:36},{road:"동부대로",speed:42}],
+      stale:false,unavailable:false,fetchedAt:"2027-01-05T09:58:00+09:00",
+    }}));
     const loc=s=>page.locator(s);
     const act=async button=>{
       if(touch) await button.tap();
@@ -50,6 +55,16 @@ try {
       }).map(e=>e.textContent.slice(0,14)));
       assert.deepEqual(bad,[],id+" target "+bad);
     };
+    const clearLabels=async()=>{
+      // The name and time must remain a single, legible target.
+      assert.equal(await page.evaluate(()=>{
+        const blocks=Array.from(document.querySelectorAll(".daily-brief,.home-chip,.home-dock,.traffic-controls,.register-bar"),el=>el.getBoundingClientRect());
+        return [...document.querySelectorAll(".map-labels .time-label")].filter(el=>{
+          const r=el.getBoundingClientRect();
+          return blocks.some(b=>r.left<b.right && r.right>b.left && r.top<b.bottom && r.bottom>b.top);
+        }).length;
+      }),0,id+" clipped opening hours");
+    };
     const open=async()=>{
       await page.goto(base.href,{waitUntil:"domcontentloaded"});
       if(large) await page.addStyleTag({content:"html {font-size:125% !important}"});
@@ -58,7 +73,11 @@ try {
       await open();
       await loc(".visitor-links").waitFor();
       assert.equal(await loc(".visitor-links button").count(),5);
+      if(freshTraffic) await loc(".traffic-controls .road-legend").waitFor({state:"attached"});
+      await loc(".register-sheet .home-save:enabled").waitFor();
+      await loc(".register-map .home-target").waitFor();
       await shot("register");
+      await clearLabels();
       await targets(".register-actions .home-save,.visitor-links button,.desktop-nav a:visible,.desktop-nav button:visible");
       await page.evaluate(h=>localStorage.setItem("osan-home",JSON.stringify(h)),home);
       await open();
@@ -71,6 +90,7 @@ try {
         const rect=marker.getBoundingClientRect();
         return marker.contains(document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2));
       });
+      if(freshTraffic) await loc(".traffic-controls .road-legend").waitFor();
       await shot("home");
       assert.equal(await dock.count(),5);
       const overlaps=await page.evaluate(()=>{
@@ -82,14 +102,7 @@ try {
         }));
       });
       assert.deepEqual(overlaps,[],id+" controls "+overlaps);
-      // The name and time must remain a single, legible target.
-      assert.equal(await page.evaluate(()=>{
-        const blocks=Array.from(document.querySelectorAll(".daily-brief,.home-chip,.home-dock,.traffic-controls"),el=>el.getBoundingClientRect());
-        return [...document.querySelectorAll(".map-labels .time-label")].filter(el=>{
-          const r=el.getBoundingClientRect();
-          return blocks.some(b=>r.left<b.right && r.right>b.left && r.top<b.bottom && r.bottom>b.top);
-        }).length;
-      }),0,id+" clipped opening hours");
+      await clearLabels();
       assert.equal(await loc(".brief-health").evaluate(e=>[...e.children].every(x=>x.scrollWidth<=x.clientWidth+1)),true);
       await targets(".home-dock button,.desktop-nav a:visible,.desktop-nav button:visible");
       const section=id=>loc('[data-section="'+id+'"]');

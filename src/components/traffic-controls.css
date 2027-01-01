@@ -166,6 +166,15 @@
 @media(min-width:820px) and (max-width:1150px) {
   .home-page:not(.register-page) .traffic-controls {bottom:106px;}
 }
+/* A full-width legend can cover the home marker or the morning brief. */
+@media (min-width:560px) and (max-height:470px), (max-width:375px) and (max-height:630px) {
+  .home-page:not(.register-page) .traffic-controls button:has(.road-legend) {
+    flex-direction:column; gap:3px; padding:4px 8px; line-height:1.25;
+  }
+  .home-page:not(.register-page) .traffic-controls button:has(.road-legend)::after {display:none}
+  .home-page:not(.register-page) .traffic-controls .road-legend {gap:5px}
+  .home-page:not(.register-page) .traffic-controls .road-legend i {width:10px}
+}
 @media(max-width:400px) {
   .traffic-controls button:has(.road-legend)::after {display:none}
 }
