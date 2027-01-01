@@ -172,6 +172,7 @@ export type HomeMarker = {
   place?: NearbyPlace;
   vehicle?: MapVehicle;
   venue?: boolean;
+  modelId?: string;
   open?: boolean;
   closingSoon?: boolean;
   lines?: string[];
@@ -1270,6 +1271,7 @@ export function CityMap({
     // A site with news can have a badge label instead of its regular sign.
     // Both labels should open the site's own panel, which includes the news.
     const markerSite = (marker:HomeMarker) => {
+      if (marker.id.startsWith("pay:")) return;
       if (!marker.venue && marker.kind!=="shop" && marker.label!=="오산시보건소") return;
       const site=siteByName.get(marker.label);
       if (site && Math.abs(marker.lat-site.lat)<.001 && Math.abs(marker.lon-site.lon)<.001) return site;
@@ -1424,6 +1426,7 @@ export function CityMap({
         } else {
           const rank = (marker: HomeMarker) => {
             if (isActive(marker)) return -4;
+            if (marker.id.startsWith("pay:")) return -2;
             if (marker.kind === "home" || marker.id.startsWith("camera:")) return -3;
             if (marker.newsCount || workAt(marker.label,today)) return -1;
             if (marker.kind === "stop") return 2;
@@ -1449,7 +1452,9 @@ export function CityMap({
             const ground = sampleTerrain(terrainGrid, marker.lon, marker.lat);
             if (ground == null) continue;
             const xz = projector.xz(marker.lon, marker.lat);
-            const layout = facilityById.get(marker.id) ?? facilityById.get(marker.label);
+            // Merchant locations are address-level, and branches can share a name.
+            const layout = marker.id.startsWith("pay:") ? marker.modelId && facilityById.get(marker.modelId) :
+              facilityById.get(marker.id) ?? facilityById.get(marker.label);
             const lift = marker.kind === "home" ? 1 : marker.id.startsWith("camera:") ? 6 : layout
               ? Number(layout.props.radius ?? (layout.props.kind === "school" ? 50 : 22))*sizeOf(layout)*1.85+5
               : marker.newsCount || marker.kind === "life" ? 78 : 42;
@@ -1483,7 +1488,7 @@ export function CityMap({
             const number = marker.kind==="stop" ? platformNumber(marker.lines?.[0],orbit.radius) : undefined;
             if (displayedNames.has(label) && !isHome && !active && !number) continue;
             if (!active && medical && liveCount >= labelLimit) continue;
-            const work=workAt(marker.label,today);
+            const work=marker.id.startsWith("pay:") ? undefined : workAt(marker.label,today);
             const activity=work ? {text:work.label,tone:work.planned?"planned":"work"} : marker.activity;
             const inset = marker.newsCount ? 79 : activity?.text ? 73 : marker.kind === "stop" ? 65 : marker.label ? 52 : 22;
             const clampX = (x: number) => THREE.MathUtils.clamp(x, inset, Math.max(inset, width - inset));
@@ -1522,8 +1527,9 @@ export function CityMap({
               button.type = "button";
               button.className = `home-clay-marker ${marker.kind}${marker.open ? " open" : ""}${marker.closingSoon ? " closing-soon" : ""}`;
               if (marker.id.startsWith("camera:")) button.classList.add("camera-label");
+              if (marker.id.startsWith("pay:")) button.classList.add("pay-label");
               button.setAttribute("aria-label", marker.kind==="stop"
-                ? [label,...(marker.lines ?? [])].filter(Boolean).join(" · ") : label || "우리 집");
+                ? [label,...(marker.lines ?? [])].filter(Boolean).join(" · ") : marker.id.startsWith("pay:") ? "오색전 · "+label : label || "우리 집");
               if (marker.kind==="stop") {
                 button.dataset.stop=marker.id;
                 button.title=[label,...(marker.lines ?? [])].filter(Boolean).join(" · ");

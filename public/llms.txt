@@ -16,6 +16,7 @@
 - [공공시설과 공원 JSON](https://osan-twin.vercel.app/api/municipal): 시설별 연락처, 공식 홈페이지, 공지 게시판, 공원 관리기관입니다.
 - [오산 날씨 JSON](https://osan-twin.vercel.app/api/live): weather의 observed_at과 estimated를 확인하세요. snapshot은 현재 날씨로 안내하지 마세요.
 - [공구·도서관 공간·측정기](https://osan-twin.vercel.app/#rentals)는 공유누리와 오산시 교육포털의 기관별 신청 조건을 제공합니다. 등록 품목 수는 실시간 재고가 아닙니다.
+- [오색전 가맹점](https://osan-twin.vercel.app/#osaek-pay)은 [오산시 명부 JSON](https://osan-twin.vercel.app/api/osaek-pay)의 `items`에서 상호와 주소를 함께 대조하세요. 요청 인수는 받지 않습니다. `asOf`는 경기도 조회일이고 `stale`이 참이면 이전 조회 결과입니다. `point.complex`는 단지 대표 위치입니다. `point`가 없으면 주소만 안내하세요.
 - 오색전 표시에는 경기도 가맹 자료의 조회일을 함께 밝혀 주세요. 온누리와 오색전은 가맹 기준이 다르며 표시가 없더라도 사용 불가로 해석하지 마세요.
 - [오산오색시장 골목 지도](https://osan-twin.vercel.app/market/osaek)는 다섯 골목의 온누리 가맹점과 주차장·화장실·정류장을 안내합니다. 표시된 위치는 도로명주소 기준이며 점포별 실시간 영업 여부는 제공하지 않습니다.
 

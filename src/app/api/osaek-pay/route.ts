@@ -1,10 +1,12 @@
 import { unstable_cache } from "next/cache";
 import { haversineM } from "@/lib/format";
 import { homeDistrict } from "@/lib/home-candidate";
+import archive from "@/lib/live/osaek-reviewed.json";
+import apartments from "../../../../data/apt_profiles.json";
 import addresses from "@/lib/home-addresses.json";
 import { cached } from "@/lib/live/cache";
 import { activeMerchant, readRegister } from "@/lib/live/osaek-register";
-import { checkStoreList, directoryEntry, makeStoreList } from "@/lib/live/osaek-directory";
+import { type PayFeed, directoryEntry, makeStoreList, reviewDirectory, datedReview } from "@/lib/live/osaek-directory";
 import { DAY_MS, seoulDay } from "@/lib/service-day";
 
 export const preferredRegion = "icn1";
@@ -18,16 +20,27 @@ const shared = unstable_cache(async (day:string) => {
     project:row=>directoryEntry(row,activeMerchant),
     signal:AbortSignal.timeout(42000),
   });
-  return checkStoreList({
+  return reviewDirectory({
     asOf:day,registrations:count,
     items:makeStoreList(active,addresses.rows,homeDistrict,haversineM),
-  });
-}, ["osaek-directory-v1"], {revalidate:86400});
+  },apartments.complexes,homeDistrict);
+}, ["osaek-directory-v3"], {revalidate:86400});
+
+function response(data:PayFeed,day:string,archived=false) {
+  const midnight = Date.parse(day+"T00:00:00+09:00")+DAY_MS;
+  const stale = data.asOf!==day;
+  const seconds = Math.max(0,Math.min(archived ? 300 : 21600,Math.floor((midnight-Date.now())/1000)));
+  return Response.json({...data,stale,archived},{headers:{
+    "Cache-Control":"public, max-age=0, must-revalidate",
+    "CDN-Cache-Control":"public, s-maxage="+seconds+", must-revalidate",
+  }});
+}
 
 export async function GET(request:Request) {
   if (new URL(request.url).search)
     return Response.json({error:"오산시 전체 가맹점만 제공합니다."},{status:400,headers:noStore});
   const day = seoulDay(new Date()).date;
+  const reviewed = datedReview(archive, day);
   if (process.env.GG_OPENAPI_KEY?.trim()) {
     // Collapse cold requests on each instance. Hold a failed result for five
     // minutes as well, so a slow upstream can't turn each tap into a full scan.
@@ -40,15 +53,8 @@ export async function GET(request:Request) {
       console.warn("osaek-pay",issue);
       return null;
     }));
-    if (data) {
-      const midnight = Date.parse(day+"T00:00:00+09:00")+DAY_MS;
-      const seconds = Math.max(0,Math.min(21600,Math.floor((midnight-Date.now())/1000)));
-      return Response.json(data,{headers:{
-        "Cache-Control":"public, max-age=0, must-revalidate",
-        "CDN-Cache-Control":"public, s-maxage="+seconds+", must-revalidate",
-      }});
-    }
-
+    if (data) return response(data,day);
   }
+  if (reviewed) return response(reviewed,day,true);
   return Response.json({error:"오색전 가맹점 목록을 불러오지 못했어요."},{status:503,headers:noStore});
 }

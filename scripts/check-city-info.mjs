@@ -85,7 +85,7 @@ try {
   assert.ok(await body.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
   if (process.env.SHOT_DIR) await body.screenshot({path:process.env.SHOT_DIR+"/fees.png"});
   await click("착한가격업소");
-  await summary("오색전 가맹점");
+  await summary("음식점 위생등급 확인");
   assert.equal(await body.locator('a[href*="foodsafetykorea.go.kr"]').count(),3);
   await click("종량제봉투");
   await page.getByText(/오산시 등록 내역/).waitFor();

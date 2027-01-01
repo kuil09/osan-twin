@@ -180,8 +180,7 @@ function Results({item,home}:{item:CatalogSection; home:Location}) {
 
 function FoodLinks(){
   return <details className="food-links">
-    <summary>오색전 가맹점·음식점 위생등급 확인</summary>
-    <a href="https://www.osan.go.kr/money/front/main.do" target="_blank" rel="noreferrer">오색전 충전·사용처 안내 ↗</a>
+    <summary>음식점 위생등급 확인</summary>
     <p className="small">같은 상호의 다른 지점이 있을 수 있어요. 식품안전나라에서 업소명과 주소를 함께 확인하세요.</p>
     <a href="https://www.foodsafetykorea.go.kr/portal/fooddanger/foodSafetyInfo.do?menu_grp=MENU_NEW04&menu_no=2828&s_opt1=Y" target="_blank" rel="noreferrer">음식점 위생등급 지도 ↗</a>
     <a href="https://www.foodsafetykorea.go.kr/portal/specialinfo/searchInfoCompany.do?menu_grp=MENU_NEW04&menu_no=2813" target="_blank" rel="noreferrer">식품업체 등록 정보 ↗</a>

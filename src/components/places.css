@@ -92,7 +92,7 @@
 
 .register-actions {display:flex;gap:8px;align-items:stretch}
 .register-actions > button {flex:1;min-height:46px}
-.register-actions :is(.calendar-open,.civic-open,.jobs-open) {
+.register-actions :is(.calendar-open,.civic-open,.jobs-open,.pay-open) {
   display:flex;align-items:center;justify-content:center;gap:6px;
   border-radius:16px;border:1px solid var(--control-edge);background:var(--surface-soft);
   color:var(--ink);font-weight:700;cursor:pointer;white-space:nowrap;
@@ -181,4 +181,58 @@
 }
 .campus-schools button[aria-pressed=true] {
   color:var(--on-primary); background:var(--primary); border-color:var(--primary);
+}
+
+/* A directory occupies the sheet. Picking a merchant gives the map
+   its space back, with only the chosen neighbourhood labelled. */
+.home-page:has(:is(.pay-sheet,.merchant-sheet)) :is(.home-top,.daily-brief) {visibility:hidden}
+.home-shell .home-page .home-sheet.detail-sheet:is(.pay-sheet,.merchant-sheet) {
+  overscroll-behavior:contain;
+  padding-bottom:max(18px,env(safe-area-inset-bottom));
+}
+.home-shell .home-page:has(.pay-sheet) .home-sheet.detail-sheet.pay-sheet {
+  height:min(93%,calc(100% - 20px));
+  max-height:none;
+}
+.home-shell .home-page:has(.merchant-sheet) .home-sheet.detail-sheet.merchant-sheet {
+  max-height:48%;
+}
+.map-labels .home-clay-marker.pay-label {width:max-content;max-width:128px;border-radius:12px}
+.map-labels .home-clay-marker.pay-label span {
+  font-size:.74rem;
+  color:var(--primary-strong);
+  background:var(--primary-soft);
+  border:2px solid var(--primary);
+  max-width:119px;
+  border-radius:11px;
+  padding:4px 7px;
+}
+.map-labels .home-clay-marker.pay-label.selected-place span {
+  color:var(--on-primary);background:var(--primary);border-color:var(--surface);
+}
+@media(min-width:820px) {
+  .home-shell .home-page:has(:is(.merchant-sheet,.pay-sheet)) .home-sheet.detail-sheet:is(.merchant-sheet,.pay-sheet) {
+    position:absolute;
+    inset:16px 16px auto auto;
+    width:min(448px,44%);
+    transform:none;
+    border-radius:22px;
+    max-height:calc(100% - 32px);
+  }
+  .home-shell .home-page:has(.pay-sheet) .home-sheet.detail-sheet.pay-sheet {height:calc(100% - 32px)}
+}
+.home-page .register-actions .pay-open {color:var(--primary-strong);background:var(--primary-soft)}
+@media(max-width:530px){
+  .home-shell .home-page .register-actions:has(.pay-open){gap:4px}
+  .home-shell .home-page .register-actions:has(.pay-open) > button {
+    font-size:clamp(.75rem,3.35vw,.88rem);
+    padding:5px 0;
+    letter-spacing:-.045em;
+    min-width:0;
+    flex:1 0 auto;
+  }
+}
+@media(max-width:359px){
+  .home-shell .home-page .register-actions:has(.pay-open) {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .home-shell .home-page .register-actions:has(.pay-open) > button {font-size:.87rem;min-height:44px}
 }

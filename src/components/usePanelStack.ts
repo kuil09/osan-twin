@@ -108,7 +108,7 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
 
   useEffect(() => {
     const pop = (event: PopStateEvent) => {
-      if ((location.hash==="#benefits" || location.hash==="#rentals" || location.hash==="#jobs" || location.hash==="#videos" || location.hash==="#civic" || location.hash==="#pins" || location.hash.startsWith("#site-") || calendarView(location.hash) || cameraRoute(location.hash)) && event.state?.osanStack !== session.current) return;
+      if ((location.hash==="#osaek-pay" || location.hash==="#benefits" || location.hash==="#rentals" || location.hash==="#jobs" || location.hash==="#videos" || location.hash==="#civic" || location.hash==="#pins" || location.hash.startsWith("#site-") || calendarView(location.hash) || cameraRoute(location.hash)) && event.state?.osanStack !== session.current) return;
       const index = event.state?.osanStack === session.current ? event.state.level : 0;
       // Forward can revisit a viewer history entry after its iframe has
       // been destroyed. Return to the still-open sheet. Never create

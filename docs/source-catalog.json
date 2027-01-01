@@ -264,13 +264,13 @@
     "title": "오색전 가맹점",
     "guide": "community-data.md",
     "origin": "경기도 지역화폐 가맹점 공식 API·파일",
-    "sources": ["https://www.data.go.kr/data/15058640/openapi.do"],
+    "sources": ["https://www.data.go.kr/data/15058640/openapi.do", "https://www.osan.go.kr/money/front/member/search.do"],
     "use": "오산시 가맹 목록의 휴폐업·중복과 주소·좌표를 확인해 동·업종별로 안내한다. 장소 상세는 상호·주소를 모두 대조한다.",
-    "files": ["src/lib/osaek-pay-data.json"],
+    "files": ["src/lib/osaek-pay-data.json", "src/lib/live/osaek-reviewed.json"],
     "routes": ["osaek-pay"],
-    "code": ["src/lib/live/osaek-register.ts", "src/lib/live/osaek-directory.ts", "src/lib/osaek-pay.ts", "scripts/build-osaek-pay.mjs"],
-    "tests": ["scripts/check-osaek-pay.test.mjs", "scripts/check-osaek-directory-api.test.mjs"],
-    "views": ["src/components/OsaekPay.tsx"]
+    "code": ["src/lib/live/osaek-register.ts", "src/lib/live/osaek-directory.ts", "scripts/import-osaek-directory.mjs", "src/lib/osaek-search.ts", "src/lib/osaek-pay.ts", "scripts/build-osaek-pay.mjs"],
+    "tests": ["scripts/check-osaek-pay.test.mjs", "scripts/check-osaek-directory-api.test.mjs", "scripts/check-osaek-stores.test.mjs", "scripts/check-osaek-stores.mjs", "scripts/check-osaek-pay.mjs"],
+    "views": ["src/components/OsaekPay.tsx", "src/components/OsaekDirectory.tsx", "src/components/HomeApp.tsx", "src/components/CityMap.tsx"]
   },
   {
     "id": "council",

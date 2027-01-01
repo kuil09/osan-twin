@@ -193,6 +193,7 @@ npm run check:sources
 3. 약도를 바꾸면 Node 22.13 이상, 프로젝트 의존성, `uv`와 `cwebp`가 있는 환경에서 `uv run --no-project scripts/render-osaek-clay.py --preview /tmp/osaek.png`로 확인한다. `--preview /tmp/osaek.png`를 빼면 `scripts/build-osaek-model.mjs`가 만든 장면을 Blender Cycles로 렌더링해 두 WebP를 갱신한다. 목록 변경만으로 배경을 다시 굽지 않는다.
 4. **오색전 가맹 여부**는 [경기도 지역화폐 가맹점](https://www.data.go.kr/data/15058640/openapi.do)의 별도 대조 결과다. [build-osaek-pay.mjs](../scripts/build-osaek-pay.mjs)는 서버용 `GG_OPENAPI_KEY`가 설정된 환경에서 `node scripts/build-osaek-pay.mjs`로 실행한다. 대안은 공식 파일을 이용한 `node scripts/build-osaek-pay.mjs --csv "$MERCHANT_CSV" --as-of "$FILE_DATE"`이다. 날짜는 `YYYY-MM-DD`, CSV 상한은 500MiB다. 웹 목록과 샘플 응답은 입력으로 쓰지 않는다.
 5. `RegionMnyFacltStus`에서 오산시, 계속사업자(01), 폐업일 없음, 정제 도로명주소가 있는 행을 선별한다. [osaek-pay.ts](../src/lib/osaek-pay.ts)는 정규화한 상호·도로명·건물번호가 맞고 중복 후보가 없으며 양쪽에 적힌 동·층·호가 충돌하지 않을 때만 연결한다. `src/lib/osaek-pay-data.json`은 2027-01-01 API 대조 490개로 시장 외 생활 가게·병의원 등도 포함한다. [OsaekPay.tsx](../src/components/OsaekPay.tsx)는 상세에 조회일과 시청 검색 링크를 보여 준다. 단말기의 현재 결제 가능 여부를 보증하지 않는다.
+6. [시 전체 가맹점 찾기](community-data.md#osaek-pay)는 별도 API로 불러온다. 지도에서 `pay:`로 시작하는 표시는 `venue:true`를 통해 글자만 올린다. 기존 장소는 상호·주소를 모두 검증하고 150m 이내의 한 곳으로 대조된 경우에만 같은 모형에 붙인다. 목록에서 선택한 가게와 조건에 맞는 주변 450m 안의 다른 주소 최대 8곳만 표시한다. 음식점·카페·업종 충돌은 선택한 주소만 표시한다. 단지 중심은 단지까지의 거리이고 호실은 표시하지 않는다.
 
 ## 아이콘과 이용 조건
 

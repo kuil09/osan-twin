@@ -20,6 +20,9 @@ import { paragraphs, distanceText, roadAddress } from "@/lib/place-format";
 import { DAY_MS, seoulDay } from "@/lib/service-day";
 import { isUsageEvent } from "@/lib/usage";
 import { recordUsage } from "./PrivacyChoices";
+import type { PayChoice, PayFilter } from "@/lib/osaek-search";
+import { findOsaekPay } from "@/lib/osaek-pay";
+import payStyle from "./osaek-pay.module.css";
 import { usePanelStack } from "./usePanelStack";
 import { clayIcon, lifeIcon, placeIcon, type ClayIcon } from "@/lib/clay-icons";
 import dynamic from "next/dynamic";
@@ -172,7 +175,14 @@ const sections = [
   { id: "officials", label: "시정·의정", icon: "assembly" },
 ] as const;
 type Section = typeof sections[number]["id"];
-const publicRoutes = {benefits:"#benefits",jobs:"#jobs",videos:"#videos",officials:"#civic",pins:"#pins",rentals:"#rentals",schools:"#schools",academies:"#academies"} as const;
+// One filter snapshot per navigation entry, never in the URL. Keep writes
+// local to the directory so typing does not rebuild the 3D marker layer.
+function newPayView() {
+  let saved:PayFilter|undefined;
+  return {load:()=>saved,save:(filter:PayFilter)=>{saved=filter}};
+}
+
+const publicRoutes = {pay:"#osaek-pay",benefits:"#benefits",jobs:"#jobs",videos:"#videos",officials:"#civic",pins:"#pins",rentals:"#rentals",schools:"#schools",academies:"#academies"} as const;
 type PublicPanel = keyof typeof publicRoutes;
 function publicPanel(id:string|null):id is PublicPanel {
   return !!id && Object.hasOwn(publicRoutes,id);
@@ -251,6 +261,9 @@ const Schools = dynamic(()=>import("./Schools").then(m=>m.Schools), {
 });
 const Academies = dynamic(()=>import("./Academies").then(m=>m.Academies), {
   loading:()=> <p role="status">학원·교습소 목록을 불러오고 있어요.</p>,
+});
+const OsaekDirectory = dynamic(()=>import("./OsaekDirectory"), {
+  loading:()=> <p role="status">오색전 가맹점을 열고 있어요.</p>,
 });
 const RentalDirectory = dynamic(()=>import("./RentalDirectory").then(m=>m.RentalDirectory), {
   loading:()=> <p role="status">대여 장소를 불러오고 있어요.</p>,
@@ -425,7 +438,7 @@ export function HomeApp({
   const currentVehicle = selectedVehicle(vehicles,vehicle);
   const [camera, setCamera] = useState<typeof trafficCameras.items[number]>();
   const roadFeed = useTraffic(ready);
-  type Sheet = Section | keyof typeof publicRoutes | "post" | "site" | "weather" | "civic" | "vehicle" | "traffic" | "cameras" | "health" | "place" | "bus" | "life" | "venue" | "venueItem";
+  type Sheet = Section | "merchant" | keyof typeof publicRoutes | "post" | "site" | "weather" | "civic" | "vehicle" | "traffic" | "cameras" | "health" | "place" | "bus" | "life" | "venue" | "venueItem";
   const [civic, setCivic] = useState<HomeMarker | null>(null);
   const [savedVenue, setVenueNews] = useState<(VenueNews & {markerId:string}) | null>(null);
   const [place, setPlace] = useState<NearbyPlace | null>(null);
@@ -459,8 +472,12 @@ export function HomeApp({
   const [jobFilter,setJobFilter]=useState<JobFilter>("전체");
   const [jobDay,chooseJobDay]=useState("");
   const [jobScope,setJobScope]=useState({regional:false,street:"",map:false});
-  const selection = {post,jobFilter,jobDay,jobScope,stopId,pinView,selectedSite, life:savedLife, place, civic, venueNews:savedVenue, camera,vehicle,healthKind,healthDate,busDate,weatherDate,placeDate,calendar};
+  const [payView,setPayView]=useState(newPayView);
+  const [payChoice,setPayChoice]=useState<PayChoice>();
+  const selection = {payChoice,payView,post,jobFilter,jobDay,jobScope,stopId,pinView,selectedSite, life:savedLife, place, civic, venueNews:savedVenue, camera,vehicle,healthKind,healthDate,busDate,weatherDate,placeDate,calendar};
   const {sheet, setSheet:openPanel, previous, back, depth, ownsEntry, calendarArticle} = usePanelStack<Sheet, typeof selection>(selection, value => {
+    setPayView(value.payView);
+    setPayChoice(value.payChoice);
     selectPost(value.post);
     setStopId(value.stopId);
     setPinView(value.pinView);
@@ -486,6 +503,7 @@ export function HomeApp({
   const bus=useArrivals(busStop?.boarding ? undefined : busStop?.station_id, sheet === "bus");
   const { arrivals, arrivalAt, arrivalStatus } = bus;
   const setSheet = useCallback((next:Sheet|null,hash?:string,mode?:"adopt"|"push") => {
+    if (next==="pay") setPayView(newPayView());
     if (next==="jobs") {setJobFilter("전체");chooseJobDay("");setJobScope({regional:false,street:"",map:false})}
     if (next!=="news" || !hash) setLinkedEntry(undefined);
     if (isUsageEvent(next)) recordUsage(next);
@@ -607,7 +625,7 @@ export function HomeApp({
   // Deep links to a facility and its articles keep the same map centre.
   // The station timetable and campsite booking do not need a calendar fetch.
   const openPost=useCallback((item:MapPost)=>{ selectPost(item);setSheet("post") },[setSheet]);
-  const independent=publicPanel(sheet) || sheet==="post" || sheet==="bus" || sheet==="place" || sheet==="civic";
+  const independent=publicPanel(sheet) || sheet==="merchant" || sheet==="post" || sheet==="bus" || sheet==="place" || sheet==="civic";
   const trafficOpen=sheet==="cameras" || sheet==="traffic";
   const publicSite=(!home || editing) && (sheet==="site" || sheet==="venueItem") ? selectedSite : undefined;
   const publicOpen=(!home || editing) && (sheet==="news" || sheet==="apply" || sheet==="life" || !!publicSite);
@@ -851,7 +869,37 @@ export function HomeApp({
       source:"오산시 도서관 자료실 운영시간",checked_at:branch?.checkedAt ?? "",
     });
   };
-  const publications=sheet==="schools" ?
+  const merchant=sheet==="merchant" ? payChoice : undefined;
+  // Reuse a real medical or retail model only for a single, verified
+  // name/building match in the immediate vicinity. Never bind by name alone.
+  const links=merchant?.labels.map(({shop,caption})=>{
+    const point=shop.point;
+    if (!point || shop.multiple || shop.name!==caption) return;
+    const verified=findOsaekPay(shop.name,shop.address);
+    if (!verified) return;
+    const nearby=(p:{lat:number|null;lon:number|null})=>p.lat!=null && p.lon!=null &&
+      haversineM(point.lat,point.lon,p.lat,p.lon)<=150;
+    const medical=pinPlaces.filter(p=>(p.kind==="clinic" || p.kind==="pharmacy") && nearby(p) &&
+      findOsaekPay(p.name,p.addr)===verified);
+    const shops=sites.filter(s=>["grocery","vet","mart"].includes(s.model) && nearby(s) &&
+      findOsaekPay(s.name,s.address)===verified);
+    if (medical.length+shops.length!==1) return;
+    const place=medical[0], site=shops[0];
+    return place ? {key:place.id,label:place.kind==="clinic" ? "진료시간·연락처" : "영업시간·연락처",visit:()=>openPlace(place)} :
+      {key:site.name,label:"장소 상세",visit:()=>{setSite(site);setSheet("site","#site-"+site.id)}};
+  });
+  const linked=merchant && links?.[merchant.labels.indexOf(merchant.focus)];
+  const payMarkers:HomeMarker[]=merchant?.labels.flatMap(({shop,caption},i)=>shop.point ? [{
+    id:"pay:"+i,kind:"shop" as const,label:caption,image:"",venue:true,lat:shop.point.lat,lon:shop.point.lon,
+    modelId:links?.[i]?.key,
+  }] : []) ?? [];
+  const publications=sheet==="pay" || merchant ?
+    <OsaekDirectory home={registered ? home : null} choice={merchant} view={payView} linked={linked}
+      choose={item=>{
+        setPayChoice(item);
+        setSheet("merchant");
+      }}/> :
+    sheet==="schools" ?
     <Schools home={registered?home:null} type={schoolType} change={setSchoolType}
       academies={()=>setSheet("academies")} open={name=>{
         const point=schoolMarker(civicMarkers,name);
@@ -863,17 +911,26 @@ export function HomeApp({
     sheet==="officials" ? <CivicFeed/> : sheet==="post" && post ? <LocalPost post={post} posts={posts} videos={videos} retry={retryVideos} open={openVideoPlace} onVideos={()=>setSheet("videos")}/> : null;
   const educationSheet=sheet==="schools" || sheet==="academies" ||
     (sheet==="civic" && civic?.id.startsWith("civic:school:"));
-  const sheetClass=educationSheet?" education-sheet":sheet==="jobs"?" jobs-sheet":sheet==="bus"?" bus-sheet":sheet==="pins"?" pin-sheet":sheet==="officials"?" civic-sheet":"";
+  const sheetClass=sheet==="pay"?" pay-sheet":sheet==="merchant"?" merchant-sheet":educationSheet?" education-sheet":sheet==="jobs"?" jobs-sheet":sheet==="bus"?" bus-sheet":sheet==="pins"?" pin-sheet":sheet==="officials"?" civic-sheet":"";
   const previousLabel = previous && ({
-    schools:"오산 학교", academies:"학원·교습소", benefits:"생활 혜택", rentals:"공구·공간 대여", jobs:"오산 일자리", today:"생활편의", site:"시설 안내", weather:"날씨", apply:"일자리·지원", news:"일정·공지", changes:"공사·개발",
+    pay:"오색전 가맹점", merchant:"가맹점 위치", schools:"오산 학교", academies:"학원·교습소", benefits:"생활 혜택", rentals:"공구·공간 대여", jobs:"오산 일자리", today:"생활편의", site:"시설 안내", weather:"날씨", apply:"일자리·지원", news:"일정·공지", changes:"공사·개발",
     vehicle:"버스 위치", health:"병의원·약국", bus:"버스", traffic:"도로 상황", venue:"소식 목록", place:"이전 장소",
     cameras:"CCTV", civic:"시설 안내", life:"이전 소식", venueItem:"소식", pins:"우리집 고정 장소", officials:"시정·의정", videos:"오산 영상", post:post?.video?"동네 영상":"동네 글",
   })[previous];
   const inlineCameraClose = sheet==="cameras" && !previousLabel ? closeSite : undefined;
-  const activeMarker = sheet==="bus" && busStop ? stopKey(busStop) :
+  const activeMarker = merchant?.labels.length ? "pay:"+merchant.labels.indexOf(merchant.focus) :
+    sheet==="bus" && busStop ? stopKey(busStop) :
     sheet==="cameras" && camera ? "camera:"+camera.id :
     sheet==="place" ? place?.id : sheet==="civic" ? civic?.id : undefined;
   const selectPlaceMarker=(marker:HomeMarker)=>{
+    if (merchant && marker.id.startsWith("pay:")) {
+      const focus=merchant.labels[Number(marker.id.slice(4))];
+      if (focus && focus!==merchant.focus) {
+        setPayChoice({...merchant,focus});
+        setSheet("merchant");
+      } else document.querySelector<HTMLElement>(".merchant-sheet")?.focus({preventScroll:true});
+      return;
+    }
     if (marker.kind==="stop" && marker.id.startsWith("stop:")) openBus(marker.id.slice(5));
     else if (marker.id.startsWith("camera:")) {
       chooseCamera(trafficCameras.items.find(item=>"camera:"+item.id===marker.id));
@@ -911,11 +968,12 @@ export function HomeApp({
     const aroundPin=pinPlaces.filter(item=>(item.dist_m ?? Infinity)<=HOME_RADIUS_M);
     const picking=!independent && !trafficOpen && !publicOpen;
     const registerMarkers: HomeMarker[] = [
+      ...payMarkers,
       ...mapPlaces({places:aroundPin,open_places:aroundPin.filter(p=>p.open),life_places:[]}).flatMap(placeMarker),
       ...civicMarkers,
       ...stops.markers,
     ];
-    const registerPreview = sheet==="bus" ? busStop : sheet==="place" && place?.lat!=null && place.lon!=null
+    const registerPreview = merchant ? merchant.focus.shop.point : sheet==="bus" ? busStop : sheet==="place" && place?.lat!=null && place.lon!=null
       ? {lat:place.lat,lon:place.lon} : sheet==="civic" ? civic : null;
     return (
       <main className="map-page home-page register-page" data-picking={picking}>
@@ -1000,6 +1058,7 @@ export function HomeApp({
               <SheetIcon name="today"/>일정·공지
             </button>}
             {!editing && <button className="jobs-open" type="button" onClick={()=>setSheet("jobs")}>일자리</button>}
+            {!editing && <button className="pay-open" type="button" onClick={()=>setSheet("pay")}>오색전</button>}
             {!editing && <button className="civic-open" type="button" onClick={()=>setSheet("officials")}>
               <SheetIcon name="assembly"/>시정·의정
             </button>}
@@ -1055,6 +1114,7 @@ export function HomeApp({
       label: group.name, image: clayIcon("news"),
     });
   }
+  markers.push(...payMarkers);
   const onMarker = (marker: HomeMarker) => {
     if (marker.kind==="bus" && marker.vehicle) {
       const {id,route_id,route_no,is_village} = marker.vehicle;
@@ -1090,7 +1150,7 @@ export function HomeApp({
     </button>);
   const plans=projects.filter(item=>!item.bid_closes_at);
   const bids=projects.filter(item=>item.bid_closes_at);
-  const preview = site ?? (sheet==="bus" ? busStop : sheet === "cameras" ? camera ?? home :
+  const preview = merchant?.focus.shop.point ?? site ?? (sheet==="bus" ? busStop : sheet === "cameras" ? camera ?? home :
     (sheet === "life" || sheet === "venueItem") && life?.lat != null && life.lon != null && life.kind==="event"
       ? {lat:life.lat,lon:life.lon} :
     sheet === "place" && place?.lat != null && place.lon != null && !(place.kind === "shop" && isDining(place)) ? {lat:place.lat,lon:place.lon} :
@@ -1248,6 +1308,13 @@ export function HomeApp({
           {sheet === "today" ? (
             <>
               <h2><SheetIcon name="home" />생활편의</h2>
+              <button type="button" className={payStyle.entry} data-entry="osaek-pay" onClick={e=>{
+                e.currentTarget.focus({preventScroll:true});setSheet("pay");
+              }}>
+                <span aria-hidden="true" className={payStyle.card}/>
+                <span><strong>오색전 가맹점</strong><small>우리집 근처부터 동네·업종별로 찾기</small></span>
+                <span aria-hidden="true">›</span>
+              </button>
               <h3>집 근처</h3>
               <Neighborhood lat={home.lat} lon={home.lon} />
               <button className="today-row" type="button" onClick={showStops}>버스 정류장 전체 보기 · 방향별 도착과 시간표 ›</button>

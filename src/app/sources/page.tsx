@@ -143,8 +143,8 @@ export default async function SourcesPage() {
     ["공공 대여와 지역화폐", [
       {title:"행정안전부 공유누리 · 물품과 측정기 이용 조건",url:"https://www.eshare.go.kr/OpenApi/Info/detail.do?svcNo=1",checked_at:"2027-01-01"},
       {title:"오산시 교육포털 · 도서관 공간 대관",url:"https://www.osanedu.go.kr/spc/spc0101/selectApplyList.do?srchwrd=도서관",checked_at:"2027-01-01"},
-      {title:"경기데이터드림 · 지역화폐 가맹점 현황",url:"https://www.data.go.kr/data/15058640/openapi.do",checked_at:"2027-01-01"},
-      {title:"오산시 · 오색전 사용처 찾기",url:"https://www.osan.go.kr/money/front/member/search.do",checked_at:"2027-01-01"},
+      {title:"경기데이터드림 · 지역화폐 가맹점 현황",url:"https://www.data.go.kr/data/15058640/openapi.do",checked_at:"2027-01-02"},
+      {title:"오산시 · 오색전 사용처 찾기",url:"https://www.osan.go.kr/money/front/member/search.do",checked_at:"2027-01-02"},
     ]],
     ["생활정보와 안전", [
       {title:"종량제봉투 판매소 위치 · 상호와 건물번호 대조",url:stores.locationSource.url,checked_at:stores.locationSource.asOf},
@@ -348,8 +348,13 @@ export default async function SourcesPage() {
           구비서류는 정부24에서 함께 불러옵니다. 이용자의 지역 선택과 개별 제도 열람 내역은 정부24로 전송하지 않습니다.</p>
         <p><Link prefetch={false} href="/#rentals">공구·공간 대여</Link>는 공유누리와 도서관별 안내를 대조해 정리했습니다.
           대여소별 품목 수와 방 수는 등록 규모입니다. 남은 수량과 시간은 신청할 때 확인하세요.</p>
-        <p>오색전은 경기도 가맹 목록에서 오산시 계속사업자만 골라 같은 상호와 건물의 중복 등록을 묶습니다. 장소 상세는 상호와 주소를 함께 대조합니다.
-          온누리상품권 가맹 여부는 별도이며 표시가 없는 곳도 결제가 가능할 수 있습니다.</p>
+        <p><Link prefetch={false} href="/#osaek-pay">오색전 가맹점</Link>은 경기도 지역화폐 명부의 오산시 계속사업자 중 도로명주소가 있는 곳입니다.
+          같은 주소의 같은 상호는 한 건으로 묶고, 상품권 전용·유흥 등 일부 업종은 제외합니다.
+          가맹점 검색과 우리집에서의 거리 계산은 기기에서 처리합니다.</p>
+        <p>지도는 건물 위치를 보여 줍니다. 단지 중심으로 안내할 때는 따로 표시하고, 위치를 특정하기 어려우면 주소만 제공합니다.
+          날짜는 경기도 명부를 조회한 날입니다. 새 자료를 받지 못하면 최대 30일 전까지의 조회 결과를 표시합니다.</p>
+        <p>기존 장소의 오색전 표시는 상호와 주소를 따로 대조한 결과입니다. 표시가 없어도 결제가 가능할 수 있습니다.
+          온누리상품권은 가맹 기준이 다릅니다. 방문 전 해당 지점에 결제 가능 여부를 확인하세요.</p>
       </section>
       <DataLicenses />
       <section className="card" id="facility-districts" style={{scrollMarginTop:84}}>

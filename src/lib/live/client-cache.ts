@@ -3,13 +3,13 @@ const responses = new Map<string, Entry>();
 
 // Only public, same-origin feeds belong here. Keep in-flight requests across
 // Strict Mode replays and quick switches between the map and home screen.
-export function cachedJson<T>(url: string, ttlMs: number): Promise<T> {
+export function cachedJson<T>(url: string, ttlMs: number, timeoutMs=20_000): Promise<T> {
   const hit = responses.get(url);
   if (hit && (hit.finishedAt === null || (Date.now() - hit.finishedAt < ttlMs && (hit.retryAt == null || Date.now() < hit.retryAt)))) {
     return hit.pending as Promise<T>;
   }
   // Do not pin an unresolved request forever across tabs within the app.
-  const signal = typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(20_000) : undefined;
+  const signal = typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(timeoutMs) : undefined;
   const pending = fetch(url, {signal}).then(response => {
     if (!response.ok) throw new Error(`Feed HTTP ${response.status}`);
     return response.json() as Promise<T>;
@@ -41,7 +41,7 @@ export function invalidateJson(url: string) {
 
 // Resume at the original expiry, even when joining another view's request.
 export function pollJson<T>(url: string, ttlMs: number, receive: (data: T | null) => void,
-  retryMs = ttlMs, incomplete?: (value: T) => boolean, refreshBy?: (value: T) => number) {
+  retryMs = ttlMs, incomplete?: (value: T) => boolean, refreshBy?: (value: T) => number, timeoutMs?:number) {
   let timer = 0;
   let stopped = false;
   let loading = false;
@@ -55,7 +55,7 @@ export function pollJson<T>(url: string, ttlMs: number, receive: (data: T | null
       return;
     }
     loading = true;
-    void cachedJson<T>(url, ttlMs).catch(() => null).then(value => {
+    void cachedJson<T>(url, ttlMs, timeoutMs).catch(() => null).then(value => {
       if (stopped) return;
       loading = false;
       const entry = responses.get(url);

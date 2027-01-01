@@ -74,3 +74,13 @@ test("정식 조회는 사용자 입력 없이 오산시 전체만 대조하고 
   assert.throws(()=>checkStoreList({asOf:"2027-01-01",registrations:7000,items:build([entry()])}),/대조/);
   assert.throws(()=>checkStoreList({asOf:"2027-01-01",registrations:7000,items:Array(7000).fill(present)}),/대조/);
 });
+
+test("제한 업종은 병합 전에 제외하고 구분기호·전각 문자가 있는 연락처는 공개하지 않는다",()=>{
+  const excluded=["일반상품권","유흥주점","단란주점/단란주점"].map(INDUTYPE_NM=>entry({INDUTYPE_NM}));
+  assert.deepEqual(build(excluded),[]);
+  assert.deepEqual(build([entry(),...excluded]),[present]);
+  for (const marker of ["(010) 0000-0000","０１０）００００－００００","000/00/00000"]) {
+    assert.equal(entry({CMPNM_NM:"검증 "+marker}),undefined);
+    assert.equal(entry({INDUTYPE_NM:"예시 "+marker}).industry,"");
+  }
+});
