@@ -77,12 +77,28 @@
 .camera-resume {flex-wrap:wrap;}
 .camera-player figcaption {font-size:.8rem; margin-top:7px; color:var(--muted);}
 .camera-player a {color:var(--primary-strong);text-decoration:underline;text-underline-offset:.15em;}
+/* The public page anchors the actual picture between 16px gutters.
+   Its own bottom navigation needs space below the player, especially for
+   the 720x480 motorway camera. Keep the whole image and its controls in view. */
 .camera-viewport {
-  width:100%; max-width:520px; margin-inline:auto;
-  aspect-ratio:1.42; border:1px solid var(--line); border-radius:14px;
-  overflow:hidden; background:var(--surface-soft);
+  position:relative; width:100%; max-width:520px; margin-inline:auto;
+  border:1px solid var(--line); border-radius:14px;
+  /* A scrollable wrapper follows the fragment inside the frame and loses
+     the top of the picture. Keep only the embedded document scrollable. */
+  overflow:clip; background:var(--surface-soft);
 }
-.camera-viewport iframe {display:block;width:100%;height:100%;border:0;}
+.camera-viewport::before {
+  content:"";display:block;aspect-ratio:16/9;margin:0 16px 2px;
+}
+.camera-viewport[data-aspect="3:2"]::before {aspect-ratio:3/2;}
+.camera-connecting {
+  position:absolute; inset:0; display:grid; place-items:center;
+  color:var(--primary-strong); font-weight:650; font-size:.9rem;
+  pointer-events:none;
+}
+.camera-viewport iframe {
+  display:block;position:absolute;left:0;top:0;width:100%;height:calc(100% + 72px);border:0;
+}
 .camera-player .camera-credit {
   display:flex;align-items:center;gap:8px;justify-content:space-between;margin:0;
 }
@@ -114,6 +130,15 @@
     max-height:calc(100% - 67px);
   }
   .camera-viewport {max-width:max(244px,calc(142dvh - 280px));}
+}
+@media (min-width:520px) and (max-height:539px) {
+  .home-shell .home-page .home-sheet.detail-sheet:has(.camera-panel) {
+    left:auto;right:8px;width:min(47%,486px);max-height:calc(100% - 6px);
+    padding-inline:12px;
+  }
+  .camera-panel :is(.camera-viewport,.camera-screen) {
+    max-width:max(216px,calc(142dvh - 241px));margin-inline:auto;
+  }
 }
 @media (hover:hover) {
   .camera-list button:hover {background:var(--primary-hover)}

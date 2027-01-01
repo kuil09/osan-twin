@@ -1371,7 +1371,7 @@ export function CityMap({
           homeAnchor = projected.find(item => item.marker.kind === "home");
           projected.sort((a, b) => rank(a.marker) - rank(b.marker) || a.distance - b.distance);
           const top = previousView || previouslyNear === false ? 46 : variantRef.current === "home" ? (mobile ? 263 : 72) : variantRef.current === "register" ? 125 : minTop + 36;
-          const bottom = height - (variantRef.current === "home" ? 92 : variantRef.current === "register" ? 230 : 18);
+          const bottom = cameraSpace?.height ?? height - (variantRef.current === "home" ? 92 : variantRef.current === "register" ? 230 : 18);
           const offsets = [[0, 0], [0, -26], [-35, 0], [35, 0], [0, 28], [0,-52], [-48,-32], [48,-32], [-48,32], [48,32]];
           let liveCount = 0, stopCount = 0, landmarksPlaced = false;
           const addImportantSites = () => {
@@ -2190,6 +2190,7 @@ export function CityMap({
 
     let previousView: {x:number; z:number; radius:number; theta:number; phi:number} | undefined;
     let activeSheet: HTMLElement | null = null;
+    let autoFrameCamera = false;
     let cameraSpace: {width:number; height:number; centerY:number; focal:number} | undefined;
     // A sheet covers the lower map on a phone and the right edge on a desktop.
     // Shift the camera frustum, not the facility or its geographic coordinates.
@@ -2197,17 +2198,34 @@ export function CityMap({
       const width = container.clientWidth, height = container.clientHeight;
       cameraSpace = undefined;
       if (width && height && previousView && activeSheet) {
-        const right = width >= 820;
-        const dx = right ? Math.min(activeSheet.offsetWidth + 14, width * .47) / 2 : 0;
+        const hasPlayer = !!activeSheet.querySelector(".camera-panel");
+        const right = hasPlayer ? activeSheet.offsetLeft > 0 : width >= 820;
+        const dx = hasPlayer ? (right ? (width-activeSheet.offsetLeft)/2 : 0)
+          : right ? Math.min(activeSheet.offsetWidth + 14, width * .47) / 2 : 0;
         const dy = right ? 0 : Math.min(activeSheet.offsetHeight, height * .66) / 2 - 23;
         camera.setViewOffset(width, height, dx, dy, width, height);
-        if (activeSheet.querySelector(".camera-panel")) {
+        if (hasPlayer) {
           cameraSpace = {
-            width: right ? width-activeSheet.offsetWidth-14 : width,
+            width: width-2*dx,
             height: right ? height : height-activeSheet.offsetHeight,
             centerY: height/2-dy,
             focal: height/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))),
           };
+          // On rotation, refit this selection to the new visible region.
+          // Preserve a view the visitor has already panned or zoomed.
+          const map = projector;
+          const selected = autoFrameCamera && markersRef.current.find(m=>m.id===activeRef.current);
+          if (map && selected) {
+            const location = map.xz(selected.lon,selected.lat);
+            const others = markersRef.current.filter(m=>m.id.startsWith("camera:") && m.id!==selected.id)
+              .map(m=>map.xz(m.lon,m.lat));
+            const initial = {...orbit, radius:mobile ? 595 : 730};
+            const pair = trafficCameraView(location,others,initial,cameraSpace);
+            target.x = pair?.x ?? location.x;
+            target.z = pair?.z ?? location.z;
+            orbit.radius = pair?.radius ?? initial.radius;
+            clampTarget();
+          }
         }
       } else if (camera.view?.enabled) camera.clearViewOffset();
       requestPresent();
@@ -2271,6 +2289,7 @@ export function CityMap({
     // Capturing a pointer does not mean the camera is still moving. Let
     // rain and snow resume if a finger rests in the middle of a gesture.
     const markMoving = () => {
+      autoFrameCamera = false;
       window.clearTimeout(navigationTimer);
       navigationTimer = window.setTimeout(() => { navigationTimer = 0; requestPresent(); }, 130);
     };
@@ -2558,19 +2577,8 @@ export function CityMap({
           orbit.theta = previousView.theta;
           previousView = undefined;
         }
+        autoFrameCamera = !!point && !!activeRef.current?.startsWith("camera:");
         observePreview(Boolean(point));
-        if (point && cameraSpace && activeRef.current?.startsWith("camera:")) {
-          const map = projector;
-          const others = markersRef.current.filter(m=>m.id.startsWith("camera:") && m.id!==activeRef.current)
-            .map(m=>map.xz(m.lon,m.lat));
-          const pair = trafficCameraView(target,others,orbit,cameraSpace);
-          if (pair) {
-            target.x = pair.x;
-            target.z = pair.z;
-            orbit.radius = pair.radius;
-            clampTarget();
-          }
-        }
         requestPresent(2);
       },
       setLive: (payload) => {

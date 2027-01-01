@@ -17,6 +17,7 @@ try{
     const page=await browser.newPage({storageState:{cookies:[],origins:[]},reducedMotion:"reduce",serviceWorkers:"block",
       timezoneId:"Asia/Seoul",isMobile:width<800,hasTouch:width<800,viewport:{width,height:width===320?568:844}});
     const errors=[],frames=[],media=[],nearby=[];
+    const releaseFirst=Promise.withResolvers();
     page.on("pageerror",e=>errors.push(e.message));
     page.setDefaultTimeout(15000);
     const sheet=page.locator(".detail-sheet");
@@ -24,11 +25,18 @@ try{
     const pointsList=sheet.locator(".camera-list");
     const selection=sheet.locator(".camera-choice");
     const snap=async key=>{if(out)await page.screenshot({path:out+"/"+width+"-"+key+".png",animations:"disabled"})};
-    await page.route("**/*",r=>{
+    await page.route("**/*",async r=>{
       const u=new URL(r.request().url());
       if(u.origin==="https://mylink.kr"){
         frames.push(u.pathname);
-        return r.fulfill({contentType:"text/html; charset=utf-8",body:"<main>지점 재생 테스트</main>"});
+        if(frames.length===1) await releaseFirst.promise;
+        const anchor=u.pathname==="/cctv/17358"?"cctv-gits-17358":"cctv-hls-video";
+        const aspect=u.pathname==="/cctv/115"?"3/2":"16/9";
+        return r.fulfill({contentType:"text/html; charset=utf-8",body:`<!doctype html>
+          <style>body{margin:0 16px}header{height:410px}main{aspect-ratio:${aspect}}
+          footer{position:fixed;bottom:0;height:54px;inset-inline:0}aside{height:550px}</style>
+          <header></header><main id="${anchor}">지점 재생 테스트</main><aside></aside><footer></footer>`});
+
       }
       if(u.origin==="https://gits.gg.go.kr")errors.push("예전 검색 페이지 요청");
       if(u.origin!==base)return r.abort();
@@ -67,6 +75,25 @@ try{
       await page.goto(base+"/#cctv/osan-ic",{waitUntil:"domcontentloaded"});
       const first=points.find(p=>p.slug==="osan-ic"),north=points.find(p=>p.slug==="north-osan-ic");
       await expectPoint(first);
+      await sheet.getByRole("status").filter({hasText:"오산IC 영상 연결 중"}).waitFor();
+      releaseFirst.resolve();
+      const fullPicture=async()=>{
+        await viewer.locator(".camera-connecting").waitFor({state:"detached"});
+        const picture=page.frameLocator(".camera-viewport iframe").locator("main");
+        await picture.waitFor();
+        await page.waitForFunction(()=>{
+          const viewport=document.querySelector(".camera-viewport");
+          return viewport?.getAttribute("aria-busy")==="false" && viewport.scrollTop===0;
+        });
+        const box=await picture.boundingBox(),slot=await viewer.boundingBox();
+        assert.ok(box.y>=slot.y-1 && box.y+box.height<=slot.y+slot.height+1,JSON.stringify({box,slot}));
+        assert.ok(box.y>=0 && box.y+box.height<=page.viewportSize().height+1);
+        assert.ok(await picture.evaluate(el=>{
+          const r=el.getBoundingClientRect();
+          return document.elementFromPoint(r.left+5,r.bottom-3)===el;
+        }),"영상 하단이 가려짐");
+      };
+      await fullPicture();
       await page.locator("canvas.map-canvas").waitFor();
       await page.locator(".map-status").waitFor({state:"hidden"});
       await expectMarker(first);
@@ -84,7 +111,33 @@ try{
         else await marker.click();
         await expectPoint(item);
         assert.equal(await viewer.locator("iframe").count(),1);
+        await fullPicture();
+        if (width<800 && item===adjacent) {
+          const portrait=page.viewportSize(), count=frames.length;
+          for(const size of [{width:portrait.height,height:portrait.width},portrait]){
+            await page.setViewportSize(size);
+            await page.waitForFunction(horizontal=>{
+              const panel=document.querySelector(".detail-sheet").getBoundingClientRect();
+              return horizontal ? panel.x>0 : panel.x===0;
+            },size.width>size.height);
+            await expectMarker(first);
+            await expectMarker(adjacent);
+            await fullPicture();
+            assert.equal(frames.length,count,"회전할 때 재생 중인 영상 연결을 유지한다");
+          }
+        }
       }
+      await page.evaluate(()=>{
+        Object.defineProperty(document,"hidden",{value:true,configurable:true});
+        document.dispatchEvent(new Event("visibilitychange"));
+        delete document.hidden;
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      await viewer.waitFor({state:"detached"});
+      await expectMarker(first);
+      await page.getByRole("button",{name:first.name+" CCTV",exact:true}).click();
+      await expectPoint(first);
+      await fullPicture();
       for(const item of points){
         await pointsList.getByText(item.name,{exact:true}).click();
         await expectPoint(item);
@@ -124,6 +177,6 @@ try{
       await snap("failed");
       console.log(width,page.url(),errors,frames,media.length,nearby.length);
       throw e;
-    }finally{await page.close()}
+    }finally{releaseFirst.resolve();await page.close()}
   }
 }finally{await browser.close()}

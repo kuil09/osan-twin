@@ -62,7 +62,7 @@ export function trafficCameraView(
     .sort((a,b) => a.distance-b.distance)[0];
   const spaceX = frame.width/2 - 72;
   const spaceY = Math.min(frame.centerY - 72, frame.height-frame.centerY - 18);
-  if (!nearest || spaceX < 80 || spaceY < 22) return;
+  if (!nearest || spaceX < 70 || spaceY < 22) return;
   const {theta,phi} = orbit;
   const side = Math.abs(nearest.x*Math.cos(theta) - nearest.z*Math.sin(theta))/2;
   const depth = Math.abs(nearest.x*Math.sin(theta) + nearest.z*Math.cos(theta))/2;

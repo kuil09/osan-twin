@@ -17,12 +17,15 @@ function localDetail(point: LocalCamera) {
 // response must never stall, interrupt or replace an already playing frame.
 function PointPlayer({point, direct, retry}: {point: LocalCamera; direct?: Camera; retry: () => void}) {
   const [native, setNative] = useState(direct);
+  const [loaded, setLoaded] = useState(false);
   const fallback = useCallback(() => setNative(undefined), []);
   if (native) return <CameraPlayer camera={native} retry={retry} fallback={fallback}/>;
   const href = cameraViewer(point);
   return <figure className="camera-player">
-    <div className="camera-viewport">
+    <div className="camera-viewport" data-aspect={point.viewerId===115 ? "3:2" : "16:9"} aria-busy={!loaded}>
+      {!loaded && <span className="camera-connecting" role="status">{point.name} 영상 연결 중…</span>}
       <iframe title={point.name + " 교통 영상 · 모두의 CCTV"} src={href}
+        onLoad={() => setLoaded(true)} scrolling="no"
         {...{credentialless:""}} loading="eager" referrerPolicy="no-referrer"
         sandbox="allow-scripts allow-same-origin"
         allow="autoplay; fullscreen; picture-in-picture; geolocation 'none'; microphone 'none'; camera 'none'"/>
@@ -92,8 +95,7 @@ export function CameraPanel({camera, onCamera}:CameraProps) {
   function choose(local?:LocalCamera, video?:Camera) {
     select(video?.id ?? "");
     onCamera?.(local);
-    pause(false);
-    requestAnimationFrame(reveal);
+    if (!local) { pause(false); requestAnimationFrame(reveal); }
   }
 
   return <section className="traffic-view camera-panel" aria-label="오산 교통 CCTV">

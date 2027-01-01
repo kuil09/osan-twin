@@ -605,7 +605,9 @@ export function HomeApp({
   // Only curated public points have a shareable route. Changing the point
   // replaces the player without adding an intermediate history entry.
   const chooseCamera=(next?:typeof camera)=>{
-    setCamera(next);
+    // Reselecting the same marker must reveal its video, even after a tab
+    // switch paused it. The player key stays stable while it is playing.
+    setCamera(next && {...next});
     const route=cameraHash(next);
     if (ownsEntry() && sheet==="cameras" && location.hash!==route) {
       history.replaceState(history.state,"",location.pathname+location.search+route);
