@@ -25,6 +25,7 @@ function files(dir) {
 }
 function matches(pattern, path) {
   if (pattern === "data/bus_shapes/*.json") return /^data\/bus_shapes\/GGB\d+\.json$/.test(path);
+  if (pattern === "public/home/*") return /^public\/home\/(?:icon|marker)_[A-Za-z]+\.png$/.test(path);
   if (pattern === "public/clay/*") return /^public\/clay\/[^/]+\.(?:webp|png|svg)$/.test(path);
   return pattern === path;
 }
@@ -44,6 +45,23 @@ export function owners(families, paths, field) {
   const missing=paths.filter(name=>!byName.has(name));
   if(missing.length)throw Error("출처 등록 누락 · "+field+" "+missing.join(", "));
   return byName;
+}
+
+// The package is a historical boundary, not a list to infer from whatever
+// files happen to be on disk now. Recomputing checksums cannot change it.
+const initialFiles = [
+  "apt_profiles.json", "buildings.geojson", "bus_routes.json", "city_stats.json", "clinics.json",
+  "dong_stats.json", "events.json", "facilities.geojson", "landuse.geojson", "live.json",
+  "live_bus_sample.json", "pharmacies.json", "roads.geojson", "scenario_flood.json",
+  "scenario_segyo3.json", "scenario_traffic.json", "stores.json", "terrain.json", "water.geojson", "welfare.json",
+];
+export function checkInitialPackage(pack) {
+  if (pack?.generated_at_kst !== "2026-12-30T04:31:44+09:00" || pack.city !== "오산시 (경기도, 41370)" ||
+      pack.crs !== "EPSG:4326 (WGS84)") throw Error("manifest 최초 생성 시각·도시·좌표계를 확인하세요.");
+  const members=new Set(Array.isArray(pack.files) ? pack.files.map(row=>row?.file) : []);
+  const missing=initialFiles.filter(name=>!members.has(name));
+  if (missing.length || members.size !== initialFiles.length || pack.files?.length !== initialFiles.length)
+    throw Error("manifest 초기 20개 파일 목록을 확인하세요. "+missing.join(", "));
 }
 
 // This is the legacy package manifest. Keep its file list and original
@@ -85,17 +103,42 @@ function digest(paths) {
 
 export function envNames(text) {
   // Includes the accessor in live/keys.ts, Worker bindings and Python importers.
-  return [...new Set([...text.matchAll(/(?:\benv(?:\??\.|\[["']|\(["'])|os\.(?:environ\.get|getenv)\(["'])([A-Z][A-Z0-9_]+)/g)].map(m=>m[1]))].sort();
+  const names=new Set();
+  const collect=(source,pattern)=>{ for (const m of source.matchAll(pattern)) names.add(m[1]); };
+  collect(text,/(?:\benv(?:\??\.|\[["']|\(["'])|os\.(?:environ\.get|getenv)\(["']|os\.environ\[["'])([A-Z][A-Z0-9_]+)/g);
+  // Optional bindings can be declared on a narrower Worker type and
+  // accessed through an alias, e.g. const safety = env as Env & SafetyEnv.
+  for (const [,decl] of text.matchAll(/\b(?:interface|type)\s+\w*Env\b[^{;\n]*\{([^}]*)\}/g))
+    collect(decl,/\b([A-Z][A-Z0-9_]+)\??\s*:/g);
+  for (const [,alias] of text.matchAll(/\b(?:const|let)\s+(\w+)\s*=\s*env\b/g))
+    collect(text,new RegExp("\\b"+alias+"\\??\\.([A-Z][A-Z0-9_]+)\\b","g"));
+  return [...names].sort();
 }
 
-function verifyLinks(filename, contents=read(filename)) {
+function anchors(contents) {
+  const raw=contents.replace(/```[^]*?```/g,"");
+  const found=new Set([...raw.matchAll(/<a\s+id="([^"]+)"/g)].map(m=>m[1]));
+  for (const [,heading] of raw.matchAll(/^#{1,6}\s+(.+)$/gm)) {
+    const slug=heading.trim().toLowerCase().replace(/[^\p{L}\p{N}\p{M} _-]/gu,"").replace(/ /g,"-");
+    found.add(slug);
+  }
+  return found;
+}
+
+function verifyLinks(filename, contents, generatedSections) {
   const raw=contents.replace(/```[^]*?```/g,"");
   for(const match of raw.matchAll(/\]\(([^)\s]+)\)/g)) {
-    const target=match[1].split("#")[0].split("?")[0];
-    if(!target||target.startsWith("/")||/^(?:https?:|tel:|mailto:)/.test(target))continue;
-    const path=resolve(base,dirname(filename),decodeURIComponent(target));
-    if (path===join(base, inventory)) continue;
-    if (!path.startsWith(base+"/") || !existsSync(path)) throw Error(filename+" · 연결할 파일이 없습니다. "+target);
+    const [location,fragment]=match[1].split("#");
+    const target=location.split("?")[0];
+    if(target.startsWith("/")||/^(?:https?:|tel:|mailto:)/.test(target))continue;
+    const path=target ? resolve(base,dirname(filename),decodeURIComponent(target)) : join(base,filename);
+    const isInventory=path===join(base,inventory);
+    if (!path.startsWith(base+"/") || (!isInventory && !existsSync(path)))
+      throw Error(filename+" · 연결할 파일이 없습니다. "+target);
+    if (fragment && path.endsWith(".md")) {
+      const sections=isInventory ? generatedSections : anchors(readFileSync(path,"utf8"));
+      if (!sections.has(decodeURIComponent(fragment))) throw Error(filename+" · 문서 제목이나 앵커를 확인하세요. "+match[1]);
+    }
   }
 }
 
@@ -116,8 +159,8 @@ export function generate() {
   const groups=json("docs/source-catalog.json");
   if (!groups.length || new Set(groups.map(g=>g.id)).size!==groups.length)throw Error("출처 ID가 빠졌거나 중복됩니다.");
   const src=files("src");
-  const data=[...files("data"),...src.filter(p=>/\.(?:json|geojson|csv|tsv|jsonl|bin|sqlite|zip|gz)$/.test(p)),
-    ...files("public").filter(p=>p.startsWith("public/clay/")||/\.(?:csv|geojson|json|tsv|jsonl|bin|zip|gz)$/.test(p))];
+  const data=[...files("data"),...src.filter(p=>/\.(?:json|geojson|csv|tsv|jsonl|bin|sqlite|zip|gz|webp|png|jpe?g|svg|avif|glb|gltf)$/.test(p)),
+    ...files("public").filter(p=>!["public/llms.txt","public/webmcp.md"].includes(p))];
   const api=src.filter(p=>/^src\/app\/api\/.+\/route\.[tj]sx?$/.test(p));
   const paths=new Map(api.map(p=>[p.slice("src/app/api/".length,p.lastIndexOf("/")),p]));
   if(api.length!==paths.size)throw Error("중복 API 경로");
@@ -126,9 +169,9 @@ export function generate() {
   const moduleFiles=files("relay/src").filter(p=>p.endsWith(".ts"));
   const builders=files("scripts").filter(p=>/\.(?:py|mjs|ts|sh)$/.test(p)&&!/^scripts\/(?:check-|bench-)/.test(p));
   const tracked=new Set(groups.flatMap(g=>[...g.code,...g.views]));
-  const logic=src.filter(p=>p.startsWith("src/lib/")&&/\.[jt]sx?$/.test(p));
+  const logic=src.filter(p=>/\.[jt]sx?$/.test(p) && !p.endsWith(".d.ts") && !api.includes(p));
   for(const path of [...logic,...moduleFiles,...builders,...files("migrations").filter(p=>p.endsWith(".sql"))])
-    if(!tracked.has(path))throw Error("가공·중계·저장 경로 등록 누락 "+path);
+    if(!tracked.has(path))throw Error("화면·가공·중계·저장 경로 등록 누락 "+path);
 
   const listed = read("src/lib/data.ts").match(/export const DATA_FILES\s*=\s*\[([^]*?)\]/)?.[1];
   if (!listed)throw Error("공개 다운로드 목록을 확인하세요.");
@@ -147,13 +190,13 @@ export function generate() {
   const missing=[...samples.keys()].filter(k=>!guide.includes(code(k)));
   if (missing.length)throw Error("architecture.md에 설정의 용도와 미설정 동작을 적으세요. "+missing.join(", "));
   const guides=[...new Set(groups.map(g=>"docs/"+g.guide))];
-  for(const page of new Set([...guides,"docs/architecture.md","docs/production.md","README.md","AGENTS.md","relay/README.md"]))verifyLinks(page);
+
 
   const out=[
     "# 데이터와 API 찾아보기","",
     "이 파일은 [출처 등록부](source-catalog.json)와 실제 파일에서 생성한다. 변경 절차는 [인수인계 안내](architecture.md)에 있다. 수치와 날짜는 현재 체크아웃한 자료의 메타데이터다. 기관의 최신 게시 여부와 실제 운영 응답은 별도로 확인한다.","",
-    "정보 묶음 "+groups.length+"개 · 데이터 및 점토 에셋 "+data.length+"개 · API "+api.length+"개 · 파일 다운로드 허용 목록 "+published.size+"개","","## 화면과 자료별 경로","",
-    "화면에서 필요한 항목을 골라 상세 절차를 따라간다. 표의 ‘처리 이력’은 화면과 관련 소스, API 구현 경로 및 내용에서 계산한 SHA-256 앞 16자리다. 이 값이 바뀌면 해당 묶음의 변환·캐시·표시 설명을 다시 검토한다.","",
+    "정보 묶음 "+groups.length+"개 · 데이터 및 공개 자료 "+data.length+"개 · API "+api.length+"개 · 파일 다운로드 허용 목록 "+published.size+"개","","## 화면과 자료별 경로","",
+    "화면에서 필요한 항목을 골라 상세 절차를 따라간다. 표의 ‘처리 이력’은 화면과 가공 코드, API 및 등록된 검사 파일의 경로와 내용에서 계산한 SHA-256 앞 16자리다. 이 값이 바뀌면 해당 묶음의 변환·캐시·표시 설명을 다시 검토한다.","",
     "| 묶음 | 제공자·근거 | 구성과 예외 | 상세 절차 | 처리 이력 |","|---|---|---|---|---|",
   ];
   for(const g of groups) {
@@ -163,7 +206,10 @@ export function generate() {
     const sources=g.sources.map((url,n)=>{
       return "["+(n+1)+"]("+sourceLink(url)+")";
     }).join(" ");
-    const adapters=[...g.code,...g.views,...g.routes.map(route=>paths.get(route))];
+    if (!g.sources.length && !["community","usage","system"].includes(g.id))
+      throw Error("공식 출처 주소 누락 "+g.id);
+    if (new Set(g.sources).size!==g.sources.length) throw Error("중복 출처 주소 "+g.id);
+    const adapters=[...g.code,...g.views,...g.routes.map(route=>paths.get(route)),...g.tests];
     out.push("| ["+g.title+"](#"+g.id+") | "+g.origin+" "+sources+" | "+g.use+" | ["+g.guide+"]("+g.guide+") | "+code(digest(adapters))+" |");
   }
   out.push("","## API에서 역으로 찾기","","인자·상태 코드·응답 헤더는 해당 구현에서 확인한다. 인증키와 실제 주소, 사용자 요청은 이 문서에 포함하지 않는다.","",
@@ -187,19 +233,27 @@ export function generate() {
       const members=data.filter(path=>matches(pattern,path));
       const multiple=pattern.includes("*");
       const name=multiple?dirname(pattern):pattern;
-      const access=published.has(pattern)?"파일 API":name.startsWith("public/")?"정적 공개":"내부";
-      const shape=multiple?"파일 "+members.length:sourceShape(name,read(name));
+      const access=published.has(pattern)?"파일 API":name.startsWith("public/")?"정적 공개":
+        /\.(?:webp|png|jpe?g|svg|avif|glb|gltf)$/.test(name)?"화면 에셋":"내부";
+      const shape=multiple?"파일 "+members.length:/\.((geo)?json)$/.test(name)?sourceShape(name,read(name)):
+        name.split(".").pop().toUpperCase()+" · "+statSync(join(base,name)).size+" B";
       out.push("| "+link(name,pattern)+" | "+access+" | "+(shape||"문서·표") + " | "+code(digest(members))+" |");
     }
   }
   out.push("","## 실행 설정의 참조 위치","","값과 등록 상태는 읽지 않는다. 사용처와 장애 시 동작은 [운영 설명](architecture.md)에서 확인한다.","",
     "| 이름 | 참조 파일 |","|---|---|");
   for(const name of [...samples.keys()].sort())out.push("| "+code(name)+" | "+samples.get(name).map(f=>link(f)).join(" · ")+" |");
-  return out.join("\n")+"\n";
+  const generated=out.join("\n")+"\n";
+  const sections=anchors(generated);
+  for(const page of new Set([...guides,"docs/architecture.md","docs/production.md","README.md","AGENTS.md","relay/README.md"]))
+    verifyLinks(page, read(page), sections);
+  verifyLinks(inventory, generated, sections);
+  return generated;
 }
 
 export function audit({write=false, refreshManifest=false}={}) {
   const old=json(manifest);
+  checkInitialPackage(old);
   const next=rebuildManifest(old,file=>readFileSync(join(base,"data",file)));
   if (JSON.stringify(old)!==JSON.stringify(next)) {
     const changed=next.files.filter((row,i)=>JSON.stringify(row)!==JSON.stringify(old.files[i])).map(row=>row.file);
@@ -207,7 +261,6 @@ export function audit({write=false, refreshManifest=false}={}) {
     writeFileSync(join(base,manifest),JSON.stringify(next,null,2)+"\n");
   }
   const generated=generate();
-  verifyLinks(inventory, generated);
   if(!exists(inventory)||read(inventory)!==generated){
     if(!write)throw Error("출처 문서가 현재 자료와 다릅니다. 변경 설명과 기준일을 대조한 후 npm run sources:update 실행");
     writeFileSync(join(base,inventory),generated);

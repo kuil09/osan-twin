@@ -14,7 +14,7 @@
 
 ## 원본 보관과 공개 응답
 
-- [data/manifest.json](../data/manifest.json)의 `generated_at_kst`는 20개 파일을 묶었던 시각(2026-12-30 04:31 KST)이다. `files[]`의 `file`, `bytes`, `sha256`은 저장 파일 기준이다. [data/sources.json](../data/sources.json)에는 14개 출처가 있다. 이후 추가된 개별 시설과 일부 GIS 가공 이력은 해당 데이터와 생성 스크립트에도 흩어져 있다.
+- [data/manifest.json](../data/manifest.json)의 `generated_at_kst`는 20개 파일을 묶었던 시각(2026-12-30 04:31:44 KST)이다. [출처 검사](../scripts/check-sources.mjs)의 `checkInitialPackage`가 대상 파일명 20개, 시각, 오산시 코드와 WGS84 표기를 별도로 대조한다. 새 자료는 등록부에 추가하고 이 초기 목록은 그대로 둔다. `files[]`의 `file`, `bytes`, `sha256`은 저장 파일 기준이다. [data/sources.json](../data/sources.json)에는 14개 출처가 있다. 이후 추가된 개별 시설과 일부 GIS 가공 이력은 해당 데이터와 생성 스크립트에도 흩어져 있다.
 - `reference_date`·`referenceDate`·`asOf`는 해당 자료 기준일, `coordDate`·`coordinatesAsOf`는 위치 자료 기준일, `checkedAt`·`checkedOn`·`checked`는 확인일, `collected_at`은 수집 시각이다. `generated_at`이나 HTTP 응답 시각으로 빠진 날짜를 채우지 않는다. 같은 피처 안에서도 인구, 건물, 좌표의 시점이 다를 수 있다.
 - [HomeApp.tsx](../src/components/HomeApp.tsx)는 집 등록과 우리집 지도에 `CityMap`을 클라이언트에서 불러온다. 별도 `/map` 경로는 [CityMapLoader.tsx](../src/components/CityMapLoader.tsx)가 지도 코드와 함께 기본 파일을 미리 요청하고 `/api/life` 결과를 `map/city-markers.ts`로 가공한다. [initial-files.ts](../src/lib/map/initial-files.ts)의 `createBaseRequest`가 6종을 병렬 요청한다. 인수·취소와 45초 제한도 이곳에서 확인한다.
 - [데이터 경로](../src/app/api/data/%5Bfile%5D/route.ts)는 [data.ts](../src/lib/data.ts)의 `DATA_FILES` 허용 목록으로 제한한다. `readDataText`는 일부 통계의 매매·실거래 필드를 제거하고, 행사 데이터에는 공개 보관본을 쓴다. [map-data.ts](../src/lib/map/map-data.ts)는 `?view=map`에서 건물명·시설·상가를 추가로 정리한다. [licenses.ts](../src/lib/licenses.ts)의 `dataNotice`가 지정한 자료에는 `_license` 고지가 붙는다. 따라서 원본과 응답의 해시는 달라질 수 있다.
@@ -137,6 +137,9 @@ python3 scripts/extend-west-roads.py "$work/west.json"
 5. `RegionMnyFacltStus`에서 오산시, 계속사업자(01), 폐업일 없음, 정제 도로명주소가 있는 행을 선별한다. [osaek-pay.ts](../src/lib/osaek-pay.ts)는 정규화한 상호·도로명·건물번호가 맞고 중복 후보가 없으며 양쪽에 적힌 동·층·호가 충돌하지 않을 때만 연결한다. `src/lib/osaek-pay-data.json`은 2027-01-01 API 대조 490개로 시장 외 생활 가게·병의원 등도 포함한다. [OsaekPay.tsx](../src/components/OsaekPay.tsx)는 상세에 조회일과 시청 검색 링크를 보여 준다. 단말기의 현재 결제 가능 여부를 보증하지 않는다.
 
 ## 아이콘과 이용 조건
+
+- [시장 골목 지도](../src/app/market/osaek/MarketDrawing.tsx)는 `clay/guide.webp`와 `clay/detail.webp`를 모듈로 불러온다. 교체 시 [생성 절차](osaek-market.md), [화면 코드](../src/app/market/osaek/MarketMap.tsx), 이미지 2개의 지문을 함께 확인한다.
+- [초기 화면 아이콘](../public/home/) 14개는 이전 경로의 정적 파일이다. 현재 클레이 아이콘을 바꿀 때는 `public/clay/`와 아래 경로를 확인한다. 배포 경로에 있다는 사실만으로 실제 사용을 단정하지 않는다.
 
 - [clay-icons.ts](../src/lib/clay-icons.ts)의 `clayIcon`·`placeIcon`·`lifeIcon`은 화면용 [public/clay/](../public/clay/) PNG 24종과 연결된다. [이슈 #3](https://github.com/kuil09/osan-twin/issues/3) 제공 이미지의 원저작자와 상업 이용·재배포 조건은 [라이선스 검토 기록](license-audit.md)에서도 미확정이다. 별도 WebP 중 `briefcase`·`foldmap`의 재생성 명령도 확인되지 않았다.
 - `node scripts/render-station-icons.mjs`는 Playwright의 Chrome과 로컬 Three.js로 `station-metro.webp`·`station-rail.webp`·`station-coach.webp`를 224×160으로 렌더링한다. [Three.js](../public/licenses/three.txt)와 [claymation](../public/licenses/claymation.txt)의 코드 고지는 별도 이미지·지도 자료의 사용권과 구별한다.
