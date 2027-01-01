@@ -13,7 +13,7 @@
 | [건물·도로·철도·토지·물·지형](#basemap) | Overture, OSM, TomTom, 건축물대장, Copernicus DEM [1](https://docs.overturemaps.org/attribution/) [2](https://www.openstreetmap.org/copyright) [3](https://www.data.go.kr/data/15044720/fileData.do) [4](https://registry.opendata.aws/copernicus-dem/) | 도시 범위와 서쪽 확장분을 결합한다. 건물 높이의 추정 근거와 지형 단위를 유지하고 다운로드에 레이어별 귀속 문구를 붙인다. | [map-data.md](map-data.md) | `104bf0b8fafa7230` |
 | [행정동 경계와 동 통계](#boundary) | 행정동 경계 자료, 주민등록 지표, 앱의 동별 집계 [1](https://github.com/vuski/admdongkor) [2](https://jumin.mois.go.kr/) | 지도 경계와 통계 기준을 따로 본다. 법정동과 행정동을 혼합하지 않고 면 경계와 화면 색을 검증한다. | [map-data.md](map-data.md) | `f891a499b763ac18` |
 | [아파트·우리집 주소·근접 거리](#housing) | 오산시 공동주택, 건축물대장, 상가·승강기 자료 [1](https://www.data.go.kr/data/3082160/fileData.do) [2](https://www.data.go.kr/data/15044720/fileData.do) | 단지·도로명·건물번호로 결합한다. 공개 자료는 대표점과 실제 현관을 구분하고 실거래 원행과 내부 집계는 노출하지 않는다. | [map-data.md](map-data.md) | `4809390cd470a292` |
-| [학교·어린이집·공원·문화·공공시설](#poi) | 공공데이터포털 전국 표준자료, 어린이집 공시, OSM, 시설별 홈페이지와 원문 [1](https://www.data.go.kr/) [2](https://info.childcare.go.kr/info/oais/openapi/OpenApiInfoSl.jsp?flag=VIEW&svcseq=84&total=42&limit=10) [3](https://www.osan.go.kr/) | 시설 ID·기준일·좌표 정밀도를 보존한다. 사이트별 공지와 연락처를 결합하고 같은 건물 중복 및 축척별 충돌을 검사한다. | [map-data.md](map-data.md) | `ad192483c66f434a` |
+| [학교·어린이집·공원·문화·공공시설](#poi) | 공공데이터포털 전국 표준자료, 어린이집 공시, OSM, 시설별 홈페이지와 원문 [1](https://www.data.go.kr/) [2](https://info.childcare.go.kr/info/oais/openapi/OpenApiInfoSl.jsp?flag=VIEW&svcseq=84&total=42&limit=10) [3](https://www.osan.go.kr/) [4](https://www.data.go.kr/data/15012891/standard.do) [5](https://www.data.go.kr/data/15012896/standard.do) [6](https://www.data.go.kr/data/15051059/fileData.do) [7](https://download.geofabrik.de/asia/south-korea.html) | 시설 ID·기준일·좌표 정밀도를 보존한다. 사이트별 공지와 연락처를 결합하고 같은 건물 중복 및 축척별 충돌을 검사한다. | [map-data.md](map-data.md) | `292a97505df54e95` |
 | [의료기관·약국·동물병원](#health) | 국립중앙의료원 공공 API 저장본과 동물병원별 인허가·기관 안내 [1](https://apis.data.go.kr/B552657/HsptlAsembySearchService/getHsptlMdcncListInfoInqire) [2](https://apis.data.go.kr/B552657/ErmctInsttInfoInqireService/getParmacyListInfoInqire) | 기관별 요일, 공휴일, 자정 경계와 예외를 반영한다. 시간 정보가 없으면 진료 여부를 단정하지 않는다. | [map-data.md](map-data.md) | `3a8c7f0adf83d7b4` |
 | [동네 가게·마트·다이소·지점](#retail) | 소상공인시장진흥공단 상가정보, 인허가, 체인 공식 매장과 검토한 안내 [1](https://www.data.go.kr/data/15083033/fileData.do) | 지점·건물·주소를 대조한다. 음식점은 데이터에 남기되 독립 지도 모형을 만들지 않는다. 휴무일이 있으면 평소 영업시간보다 먼저 적용한다. | [map-data.md](map-data.md) | `039fc27643918f1f` |
 | [오색시장 내부 골목과 점포](#market) | 온누리 가맹점 CSV, 상가정보 ZIP, 시장 안내도 대조 [1](https://www.data.go.kr/data/3060079/fileData.do) [2](https://www.data.go.kr/data/15083033/fileData.do) | 주소와 건물로 묶고 골목을 연결한다. 안내도와 실제 점포 진입점을 구별한다. 가맹 여부로 영업 상태를 판단하지 않는다. | [map-data.md](map-data.md) | `d55b7937e493b211` |
@@ -35,11 +35,11 @@
 | [기관 동영상](#video) | 공식 채널과 YouTube 공개 피드·지원 API [1](https://www.youtube.com/@osan_si) [2](https://developers.google.com/youtube/v3) | 영상 식별자와 게시 주체를 확인하고 장소 단위로 연결한다. 재생 동작과 목록 조회를 분리한다. | [community-data.md](community-data.md) | `2fa01ffeaecf3631` |
 | [학교·급식·일정·시간표](#school) | 교육부 나이스 학교기본정보·급식·일정·학급·학과·계열·강의실과 학교급별 시간표, 학교 홈페이지 [1](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN17020190531110010104913&infSeq=2) [2](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN17320190722180924242823&infSeq=2) [3](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN17220190722175038389180&infSeq=2) [4](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN15320190408174919197546&infSeq=2) [5](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN13920190311110530306647&infSeq=2) [6](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN14020190311111456561190&infSeq=2) [7](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN14120190311112536362172&infSeq=2) [8](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN15020190408160341416743&infSeq=2) [9](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN15120190408165334348844&infSeq=2) [10](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN18620200826103326268120&infSeq=2) [11](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN18520200826093359591792&infSeq=2) | J10과 학교 코드·명칭·주소·공식 도메인을 대조한다. 학년도는 3월에 바뀌며, 학교 선택과 별개로 학년·반은 기기에서만 고른다. 무자료와 오류를 구분한다. | [education-data.md](education-data.md) | `207867fb0726bdf4` |
 | [학원·교습소와 공개 교습비](#academies) | 교육부 나이스와 경기도 주소·좌표, 오산시 공동주택·기존 건물 주소록 [1](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN19220231012134453534385&infSeq=2) [2](https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=POQF9EVK5RB8XOPTEH3D21077469&infSeq=1) [3](https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=M9L8CJ5197ZGJ7G86014712182&infSeq=1) [4](https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=3NPA52LBMO36CQEQ1GMY28894927&infSeq=1) [5](https://www.data.go.kr/data/3082160/fileData.do) | 관할과 실제 주소가 달라 경기도 전체를 오산시·화성시 조회와 대조한다. 금액이 공개된 과정과 대표 위치의 종류를 구분한다. 키와 휴대전화, 대표자 이름을 저장하지 않는다. | [education-data.md](education-data.md) | `dd020a1031d85d33` |
-| [도시 통계와 가정 시나리오](#city) | 공개 지표와 앱 내 기준 자료, 파일별 작성 가정 [1](https://www.osan.go.kr/portal/contents.do?mId=0502010000) | 도시 개황과 침수·교통·세교 시나리오를 분리한다. 모형 결과는 공식 예측에 쓰지 않는다. 원문 없는 수치와 실거래 자료의 공개 범위를 확인한다. | [architecture.md](architecture.md) | `1c2eae4a164fd274` |
+| [도시 통계와 가정 시나리오](#city) | 공개 지표와 앱 내 기준 자료, 파일별 작성 가정 [1](https://www.osan.go.kr/portal/contents.do?mId=0502010000) [2](https://jumin.mois.go.kr/) [3](https://www.data.go.kr/data/15062243/fileData.do) [4](https://www.data.go.kr/data/15125239/fileData.do) [5](https://www.eum.go.kr/web/gs/gv/gvGosiDet.jsp?seq=626159) [6](https://www.korea.kr/news/policyNewsView.do?newsId=148957377) | 도시 개황과 침수·교통·세교 시나리오를 분리한다. 모형 결과는 공식 예측에 쓰지 않는다. 원문 없는 수치와 실거래 자료의 공개 범위를 확인한다. | [architecture.md](architecture.md) | `1c2eae4a164fd274` |
 | [한국 날짜·공휴일](#day) | 우주항공청 월력요항과 관공서 공휴일 규정 [1](https://www.kasa.go.kr/prog/plcyBrf/brief/kor/sub01_01_04/view.do?plcyBrfNo=431) [2](https://www.law.go.kr/lsInfoP.do?chrClsCd=010102&lsiSeq=285779&viewCls=lsRvsDocInfoR) | 서울 날짜로 오늘과 내일을 정한다. 공휴일과 별도 휴무, 교통 운행일을 구분한다. | [architecture.md](architecture.md) | `2ddb78ee26bdbb41` |
 | [제보·게시와 검토](#community) | 내부 작성 및 검토 기록  | 운영 플래그와 권한 확인을 거친다. 보류된 자료와 내부 식별자를 공개 응답이나 문서에 복제하지 않는다. | [architecture.md](architecture.md) | `9e4bc24427e58513` |
 | [동의와 이용 집계](#usage) | 앱의 제한된 이벤트와 사용자 선택  | 이용 동의와 광고 설정을 분리한다. 집 주소, 좌표, 검색어나 개인별 이용 이력을 기록하지 않는다. | [architecture.md](architecture.md) | `db7dd56d55ebc60a` |
-| [배포·공개 범위·중계기·초기 자료](#system) | 저장소 내부 생성 기록·기술 구성  | manifest는 초기 패키지의 지정 파일만 검증한다. 파일 공개 허용 목록과 서버 전용 자료를 따로 검사한다. pilot과 cleanup은 초기 기획·감사 근거다. | [architecture.md](architecture.md) | `0f4db0ee5ab99a84` |
+| [배포·공개 범위·중계기·초기 자료](#system) | 저장소 내부 생성 기록·기술 구성  | manifest는 초기 패키지의 지정 파일만 검증한다. 파일 공개 허용 목록과 서버 전용 자료를 따로 검사한다. pilot과 cleanup은 초기 기획·감사 근거다. | [architecture.md](architecture.md) | `3e92c5ff491dfd8d` |
 
 ## API에서 역으로 찾기
 
@@ -141,12 +141,12 @@
 
 - 원자료 및 처리 근거는 [map-data.md](map-data.md)에서 확인한다.
 - 화면 [src/components/CivicPlacePanel.tsx](../src/components/CivicPlacePanel.tsx) · [src/components/PlaceDetails.tsx](../src/components/PlaceDetails.tsx) · [src/components/FacilityDetails.tsx](../src/components/FacilityDetails.tsx) · [src/components/FamilyVisit.tsx](../src/components/FamilyVisit.tsx) · [src/components/Camping.tsx](../src/components/Camping.tsx) · [src/components/CityHallGuide.tsx](../src/components/CityHallGuide.tsx)
-- 구현 [src/lib/map/municipal.ts](../src/lib/map/municipal.ts) · [src/lib/map/municipal-sites.ts](../src/lib/map/municipal-sites.ts) · [src/lib/map/parks.ts](../src/lib/map/parks.ts) · [src/lib/map/sites.ts](../src/lib/map/sites.ts) · [src/lib/map/civic-places.ts](../src/lib/map/civic-places.ts) · [src/lib/map/landmarks.ts](../src/lib/map/landmarks.ts) · [src/lib/map/venue-news.ts](../src/lib/map/venue-news.ts) · [src/lib/map/facility-layout.ts](../src/lib/map/facility-layout.ts) · [src/lib/map/host-buildings.ts](../src/lib/map/host-buildings.ts) · [src/lib/map/libraries.ts](../src/lib/map/libraries.ts) · [src/lib/map/camping.ts](../src/lib/map/camping.ts) · [src/lib/map/heritage.ts](../src/lib/map/heritage.ts) · [src/lib/map/service-facilities.ts](../src/lib/map/service-facilities.ts) · [src/lib/map/city-markers.ts](../src/lib/map/city-markers.ts) · [src/lib/map/legacy-layers.ts](../src/lib/map/legacy-layers.ts) · [src/lib/map/site-directory.ts](../src/lib/map/site-directory.ts) · [src/lib/map/park-model.ts](../src/lib/map/park-model.ts) · [src/lib/map/stadium.ts](../src/lib/map/stadium.ts)
-- 검증 [scripts/check-facilities.mjs](../scripts/check-facilities.mjs) · [scripts/check-facility-details.test.mjs](../scripts/check-facility-details.test.mjs) · [scripts/check-parks.test.mjs](../scripts/check-parks.test.mjs) · [scripts/check-landmarks.test.mjs](../scripts/check-landmarks.test.mjs) · [scripts/check-facility-layout.test.mjs](../scripts/check-facility-layout.test.mjs) · [scripts/check-municipal-offices.test.mjs](../scripts/check-municipal-offices.test.mjs) · [scripts/check-city-markers.test.mjs](../scripts/check-city-markers.test.mjs)
+- 구현 [src/lib/map/municipal.ts](../src/lib/map/municipal.ts) · [src/lib/map/municipal-sites.ts](../src/lib/map/municipal-sites.ts) · [src/lib/map/parks.ts](../src/lib/map/parks.ts) · [src/lib/map/sites.ts](../src/lib/map/sites.ts) · [src/lib/map/civic-places.ts](../src/lib/map/civic-places.ts) · [src/lib/map/landmarks.ts](../src/lib/map/landmarks.ts) · [src/lib/map/venue-news.ts](../src/lib/map/venue-news.ts) · [src/lib/map/facility-layout.ts](../src/lib/map/facility-layout.ts) · [src/lib/map/host-buildings.ts](../src/lib/map/host-buildings.ts) · [src/lib/map/libraries.ts](../src/lib/map/libraries.ts) · [src/lib/map/camping.ts](../src/lib/map/camping.ts) · [src/lib/map/heritage.ts](../src/lib/map/heritage.ts) · [src/lib/map/service-facilities.ts](../src/lib/map/service-facilities.ts) · [src/lib/map/city-markers.ts](../src/lib/map/city-markers.ts) · [src/lib/map/legacy-layers.ts](../src/lib/map/legacy-layers.ts) · [src/lib/map/site-directory.ts](../src/lib/map/site-directory.ts) · [src/lib/map/park-model.ts](../src/lib/map/park-model.ts) · [src/lib/map/stadium.ts](../src/lib/map/stadium.ts) · [scripts/facility-provenance.mjs](../scripts/facility-provenance.mjs) · [scripts/read-facility-files.py](../scripts/read-facility-files.py)
+- 검증 [scripts/check-facilities.mjs](../scripts/check-facilities.mjs) · [scripts/check-facility-details.test.mjs](../scripts/check-facility-details.test.mjs) · [scripts/check-parks.test.mjs](../scripts/check-parks.test.mjs) · [scripts/check-landmarks.test.mjs](../scripts/check-landmarks.test.mjs) · [scripts/check-facility-layout.test.mjs](../scripts/check-facility-layout.test.mjs) · [scripts/check-municipal-offices.test.mjs](../scripts/check-municipal-offices.test.mjs) · [scripts/check-city-markers.test.mjs](../scripts/check-city-markers.test.mjs) · [scripts/check-facility-provenance.test.mjs](../scripts/check-facility-provenance.test.mjs)
 
 | 입력 | 공개 경로 | 자료 구조·시점 | 지문 |
 |---|---|---|---|
-| [data/facilities.geojson](../data/facilities.geojson) | 파일 API | features 2983 | `a8edc17bcde4090e` |
+| [data/facilities.geojson](../data/facilities.geojson) | 파일 API | features 2983 | `c586a2b4399bffb2` |
 | [data/places.json](../data/places.json) | 내부 | items 26 · generated_at 2026-12-31 | `d292c4d5ce92e596` |
 | [src/lib/map/civic-links.json](../src/lib/map/civic-links.json) | 내부 | 배열 58 | `cc096fd29e809d11` |
 | [src/lib/map/municipal-culture.json](../src/lib/map/municipal-culture.json) | 내부 | 배열 13 | `ace817a6f4f5d55c` |
@@ -506,7 +506,7 @@
 
 | 입력 | 공개 경로 | 자료 구조·시점 | 지문 |
 |---|---|---|---|
-| [data/manifest.json](../data/manifest.json) | 파일 API | files 20 · generated_at_kst 2026-12-30 | `f05a04e8c6f60c9a` |
+| [data/manifest.json](../data/manifest.json) | 파일 API | files 20 · generated_at_kst 2026-12-30 | `8633ed1b46fb59e4` |
 | [data/pilot.json](../data/pilot.json) | 내부 | 최상위 키 16 · checked_at 2026-12-31 | `1384220a36d4e25b` |
 | [data/cleanup.json](../data/cleanup.json) | 내부 | 최상위 키 10 · checked_at 2026-12-31 · generated_at 2026-12-31 | `4a1962ab1f01c914` |
 | [public/licenses/pretendard.txt](../public/licenses/pretendard.txt) | 정적 공개 | TXT · 4418 B | `0505e3b9fdbf301f` |
@@ -515,6 +515,84 @@
 | [public/next.svg](../public/next.svg) | 정적 공개 | SVG · 1375 B | `5cc83c2aa4cee73e` |
 | [public/vercel.svg](../public/vercel.svg) | 정적 공개 | SVG · 128 B | `260df6f6788443b5` |
 | [public/window.svg](../public/window.svg) | 정적 공개 | SVG · 385 B | `8b911d9b73d4cef8` |
+
+<a id="facility-origins"></a>
+
+## 기본 지도 시설 원장
+
+원장 2983개 지점 · 원천 코드 25개 · 유형 26개. 시설 자료 기준일 2955곳, 위치 시점만 있는 곳 25곳, 두 시점 모두 보류 3곳.
+
+좌표 정밀도별 건수는 `complex_center` 4 · `exact` 2900 · `interpolated` 77 · `low_precision_centroid` 2이다. [시설 대조 절차](map-data.md#facility-validation)에서 각 열의 의미와 노출 예외를 확인한다. [외부 파일 대조 기록](facility-evidence.json)은 2027-01-01에 확인한 공개본의 크기·해시와 대조 집계를 담는다. 원본 행과 심평원·정류장·OSM의 분수는 원장에 연결된 건수와 대조 대상 건수다. OSM은 지역 범위 안의 태그별 후보 수다. ‘기존 원장’은 저장 필드를 검사한 자료다.
+
+| 시설과 유형 | 원천 코드 | 근거 | 기준일 있음/원장 | 시설 자료 기준일 | 좌표 근거별 건수 | 대조 범위 |
+|---|---|---|---:|---|---|---|
+| 아파트 단지 (`apartment_complex`) | `datago_osan_apartments` | [3082160](https://www.data.go.kr/data/3082160/fileData.do) | 110/110 | 2026-06-11 | `community_building` 1 · `exact_road_match` 108 · `garage_point` 1 | 기존 원장 · 위치 2026-09-30 ~ 2026-11-30 (2일) |
+| 버스정류장(국토부) (`bus_stop_molit`) | `datago_molit_bus_stops` | [15067528](https://www.data.go.kr/data/15067528/fileData.do) | 484/484 | 2026-11-09 | `source` 484 | 정보수집일 · 484/484 · 좌표 대조 · 공개 2026-11-09 |
+| 방범·교통 CCTV (`cctv_official`) | `std_osan_cctv` | [15013094](https://www.data.go.kr/data/15013094/standard.do) | 185/185 | 2020-09-10 | `source` 185 | 기존 원장 · 보관 |
+| 어린이집 (`childcare`) | `childcare_84` | [childcare_84](https://info.childcare.go.kr/info/oais/openapi/OpenApiInfoSl.jsp?flag=VIEW&svcseq=84&total=42&limit=10) | 186/186 | 2026-11-30 | `apt_profiles` 2 · `source` 184 | 기존 원장 |
+| 전기차충전소 (`ev_charger`) | `std_osan_ev_chargers` | [15013115](https://www.data.go.kr/data/15013115/standard.do) | 24/24 | 2020-09-22 | `source` 24 | 기존 원장 · 보관 |
+| 공장·제조시설 (`factory`) | `datago_osan_factories` | [15033599](https://www.data.go.kr/data/15033599/fileData.do) | 212/212 | 2026-06-30 | `exact_road_match` 152 · `low_precision_centroid` 1 · `road_interpolated` 59 | 원본 행 · 212/381 |
+| 착한가격업소 (`goodprice_store`) | `datago_osan_goodprice` | [3082153](https://www.data.go.kr/data/3082153/fileData.do) | 8/8 | 2026-10-13 | `exact_road_match` 7 · `matched_std` 1 | 시 자료 대조 |
+| 무더위쉼터 (`heat_shelter`) | `std_osan_heat_shelters` | [15013199](https://www.data.go.kr/data/15013199/standard.do) | 121/121 | 2020-07-01 | `source` 121 | 기존 원장 · 보관 |
+| 병·의원 (`hospital_clinic`) | `datago_hira_pharmacies` | [15051059](https://www.data.go.kr/data/15051059/fileData.do) | 267/267 | 2026-09-30 | `source` 267 | 심평원 분기본 · 267/267 · 전용 표시 · 좌표 대조 |
+| 실내공기질 관리시설 (`indoor_air_facility`) | `datago_osan_indoor_air` | [15152164](https://www.data.go.kr/data/15152164/fileData.do) | 102/105 | 2026-10-26 | `exact_road_match` 97 · `matched_osm` 1 · `road_interpolated` 7 | 시 자료 대조 · 복수 후보 3 |
+| 어린이놀이시설(실내) (`indoor_playground`) | `datago_osan_indoor_playgrounds` | [15128240](https://www.data.go.kr/data/15128240/fileData.do) | 26/26 | 2026-12-07 | `exact_road_match` 26 | 시 자료 대조 |
+| IoT 중계기 (`iot_repeater`) | `datago_osan_iot_repeaters` | [15178010](https://www.data.go.kr/data/15178010/fileData.do) | 50/50 | 2026-10-29 | `source` 50 | 원본 행 · 50/50 · 좌표 대조 |
+| 유치원 (`kindergarten`) | `osm_osan_childcare_kindergartens` | [osm](https://download.geofabrik.de/asia/south-korea.html) | 0/21 | — | `source` 21 | 추출본 위치 · 21/32 · 위치 2026-12-31 |
+| 지식산업센터 (`knowledge_center`) | `datago_osan_knowledge_centers` | [15116967](https://www.data.go.kr/data/15116967/fileData.do) | 3/3 | 2026-11-30 | `source` 3 | 시 자료 대조 |
+| 공공도서관 (`library`) | `std_osan_libraries` | [15013109](https://www.data.go.kr/data/15013109/standard.do) | 7/7 | 2026-06-04 | `cheonghak_complex` 1 · `source` 6 | 기존 원장 |
+| 공영·민영 주차장 (`parking_lot`) | `std_osan_parking_lots` | [15012896](https://www.data.go.kr/data/15012896/standard.do) | 44/44 | 2026-10-13 | `source` 44 | 원본 행 · 44/44 · 좌표 대조 |
+| 약국 (`pharmacy`) | `datago_hira_pharmacies` | [15051059](https://www.data.go.kr/data/15051059/fileData.do) | 103/103 | 2026-09-30 | `source` 103 | 심평원 분기본 · 103/103 · 전용 표시 · 좌표 대조 |
+| 보호수 (`protected_tree`) | `std_osan_protected_trees` | [15013194](https://www.data.go.kr/data/15013194/standard.do) | 4/4 | 2020-09-18 | `source` 4 | 기존 원장 · 보관 |
+| 공중화장실 (`public_toilet`) | `std_osan_public_toilets` | [15012892](https://www.data.go.kr/data/15012892/standard.do) | 60/60 | 2020-03-10 | `source` 60 | 기존 원장 · 보관 |
+| 철도·전철역 (`rail_station`) | `osm_pois_landuse` | [osm](https://download.geofabrik.de/asia/south-korea.html) | 0/4 | — | `source` 4 | 추출본 위치 · 4/6 · 위치 2026-12-31 |
+| 공인중개사 (`realtor`) | `datago_osan_realtors` | [3063140](https://www.data.go.kr/data/3063140/fileData.do) | 392/392 | 2026-08-07 | `exact_road_match` 385 · `road_interpolated` 7 | 원본 행 · 392/419 |
+| 학교(초·중·고) (`school_official`) | `std_osan_schools` | [15021148](https://www.data.go.kr/data/15021148/standard.do) | 47/47 | 2026-10-01 | `source` 47 | 기존 원장 · 전용 표시 |
+| 어린이보호구역 (`school_zone`) | `std_osan_school_zones` | [15012891](https://www.data.go.kr/data/15012891/standard.do) | 78/78 | 2026-08-03 | `source` 78 | 원본 행 · 78/78 · 좌표 대조 |
+| 체육시설 (`sports_facility`) | `datago_osan_sports` | [15033610](https://www.data.go.kr/data/15033610/fileData.do) | 328/328 | 2026-11-27 | `exact_road_match` 323 · `low_precision_centroid` 1 · `road_interpolated` 4 | 시 자료 대조 |
+| 도시공원 (`urban_park`) | `std_osan_parks` | [15012890](https://www.data.go.kr/data/15012890/standard.do) | 110/110 | 2026-12-15 | `source` 110 | 기존 원장 |
+| 복지시설 (`welfare_facility`) | `datago_osan_welfare_facilities` | [3072088](https://www.data.go.kr/data/3072088/fileData.do) | 4/4 | 2026-06-02 | `source` 4 | 시 자료 대조 |
+
+<a id="osan-files"></a>
+
+## 오산시와 도시공사 공개 자료
+
+[카탈로그](../src/lib/osan-catalog.json)의 2026-12-31 저장본. 원본 32종 중 17종이 표시용 행을 담고 있다. 가공 행 수는 [열 변환](../scripts/osan_catalog.py)을 거친 저장 행 수다. 화면의 필터와 별도로 센다. 수정일은 포털 메타데이터, 행 기준일은 변환 결과의 세 번째 열이다. ‘—’는 비어 있는 값이다. API는 포털의 공개 경로이며 발급·승인이나 운영 호출을 뜻하지 않는다.
+
+| 자료 | 제공기관 | 자료 ID | 수정일 | 원본 행 | 가공 행 | 행 기준일 | API |
+|---|---|---|---|---:|---:|---|---|
+| [대형폐기물 수수료](https://www.data.go.kr/data/15097803/fileData.do) | 경기도 오산시 | 15097803 | 2026-09-21 | 220 | 219 | 2026-08-25 | [경로](https://api.odcloud.kr/api/15097803/v1/uddi:77c9af5a-5240-4ebc-8ad8-e37aaf529321) |
+| [대형폐기물 수거업체](https://www.data.go.kr/data/15097809/fileData.do) | 경기도 오산시 | 15097809 | 2026-09-10 | 5 | 5 | — | [경로](https://api.odcloud.kr/api/15097809/v1/uddi:a152bc17-ac45-497d-b23f-f55e0624e662) |
+| [착한가격업소](https://www.data.go.kr/data/3082153/fileData.do) | 경기도 오산시 | 3082153 | 2026-10-13 | 35 | 35 | 2026-10-13 | [경로](https://api.odcloud.kr/api/3082153/v1/uddi:73550604-10c9-4530-a2b4-e10c5e6db861) |
+| [공영주차장](https://www.data.go.kr/data/15139670/fileData.do) | 오산도시공사 | 15139670 | 2026-05-06 | 24 | 24 | 2026-05-06 | [경로](https://api.odcloud.kr/api/15139670/v1/uddi:be863eef-2328-4200-8454-fa3e93e75b87) |
+| [의류수거함](https://www.data.go.kr/data/15127124/fileData.do) | 경기도 오산시 | 15127124 | 2025-03-17 | 814 | 814 | 2025-03-01 | [경로](https://api.odcloud.kr/api/15127124/v1/uddi:bc8eb523-756f-4d54-a81f-bb36890de9dc) |
+| [반려동물 배변봉투함](https://www.data.go.kr/data/15142404/fileData.do) | 경기도 오산시 | 15142404 | 2026-03-13 | 19 | 19 | 2026-03-12 | [경로](https://api.odcloud.kr/api/15142404/v1/uddi:0f9f25a4-0be3-4024-8361-c7db5f0a8771) |
+| [복지시설](https://www.data.go.kr/data/3072088/fileData.do) | 경기도 오산시 | 3072088 | 2026-06-02 | 4 | 4 | 2026-06-02 | [경로](https://api.odcloud.kr/api/3072088/v1/uddi:6aee0e26-332c-427e-b80b-913069b13c28) |
+| [실내 놀이터](https://www.data.go.kr/data/15128240/fileData.do) | 경기도 오산시 | 15128240 | 2026-12-07 | 28 | 28 | 2026-12-07 | [경로](https://api.odcloud.kr/api/15128240/v1/uddi:9ac5a676-dd7e-43a0-b767-afb988557a5f) |
+| [체육시설](https://www.data.go.kr/data/15033610/fileData.do) | 경기도 오산시 | 15033610 | 2026-11-27 | 352 | 352 | 2026-11-27 | [경로](https://api.odcloud.kr/api/15033610/v1/uddi:1d5e1fb2-6834-4fe6-a122-bd88ce943dc0) |
+| [병원·의원](https://www.data.go.kr/data/15131101/fileData.do) | 경기도 오산시 | 15131101 | 2026-01-16 | 254 | 254 | 2026-01-16 | [경로](https://api.odcloud.kr/api/15131101/v1/uddi:8c91d81d-490f-44a0-aa25-d3bf777f55c8) |
+| [오산·원동초 강습표(2020년)](https://www.data.go.kr/data/15004587/fileData.do) | 오산도시공사 | 15004587 | 2020-06-11 | 170 | 170 | 2020-05-08 | — |
+| [세교복지타운 수영 강습표(2020년)](https://www.data.go.kr/data/15034207/fileData.do) | 오산도시공사 | 15034207 | 2020-06-11 | 19 | 19 | 2020-05-08 | — |
+| [오산역 유동인구](https://www.data.go.kr/data/15155301/fileData.do) | 경기도 오산시 | 15155301 | 2026-10-29 | 294 | 294 | 2026-10-21 | [경로](https://api.odcloud.kr/api/15155301/v1/uddi:46784f45-e40e-4693-9eb6-b1cc31e92fee) |
+| [공동주택](https://www.data.go.kr/data/3082160/fileData.do) | 경기도 오산시 | 3082160 | 2026-10-30 | 110 | 110 | — | [경로](https://api.odcloud.kr/api/3082160/v1/uddi:9406354f-cfe4-4a50-b865-d1188035a1cb) |
+| [지식산업센터](https://www.data.go.kr/data/15116967/fileData.do) | 경기도 오산시 | 15116967 | 2026-12-01 | 3 | 3 | 2026-11-30 | [경로](https://api.odcloud.kr/api/15116967/v1/uddi:04572b6d-5f21-4fb6-8584-eb09562abf6f) |
+| [도로 굴착허가](https://www.data.go.kr/data/15085140/fileData.do) | 경기도 오산시 | 15085140 | 2025-06-25 | 8 | 8 | — | [경로](https://api.odcloud.kr/api/15085140/v1/uddi:c0b93c88-f7af-490a-88cd-fa38762792af) |
+| [실내공기질 관리시설](https://www.data.go.kr/data/15152164/fileData.do) | 경기도 오산시 | 15152164 | 2026-10-28 | 121 | 121 | 2026-10-26 | [경로](https://api.odcloud.kr/api/15152164/v1/uddi:bbaad85f-1800-4744-93d6-9e4fcc9ec1ac) |
+| [등록 공장](https://www.data.go.kr/data/15033599/fileData.do) | 경기도 오산시 | 15033599 | 2026-07-14 | 381 | 0 | — | [경로](https://api.odcloud.kr/api/15033599/v1/uddi:aab4225f-5a24-44ad-a4c1-eb095df7ebc2) |
+| [통신판매업체](https://www.data.go.kr/data/15085719/fileData.do) | 경기도 오산시 | 15085719 | 2025-12-24 | 5421 | 0 | — | [경로](https://api.odcloud.kr/api/15085719/v1/uddi:fe3f533c-42e3-4197-a163-a3881193caf5) |
+| [주정차 단속](https://www.data.go.kr/data/15125239/fileData.do) | 경기도 오산시 | 15125239 | 2026-02-03 | 81639 | 0 | — | [경로](https://api.odcloud.kr/api/15125239/v1/uddi:bb9b6f75-9a76-4554-a0ec-abff67ad1865) |
+| [폐기물 요금표(2020년)](https://www.data.go.kr/data/15024724/fileData.do) | 오산도시공사 | 15024724 | 2020-06-11 | 88 | 0 | — | — |
+| [액화석유가스](https://www.data.go.kr/data/15033608/fileData.do) | 경기도 오산시 | 15033608 | 2026-06-18 | 16 | 0 | — | [경로](https://api.odcloud.kr/api/15033608/v1/uddi:473c156f-6cf9-4a5e-9622-dde2edca6519) |
+| [공중위생업소](https://www.data.go.kr/data/15033607/fileData.do) | 경기도 오산시 | 15033607 | 2026-12-04 | 1112 | 0 | — | [경로](https://api.odcloud.kr/api/15033607/v1/uddi:866e388f-f83c-4994-ac3c-8f6f003ff962) |
+| [부동산 중개업소](https://www.data.go.kr/data/3063140/fileData.do) | 경기도 오산시 | 3063140 | 2026-08-31 | 419 | 0 | — | [경로](https://api.odcloud.kr/api/3063140/v1/uddi:8cb36a67-b472-4d59-92af-f70b6533963d) |
+| [부서별 문자 발송](https://www.data.go.kr/data/15049971/fileData.do) | 경기도 오산시 | 15049971 | 2026-07-03 | 145 | 0 | — | [경로](https://api.odcloud.kr/api/15049971/v1/uddi:bbd596f6-ddae-41d4-9c8c-be8d95ebbcba) |
+| [고압가스](https://www.data.go.kr/data/15083479/fileData.do) | 경기도 오산시 | 15083479 | 2026-06-18 | 103 | 0 | — | [경로](https://api.odcloud.kr/api/15083479/v1/uddi:fd617ee2-723e-48cc-b54c-9873f0b85eb9) |
+| [기초생활수급 통계](https://www.data.go.kr/data/15124327/fileData.do) | 경기도 오산시 | 15124327 | 2026-12-04 | 856 | 0 | — | [경로](https://api.odcloud.kr/api/15124327/v1/uddi:4098570d-3497-4da3-8086-e9c0163c2c0f) |
+| [국제물류주선업](https://www.data.go.kr/data/15102090/fileData.do) | 경기도 오산시 | 15102090 | 2026-07-27 | 6 | 0 | — | [경로](https://api.odcloud.kr/api/15102090/v1/uddi:0af37278-1dd5-4d6c-80c4-882a29daf17e) |
+| [기계설비 성능점검](https://www.data.go.kr/data/15124641/fileData.do) | 경기도 오산시 | 15124641 | 2026-10-28 | 164 | 0 | — | [경로](https://api.odcloud.kr/api/15124641/v1/uddi:0e26c1d8-2389-4938-8a51-b61ec310ca22) |
+| [함께온 스마트온 모니터링](https://www.data.go.kr/data/15167884/fileData.do) | 경기도 오산시 | 15167884 | 2026-09-30 | 37421 | 0 | — | [경로](https://api.odcloud.kr/api/15167884/v1/uddi:7f5b135b-0ee8-4c9d-ba98-b0f11d20e2e9) |
+| [지방세 비과세·감면](https://www.data.go.kr/data/15159168/fileData.do) | 경기도 오산시 | 15159168 | 2026-04-23 | 349 | 0 | — | [경로](https://api.odcloud.kr/api/15159168/v1/uddi:268ebf24-c645-4817-9e00-c5991cd2b94f) |
+| [사물인터넷 중계기](https://www.data.go.kr/data/15178010/fileData.do) | 경기도 오산시 | 15178010 | 2026-10-30 | 50 | 0 | — | [경로](https://api.odcloud.kr/api/15178010/v1/uddi:2b72e2bf-edb2-4e62-953e-ab8987a6cb4d) |
 
 ## 실행 설정의 참조 위치
 

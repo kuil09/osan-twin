@@ -1,0 +1,113 @@
+{
+  "checkedOn": "2027-01-01",
+  "files": {
+    "3063140.csv": {
+      "bytes": 72634,
+      "sha256": "ec1b0c23b8bab66ae5144fa043981e5ce649b0412c10e5c39ccc19d9b168b6f0"
+    },
+    "15033599.csv": {
+      "bytes": 57642,
+      "sha256": "1755ea58dc2a961d3080816377e00a8431207e9d48f6010ebbbb79c63518b6da"
+    },
+    "15178010.csv": {
+      "bytes": 8437,
+      "sha256": "567f42e1a17e33bbf5ede759bcf85627c336a0c8ba048aea3431646cb9c9e469"
+    },
+    "15012891.csv": {
+      "bytes": 2786158,
+      "sha256": "28e5e7a6dddf0cf77a37e4cc0d8f3d0ae166bd23cd4bf42e0dc0a076854eb953"
+    },
+    "15012896.csv": {
+      "bytes": 5502111,
+      "sha256": "7b8759bdafed476af3e12ca035e1caae8611f293c13a83bd9ea007dafece88c5"
+    },
+    "15067528.csv": {
+      "bytes": 22328212,
+      "sha256": "ed0d652469aa0983241a2fff73237b1aa4893955bbfe09511b8f1399d1d8f5ba"
+    },
+    "15051059.zip": {
+      "bytes": 20609715,
+      "sha256": "ceff684b8eb1dc9059b668ec56bc91d2a643997420733b2996a0bc5d8910f9c3"
+    },
+    "south-korea-261231.osm.pbf": {
+      "bytes": 296901801,
+      "sha256": "9e2fd5b80f27dd120f0a7d28de0a80aee40f66a4d2052bb8284847fcae2cdf22"
+    }
+  },
+  "results": {
+    "bus_stop_molit": {
+      "file": "15067528.csv",
+      "total": 227102,
+      "selected": 484,
+      "matched": 484,
+      "identities": "ece5b346ceb437df69dec35c21df06e3f4932f5a5adc0d66f38e389d166c58d2"
+    },
+    "factory": {
+      "file": "15033599.csv",
+      "total": 381,
+      "selected": 381,
+      "matched": 212,
+      "identities": "517b4be7e6d8b289ee6a0c414f7cdd2b2abfb14d5563cf85cf7277106475c24b"
+    },
+    "hospital_clinic": {
+      "file": "15051059.zip",
+      "member": "1.병원정보서비스(2026.9.).csv",
+      "total": 79899,
+      "selected": 267,
+      "matched": 267,
+      "identities": "e51e22a55c138b606ab360ebc8fc8596c9bc1e924d34d56acb0d2c53cbde65be"
+    },
+    "iot_repeater": {
+      "file": "15178010.csv",
+      "total": 50,
+      "selected": 50,
+      "matched": 50,
+      "identities": "c3990110e235a75086895e70c596f1ea5816db2fe52434e5d5858a50501fb459"
+    },
+    "kindergarten": {
+      "file": "south-korea-261231.osm.pbf",
+      "timestamp": "2026-12-31T21:24:20Z",
+      "total": 32,
+      "selected": 32,
+      "matched": 21,
+      "identities": "1dc500e204669fd9cc54dcf81943433a943f3559edc5c3ccbefb5bdbf1165a39"
+    },
+    "parking_lot": {
+      "file": "15012896.csv",
+      "total": 19699,
+      "selected": 44,
+      "matched": 44,
+      "identities": "848b8da7c5e7048b5a67d2f12273316dfdea07c2a2d646005514bbf0d9bdd6cc"
+    },
+    "pharmacy": {
+      "file": "15051059.zip",
+      "member": "2.약국정보서비스(2026.9.).csv",
+      "total": 25850,
+      "selected": 103,
+      "matched": 103,
+      "identities": "de353fa4d6de1de38d5c65e9e33e238a1db918399c214a53207a26675b09abf4"
+    },
+    "rail_station": {
+      "file": "south-korea-261231.osm.pbf",
+      "timestamp": "2026-12-31T21:24:20Z",
+      "total": 6,
+      "selected": 6,
+      "matched": 4,
+      "identities": "91b9de65f2417fafddfa8fcc8b51626fb9a11d411e659a53cd7093cd73334139"
+    },
+    "realtor": {
+      "file": "3063140.csv",
+      "total": 419,
+      "selected": 419,
+      "matched": 392,
+      "identities": "0ed4430333539f8d91789a52462290553aa552d0b73b238be861b029f251870d"
+    },
+    "school_zone": {
+      "file": "15012891.csv",
+      "total": 14613,
+      "selected": 78,
+      "matched": 78,
+      "identities": "a7f5047b07c25e871d7dafb2d5d32ba4e6099452b647c46a29e4554ebdc21b64"
+    }
+  }
+}

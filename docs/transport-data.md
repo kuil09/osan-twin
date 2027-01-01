@@ -73,7 +73,7 @@
 
 | 자료 | 연결 기준 |
 |---|---|
-| [국토교통부 전국 버스정류장 위치정보](https://www.data.go.kr/data/15067528/fileData.do) 2026-11-09 공개본 | `data/facilities.geojson` 중 `datago_molit_bus_stops`, 위치 보조 자료 [`bus_stop_lookup.json`](../data/bus_stop_lookup.json). 전자는 경도·위도, 후자는 위도·경도·이름 순서 |
+| [국토교통부 전국 버스정류장 위치정보](https://www.data.go.kr/data/15067528/fileData.do) 2026-11-09 공개본 | `data/facilities.geojson` 중 `datago_molit_bus_stops`, 위치 보조 자료 [`bus_stop_lookup.json`](../data/bus_stop_lookup.json). 전자는 경도·위도, 후자는 위도·경도·이름 순서다. `reference_date`는 [정류장별 정보수집일 대조](map-data.md#facility-validation) 결과이며 정류장 정보 공개일과 도착 예측 시각은 별도로 관리한다 |
 | [경기버스정보](https://www.gbis.go.kr/gbis2014/schBus.action) 노선·경유지 | [`bus_routes.json`](../data/bus_routes.json)과 `data/bus_shapes/GGB*.json`의 노선 ID·운행 순번·정류장 ID. 2026-12-31 기준 137개 노선 중 TAGO 식별자가 있는 60개와 마을버스 59개를 포함 |
 | [시내](https://www.gbis.go.kr/service/busInfo/metroBus.action?cmd=metroBusList&centerId=4137000000)·[마을](https://www.gbis.go.kr/service/busInfo/townBus.action?cmd=townBus&centerId=4137000000) 운행표 | 노선별 `first_last`·`headway_min` 및 [공휴일 대조표](../src/lib/live/bus-holidays.json) 119개. 공휴일은 노선 ID·번호·양 끝 지점을 대조한 항목만 쓴다 |
 

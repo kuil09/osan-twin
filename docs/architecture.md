@@ -10,6 +10,8 @@
 | 버스·열차·CCTV, 교통·공사, 날씨·수위 | [교통·환경 자료](transport-data.md), [중계기](../relay/README.md) | 공급기관, 관측 시각, 원본 ID, 중계의 호출 한도와 만료 조건 |
 | 일정·공지, 시정·의정, 일자리·혜택, 대여·상점·배출 | [시민 생활 자료](community-data.md) | 게시일, 실제 방문일·접수 시각, 기관 링크와 편집본의 범위 |
 | 학교·급식·교습 정보 | [교육 자료](education-data.md) | J10, 학교 코드와 주소, 공동 부지, 한국 날짜와 학년도, 실제 공개 필드 |
+| 시설 출처와 기준일, 오산시 파일별 행 수 | [기본 지도 시설](data-sources.md#facility-origins), [공개 자료](data-sources.md#osan-files) | 공개일·행 기준일·위치 시점의 차이, 원본 대조 경로 |
+| 도시 통계·시나리오 | [입력과 가정](#city-data) | 집계 기준월, 통계의 범위, 실시간 관측과 가정의 구분 |
 | 공개 범위·외부 제공 조건 | [라이선스 점검](license-audit.md), [개인정보와 통계](usage-privacy.md), [앱 출처 화면](../src/app/sources/page.tsx) | 주소·전화가 공개 대상인지, 재표시 조건과 귀속 문구가 응답에도 붙는지 |
 | DB·배포·복구 | [운영 절차](production.md), [제보와 검토](../src/features/community/README.md) | 앱과 Worker 배포 대상, DB 권한과 이력, 마지막 정상 버전 |
 
@@ -55,6 +57,21 @@ flowchart TD
 4. 응답의 `Cache-Control`, `CDN-Cache-Control`과 `s-maxage`, DB에 남긴 원자료의 만료 시각을 함께 확인한다. 다음 일정 경계·자정·남은 관측 기한 전까지만 캐시할 수 있는 응답은 캐시를 새로 채울 때도 그 시각을 넘지 않게 한다.
 5. **부분 응답**은 자료별로 구분한다. 예를 들어 `/api/jobs`의 `partial`과 `jobaba.mode`, `/api/benefits`의 `checkedAt`과 건수, 학교 응답의 `source`와 시간표·학급별 누락, 학원 명부의 `stale`를 확인한다. HTTP 200만으로 실시간 연결을 판정할 수 없다. 정상 빈 목록, 자료 부재, 권한 거절, 기간 만료와 연결 실패를 각각 시험한다.
 
+<a id="city-data"></a>
+
+### 도시 통계와 시나리오
+
+[도시 개황](../src/app/overview/page.tsx)은 `readDataJson("city_stats.json")`으로 저장본을 읽는다. [시나리오](../src/app/scenarios/page.tsx)는 같은 파일의 `highway_traffic_2025`와 아래 시나리오 세 가지를 병렬로 읽어 [ScenarioView](../src/components/ScenarioView.tsx)에 넘긴다. 입력이 없다고 임의로 보간하거나 원격 자료를 받아 채우는 경로는 없다.
+
+| 자료 | 근거와 변환 | 교체할 때 대조할 항목 |
+|---|---|---|
+| [도시 통계](../data/city_stats.json) | [행정안전부 주민등록 인구통계](https://jumin.mois.go.kr/)의 월별 인구, [오산시](https://www.osan.go.kr/portal/contents.do?mId=0502010000)와 각 `city_overview` 원문, `budget_2026`의 금액과 단위, 월 기온·강수량, 도로교통공단 연간 합계와 사고다발지점을 구분한다. | 인구 그래프는 ‘오산시 전체’ 키를 쓴다. 분동 전후 동을 합산해 중복을 만들지 않는다. 도시 통계에 섞인 실거래 집계, 출처 URL이 없는 행, 과거 날씨는 각각 근거와 재게시 조건을 재검토한다. |
+| [세교3](../data/scenario_segyo3.json) | [국토교통부 고시 제2025-951호](https://www.eum.go.kr/web/gs/gv/gvGosiDet.jsp?seq=626159)와 [공급 발표](https://www.korea.kr/news/policyNewsView.do?newsId=148957377)를 `official_designation`에, 2026년 11월 인구·세대·연령 비율을 `observed_osan_baseline_2026_11`에 둔다. 세대당 인구와 연령대 보간 가정을 `assumptions`에 남긴다. | 시나리오별 가구 수·인구·학생 수와 공식 수치를 분리한다. `boundary_status=official_maps_only`이면 고시 도면만 연결한다. 좌표 없는 경계는 지도에 그리지 않는다. |
+| [교통](../data/scenario_traffic.json) | 2026년 12월 30일 도로망과 환승 거점, [오산시 주정차 단속](https://www.data.go.kr/data/15125239/fileData.do)의 2025년 기록을 구간·시간별로 집계한다. [한국도로공사 교통량 조사](https://www.data.go.kr/data/15062243/fileData.do)는 도시 통계에서 구간·방향 단위로 읽는다. | `is_calibrated_volume_model=false`를 유지한다. 파일의 키 미등록 문구는 생성 당시 상황이다. 지도 혼잡 표시는 [실시간 중계와 만료 정책](transport-data.md)을 따른다. |
+| [침수 참고](../data/scenario_flood.json) | Copernicus DEM과 OSM 수계에서 하천 대비 상대고도·수평거리·경사를 계산한 60m 분석 격자다. 분류식은 `method`에 있다. | `cells_lat_lon_lvl_elev_hand`의 위도·경도 순서, 동별 합계와 `is_official_flood_map=false`를 검사한다. [서쪽 지도 확장](sema-map.md)으로 분석 범위가 자동 확장되지 않는다. |
+
+초기 자료를 전부 재생성하는 수집기는 저장소에 없다. 원문·입력 기간·단위가 확인되는 행만 갱신하고 집계와 가정이 함께 바뀌면 이 표와 테스트도 바꾼다. 휴일이 적용되는 서비스는 [공휴일과 운행일](transport-data.md#오산역-전철일반열차환승)을 따른다.
+
 ## 실행 환경과 권한
 
 아래는 코드가 참조하는 이름과 용도다. 현재 설정값이나 발급 상태를 덤프하지 않는다. 설정값 변경은 해당 서버에만 적용한다. 일반 로컬 실행과 단위 검사는 운영 계정 없이 가능하다.
@@ -81,6 +98,7 @@ flowchart TD
 - [검사 코드](../scripts/check-sources.mjs)는 네트워크나 비밀값에 접근하지 않는다. `data/` 전체와 `src/`의 자료·이미지·모형, `public/`에 배포하는 정적 자료는 등록부의 `files`에 한 번씩만 속해야 한다. `llms.txt`와 `webmcp.md`는 `system` 묶음의 `code`에서 다룬다. 오색시장 WebP와 고지문도 내용이 바뀌면 검사가 감지한다.
 - 공개 API는 `routes`에서 하나의 묶음과 연결한다. `src/`의 실행 코드와 화면, 데이터 준비 스크립트, Worker 코드와 SQL 마이그레이션은 `code` 또는 `views`에 등록한다. 선언 파일, 스타일시트와 벤치마크는 자동 검출 대상에서 제외한다. 관련 검사는 `tests`에 적는다. 가공 코드·화면·API·등록한 검사 코드가 바뀌면 생성 문서의 ‘처리 이력’ 값이 달라진다.
 - 환경 변수 접근자와 Worker 바인딩·별칭에서 설정 이름을 추출해 이 문서와 대조한다. 예를 들어 `SAFEKOREA_CACHE`가 검사에 나온다는 사실만으로 해당 서비스가 활성화된 것은 아니다. 사용 여부는 배포 대상에서 확인한다.
+- [시설 원본 검사](map-data.md#facility-validation)는 명칭·주소의 유일성, 2차 대조 기록과 좌표·기준일 결합을 확인한다. 기관 파일을 다시 받았을 때는 별도로 `--verify`를 실행한다.
 - [자동 생성 문서](data-sources.md)에 연결하는 내부 링크와 주요 안내 문서의 파일·제목을 확인한다. 외부 URL, 자료 최신성, 이용 조건, 좌표의 정확도, 운영 응답과 신청 승인은 원문·API에서 별도로 대조해야 한다.
 - 원래 20개 입력의 구성·생성 시각·시군과 좌표계는 [지도 문서](map-data.md)와 검사 코드에 별도로 남긴다. `--refresh-manifest`로 계산해도 원래 명단에서 빠진 파일이나 시점 변경은 통과하지 않는다.
 

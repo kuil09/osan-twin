@@ -96,7 +96,45 @@ python3 scripts/extend-west-roads.py "$work/west.json"
 
 ### 일반 시설과 상가
 
-`data/facilities.geojson`에는 2,983개 Point가 있다. `ds, source_id, reference_date`로 출처를, `t, n, hd, bd, addr`로 유형·이름·동·주소를, `cs, prec`로 좌표 근거를 확인한다. `prec`는 `exact` 2,900개, `interpolated` 77개, `complex_center` 4개, `low_precision_centroid` 2개다. 1,862개는 기준일이 비어 있다.
+<a id="facility-validation"></a>
+
+#### 시설 기준일과 좌표 대조
+
+[시설별 원천과 보류 건수](data-sources.md#facility-origins) 및 [오산시 공개 파일별 원본·가공 행 수](data-sources.md#osan-files)는 매 빌드마다 실제 원장과 비교한다. `data/facilities.geojson`의 `ds`는 입력 묶음, `t`는 시설 유형, `n`은 명칭, `hd`와 `bd`는 행정동과 법정동, `addr`는 주소다. 각 Point는 `[경도, 위도]` 순서다. 지점명, 유형, 주소나 좌표를 바꾸면 기존 근거가 계속 유효한지 원본으로 다시 확인한다.
+
+| 구분 | 읽는 법 |
+|---|---|
+| `source_id`, `reference_date` | 시설 명부의 자료 ID와 기준일이다. 심평원 분기 명부는 병·의원과 약국을 나눠 읽는다. 정류장은 국토부 원본의 `정보수집일`이다. 실제 영업·진료·도착 상태는 해당 서비스가 별도로 조회한다. |
+| `source_release` | 제공기관의 공개본 날짜다. 버스 파일은 대조한 행의 수집일과 우연히 같다. 파일명이나 수정일로 빈 기준일을 채우지 않는다. |
+| `point_source`, `point_reference`, `point_checked` | 별도 위치 근거, 그 자료의 기준일과 직접 대조한 날이다. 아파트 관리동·충전소 같은 대체 지점이나 OSM 좌표에 쓴다. OSM의 날짜는 PBF 헤더의 복제 기준 시각을 UTC 날짜로 표시한 값이다. 교육기관 인가·운영 여부와 무관하다. |
+| `cs`, `prec` | `source`는 원본 좌표, `exact_road_match`는 도로명과 건물번호의 일치, `road_interpolated`는 번호 사이 보간이다. `exact`에도 원본 위치의 오차가 있을 수 있다. `complex_center`와 `low_precision_centroid`는 단지 대표점과 저정밀 중심점이다. `matched_osm`은 OSM 이용조건을 유지한다. |
+
+[대조 코드](../scripts/facility-provenance.mjs)는 다음 순서로 판정한다.
+
+1. 자료 ID와 시설 유형을 먼저 한정한다. 한글 NFC 정규화, 공백 제거, 주소 맨 앞 ‘경기도 오산시’·‘경기 오산시’·‘오산시’ 생략만 허용한다. 명칭과 주소 전체의 조합이 양쪽에서 각각 유일해야 한다. 도로명과 지번으로 한 원본 행이 두 점에 붙는 경우도 거부한다. 동·층·호, 괄호, 본번과 부번을 지우지 않는다.
+2. [카탈로그 변환](../scripts/osan_catalog.py) 결과 `[명칭, 상세, 기준일]`에서 지식산업센터는 상세의 첫 항목을, 체육·착한가격·복지·실내놀이터·실내공기질은 두 번째 항목을 주소로 쓴다. 하나의 명칭·주소로 시설 분류가 둘 이상이면 기준일이 같아도 보류한다. 행 수나 제공 열이 달라지면 변환부부터 확인한다.
+3. [공식 파일 판독기](../scripts/read-facility-files.py)는 중개업소의 `데이터 기준일자`, 공장·중계기·어린이보호구역·주차장의 `데이터기준일자`를 읽는다. 두 전국 표준자료는 `제공기관명=경기도 오산시`만, [심평원 2026년 3분기 파일](https://www.data.go.kr/catalog/15051059/fileData.json)은 두 명부의 시도·시군구가 경기·오산시인 행만 고른다. 심평원 명부의 날짜는 배포본 이름의 20260930이다. 분기를 바꿀 때는 공개 명칭·ZIP 내부 파일명·기준일을 함께 확인한다.
+4. 정류장은 이름이 같아도 방향에 따라 다르다. 보유한 `sid`로 원본을 좁힌 뒤 정류장명·도시명·모바일단축번호(0은 미제공)까지 확인한다. [자세한 노선 구분](transport-data.md#노선과-정류장-원장)을 따른다.
+5. 원본 좌표가 있는 표준자료·중계기·정류장·심평원은 저장된 원본 좌표와 1m 이내 일치해야 한다. 판정 거리는 오산 위도에서 경도 1도 89,000m, 위도 1도 111,200m를 사용한 단거리 근사다. 이 한계는 좌표 반올림을 대조하기 위한 값이다. 주소로만 대조한 공장·중개업소·시 카탈로그에서 위치 기준일을 추정하지 않는다.
+6. [Geofabrik 대한민국 OSM 추출본](https://download.geofabrik.de/asia/south-korea.html) 중 경도 126.99–127.11, 위도 37.12–37.21 안의 `amenity=kindergarten`과 `railway=station`을 대조한다. 노드 좌표 또는 닫힌 선의 경계 상자 중심과 명칭(`name`, `name:ko` 순)을 함께 확인한다. 이름이 없는 유치원 도형은 원장의 `kindergarten` 분류와 1m 내 유일한 도형을 연결한다. OSM 기여자 표시와 ODbL을 유지한다.
+
+##### 원본 파일로 재현하기
+
+위 표의 링크에서 직접 받은 원본은 저장소 밖의 전용 디렉터리에 모은다. `3063140.csv`와 `15178010.csv`는 UTF-8, `15033599.csv`·`15012891.csv`·`15012896.csv`·`15067528.csv`는 CP949다. `15051059.zip`은 압축 그대로, [2026년 12월 31일 지도](https://download.geofabrik.de/asia/south-korea/south-korea-261231.osm.pbf)는 `south-korea-261231.osm.pbf`로 둔다. 이름만 바꾸고 파일 내용은 보존한다. 원본에는 개인정보가 있으므로 Git·로그·배포 파일에 올리지 않는다. 재배포로 일치하지 않으면 현재 버전의 변경점부터 확인한다.
+
+```sh
+# python3에 osmium 4.4.0을 설치한 환경에서, 저장소 루트를 기준으로 실행
+node scripts/facility-provenance.mjs --verify /path/to/official-files
+# 원본을 다시 검토하고 결측을 보강할 때만 실제 대조일을 입력
+node scripts/facility-provenance.mjs --apply /path/to/official-files YYYY-MM-DD
+npm run sources:update -- --refresh-manifest
+npm run check:sources
+npm run check:facilities
+```
+
+`--verify`는 원본 파일 해시와 결과를 [검증 기록](facility-evidence.json)에 대조한다. `--apply`는 기존 값을 바꾸지 않고 새 근거만 붙인다. 기관이 기존 행을 정정하면 충돌로 중단되므로 해당 변경의 근거를 먼저 검토한다. `check:sources`는 네트워크 없이 필드·오산시 카탈로그·위치와 날짜를 묶은 해시를 검사한다. 새 공개본이 나왔는지 판단하려면 별도로 기관의 원문이나 API와 비교한다.
+
+#### 지도와 보관본의 차이
 
 `map/legacy-layers.ts`의 2020년 공중화장실·전기차 충전소·무더위쉼터·보호수·CCTV는 보관한다. 지도 응답에서는 이 다섯 유형을 제외한다. `src/lib/osan-catalog.json`의 실내놀이터(15128240)·착한가격업소(3082153) 상호 대조와 음식점 제외까지 적용하면 2,570개다. `CityMap.loadOptional`에서 전용 경로로 그리는 학교 47개·병의원 267개·약국 103개를 빼면 2,153개가 남는다. 추가 중복 제거와 표시 조건이 있어 화면에 동시에 보이는 수는 달라진다.
 

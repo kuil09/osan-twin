@@ -58,7 +58,7 @@ export default async function SourcesPage() {
   });
   const groups: Array<[string, Reference[]]> = [
     ["버스 정류장과 승차 방향", [
-      {title:"국토교통부 전국 버스정류장 위치정보 · 2026년 11월 9일 자료의 정류장 번호",url:"https://www.data.go.kr/data/15067528/fileData.do"},
+      {title:"국토교통부 전국 버스정류장 위치정보 · 2026년 11월 9일 수집한 정류장 번호와 위치",url:"https://www.data.go.kr/data/15067528/fileData.do"},
       {title:"경기버스정보 · 정류장별 경유 노선과 다음 정류장",url:"https://www.gbis.go.kr/gbis2014/schBus.action"},
     ]],
     ["시장·국회의원·시의회 활동과 지도 글",[
@@ -389,6 +389,11 @@ export default async function SourcesPage() {
           <li>현재 날씨, 시간별 예보, 오늘·내일 최저·최고 기온과 강수확률은 기상청 격자 값입니다. 기상청 값이 없으면 Open-Meteo 모델 값을 추정으로 표시합니다. 월별 기온·강수 기록은 Open-Meteo 모델 값입니다.</li>
           <li>집 화면의 초미세먼지·미세먼지는 CAMS 자료를 바탕으로 Open-Meteo에서 제공한 오산 지역 추정치입니다. 실측값은 에어코리아에서 확인할 수 있습니다.</li>
           <li>오산천 수위는 <a href="https://www.hrfco.go.kr/sumun/waterlevelList.do">한강홍수통제소 오산시(탑동대교)</a> 관측값입니다. 앱에서는 갱신 실패 시 또는 관측 후 20분부터 오래된 값으로 표시하고, 60분부터 수치를 숨깁니다. <a href="https://www.hrfco.go.kr/flood/fldfctCurrentList.do">홍수특보</a>는 별도로 확인하세요.</li>
+          <li>지도 파일의 시설 기준일은 해당 명부의 날짜입니다. 문을 여는 시간과 버스 도착 예정 시각은 별도로 갱신합니다.
+            {" "}<a href="https://www.data.go.kr/data/15012891/standard.do">어린이보호구역</a>은 2026년 8월 3일,
+            {" "}<a href="https://www.data.go.kr/data/15012896/standard.do">주차장 표준자료</a>는 10월 13일,
+            {" "}<a href="https://www.data.go.kr/data/15051059/fileData.do">심평원 병·의원과 약국 명부</a>는 9월 30일 기준입니다.
+            유치원과 철도역의 <a href="https://download.geofabrik.de/asia/south-korea.html">OpenStreetMap 위치</a>는 12월 31일 추출본으로 대조했습니다.</li>
           <li>시설 좌표에는 확인된 위치, 도로명 보간, 대략 위치가 있습니다. 대략 위치는 실제와 수백 m 차이가 날 수 있습니다.</li>
           <li>정류장은 같은 이름이어도 번호와 운행 방향별로 나눕니다. 종점이나 승차 노선을 연결할 수 없는 곳은 도착 예측을 표시하지 않습니다.</li>
           <li>지도를 확대한 곳에서는 오산시와 시장의 최근 14일 공개 블로그 글을 먼저 표시합니다. 장소는 글이나 영상에서 다룬 시설을 가리킵니다.</li>
