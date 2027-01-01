@@ -19,7 +19,7 @@
 - [오산역 전철 시간표 JSON](https://osan-twin.vercel.app/api/station-times?line=metro&direction=up&day=today): line은 metro 또는 train, direction은 up 또는 down, day는 today 또는 tomorrow입니다. date는 실제 출발일이고 serviceDate는 운행일입니다.
 - [오산역 일반열차와 예매 안내](https://osan-twin.vercel.app/#site-osan-station): 예정 시각만 제공합니다. 지연, 운휴와 좌석은 철도 운영사에서 확인하세요.
 - [오산 도로 소통 JSON](https://osan-twin.vercel.app/api/traffic): fetchedAt은 집계에 포함된 가장 이른 관측입니다. 10분 이상 지난 자료는 제외합니다. 빈 배열은 자료 부재를 뜻합니다.
-- [교통 CCTV 안내](https://osan-twin.vercel.app/#cctv)
+- [교통 CCTV](https://osan-twin.vercel.app/#cctv/osan-ic)는 시내 교차로 2곳과 국도·고속도로 17곳을 도로별로 보여 줍니다. [오산운동장사거리](https://osan-twin.vercel.app/#cctv/stadium)와 [운암교차로](https://osan-twin.vercel.app/#cctv/unam)처럼 지점 주소를 공유하세요. 임시 영상 주소는 공유하거나 저장하지 마세요.
 
 ## 서비스
 

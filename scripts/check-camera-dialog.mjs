@@ -35,7 +35,9 @@ try {
     await page.addInitScript(({lat,lon})=>{
       localStorage.setItem("osan-home",JSON.stringify({lat,lon,name:"오산IC",address:"경기대로",dong:"대원1동"}));
     },{lat:a.lat,lon:a.lon});
-    let nearby=false, directories=0;
+    let nearby=false, directories=0, cold=false;
+    const release=Promise.withResolvers();
+    const directPoints=[];
     const embeds=[];
     await page.route("**/*",async route=>{
       const u=new URL(route.request().url());
@@ -55,10 +57,17 @@ try {
         return route.abort();
       }
       if(u.pathname==="/api/cameras") {
+        const point=u.searchParams.get("point");
+        if (point) {
+          directPoints.push(point);
+          if (point==="stadium") return route.fulfill({json:{available:true,url:"https://its.go.kr/index.m3u8"}});
+          return route.fulfill({json:{available:false,url:null}});
+        }
         const id=u.searchParams.get("id");
         requests.push(id);
         if (!id) {
           directories++;
+          if (cold) await release.promise;
           // Deliberately slow: no dependency on the directory for a mapped point.
           await new Promise(resolve=>setTimeout(resolve,nearby?500:200));
           return route.fulfill({json:{items:nearby?[viewers[1]]:viewers,available:true}});
@@ -100,6 +109,7 @@ try {
       await click(menu);
       await page.frameLocator(".camera-viewport iframe").getByText("Selected point").waitFor();
       assert.deepEqual(embeds,["/cctv/17358"]);
+      assert.equal(page.url(),base+"/#cctv/osan-ic");
       await directory;
       await page.waitForTimeout(240);
       assert.equal(await video.count(),0);
@@ -148,6 +158,25 @@ try {
       await snap("exact");
       await click(sheet.locator(".sheet-close"));
       await page.locator(".camera-viewport").waitFor({state:"detached"});
+      // A bookmark must request its own stream before the list responds.
+      cold=true;
+      const frameCount=embeds.length;
+      await page.goto(base+"/#cctv/stadium",{waitUntil:"domcontentloaded"});
+      await playing(sites.items.find(p=>p.slug==="stadium").itsName);
+      assert.deepEqual(directPoints,["stadium"]);
+      assert.equal(embeds.length,frameCount);
+      previous=await video.elementHandle();
+      release.resolve();
+      await page.waitForTimeout(700);
+      assert.equal(await previous.evaluate(v=>v.isConnected&&!v.paused),true);
+      await click(page.locator(".camera-list").getByText("세교지하차도3",{exact:true}));
+      await released(previous);
+      await page.frameLocator(".camera-viewport iframe").getByText("Selected point").waitFor();
+      assert.equal(embeds.at(-1),"/cctv/3532");
+      assert.equal(page.url(),base+"/#cctv/segyo-underpass-3");
+      assert.equal(await video.count(),0);
+      await click(sheet.locator(".sheet-close"));
+      await page.locator(".camera-viewport").waitFor({state:"detached"});
       assert.deepEqual(external,[]);
       assert.deepEqual(errors,[]);
       console.log(width,"모의 HLS·MP4 자동 재생, 지점 전환, 탭 숨김, 뒤로, 이웃 영상 차단, 닫기 OK");
@@ -155,7 +184,7 @@ try {
       await snap("failed");
       console.log(width,await page.locator(".camera-panel").innerText({timeout:1000}).catch(()=>"no panel"),requests.length,files.slice(-4),errors);
       throw e;
-    } finally {await page.close();}
+    } finally {release.resolve();await page.close();}
   }
 } finally {
   await browser?.close();

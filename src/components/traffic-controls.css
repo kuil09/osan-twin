@@ -102,16 +102,20 @@
 .camera-player .camera-credit {
   display:flex;align-items:center;gap:8px;justify-content:space-between;margin:0;
 }
-.camera-credit a {padding:10px 0;line-height:1.4;}
+.camera-credit a {display:inline-block;padding:10px 0;line-height:1.4;}
 .camera-credit button {
   flex-shrink:0;min-height:44px;cursor:pointer;border:0;background:transparent;
   color:var(--primary-strong);font:inherit;font-weight:700;padding:0 6px;
 }
-.camera-panel h3 {font-size:1rem;margin:12px 0 9px;}
 .camera-panel .camera-choice h2 {margin-bottom:1px;}
 .camera-panel .camera-choice small {line-height:1.4;}
 .camera-panel .camera-player {margin-top:9px;}
-.camera-list {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; margin-top:8px;}
+.camera-road {display:grid; grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;}
+.camera-panel .camera-road h3 {
+  grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:14px 0 2px;
+  color:var(--ink);font-size:.94rem;line-height:1.45;
+}
+.camera-road h3::after {content:"";height:1px;flex:1;background:var(--line);}
 .camera-list button {
   min-height:54px; padding:9px 11px; border-radius:14px; text-align:left; background:var(--surface-soft);
   border:1px solid transparent; color:var(--ink); font-size:.9rem; overflow-wrap:anywhere; word-break:keep-all;

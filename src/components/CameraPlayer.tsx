@@ -3,9 +3,14 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Camera } from "@/lib/live/cameras";
 
+export type PlayerCamera = Pick<Camera, "provider" | "name"> &
+  ({id: string; point?: never} | {point: string; id?: never});
+
 type Phase = "loading" | "playing" | "manual" | "ended" | "failed";
 
-export function CameraPlayer({ camera, retry, fallback }: { camera: Camera; retry: () => void; fallback?: () => void }) {
+export function CameraPlayer({ camera, retry, fallback }: { camera: PlayerCamera; retry: () => void; fallback?: () => void }) {
+  const query = camera.point !== undefined ? "point=" + encodeURIComponent(camera.point)
+    : "id=" + encodeURIComponent(camera.id);
   const video = useRef<HTMLVideoElement>(null);
   const [phase, setPhase] = useState<Phase>("loading");
 
@@ -15,6 +20,7 @@ export function CameraPlayer({ camera, retry, fallback }: { camera: Camera; retr
     const { signal } = controller;
     let destroy: (() => void) | undefined;
     let timer = 0;
+    let hasPlayed = false;
     const clear = () => {
       window.clearTimeout(timer);
       timer = 0;
@@ -34,7 +40,9 @@ export function CameraPlayer({ camera, retry, fallback }: { camera: Camera; retr
     }
     const fail = () => release("failed");
     const wait = () => {
-      if (!timer) timer = window.setTimeout(fail, 15_000);
+      // The provider can take several seconds to produce its first segment.
+      // A mapped point also has its own independently verified public player.
+      if (!timer) timer = window.setTimeout(fail, fallback && !hasPlayed ? 6_500 : 15_000);
     };
     const play = () => {
       if (signal.aborted || document.hidden) return;
@@ -50,14 +58,14 @@ export function CameraPlayer({ camera, retry, fallback }: { camera: Camera; retr
     player.addEventListener("error", fail, { signal });
     player.addEventListener("ended", () => release("ended"), { signal });
     player.addEventListener("waiting", wait, { signal });
-    player.addEventListener("playing", () => { clear(); setPhase("playing"); }, { signal });
+    player.addEventListener("playing", () => { hasPlayed=true; clear(); setPhase("playing"); }, { signal });
     player.addEventListener("canplay", clear, { signal });
     wait();
-    // Only the selected ID reaches our server. Media is fetched directly
+    // Only the selected public point reaches our server. Media is fetched directly
     // from the provider. No HLS code or connection is needed on a normal map.
     void Promise.resolve().then(async () => {
       if (signal.aborted || document.hidden) return;
-      const response = await fetch("/api/cameras?id=" + encodeURIComponent(camera.id), {
+      const response = await fetch("/api/cameras?" + query, {
         signal, cache: "no-store", referrerPolicy: "no-referrer",
       });
       const data = response.ok ? await response.json() : null;
@@ -65,10 +73,18 @@ export function CameraPlayer({ camera, retry, fallback }: { camera: Camera; retr
       if (typeof data?.url !== "string" || !data.url.startsWith("https://")) return fail();
       const src: string = data.url;
       const hlsSource = data.format === "hls" || /\.m3u8$/i.test(new URL(src).pathname);
-      if (hlsSource && !player.canPlayType("application/vnd.apple.mpegurl")) {
+      // Chromium can advertise "maybe" for native HLS but reject a cold
+      // ITS playlist with just one segment. Prefer MSE on capable browsers.
+      // Devices with native HLS only (including older iPhones) use video.src.
+      const native = player.canPlayType("application/vnd.apple.mpegurl");
+      if (hlsSource && (typeof MediaSource !== "undefined" || !native)) {
         const { default: Hls } = await import("hls.js/light");
         if (signal.aborted || document.hidden) return;
-        if (!Hls.isSupported()) return fail();
+        if (!Hls.isSupported()) {
+          if (!native) return fail();
+          player.src = src;
+          return play();
+        }
         const hls = new Hls({ maxBufferLength: 10, maxMaxBufferLength: 20, backBufferLength: 0 });
         destroy = () => hls.destroy();
         hls.on(Hls.Events.ERROR, (_, event) => { if (event.fatal) fail(); });
@@ -81,7 +97,7 @@ export function CameraPlayer({ camera, retry, fallback }: { camera: Camera; retr
       }
     }).catch(fail);
     return () => release();
-  }, [camera.id, fallback]);
+  }, [query, fallback]);
 
   return <figure className="camera-player">
     <div className="camera-screen">
@@ -94,7 +110,11 @@ export function CameraPlayer({ camera, retry, fallback }: { camera: Camera; retr
       </div>}
     </div>
     {phase === "manual" && <p role="status">자동 재생이 꺼져 있어요. 영상의 재생 버튼을 눌러 주세요.</p>}
-    <figcaption>{camera.name} · <a href="https://www.data.go.kr/data/15040466/openapi.do" target="_blank"
-      rel="noopener noreferrer">국토교통부 {camera.provider}</a></figcaption>
+    <figcaption className="camera-credit">
+      <span>{!fallback && camera.name + " · "}<a href="https://www.data.go.kr/data/15040466/openapi.do" target="_blank"
+        rel="noopener noreferrer">국토교통부 {camera.provider}</a></span>
+      {phase !== "failed" && phase !== "ended" && <button type="button" onClick={retry}
+        aria-label={camera.name + " 영상 새로고침"}>새로고침</button>}
+    </figcaption>
   </figure>;
 }

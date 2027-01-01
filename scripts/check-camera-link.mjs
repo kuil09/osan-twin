@@ -16,7 +16,7 @@ try{
     const saved=width===390;
     const page=await browser.newPage({storageState:{cookies:[],origins:[]},reducedMotion:"reduce",serviceWorkers:"block",
       timezoneId:"Asia/Seoul",isMobile:width<800,hasTouch:width<800,viewport:{width,height:width===320?568:844}});
-    const errors=[],frames=[],media=[],nearby=[];
+    const errors=[],frames=[],media=[],nearby=[],lookups=[];
     const releaseFirst=Promise.withResolvers();
     page.on("pageerror",e=>errors.push(e.message));
     page.setDefaultTimeout(15000);
@@ -30,8 +30,8 @@ try{
       if(u.origin==="https://mylink.kr"){
         frames.push(u.pathname);
         if(frames.length===1) await releaseFirst.promise;
-        const anchor=u.pathname==="/cctv/17358"?"cctv-gits-17358":"cctv-hls-video";
-        const aspect=u.pathname==="/cctv/115"?"3/2":"16/9";
+        const anchor=/^\/cctv\/1735[89]$/.test(u.pathname)?"cctv-gits-"+u.pathname.split("/").pop():"cctv-hls-video";
+        const aspect=points.find(p=>u.pathname==="/cctv/"+p.viewerId)?.aspect==="3:2"?"3/2":"16/9";
         return r.fulfill({contentType:"text/html; charset=utf-8",body:`<!doctype html>
           <style>body{margin:0 16px}header{height:410px}main{aspect-ratio:${aspect}}
           footer{position:fixed;bottom:0;height:54px;inset-inline:0}aside{height:550px}</style>
@@ -41,7 +41,10 @@ try{
       if(u.origin==="https://gits.gg.go.kr")errors.push("예전 검색 페이지 요청");
       if(u.origin!==base)return r.abort();
       if(u.pathname==="/api/nearby")nearby.push(u.pathname);
-      if(u.pathname==="/api/cameras"&&u.search)media.push(u.search);
+      if(u.pathname==="/api/cameras"&&u.search) {
+        if (u.searchParams.has("point")) lookups.push(u.searchParams.get("point"));
+        else media.push(u.search);
+      }
       if(u.pathname.startsWith("/api/")&&!u.pathname.startsWith("/api/data/"))return r.fulfill({status:503,json:{}});
       return r.continue();
     });
@@ -51,9 +54,10 @@ try{
       await selection.getByText(item.name,{exact:true}).waitFor();
       assert.equal(page.url(),base+"/#cctv/"+item.slug);
       const frame=viewer.locator("iframe");
+      await frame.waitFor();
       assert.equal(await frame.count(),1);
       assert.equal(await frame.getAttribute("src"),"https://mylink.kr/cctv/"+item.viewerId+
-        (item.id===1208?"#cctv-gits-17358":"#cctv-hls-video"));
+        (item.road==="시내 교차로"?"#cctv-gits-"+item.viewerId:"#cctv-hls-video"));
       assert.equal(await frame.getAttribute("referrerpolicy"),"no-referrer");
       assert.match(await frame.getAttribute("allow"),/autoplay/);
       assert.equal(await sheet.locator(".camera-guide,.camera-near,.camera-open,video").count(),0);
@@ -144,6 +148,9 @@ try{
         await expectMarker(item);
         if(item.slug==="seo-osan-jc")await snap("west");
       }
+      assert.deepEqual([...new Set(lookups)].sort(),points.filter(p=>p.itsName).map(p=>p.slug).sort());
+      await pointsList.getByText(north.name,{exact:true}).click();
+      await expectPoint(north);
       assert.equal(await page.evaluate(()=>history.length),level);
       await page.reload({waitUntil:"domcontentloaded"});
       await expectPoint(north);

@@ -4,53 +4,31 @@ import type points from "./traffic-cameras.json";
 
 export type LocalCamera = (typeof points.items)[number];
 
-// The closest two local points (오산IC and 오산) are 546 m apart. A name
-// alone never establishes identity. Keep the two match radii disjoint.
-const samePointM = 100;
-
-function label(name: string) {
-  const text = name.replace(/\s+/g, "").toUpperCase();
-  const prefix = /^\[([^\]]+)\]/.exec(text);
-  return { road: prefix?.[1], name: text.slice(prefix?.[0].length ?? 0) };
-}
-
-// Only strip a route explicitly known for the selected location. Direction,
-// interchange suffixes and tunnel numbers remain part of the name.
-function sameRoad(local: LocalCamera, road?: string) {
-  if (!road) return true;
-  switch (local.slug) {
-    case "osan":
-    case "osan-rest-area":
-      return road === "경부선" || road === "경부고속도로";
-    case "seorang":
-    case "seo-osan-jc":
-    case "segyo-tunnel-2":
-    case "jigot-bridge":
-    case "north-osan-ic":
-      return /^(?:수도권)?제2순환(?:선|고속도로)$|^봉담동탄(?:선|고속도로)$/.test(road);
-    default:
-      return false;
-  }
-}
-
-function distance(local: LocalCamera, camera: Camera) {
-  if (![local.lat, local.lon, camera.lat, camera.lon].every(Number.isFinite)) return Infinity;
-  return haversineM(local.lat, local.lon, camera.lat, camera.lon);
+// The two western Segyo feeds are only 33 m apart. ITS rounds the
+// longitude to 3 decimals (up to 45 m); never pick the nearest camera.
+// Keep the location, road, direction and index as one indivisible identity.
+function canonical(name: string) {
+  return name.replace(/\s+/g, "").toUpperCase()
+    .replace(/^\[경부고속도로\]/, "[경부선]")
+    .replace(/^\[국도1호선\]/, "[국도1]");
 }
 
 export function matchCamera(local: LocalCamera, streams: readonly Camera[]): Camera | undefined {
-  const target = label(local.name).name;
-  const matches = streams.filter(camera => {
-    const { name, road } = label(camera.name);
-    return name === target && sameRoad(local, road) && distance(local, camera) <= samePointM;
-  });
+  const title = canonical(local.itsName ?? local.name);
+  const matches = streams.filter(camera => canonical(camera.name) === title &&
+    [local.lat,local.lon,camera.lat,camera.lon].every(Number.isFinite) &&
+    haversineM(local.lat, local.lon, camera.lat, camera.lon) <= 60);
   return matches.length === 1 ? matches[0] : undefined;
+}
+
+function localFeed(point: LocalCamera) {
+  return point.viewerId === 17358 || point.viewerId === 17359;
 }
 
 // Stable, public detail pages only. The browser scrolls to the page's own
 // video anchor. No searches, raw media addresses or viewer location are sent.
 export function cameraViewer(point: LocalCamera) {
   const id = point.viewerId;
-  const anchor = id === 17358 ? "cctv-gits-17358" : "cctv-hls-video";
+  const anchor = localFeed(point) ? `cctv-gits-${id}` : "cctv-hls-video";
   return `https://mylink.kr/cctv/${id}#${anchor}`;
 }

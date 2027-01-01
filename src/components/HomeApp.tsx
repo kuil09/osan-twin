@@ -426,7 +426,7 @@ export function HomeApp({
     if (next!=="news" || !hash) setLinkedEntry(undefined);
     if (isUsageEvent(next)) recordUsage(next);
     if (next === "site" && adopt && hash?.startsWith("#site-osan-station")) recordUsage("station");
-    const route = next==="videos" ? "#videos" : next==="officials" ? "#civic" : next==="pins" ? "#pins" : next==="news" ? calendarHash("month") : next==="cameras" ? cameraHash() : undefined;
+    const route = next==="videos" ? "#videos" : next==="officials" ? "#civic" : next==="pins" ? "#pins" : next==="news" ? calendarHash("month") : next==="cameras" ? cameraHash(trafficCameras.items[0]) : undefined;
     if (next==="cameras" && !hash) setCamera(trafficCameras.items[0]);
     openPanel(next,hash ?? route,adopt);
   }, [openPanel]);
@@ -444,8 +444,9 @@ export function HomeApp({
       const cameras=cameraRoute(route);
       if (cameras && !ownsEntry()) {
         if (!event) history.replaceState(history.state, "", location.pathname+location.search);
-        setCamera(route==="#cctv" ? trafficCameras.items[0] : cameras.camera);
-        setSheet("cameras",cameraHash(cameras.camera),Boolean(event));
+        const point = route==="#cctv" ? trafficCameras.items[0] : cameras.camera;
+        setCamera(point);
+        setSheet("cameras",cameraHash(point),Boolean(event));
         return;
       }
       const link=calendarRoute(route);

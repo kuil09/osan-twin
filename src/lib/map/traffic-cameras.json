@@ -11,7 +11,8 @@
       "dong": "대원1동",
       "provider": "경기도교통정보센터-경기도",
       "viewerId": 17358,
-      "viewerName": "오산IC"
+      "viewerName": "오산IC",
+      "road": "시내 교차로"
     },
     {
       "id": 73,
@@ -22,7 +23,10 @@
       "dong": "대원2동",
       "provider": "한국도로공사",
       "viewerId": 115,
-      "viewerName": "오산나들목"
+      "viewerName": "오산나들목",
+      "itsName": "[경부선] 오산",
+      "road": "경부고속도로",
+      "aspect": "3:2"
     },
     {
       "id": 2141,
@@ -33,7 +37,9 @@
       "dong": "세마동",
       "provider": "민자고속도로-경기고속도로",
       "viewerId": 1002,
-      "viewerName": "오산서랑동"
+      "viewerName": "오산서랑동",
+      "itsName": "[제2순환선] 오산 서랑동",
+      "road": "수도권제2순환선"
     },
     {
       "id": 2142,
@@ -44,18 +50,22 @@
       "dong": "세마동",
       "provider": "민자고속도로-경기고속도로",
       "viewerId": 1003,
-      "viewerName": "서오산분기점"
+      "viewerName": "서오산분기점",
+      "itsName": "[평택화성선] 서오산분기점",
+      "road": "평택화성고속도로"
     },
     {
       "id": 5226,
       "slug": "segyo-tunnel-2",
       "name": "세교지하차도1",
-      "lon": 127.04505,
-      "lat": 37.180256,
+      "lon": 127.045,
+      "lat": 37.18,
       "dong": "신장1동",
       "provider": "민자고속도로-경기고속도로",
       "viewerId": 3530,
-      "viewerName": "세교지하차도1"
+      "viewerName": "세교지하차도1",
+      "itsName": "[제2순환선] 세교터널(서오산)2",
+      "road": "수도권제2순환선"
     },
     {
       "id": 2552,
@@ -66,7 +76,9 @@
       "dong": "세마동",
       "provider": "민자고속도로-경기고속도로",
       "viewerId": 1394,
-      "viewerName": "지곶교"
+      "viewerName": "지곶교",
+      "itsName": "[제2순환선] 오산지곶교",
+      "road": "수도권제2순환선"
     },
     {
       "id": 2764,
@@ -77,7 +89,9 @@
       "dong": "중앙동",
       "provider": "한국도로공사",
       "viewerId": 1599,
-      "viewerName": "오산졸음쉼터"
+      "viewerName": "오산졸음쉼터",
+      "itsName": "[경부선] 오산졸음쉼터",
+      "road": "경부고속도로"
     },
     {
       "id": 2544,
@@ -88,8 +102,159 @@
       "dong": "신장2동",
       "provider": "민자고속도로-경기고속도로",
       "viewerId": 1387,
-      "viewerName": "북오산나들목"
+      "viewerName": "북오산나들목",
+      "itsName": "[제2순환선] 북오산IC",
+      "road": "수도권제2순환선"
+    },
+    {
+      "id": "utic-unam",
+      "slug": "unam",
+      "name": "운암교차로",
+      "lon": 127.0829583,
+      "lat": 37.1587694,
+      "dong": "중앙동",
+      "provider": "도시교통정보센터",
+      "viewerId": 17359,
+      "viewerName": "운암교차로",
+      "road": "시내 교차로"
+    },
+    {
+      "id": "its-stadium",
+      "slug": "stadium",
+      "name": "오산운동장사거리",
+      "lon": 127.073,
+      "lat": 37.1561,
+      "dong": "중앙동",
+      "provider": "국가교통정보센터",
+      "viewerId": 8562,
+      "viewerName": "오산운동장사거리",
+      "itsName": "[국도1] 오산 오산운동장사거리",
+      "road": "국도 1호선",
+      "aspect": "3:2"
+    },
+    {
+      "id": "its-segyo",
+      "slug": "segyo",
+      "name": "세교동",
+      "lon": 127.042,
+      "lat": 37.1964,
+      "dong": "세마동",
+      "provider": "국가교통정보센터",
+      "viewerId": 8560,
+      "viewerName": "세교동",
+      "itsName": "[국도1] 오산 세교동",
+      "road": "국도 1호선",
+      "aspect": "3:2"
+    },
+    {
+      "id": "its-gyeongwon",
+      "slug": "gyeongwon",
+      "name": "경원산업입구",
+      "lon": 127.073,
+      "lat": 37.1326,
+      "dong": "대원1동",
+      "provider": "국가교통정보센터",
+      "viewerId": 3673,
+      "viewerName": "경원산업입구",
+      "itsName": "[국도 1호선] 오산 경원산업입구",
+      "road": "국도 1호선",
+      "aspect": "3:2"
+    },
+    {
+      "id": "its-busan-dong",
+      "slug": "busan-dong",
+      "name": "부산동",
+      "lon": 127.086,
+      "lat": 37.1555,
+      "dong": "중앙동",
+      "provider": "국가교통정보센터",
+      "viewerId": 1265,
+      "viewerName": "부산동",
+      "itsName": "[경부선] 부산동",
+      "road": "경부고속도로",
+      "aspect": "3:2"
+    },
+    {
+      "id": "its-won-dong",
+      "slug": "won-dong",
+      "name": "원동",
+      "lon": 127.091,
+      "lat": 37.1312,
+      "dong": "대원2동",
+      "provider": "국가교통정보센터",
+      "viewerId": 1267,
+      "viewerName": "고현동",
+      "itsName": "[경부선] 원동",
+      "road": "경부고속도로",
+      "aspect": "3:2"
+    },
+    {
+      "id": "its-seo-osan-tollgate",
+      "slug": "seo-osan-tollgate",
+      "name": "서오산영업소",
+      "lon": 127.006,
+      "lat": 37.1839,
+      "dong": "세마동",
+      "provider": "국가교통정보센터",
+      "viewerId": 1004,
+      "viewerName": "서오산요금소 앞",
+      "itsName": "[평택화성선] 서오산영업소",
+      "road": "평택화성고속도로"
+    },
+    {
+      "id": "its-annyeong-ic",
+      "slug": "annyeong-ic",
+      "name": "안녕IC",
+      "lon": 127.012,
+      "lat": 37.1922,
+      "dong": "세마동",
+      "provider": "국가교통정보센터",
+      "viewerId": 1498,
+      "viewerName": "안녕나들목",
+      "itsName": "[평택화성선] 안녕IC",
+      "road": "평택화성고속도로"
+    },
+    {
+      "id": "its-segyo-underpass-2",
+      "slug": "segyo-underpass-2",
+      "name": "세교지하차도2",
+      "lon": 127.048,
+      "lat": 37.1811,
+      "dong": "신장1동",
+      "provider": "국가교통정보센터",
+      "viewerId": 3531,
+      "viewerName": "세교지하차도2",
+      "itsName": "[제2순환선] 세교터널(동탄)",
+      "road": "수도권제2순환선"
+    },
+    {
+      "id": "its-segyo-underpass-3",
+      "slug": "segyo-underpass-3",
+      "name": "세교지하차도3",
+      "lon": 127.045,
+      "lat": 37.1803,
+      "dong": "신장1동",
+      "provider": "국가교통정보센터",
+      "viewerId": 3532,
+      "viewerName": "세교지하차도3",
+      "itsName": "[제2순환선] 세교방음터널2(봉담)",
+      "road": "수도권제2순환선"
+    },
+    {
+      "id": "its-pilbong-tunnel",
+      "slug": "pilbong-tunnel",
+      "name": "필봉산터널",
+      "lon": 127.07,
+      "lat": 37.1821,
+      "dong": "신장2동",
+      "provider": "국가교통정보센터",
+      "viewerId": 5392,
+      "viewerName": "필봉산터널1",
+      "itsName": "[수도권제2순환선(봉담동탄)] 필봉산터널(봉담)",
+      "road": "수도권제2순환선"
     }
   ],
-  "viewerCheckedAt": "2027-01-01"
+  "viewerCheckedAt": "2027-01-01",
+  "itsCheckedAt": "2027-01-01",
+  "itsUrl": "https://www.data.go.kr/data/15040466/openapi.do"
 }

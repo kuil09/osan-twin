@@ -1,28 +1,32 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { CameraPlayer } from "./CameraPlayer";
+import { CameraPlayer, type PlayerCamera } from "./CameraPlayer";
 import type { Camera } from "@/lib/live/cameras";
 import { cameraViewer, matchCamera, type LocalCamera } from "@/lib/map/camera-points";
 import sites from "@/lib/map/traffic-cameras.json";
 
 export type CameraProps = {camera?: LocalCamera; onCamera?: (camera?: LocalCamera) => void};
 
+const roads = ["시내 교차로", "국도 1호선", "경부고속도로", "수도권제2순환선", "평택화성고속도로"];
+
 function localDetail(point: LocalCamera) {
   const source = point.provider.replace("민자고속도로-", "").replace("경기도교통정보센터-경기도", "경기도교통정보센터");
-  return point.dong + " · " + source;
+  return [point.road === "시내 교차로" ? "" : point.road, point.dong,
+    source === "국가교통정보센터" ? "" : source].filter(Boolean).join(" · ");
 }
 
 // The keyed player makes one decision per selection. A slow directory
 // response must never stall, interrupt or replace an already playing frame.
 function PointPlayer({point, direct, retry}: {point: LocalCamera; direct?: Camera; retry: () => void}) {
-  const [native, setNative] = useState(direct);
+  const [native, setNative] = useState<PlayerCamera | undefined>(() =>
+    direct ?? (point.itsName ? {point:point.slug, name:point.itsName, provider:"국가교통정보센터"} : undefined));
   const [loaded, setLoaded] = useState(false);
   const fallback = useCallback(() => setNative(undefined), []);
   if (native) return <CameraPlayer camera={native} retry={retry} fallback={fallback}/>;
   const href = cameraViewer(point);
   return <figure className="camera-player">
-    <div className="camera-viewport" data-aspect={point.viewerId===115 ? "3:2" : "16:9"} aria-busy={!loaded}>
+    <div className="camera-viewport" data-aspect={point.aspect ?? "16:9"} aria-busy={!loaded}>
       {!loaded && <span className="camera-connecting" role="status">{point.name} 영상 연결 중…</span>}
       <iframe title={point.name + " 교통 영상 · 모두의 CCTV"} src={href}
         onLoad={() => setLoaded(true)} scrolling="no"
@@ -56,8 +60,8 @@ export function CameraPanel({camera, onCamera}:CameraProps) {
     };
   }, []);
 
-  // The optional national directory can add cameras, but none of the
-  // mapped links requires a round trip to the directory before playing.
+  // New feeds may appear before the next review of the mapped catalogue.
+  // Discovery never blocks playback or replaces the current player.
   useEffect(() => {
     if (paused) return;
     const controller = new AbortController();
@@ -110,16 +114,21 @@ export function CameraPanel({camera, onCamera}:CameraProps) {
       <PointPlayer key={camera.slug+"/"+attempt} point={camera} direct={direct} retry={again}/> :
       extra ? <CameraPlayer key={extra.id+"/"+attempt} camera={extra} retry={again}/> :
       <p role="status">이 주소의 CCTV가 목록에 없어요. 아래에서 지점을 선택해 주세요.</p>}
-    <h3>촬영 지점</h3>
-    <div className="camera-list" aria-label="오산시 교통 CCTV 지점">
-      {points.map(({item}) => <button key={item.id} type="button"
-        aria-pressed={item.id === camera?.id} onClick={() => choose(item)}>
-        <b>{item.name}</b><small>{item.slug==="osan" ? "경부고속도로 · " : ""}{item.dong}</small>
-      </button>)}
-      {others.map(item => <button key={item.id} type="button"
-        aria-pressed={item.id === extra?.id} onClick={() => choose(undefined,item)}>
-        <b>{item.name}</b><small>{item.provider}</small>
-      </button>)}
+    <div className="camera-list" role="group" aria-label="오산시 교통 CCTV 지점">
+      {roads.map(road => <div className="camera-road" key={road} role="group" aria-label={road}>
+        <h3>{road}</h3>
+        {points.filter(({item}) => item.road === road).map(({item}) => <button key={item.id} type="button"
+          aria-pressed={item.id === camera?.id} onClick={() => choose(item)}>
+          <b>{item.name}</b><small>{item.dong}</small>
+        </button>)}
+      </div>)}
+      {others.length > 0 && <div className="camera-road" role="group" aria-label="기타 지점">
+        <h3>기타 지점</h3>
+        {others.map(item => <button key={item.id} type="button"
+          aria-pressed={item.id === extra?.id} onClick={() => choose(undefined,item)}>
+          <b>{item.name}</b><small>{item.provider}</small>
+        </button>)}
+      </div>}
     </div>
   </section>;
 }
