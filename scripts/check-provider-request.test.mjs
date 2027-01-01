@@ -207,3 +207,45 @@ test("대기 중 취소된 조회는 슬롯을 점유하거나 재개 후 전송
   assert.equal(calls.mock.callCount(),4);
   assert.equal(blockedUntil("neis","classInfo"),0);
 });
+
+test("당일 검토된 오색전 명부는 호출하지 않고 다음 날 느린 갱신은 응답 이후 마친다",async t=>{
+  const result=Promise.withResolvers();
+  const calls=setup(t,()=>result.promise);
+  const {default:reviewed}=await import("../src/lib/live/osaek-reviewed.json",{with:{type:"json"}});
+  t.mock.timers.setTime(Date.parse(reviewed.asOf+"T12:00:00+09:00"));
+  const first=await api(pay);
+  const data=await first.json();
+  assert.equal(data.archived,true);
+  assert.equal(data.stale,false);
+  assert.equal(data.items.length,reviewed.items.length);
+  assert.equal(calls.mock.callCount(),0);
+  assert.match(first.headers.get("CDN-Cache-Control"),/s-maxage=21600/);
+  t.mock.timers.tick(86_400_000);
+  const laterResult=await api(pay);
+  const laterData=await laterResult.json();
+  assert.equal(laterData.stale,true);
+  assert.equal(laterData.asOf,reviewed.asOf);
+  assert.equal(calls.mock.callCount(),1);
+  assert.equal(globalThis.afterJobs.length,1);
+  result.resolve(fail(429,"600"));
+  await globalThis.afterJobs[0]();
+  assert.equal(calls.mock.callCount(),1);
+});
+
+test("느린 잡아바 조회가 편집 공고를 막지 않으며 같은 시각의 응답은 발송 작업을 공유한다",async t=>{
+  const result=Promise.withResolvers();
+  const calls=setup(t,()=>result.promise);
+  t.mock.timers.tick(2*86_400_000);
+  const responses=await Promise.all([api(jobs),api(jobs)]);
+  for (const response of responses) {
+    const body=await response.json();
+    assert.equal(body.partial,true);
+    assert.equal(body.checkedAt,null);
+    assert.ok(body.items.length>0);
+    assert.equal(body.jobaba.mode,"export");
+  }
+  assert.equal(calls.mock.callCount(),2);
+  result.resolve(fail(429,"600"));
+  await Promise.all(globalThis.afterJobs.map(f=>f()));
+  assert.equal(calls.mock.callCount(),2);
+});

@@ -45,7 +45,7 @@ function useDirectory() {
     setFailed(!valid);
     if (valid) lastFeed=data;
     setFeed(usable(lastFeed) ? lastFeed : undefined);
-  },300_000, data=>!usable(data) || data.stale || !!data.archived,refreshedBy,50_000),[attempt]);
+  },300_000, data=>!usable(data) || data.stale,refreshedBy,12_000),[attempt]);
   const retry=()=>{
     invalidateJson(endpoint);
     setFailed(false);

@@ -183,13 +183,13 @@ async function load(table:Table,apiKey:string,date:string) {
 }
 
 const baseline=tables.map(table=>normalize(table,file[table],file.date));
-export async function jobabaFeed(now:number) {
+export async function jobabaFeed(now:number, reviewedOnly=false) {
   const today=seoulDay(new Date(now)).date;
-  const key=providerKey(process.env.GG_OPENAPI_KEY);
+  const key=reviewedOnly ? undefined : providerKey(process.env.GG_OPENAPI_KEY);
   const usable=file.date<=today && Date.parse(today)-Date.parse(file.date)<14*DAY_MS;
   const sources=await Promise.all(tables.map(async(table,i)=>{
     const saved=usable?baseline[i]:[];
-    if(!key)return {items:saved,at:null,partial:false};
+    if(!key)return {items:saved,at:null,partial:reviewedOnly};
     // Merge concurrent requests and cap upstream failures as well as successes.
     const live=await cached("jobaba:"+table+":"+today,6*3600_000,async()=>({...await load(table,key,today),at:Date.now()})).catch(()=>null);
     const replace=table==="JobFndtnPublJob" && live?.complete;
