@@ -39,7 +39,7 @@
 | [한국 날짜·공휴일](#day) | 우주항공청 월력요항과 관공서 공휴일 규정 [1](https://www.kasa.go.kr/prog/plcyBrf/brief/kor/sub01_01_04/view.do?plcyBrfNo=431) [2](https://www.law.go.kr/lsInfoP.do?chrClsCd=010102&lsiSeq=285779&viewCls=lsRvsDocInfoR) | 서울 날짜로 오늘과 내일을 정한다. 공휴일과 별도 휴무, 교통 운행일을 구분한다. | [architecture.md](architecture.md) | `7cceac67449f9fb0` |
 | [제보·게시와 검토](#community) | 내부 작성 및 검토 기록  | 운영 플래그와 권한 확인을 거친다. 보류된 자료와 내부 식별자를 공개 응답이나 문서에 복제하지 않는다. | [architecture.md](architecture.md) | `9e4bc24427e58513` |
 | [동의와 이용 집계](#usage) | 앱의 제한된 이벤트와 사용자 선택  | 이용 동의와 광고 설정을 분리한다. 집 주소, 좌표, 검색어나 개인별 이용 이력을 기록하지 않는다. | [architecture.md](architecture.md) | `db7dd56d55ebc60a` |
-| [배포·공개 범위·중계기·초기 자료](#system) | 저장소 내부 생성 기록·기술 구성  | manifest는 초기 패키지의 지정 파일만 검증한다. 파일 공개 허용 목록과 서버 전용 자료를 따로 검사한다. pilot과 cleanup은 초기 기획·감사 근거다. | [architecture.md](architecture.md) | `a6a942c9a53cac4b` |
+| [배포·공개 범위·중계기·초기 자료](#system) | 저장소 내부 생성 기록·기술 구성  | manifest는 초기 패키지의 지정 파일만 검증한다. 파일 공개 허용 목록과 서버 전용 자료를 따로 검사한다. pilot과 cleanup은 초기 기획·감사 근거다. | [architecture.md](architecture.md) | `53ddb1077b505ffe` |
 
 ## API에서 역으로 찾기
 
