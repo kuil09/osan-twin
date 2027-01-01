@@ -32,9 +32,13 @@ try {
   await page.clock.setFixedTime(new Date("2026-12-31T11:00:00+09:00"));
   await page.goto(base,{waitUntil:"domcontentloaded"});
   await section("행사·공지");
-  await select("운암초등학교");
-  await sheet.locator(".life-content a[href^='tel:']").first().waitFor();
-  assert.ok(await sheet.locator("a[href^='https://']").count()>=1);
+  await section("장기 행사");
+  await section("다음 달");
+  await sheet.locator(".cal-row").filter({hasText:"운암초 겨울방학 돌봄교실"}).click();
+  const school=sheet.locator(".life-content");
+  await school.locator('a[href="tel:031-376-1595"]').waitFor();
+  assert.equal(await school.locator('a[href^="https://unam-e.goehs.kr/"][href*="nttSn=1353113"]').count(),1);
+  assert.equal(await school.getByRole("link",{name:/학사일정/}).count(),1);
   await shot("school");
   await close();
   await section("모집·지원");
@@ -66,7 +70,8 @@ try {
   await close();
   await page.clock.setFixedTime(new Date("2027-01-28T20:15:00+09:00"));
   await section("행사·공지");
-  await select("김장훈");
+  await sheet.locator('[data-day="2027-01-30"]').click();
+  await sheet.locator(".cal-selected .cal-row").filter({hasText:"김장훈"}).click();
   await shot("event");
   const a=await save(/예매 마감 저장/,"20270129");
   const b=await save(/17:00 공연 일정 저장/,"20270130T080000Z");
