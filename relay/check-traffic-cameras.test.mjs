@@ -19,9 +19,10 @@ function setup(t,send,initial){
     return send(u.searchParams.get("type"),u.searchParams.get("cctvType"));
   });
   const storage={get:async()=>structuredClone(st),put:async(_,v)=>{st=structuredClone(v)}};
-  const dir=new TrafficCameraCache({storage},{ITS_API_KEY:key});
+  const env={ITS_API_KEY:key};
+  const dir=new TrafficCameraCache({storage},env);
   const read=async (params="")=>dir.fetch(new Request("https://camera.invalid/"+params)).then(r=>r.json());
-  return {io,read,change:ms=>{now+=ms},state:()=>st};
+  return {io,read,env,change:ms=>{now+=ms},state:()=>st};
 }
 test("한 번 열린 오산 CCTV 목록은 모든 사용자가 공유하며 스트림을 중계하지 않는다",async t=>{
   const ctx=setup(t,type=>Response.json({response:{header:{resultCode:"00"},body:{items:type==="ex"?[camera]:[]}}}));
@@ -157,5 +158,44 @@ test("등록되지 않은 CCTV 서비스가 4009를 보내도 형식을 바꾸�
   assert.equal(second.refresh.calls,2);
   ctx.change(3600000);
   assert.equal((await ctx.read()).refresh.calls,4);
+  assert.equal(ctx.io.mock.callCount(),4);
+});
+
+test("동일 키 승인 시 이전 거절만 한 번 갱신하며 호출 예산과 동시 요청 병합을 유지한다",async t=>{
+  let enabled=false;
+  const ctx=setup(t,type=>enabled
+    ? Response.json({body:{items:type==="ex"?[camera]:[]}})
+    : Response.json({header:{resultCode:"4009",resultMsg:"요청한 API는 인증키 신청 항목에 포함되어 있지 않습니다."}},{status:401}));
+  assert.equal((await ctx.read()).refresh.calls,2);
+  ctx.change(3600000);
+  const approval=new Date(Date.now()).toISOString();
+  enabled=true;
+  for (const value of ["invalid",new Date(Date.now()+1).toISOString(),new Date(ctx.state().attemptedAt).toISOString()]){
+    ctx.env.ITS_CCTV_APPROVED_AT=String(value);
+    assert.equal((await ctx.read()).refresh.calls,2);
+  }
+  ctx.env.ITS_CCTV_APPROVED_AT=approval;
+  assert.deepEqual((await ctx.read("?force=1")).items,[]);
+  assert.equal(ctx.io.mock.callCount(),2);
+  const [a,b]=await Promise.all([ctx.read(),ctx.read()]);
+  assert.deepEqual(a,b);
+  assert.deepEqual(a.items,[camera]);
+  assert.equal(a.refresh.calls,4);
+  ctx.change(1000);
+  ctx.env.ITS_CCTV_APPROVED_AT=new Date(Date.now()).toISOString();
+  assert.equal((await ctx.read()).refresh.calls,4);
+  assert.equal(ctx.io.mock.callCount(),4);
+});
+test("승인 뒤에도 거절되면 하루 대기를 복원하며 승인으로 월 한도를 넘을 수 없다",async t=>{
+  const ctx=setup(t,()=>Response.json({header:{resultCode:4009,resultMsg:"승인되지 않은 상태"}},{status:401}));
+  await ctx.read();
+  ctx.change(60000);
+  ctx.env.ITS_CCTV_APPROVED_AT=new Date(Date.now()).toISOString();
+  assert.equal((await ctx.read()).refresh.calls,4);
+  ctx.change(15*60000);
+  assert.equal((await ctx.read()).refresh.calls,4);
+  ctx.state().calls=900;
+  ctx.env.ITS_CCTV_APPROVED_AT=new Date(Date.now()).toISOString();
+  assert.equal((await ctx.read()).refresh.calls,900);
   assert.equal(ctx.io.mock.callCount(),4);
 });

@@ -6,6 +6,9 @@
   "compatibility_date": "2026-12-30",
   "workers_dev": true,
   "preview_urls": false,
+  "vars": {
+    "ITS_CCTV_APPROVED_AT": "2027-01-01T01:39:00Z"
+  },
   "secrets": {
     "required": [
       "DATA_GO_KR_KEY",

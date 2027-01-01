@@ -15,7 +15,7 @@ type RoadClass=typeof classes[number];
 type Camera={cctvName:string; coordX:number; coordY:number; cctvUrl:string; cctvType?:Rendition};
 type Group={status:string; detail?:ReturnType<typeof providerDetail>; rendition?:Rendition; rows:Camera[]; reported:number; rejected:Record<string,number>};
 type Directory={month:string;calls:number;attemptedAt:number;next:number;dedicated?:boolean;rendition?:string;groups?:Group[]};
-type Credential={ITS_API_KEY?:string; ITS_CCTV_API_KEY?:string};
+type Credential={ITS_API_KEY?:string; ITS_CCTV_API_KEY?:string; ITS_CCTV_APPROVED_AT?:string};
 type Row=Record<string,unknown>;
 const forbidden=/(?:0(?:1[016789]|2|[3-6]\d)[- .]?\d{3,4}[- .]?\d{4}|[0-9]{6}-?[1-8]\d{6}|@|token|signature|apikey|password|secret)/i;
 const domains=["its.go.kr","ex.co.kr","roadplus.co.kr","gits.gg.go.kr","ktict.co.kr"];
@@ -162,12 +162,15 @@ export class TrafficCameraCache {
     const allowance=Math.min(MAX_CALLS,Math.floor(MAX_CALLS*kst.getUTCDate()/days));
     const dedicated=Boolean(this.env.ITS_CCTV_API_KEY?.trim());
     // A newly provisioned, separate service key must not be held back by
-    // the previous service's two-hour denial. Never reset the call budget.
+    // the previous service's denial. Never reset the call budget.
     const sameSource=(st.dedicated ?? false)===dedicated && st.rendition===HLS_HTTPS;
     if(st.groups?.length && st.groups.every(blocked)) {
       // One inexpensive check per day while the account lacks this service.
-      // Setting a separate, approved key below still takes effect immediately.
-      st.next=Math.max(st.next,st.attemptedAt+24*HOUR);
+      // A newly approved service on the same key invalidates only denials
+      // predating approval. No public request parameter can force a refresh.
+      const approvedAt=Date.parse(this.env.ITS_CCTV_APPROVED_AT ?? "");
+      st.next=st.attemptedAt<approvedAt && approvedAt<=now
+        ? now : Math.max(st.next,st.attemptedAt+24*HOUR);
     } else if(st.groups?.length && st.groups.every(transient)) {
       st.next=Math.min(st.next,st.attemptedAt+15*60_000);
     }

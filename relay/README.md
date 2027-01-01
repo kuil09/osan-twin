@@ -21,7 +21,7 @@ Public read-only proxy for the 오산 트윈 app: https://osan-twin-data.under-0
 
 KMA weather uses the Worker secret `KMA_AUTHKEY`. The default grid is Osan city hall. Allowed (nx, ny) cells: (60,118), (60,119), (61,117), (61,118), (61,119), (62,117), (62,118). If either coordinate is supplied, both are required.
 
-ITS road and incident APIs use `ITS_API_KEY`. Request [CCTV 화상자료](https://www.its.go.kr/opendata/opendataList?service=cctv) for the same key or configure the separate Worker secret `ITS_CCTV_API_KEY`. A successful traffic request alone does not establish CCTV access. A camera directory lookup costs two calls even if denied. The global monthly ceiling is 900 per service. Authorization errors expose only HTTP status and a numeric service code if one was supplied.
+ITS road and incident APIs use `ITS_API_KEY`. Request [CCTV 화상자료](https://www.its.go.kr/opendata/opendataList?service=cctv) for the same key or configure the separate Worker secret `ITS_CCTV_API_KEY`. A successful traffic request alone does not establish CCTV access. A camera directory lookup costs two calls even if denied. The global monthly ceiling is 900 per service. Authorization errors use fixed categories and numeric codes, with no upstream message. After confirmation of a new grant on the existing key, set `ITS_CCTV_APPROVED_AT` in `wrangler.jsonc` to the UTC approval time and redeploy. Only cached denials older than that instant are rechecked early. The monthly allowance and successful responses are unchanged.
 
 HRFCO water levels use the Worker secret `HRFCO_API_KEY`. Automatic traces are disabled because they record outbound URL paths and the HRFCO key is part of the path.
 
