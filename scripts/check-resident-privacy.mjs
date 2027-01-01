@@ -68,8 +68,8 @@ try {
   const flood=await (await page.request.get(base+"/api/data/scenario_flood.json")).json();
   assert.match(flood._license.attribution,/Open-Meteo/);
   await page.locator("#live-data summary").click();
-  await page.locator('a[href="https://www.data.go.kr/data/15000576/openapi.do"]').waitFor();
-  await page.locator('a[href="https://www.data.go.kr/data/15040466/openapi.do"]').waitFor();
+  await page.locator('#live-data a[href="https://www.data.go.kr/data/15000576/openapi.do"]').waitFor();
+  await page.locator('#live-data a[href="https://www.data.go.kr/data/15040466/openapi.do"]').waitFor();
   await shot("live-data");
   const data=await page.request.get(base+"/api/data/dong_stats.json?view=map");
   assert.match((await data.json())._license.attribution,/SGIS/);

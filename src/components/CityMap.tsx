@@ -363,7 +363,7 @@ export function CityMap({
   activeId,
   roadFeed,
   onCenterChange,
-  onHomeFocus, recenter, preview,
+  onHomeFocus, recenter, preview, registrationPick,
   onMarker, onMedical, onVehicles, localPosts, placeVideos, onPost,
 }: {
   baseRequest?: BaseRequest;
@@ -383,6 +383,7 @@ export function CityMap({
   roadFeed?: RoadFeed|null;
   onHomeFocus?: (near: boolean) => void;
   recenter?: number;
+  registrationPick?: {lat:number;lon:number};
   preview?: {lat:number; lon:number};
   onCenterChange?: (point: { lat: number; lon: number }) => void;
   onMarker?: (marker: HomeMarker) => void;
@@ -411,6 +412,8 @@ export function CityMap({
   }, [recenter]);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const labelRef = useRef<HTMLDivElement | null>(null);
+  const registrationPickRef = useRef(registrationPick);
+  registrationPickRef.current = registrationPick;
   const focusRef = useRef(focus);
   focusRef.current = focus;
   const variantRef = useRef(variant);
@@ -444,7 +447,7 @@ export function CityMap({
   },[status,failed,onMapState]);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [floodData, setFloodData] = useState<FloodData | null>(null);
-  const [toolsOpen, setToolsOpen] = useState(() => (typeof window === "undefined" ? true : window.innerWidth >= 860));
+  const [toolsOpen, setToolsOpen] = useState(() => variant==="city" && (typeof window==="undefined" || window.innerWidth>=860));
   const [layers, setLayers] = useState<Record<LayerKey, boolean>>({
     buildings: true,
     roads: true,
@@ -489,7 +492,7 @@ export function CityMap({
     setGauge: (payload: GaugePayload | null) => void;
     focusRoute: (routeId: string) => void;
     zoomBy: (factor: number) => void;
-    lookAt: (lat: number, lon: number) => void;
+    lookAt: (lat: number, lon: number, selected:boolean) => void;
     redraw: () => void;
     redrawLabels: () => void;
   } | null>(null);
@@ -537,12 +540,23 @@ export function CityMap({
     const mobile = window.innerWidth < 860;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const reduced = motion.matches;
-    const renderer = new THREE.WebGLRenderer({
-      antialias: !mobile || window.devicePixelRatio <= 1,
-      alpha: false,
-      powerPreference: "high-performance",
-      preserveDrawingBuffer: mobile,
-    });
+    let renderer:THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: !mobile || window.devicePixelRatio <= 1,
+        alpha: false,
+        powerPreference: "high-performance",
+        preserveDrawingBuffer: mobile,
+      });
+    } catch {
+      // WebGL can be blocked, or unavailable after exhausting the GPU.
+      // Keep public panels and retry usable instead of crashing the page.
+      const report=window.setTimeout(()=>{
+        setFailed(true);
+        setStatus("3D 지도를 시작하지 못했어요.");
+      },0);
+      return ()=>window.clearTimeout(report);
+    }
     // Bound the extra GPU frame retained during precipitation to the same
     // area as the lens target. CSS sizes the canvas independently of DPR.
     const pixelRatio = (width:number,height:number) => Math.min(
@@ -1058,7 +1072,6 @@ export function CityMap({
           batches.set(kind,batch);
         }
         if (groups.facilities instanceof THREE.InstancedMesh) syncFacilityStops(groups.facilities);
-        if (variantRef.current === "register" && onCenterChangeRef.current) batches.set("home",[]);
         for (const mesh of extras.values()) mesh.visible=false;
         const extraRecords: MarkerRecord[] = [];
         for (const [kind,batch] of batches) {
@@ -1066,7 +1079,7 @@ export function CityMap({
           let mesh = extras.get(kind);
           if (!mesh || mesh.instanceMatrix.count < batch.length) {
             if (mesh) disposeMapMeshes(mesh);
-            mesh = markerMesh(records,0xffffff,kind==="home"?31:kind==="stop"?stopRadius:21,mobile,1,kind);
+            mesh = markerMesh(records,0xffffff,kind==="stop"?stopRadius:21,mobile,1,kind);
             if (kind==="stop") mesh.userData.updateStops=stopView<HomeMarker>(mesh);
             extras.set(kind,mesh);
             root.add(mesh);
@@ -1110,11 +1123,6 @@ export function CityMap({
               writeInstances(mesh,placeRecords[kind].filter(r=>Number(r.props.closing)===index),1);
           });
         }
-      }
-      if (variantRef.current==="register" && onCenterChangeRef.current) {
-        const mesh = extras.get("home");
-        const [lon,lat] = projector.lonLat(target.x,target.z);
-        if (mesh) writeInstances(mesh,[{x:target.x,z:target.z,y:(sampleTerrain(terrainGrid,lon,lat)??0)+1,props:{}}],1);
       }
     }
     // A post is a transient label only. No mesh, picking target or extra feed.
@@ -1264,13 +1272,17 @@ export function CityMap({
         Math.abs(x-homeAnchor.rawX) < 106 && top < homeAnchor.rawY+4 && bottom > homeAnchor.rawY-(reduced ? 72 : 89);
       const displayedNames = new Set<string>();
       const occupied: Array<{ x: number; y: number; timeBottom?:number }> = [];
-      const minTop = mobile ? 132 : 34;
+      const picking=variantRef.current==="register" && !!onCenterChangeRef.current;
+      // The registration map ends above the card on phones and beside
+      // it in landscape. Only a floating desktop card covers the canvas.
+      const registerBottom=width>=820 && height>=480 ? 246 : 76;
+      const minTop = picking ? 94 : mobile ? 132 : 34;
       const today = seoulDay(new Date()).date;
       if (today !== badgeDay) { counts.clear(); badgeDay = today; }
       const drawSigns = (stationsOnly = false, priority = false) => {
         if (!scenery) return;
         const variant = variantRef.current;
-        const bottom = height - (variant === "home" ? 102 : variant === "register" ? 245 : 42);
+        const bottom = height - (variant === "home" ? 102 : variant === "register" ? registerBottom : 42);
         const displayed = new Set<string>();
         for (const pin of scenery.pins) {
           if (stationsOnly !== (pin.kind === "station")) continue;
@@ -1368,10 +1380,10 @@ export function CityMap({
             if (rawX < 0 || rawX > width || rawY < (marker.id===activeRef.current ? 18 : 64) || rawY > height - 18) continue;
             projected.push({ marker, rawX, rawY, distance: Math.hypot(xz.x - target.x, xz.z - target.z) });
           }
-          homeAnchor = projected.find(item => item.marker.kind === "home");
+          homeAnchor = picking ? {rawX:width/2, rawY:height/2} : projected.find(item => item.marker.kind === "home");
           projected.sort((a, b) => rank(a.marker) - rank(b.marker) || a.distance - b.distance);
           const top = previousView || previouslyNear === false ? 46 : variantRef.current === "home" ? (mobile ? 263 : 72) : variantRef.current === "register" ? 125 : minTop + 36;
-          const bottom = cameraSpace?.height ?? height - (variantRef.current === "home" ? 92 : variantRef.current === "register" ? 230 : 18);
+          const bottom = cameraSpace?.height ?? height - (variantRef.current === "home" ? 92 : variantRef.current === "register" ? registerBottom : 18);
           const offsets = [[0, 0], [0, -26], [-35, 0], [35, 0], [0, 28], [0,-52], [-48,-32], [48,-32], [-48,32], [48,32]];
           let liveCount = 0, stopCount = 0, landmarksPlaced = false;
           const addImportantSites = () => {
@@ -1404,7 +1416,7 @@ export function CityMap({
               if (cameraSpace && marker.id.startsWith("camera:") &&
                 (x+58 > cameraSpace.width || y+4 > cameraSpace.height)) return false;
               if (y < top || y > bottom || Math.abs(x - rawX) > 52 || coversHome(x,y-(marker.activity?.text || number ? 43 : 29),y)) return false;
-              if (variantRef.current === "register" && !previousView && Math.abs(x - width / 2) < 72 && Math.abs(y - height * 0.46) < 63) return false;
+              if (variantRef.current === "register" && !previousView && Math.abs(x - width / 2) < 72 && Math.abs(y - height / 2) < 65) return false;
               if (!previousView && previouslyNear && variantRef.current === "home" && !mobile && x < 489 && y < 262) return false;
               return !occupied.some(other => {
                 if (marker.activity?.text && other.timeBottom != null) {
@@ -1739,6 +1751,7 @@ export function CityMap({
     let frame = 0;
     let presentFrames = 0;
     let contextLost = false;
+    let waitingForPaint = true;
     const requestPresent = (frames = 1) => {
       if (!sceneReady) return;
       presentFrames = Math.max(presentFrames, frames);
@@ -1755,6 +1768,11 @@ export function CityMap({
       }
       presentFrames = Math.max(0, presentFrames - 1);
       render(!presentFrames && !busAnimUntil);
+      if (waitingForPaint && !renderer.getContext().isContextLost()) {
+        waitingForPaint=false;
+        setFailed(false);
+        setStatus("");
+      }
       if (presentFrames || busAnimUntil) requestPresent();
     }
 
@@ -1786,6 +1804,9 @@ export function CityMap({
     document.addEventListener("visibilitychange", onVisible);
     const onContextLost = (event: Event) => {
       contextLost = true;
+      waitingForPaint = true;
+      setFailed(true);
+      setStatus("지도 화면이 끊겼어요.");
       cancelAnimationFrame(frame);
       frame = 0;
       // Release the old context's targets before Three allocates new GL
@@ -2577,6 +2598,15 @@ export function CityMap({
           orbit.theta = previousView.theta;
           previousView = undefined;
         }
+        // A drag or the Home key behind an independent sheet can change
+        // the camera without committing a new draft. Restore the draft
+        // exactly before enabling input, including after a sheet resize.
+        const draft=focusRef.current;
+        if (!point && draft && variantRef.current==="register" && onCenterChangeRef.current) {
+          const at=projector.xz(draft.lon,draft.lat);
+          target.x=at.x;
+          target.z=at.z;
+        }
         autoFrameCamera = !!point && !!activeRef.current?.startsWith("camera:");
         observePreview(Boolean(point));
         requestPresent(2);
@@ -2610,10 +2640,14 @@ export function CityMap({
         orbit.radius = THREE.MathUtils.clamp(orbit.radius * factor, 180, 16000);
         requestPresent(2);
       },
-      lookAt: (lat, lon) => {
+      lookAt: (lat, lon, selected) => {
         if (!projector) return;
         const point = projector.xz(lon, lat);
-        if (Math.hypot(point.x - target.x, point.z - target.z) < 8) return;
+        // A new address or GPS fix can be only metres from the last
+        // selection. Always centre it, even if the user zoomed far out.
+        const threshold=variantRef.current==="register" ? 0.001 : 8;
+        if (!selected && Math.hypot(point.x - target.x, point.z - target.z) < threshold) return;
+        if (selected) orbit.radius=home.radius=mobile ? 545 : 760;
         target.x = point.x;
         target.z = point.z;
         home.x = point.x;
@@ -2755,7 +2789,7 @@ export function CityMap({
           target.z = point.z;
           home.x = point.x;
           home.z = point.z;
-          if (variantRef.current !== "city") home.radius = orbit.radius = mobile ? 920 : 1280;
+          if (variantRef.current !== "city") home.radius = orbit.radius = registrationPickRef.current ? (mobile ? 545 : 760) : (mobile ? 920 : 1280);
         }
 
         // Only submit a complete scene. Pending feeds may have arrived
@@ -2767,7 +2801,6 @@ export function CityMap({
         if (gaugePayloadRef.current) pendingGauge = gaugePayloadRef.current;
         placeGauge();
         if (selectedRouteRef.current) showRoute(selectedRouteRef.current);
-        setStatus("");
         resize();
         requestPresent();
       } catch {
@@ -2840,14 +2873,14 @@ export function CityMap({
     let timer = 0;
     const tick = () => {
       if (apiRef.current) {
-        apiRef.current.lookAt(focusLat, focusLon);
+        apiRef.current.lookAt(focusLat, focusLon, !!registrationPick);
         return;
       }
       if (tries++ < 40) timer = window.setTimeout(tick, 150);
     };
     tick();
     return () => window.clearTimeout(timer);
-  }, [focusLat, focusLon, variant]);
+  }, [focusLat, focusLon, variant, registrationPick]);
 
   useEffect(() => {
     if (!status) apiRef.current?.preview(preview?.lat != null && preview?.lon != null
@@ -2964,6 +2997,7 @@ export function CityMap({
           setAttempt(n=>n+1);
         }}>지도 다시 불러오기</button>
       </div> : status && !failed ? <p className="map-status">{status}</p> : null}
+      {variant==="city" && <>
       <button
         className={`chip-btn map-layer-toggle ${toolsOpen ? "on" : ""}`} aria-expanded={toolsOpen}
         type="button"
@@ -3014,6 +3048,7 @@ export function CityMap({
           ) : null}
         </div>
       </aside>
+      </>}
       {villageOpen ? (
         <aside className="map-panel map-village">
           <div className="row" style={{ justifyContent: "space-between" }}>

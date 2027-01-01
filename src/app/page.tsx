@@ -1,3 +1,4 @@
+import apartmentNames from "@/lib/apt-review.json";
 import { safetyEndpoint } from "@/lib/live/safety-relay";
 import { communityEnabled, localReview } from "@/lib/community-mode";
 import { HomeApp } from "@/components/HomeApp";
@@ -28,6 +29,7 @@ export default async function HomePage() {
         name: string;
         address: string;
         haengjeong_dong: string;
+        beopjeong_dong: string;
         lat: number | null;
         lon: number | null;
         accessibility_straight_line_m?: Record<string, { dist_m: number } | null>;
@@ -53,6 +55,9 @@ export default async function HomePage() {
         name: item.name,
         address: item.address,
         dong: item.haengjeong_dong,
+        legal: item.beopjeong_dong,
+        alias: apartmentNames.rows.find(row => row.name===item.name &&
+          (row.status==="confirmed" || row.status==="searchName") && row.query!==item.name)?.query,
         lat: item.lat,
         lon: item.lon,
         school: item.accessibility_straight_line_m?.nearest_school?.dist_m,

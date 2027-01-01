@@ -154,7 +154,8 @@ function HomeStorage() {
   }
   return <details className="home-storage">
     <summary>집 위치 저장과 삭제</summary>
-    <p>선택한 위치와 이름은 이 브라우저에 저장합니다. 주변 시설과 직선거리를 계산할 때 위치 좌표를 앱 서버로 보내며 이용 통계에는 넣지 않습니다.</p>
+    <p>주소와 아파트 이름은 이 기기에서 검색합니다. ‘현재 위치’를 누른 경우에만 기기의 위치를 한 번 요청합니다. 검색어와 저장 전 위치를 앱 서버로 보내지 않습니다.</p>
+    <p>집 등록이나 변경을 누르면 선택한 위치와 이름, 주소를 이 브라우저에 저장합니다. 저장한 집 주변을 안내할 때 좌표를 앱 서버로 보내며 이용 통계에는 넣지 않습니다.</p>
     {stored && (confirm ? <>
       <p>다음에 지도를 열면 집을 다시 선택해야 해요. 이 기기에서 집 위치를 지울까요?</p>
       <button type="button" className="chip-btn" onClick={()=>setConfirm(false)}>취소</button>

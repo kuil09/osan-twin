@@ -3,6 +3,7 @@
 export function pollNearby<T>(
   {lat, lon}: { lat: number; lon: number }, receive: (data: T) => void, debounceMs = 0,
   onFailure?: (retry: () => void, lastReceived: string | null) => void,
+  isCurrent: () => boolean = () => true,
 ) {
   const period = 60_000;
   let due = Date.now() + debounceMs;
@@ -27,6 +28,8 @@ export function pollNearby<T>(
       timer = window.setTimeout(schedule, delay);
       return;
     }
+    // A tab restored from suspension can wake before its storage event.
+    if (!isCurrent()) return;
     const request = new AbortController();
     current = request;
     due = Date.now() + period;
@@ -37,7 +40,7 @@ export function pollNearby<T>(
     }).then(async response => {
       if (!response.ok) throw new Error("Nearby lookup failed");
       const data: T = await response.json();
-      if (stopped || request.signal.aborted) return;
+      if (stopped || request.signal.aborted || !isCurrent()) return;
       // checked_at is the pharmacy dataset date, not a request sequence.
       receive(data);
       failures = 0;

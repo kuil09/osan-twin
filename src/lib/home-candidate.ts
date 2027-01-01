@@ -6,6 +6,8 @@ export type Apartment = {
   name: string;
   address: string;
   dong: string;
+  legal?: string;
+  alias?: string;
   lat: number | null;
   lon: number | null;
   school?: number;

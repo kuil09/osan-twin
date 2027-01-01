@@ -130,6 +130,7 @@ try {
       await close();
       await page.locator(".daily-brief").waitFor();
       await page.reload({waitUntil:"domcontentloaded"});
+      await click("아침 출발");
       await page.locator(".brief-main").filter({hasText:byId.get(ids[0]).station_no}).waitFor();
       await menu();await waitPins();
       await row(key).locator(".pin-open:enabled").waitFor();

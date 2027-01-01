@@ -551,7 +551,6 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
 .arrival-row b { min-width: 42px; }
 .arrival-row span { margin-left: auto; color: var(--coral); font-weight: 800; }
 .home-top, .register-bar { padding-top: env(safe-area-inset-top); }
-.pin-help { background: var(--surface); color: var(--ink); padding: 10px 14px; font-weight: 700; font-size: .86rem; border-radius: 18px; box-shadow: var(--shadow-float); pointer-events: none; }
 .icon-btn { margin-left: 0; }
 .home-chip { margin-right: auto; }
 

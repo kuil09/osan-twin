@@ -112,7 +112,7 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
       // Forward can revisit a viewer history entry after its iframe has
       // been destroyed. Return to the still-open sheet. Never create
       // another viewer or retain an extra step that swallows Back.
-      if ((event.state?.osanVideoViewer || event.state?.osanPageViewer) && event.state.osanStack===session.current) {
+      if (event.state?.osanHomeFinder || (event.state?.osanVideoViewer || event.state?.osanPageViewer) && event.state.osanStack===session.current) {
         history.back();
         return;
       }

@@ -31,7 +31,7 @@ export function useMediaDialog(onClose:()=>void) {
 
 // Keep the viewer separate from the facility sheet. No venue, coordinates,
 // video ID or other selection is written to browser history.
-export function useMediaViewer(key:string,flag:"osanVideoViewer"|"osanPageViewer") {
+export function useMediaViewer(key:string,flag:"osanVideoViewer"|"osanPageViewer"|"osanHomeFinder") {
   const [viewer,setViewer] = useState<string>();
   const openButton = useRef<HTMLButtonElement>(null);
   const viewing = useRef(false);

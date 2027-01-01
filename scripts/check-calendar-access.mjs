@@ -124,12 +124,12 @@ try {
       assert.equal(calls.filter(p=>p==="/api/osan-notices").length,1);
       assert.equal(calls.filter(p=>p==="/api/calendar").length,retry?2:1);
       assert.equal(calls.includes("/api/nearby"),false);
-      const preview=page.waitForResponse(r=>r.url()===base+"/api/nearby");
       await panel.locator(".sheet-close").click();
       const open=page.locator(".register-actions .calendar-open");
       await open.waitFor();
-      assert.ok((await preview).ok());
+      await page.locator(".register-sheet .home-save:enabled").waitFor();
       await page.waitForTimeout(350);
+      assert.equal(calls.includes("/api/nearby"),false,"No draft coordinates on calendar close");
       await shots("start");
       const box=await open.boundingBox();
       assert.ok(box && box.y>=0 && box.y+box.height<=page.viewportSize().height,"Calendar off-screen");

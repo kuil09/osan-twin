@@ -294,6 +294,11 @@ export default async function SourcesPage() {
           <li><a href="https://www.data.go.kr/data/3082160/fileData.do">오산시 공동주택 현황</a> 2026년 6월 11일 기준 110곳입니다.
             주거동 주소·법정동·사용승인일은 <a href="https://www.data.go.kr/data/15044720/fileData.do">국토교통부 건축물대장 11월 표제부</a>를 우선합니다.
             행정동은 지도 경계에서 단지 대표점이 속한 동입니다.</li>
+          <li>집을 찾을 때는 단지 대표점과 함께
+            <a href="https://www.data.go.kr/data/15083033/fileData.do">소상공인시장진흥공단 상가정보</a>(2026년 9월 30일)와
+            <a href="https://www.data.go.kr/data/15156424/fileData.do">한국승강기안전공단 승강기 설치 건물 좌표</a>(2025년 12월 12일)의
+            오산시 건물 주소를 이용합니다. 같은 도로명주소는 한 번만 보여주고 아파트 단지 위치를 우선합니다.
+            일부 주택과 새 주소가 빠져 있을 수 있습니다. 입구와 다른 경우 지도를 움직여 저장할 위치를 조정하세요.</li>
           <li>가수주공·청구·우남퍼스트빌·오산세교2 7단지는 <a href="https://www.data.go.kr/data/15083033/fileData.do">소상공인시장진흥공단 상가정보</a> 9월 30일 자료의 같은 주소를 대조했습니다.
             오산청학행복주택은 <a href="https://info.childcare.go.kr/info/pnis/search/preview/SummaryInfoSlPu.jsp?STCODE_POP=41370000358&amp;flag=YJ">시립청학행복어린이집이 있는 관리동</a>,
             하우스토리더센트럴은 <a href="https://life.ttpk.co.kr/ev/HM110296">지하주차장 충전소 위치</a>를 대표점으로 썼습니다. 정문과 다를 수 있습니다.</li>

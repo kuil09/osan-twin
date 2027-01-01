@@ -1,0 +1,141 @@
+/* Only the unobscured map is the picking surface. Its visual centre is the
+   camera target on short phones, in landscape and after the keyboard closes. */
+.register-page .register-map { position:relative; height:100%; min-height:0; min-width:0 }
+.register-page[data-picking=true] {display:grid;grid-template-rows:minmax(0,1fr) auto;background:var(--surface)}
+.register-page .register-map .register-bar {padding:0;top:12px;align-items:center;pointer-events:none}
+.register-page .register-map .traffic-controls {top:auto;bottom:26px}
+.register-page .home-clay-marker.home-target {
+  left:50%;top:50%;z-index:7;pointer-events:none;isolation:isolate;
+  padding-bottom:8px;filter:drop-shadow(0 1px 2px #142a41a3);
+}
+.register-page .home-target::after {
+  border-top-color:var(--surface);border-width:8px 7px 0;
+}
+.register-page .home-target::before {
+  content:"";position:absolute;bottom:-5px;width:11px;height:11px;
+  border:2px solid white;box-sizing:border-box;border-radius:50%;background:var(--coral);
+}
+.home-page.register-page .home-sheet.register-sheet {
+  position:relative;inset:auto;transform:none;width:100%;max-height:min(51dvh,calc(100dvh - 245px));
+  margin-top:-16px;padding:14px 16px calc(14px + env(safe-area-inset-bottom));border-radius:20px 20px 0 0;
+}
+.register-sheet .register-preview p,.register-sheet .register-privacy {margin:4px 0 0;line-height:1.4;font-size:.84rem}
+.register-preview .home-title {line-height:1.28}
+.register-preview .home-title span {flex:none;color:var(--muted);font-size:.88rem}
+.register-sheet .register-preview .pin-help {color:var(--primary-strong);margin-top:7px;font-weight:650}
+.register-sheet .register-preview .pin-help[data-error=true] {color:var(--coral-ink)}
+.register-sheet .dist-row {gap:7px;margin:9px 0;flex-wrap:wrap}
+.register-sheet .dist-row:empty {display:none}
+.register-sheet .dist-row span {padding:4px 9px;font-size:.8rem;border-radius:9px;font-variant-numeric:tabular-nums}
+.register-sheet .register-privacy {font-size:.78rem;margin-top:8px}
+.register-sheet .register-actions {margin-top:12px}
+.register-sheet .register-actions .home-save {white-space:nowrap}
+.register-sheet .register-actions .home-save:disabled {cursor:default;background:var(--surface-inset);color:var(--muted)}
+.home-finder {
+  display:flex;align-items:center;gap:0;padding:3px;box-shadow:var(--shadow-float);
+  background:var(--surface);border-radius:19px;pointer-events:auto;max-width:100%;
+}
+.home-finder button,.finder-dialog button {color:var(--primary-strong);background:transparent;font-weight:700;cursor:pointer;border:0}
+.home-finder button {
+  display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;
+  padding:7px 14px;border-radius:16px;font-size:.94rem;white-space:nowrap
+}
+.home-finder .home-locate {background:var(--primary-soft)}
+.register-page .register-actions .edit-house {flex:0 0 27%;min-height:44px;border:1px solid var(--control-edge);border-radius:16px;background:var(--surface);font-size:.93rem;cursor:pointer}
+.register-page .register-bar .finder-dialog {
+  position:fixed;pointer-events:auto;padding:0;inset:calc(var(--finder-top, 0px) + min(12vh,62px)) 0 auto;margin:0 auto;
+  width:min(92vw,480px);max-width:none;max-height:none;color:var(--ink);background:var(--surface);
+  border:0;border-radius:24px;box-shadow:var(--shadow-sheet);overflow:hidden;overscroll-behavior:contain;
+}
+.finder-dialog::backdrop {background:#102b407a;backdrop-filter:blur(3px)}
+.finder-inner {display:flex;flex-direction:column;max-height:min(600px,calc(var(--finder-height, 100dvh) - min(12vh,62px) - 16px))}
+.finder-header {display:flex;align-items:center;justify-content:space-between;padding:9px 11px 6px 18px}
+.finder-header h2 {font-size:1.18rem;margin:0;letter-spacing:-.03em}
+.finder-header button {padding:6px 9px;min-height:44px;border-radius:12px;font-size:.95rem}
+.finder-field {
+  display:flex;align-items:center;gap:9px;padding:0 12px;margin:0 14px 5px;
+  background:var(--surface-soft);color:var(--primary);border:1px solid var(--control-edge);border-radius:14px;
+}
+.finder-field:focus-within {box-shadow:0 0 0 2px var(--primary);border-color:transparent}
+.finder-field input {font:inherit;color:var(--ink);font-size:max(1rem,16px);outline:0;border:0;min-width:0;flex:1;padding:0;height:46px;background:none}
+.finder-field input::placeholder {color:var(--muted);opacity:1}
+.finder-body {padding:0 14px max(14px,env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain;word-break:keep-all;overflow-wrap:anywhere;flex:0 1 auto;min-height:0}
+.finder-body p {font-size:.94rem;margin:13px 4px;line-height:1.55}
+.finder-body .finder-count,.finder-body .finder-note {font-size:.84rem;color:var(--muted)}
+.finder-body [role=alert] {font-size:.87rem;color:var(--coral-ink);padding:5px 3px}
+.finder-body button {min-height:44px;border-radius:12px;font-size:.91rem}
+.finder-examples {display:flex;flex-wrap:wrap;gap:6px}
+.finder-examples button {padding:6px 10px;background:var(--primary-soft);font-size:.87rem}
+.finder-body .home-result {
+  display:flex;gap:6px;align-items:center;justify-content:space-between;text-align:left;width:100%;
+  padding:11px 5px;line-height:1.42;border-top:1px solid var(--line);border-radius:0;
+}
+.home-result strong {display:block;font-size:1rem;color:var(--ink)}
+.home-result small {display:block;font-size:.84rem;font-weight:500;color:var(--muted);margin-top:3px}
+.home-result .finder-dong {font-size:.83rem;flex:none}
+.finder-body .finder-more {width:100%;background:var(--surface-soft)}
+.finder-dialog .finder-body button:focus-visible {outline-offset:-3px}
+@media(hover:hover) {
+  .home-finder button:hover,.finder-dialog button:hover {background:var(--primary-hover)}
+}
+@media(max-width:819px) {
+  .home-finder {flex:1;max-width:408px}
+  .home-finder .home-search {flex:1;justify-content:flex-start}
+}
+@media(max-width:374px), (max-height:510px) {
+  .register-page .register-map .register-bar {top:8px;left:8px;right:8px;gap:5px}
+  .home-finder button {font-size:.82rem;padding-inline:8px;gap:5px}
+  .home-finder svg {width:17px}
+  .register-page .register-map .traffic-controls {bottom:20px;right:7px;max-width:calc(100% - 14px)}
+  .register-sheet .dist-row {gap:4px}
+  .register-sheet .dist-row span {padding:3px 6px;font-size:.76rem}
+}
+@media (max-height:570px) {
+  .home-page.register-page .home-sheet.register-sheet {padding:11px 12px calc(10px + env(safe-area-inset-bottom))}
+  .register-sheet .register-actions {margin-top:7px}
+  .register-sheet .dist-row {margin:6px 0}
+  .register-preview .home-title strong {font-size:1.05rem}
+  .register-sheet .register-preview p,.register-sheet .register-privacy {font-size:.77rem}
+}
+@media (min-width:820px) and (min-height:561px) {
+  .register-page[data-picking=true] {display:block}
+  .home-page.register-page .home-sheet.register-sheet {
+    position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:min(500px,68vw);max-height:46%;
+    padding:18px 20px 16px;
+  }
+  .register-page .register-map .traffic-controls {top:15px;bottom:auto}
+}
+@media (max-height:560px) and (min-width:460px) {
+  .register-page[data-picking=true] {grid-template-columns:minmax(0,1fr) clamp(260px,42vw,400px);grid-template-rows:minmax(0,1fr)}
+  .home-page.register-page .home-sheet.register-sheet {margin:0;max-height:100%;border-radius:0;padding-inline:13px}
+  .home-page.register-page .register-map .traffic-controls {top:auto;bottom:8px;right:8px}
+  .register-page .register-actions .sheet-icon {display:none}
+  .register-page .register-actions > button {font-size:.78rem}
+  .register-page .register-map .traffic-controls .road-legend {display:none}
+  .register-page .register-map .traffic-controls button:has(.road-legend)::after {display:inline-block}
+}
+@media(max-width:819px), (max-height:560px) {
+  .register-page .register-bar .finder-dialog {
+    inset:calc(var(--finder-top, 0px) + env(safe-area-inset-top) + 6px) 0 auto;width:min(calc(100vw - 12px),480px);border-radius:18px
+  }
+  .finder-inner {max-height:min(570px,calc(var(--finder-height, 100dvh) - env(safe-area-inset-top) - 12px))}
+  .finder-header {padding-block:3px}
+}
+@media(max-height:500px) {
+  .finder-header h2 {font-size:1.02rem}
+  .finder-header button {min-height:38px}
+  .finder-field input {height:40px}
+  .finder-body .home-result {padding-block:7px}
+}
+
+@media(max-height:560px) and (min-width:460px) and (max-width:620px) {
+  .register-page .home-finder {width:100%}
+  .register-page .home-finder button {min-width:0;justify-content:center;padding-inline:3px;font-size:.78rem}
+  .register-page .home-finder svg {display:none}
+  .register-page .register-map .traffic-controls button {padding-inline:6px;gap:3px;font-size:.76rem}
+  .register-page .register-map .traffic-controls {right:5px;max-width:calc(100% - 10px)}
+  .register-page .register-actions {gap:4px}
+  .register-page .register-actions:has(.video-open) > button {font-size:.74rem;letter-spacing:-.04em;padding-inline:0}
+  .home-page.register-page .home-sheet.register-sheet {padding-inline:8px}
+  .register-sheet .dist-row {display:none}
+}

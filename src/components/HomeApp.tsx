@@ -29,6 +29,8 @@ import { Neighborhood } from "./Neighborhood";
 import trafficCameras from "@/lib/map/traffic-cameras.json";
 import { platformRoutes, type BusStop } from "./BusPanel";
 import { StopDetails, useStopDirectory } from "./BusStops";
+import { HomeFinder, useHomeLocation } from "./HomeFinder";
+import type { HomePin } from "@/lib/home-search";
 import { HomePins, type PinView } from "./HomePins";
 import { LocalPost, useLocalPosts } from "./LocalPosts";
 import { municipalEntries } from "@/lib/map/municipal";
@@ -190,7 +192,7 @@ function joinBits(parts: Array<string | null | undefined | false>) {
 
 type VenueNews = { name: string; lat: number; lon: number; venue: boolean; items: LifeItem[] };
 
-function mapPlaces(payload: NearbyPayload | null) {
+function mapPlaces(payload: Pick<NearbyPayload,"places"|"open_places"|"life_places"> | null) {
   if (!payload) return [] as NearbyPlace[];
   const picked: NearbyPlace[] = [];
   const seen = new Set<string>();
@@ -304,12 +306,11 @@ export function HomeApp({
   const [home, setHome] = useState<HomePlace | null>(null);
   const [registerMap,setRegisterMap]=useState<"loading"|"ready"|"failed">("loading");
   const [mapAttempt,setMapAttempt]=useState(0);
-  const [pin, setPin] = useState({ lat: fallback.lat, lon: fallback.lon });
+  const [pin, setPin] = useState<HomePin>({ lat: fallback.lat, lon: fallback.lon });
   const { weather = initialWeather, air, mapWeather } = useMapWeather();
   const [snapshot, setNearby] = useState<NearbyPayload | null>(null);
   type Failure = { lat: number; lon: number; retry: () => void; asOf: string | null; pending?: boolean };
   const [failure, setFailure] = useState<Failure>();
-  const [pinFailure, setPinFailure] = useState<Failure>();
   const unavailable = home && home.lat === failure?.lat && home.lon === failure.lon ? failure : undefined;
   const nearby = useMemo(() => {
     if (!unavailable || !snapshot) return snapshot;
@@ -349,8 +350,6 @@ export function HomeApp({
     }).catch(()=>setLoadingShops("error"));
   };
   const shops = useMemo(()=>home ? shopDirectory(home,nearby?.life_places ?? [],directory ?? []) : [],[home,nearby,directory]);
-  const [previewNearby, setPreviewNearby] = useState<{lat:number;lon:number;data:NearbyPayload} | null>(null);
-  const registerNearby = previewNearby?.lat === pin.lat && previewNearby?.lon === pin.lon ? previewNearby.data : null;
   const [stopId, setStopId] = useState("");
   const [choice,setChoice]=useState("");
   const [pinView,setPinView]=useState<PinView>("saved");
@@ -360,10 +359,10 @@ export function HomeApp({
   const [post,selectPost]=useState<MapPost>();
   const registered=!!home && !editing;
   const origin=registered ? home : pin;
-  const stops=useStopDirectory(origin,registered ? nearby : registerNearby);
+  const stops=useStopDirectory(origin,registered ? nearby : null);
   const mainStop=registered ? homePlatform(stops.all,pins,choice) : undefined;
   const pinPlaces=useMemo(()=>{
-    const batch=registered ? nearby : registerNearby;
+    const batch=registered ? nearby : null;
     const items=new Map<string,NearbyPlace>();
     for (const p of [...(batch?.places ?? []),...(batch?.open_places ?? []),...(medical?.items ?? [])]) {
       if (p.kind==="shop") continue;
@@ -371,7 +370,7 @@ export function HomeApp({
       items.set(placeKey(p),{...p,dist_m:Number.isFinite(dist)?Math.round(dist):null});
     }
     return [...items.values()].sort((a,b)=>(a.dist_m ?? Infinity)-(b.dist_m ?? Infinity));
-  },[registered,nearby,registerNearby,origin,medical]);
+  },[registered,nearby,origin,medical]);
   const [vehicle, setVehicle] = useState<Pick<MapVehicle,"id"|"route_id"|"route_no"|"is_village">>();
   const [vehicles, setVehicles] = useState<MapVehicle[]>([]);
   const currentVehicle = selectedVehicle(vehicles,vehicle);
@@ -387,7 +386,7 @@ export function HomeApp({
     const now = Date.now();
     const midnight = Date.parse(seoulDay(new Date(now+DAY_MS)).date+"T00:00:00+09:00");
     const boundaries = [midnight, weatherTime(weather.observed_at)+3*60*60_000, weatherTime(air?.time)+3*60*60_000];
-    for (const item of [...(nearby?.local_events ?? registerNearby?.local_events ?? publicSchedule?.local_events ?? []), ...(nearby?.changes ?? []), ...(savedLife ? [savedLife] : [])]) {
+    for (const item of [...(nearby?.local_events ?? publicSchedule?.local_events ?? []), ...(nearby?.changes ?? []), ...(savedLife ? [savedLife] : [])]) {
       const milestone=milestoneTime(item);
       if (milestone!=null) boundaries.push(milestone);
       if (item.bid_closes_at) boundaries.push(Date.parse(item.bid_closes_at));
@@ -406,7 +405,7 @@ export function HomeApp({
     const timer = setTimeout(advance, Math.min(next-now+10,2_147_000_000));
     document.addEventListener("visibilitychange", visible);
     return () => {clearTimeout(timer);document.removeEventListener("visibilitychange", visible)};
-  }, [nearby,publicSchedule,registerNearby,savedLife,clockTick,weather.observed_at,air?.time]);
+  }, [nearby,publicSchedule,savedLife,clockTick,weather.observed_at,air?.time]);
   const selection = {post,stopId,pinView,selectedSite, life:savedLife, place, civic, venueNews:savedVenue, camera,vehicle,healthKind,healthDate,busDate,weatherDate,placeDate,calendar};
   const {sheet, setSheet:openPanel, previous, back, depth, ownsEntry, calendarArticle} = usePanelStack<Sheet, typeof selection>(selection, value => {
     selectPost(value.post);
@@ -440,6 +439,43 @@ export function HomeApp({
   }, [openPanel]);
   const site = sheet === "site" ? selectedSite : undefined;
   const closeSite = useCallback(() => setSheet(null),[setSheet]);
+  const savedHome=useCallback(()=>{
+    const saved=readHome();
+    if (!saved) return null;
+    const current=homeCandidate(saved,apartments);
+    if (!current.inside) return null;
+    // Older versions substituted a pilot label for some manually placed pins.
+    const pilot=saved.name===fallback.name && current.name!==saved.name;
+    return {...saved,dong:current.dong,...(pilot ? {name:current.name,address:current.address} : {})};
+  },[apartments,fallback.name]);
+  useEffect(()=>{
+    if (!ready) return;
+    const sync=()=>{
+      const next=savedHome();
+      if (next?.lat===home?.lat && next?.lon===home?.lon && next?.name===home?.name &&
+          next?.address===home?.address) return;
+      setSheet(null);
+      setEditing(false);
+      setNearHome(true);
+      setNearby(null);
+      setStopId("");
+      setChoice("");
+      setFailure(undefined);
+      setSaveError(false);
+      setPin({lat:fallback.lat,lon:fallback.lon});
+      setHome(next);
+      setRecenter(n=>n+1);
+    };
+    const storage=(event:StorageEvent)=>{
+      if (event.key===null || event.key===HOME_KEY) sync();
+    };
+    window.addEventListener("storage",storage);
+    window.addEventListener("pageshow",sync);
+    return ()=>{
+      window.removeEventListener("storage",storage);
+      window.removeEventListener("pageshow",sync);
+    };
+  },[ready,home,savedHome,setSheet,fallback.lat,fallback.lon]);
   useEffect(() => {
     const readSite = (event?:HashChangeEvent) => {
       const route = location.hash;
@@ -480,16 +516,7 @@ export function HomeApp({
     let mounted = true;
     if (initial) queueMicrotask(()=>{ if(mounted && location.hash===initial) readSite(); });
     window.addEventListener("hashchange", readSite);
-    const saved = readHome();
-    if (saved) {
-      const current = homeCandidate(saved, apartments);
-      if (current.inside) {
-        // Keep the local name chosen on older versions. Discard the pilot
-        // address when it was previously substituted for an unrelated pin.
-        const pilot = saved.name === fallback.name && current.name !== saved.name;
-        setHome({...saved, dong:current.dong, ...(pilot ? {name:current.name,address:current.address} : {})});
-      }
-    }
+    setHome(savedHome());
     const goHome = () => {
       setSheet(null);
       setEditing(false);
@@ -507,9 +534,17 @@ export function HomeApp({
       window.removeEventListener("osan:pins",showPins);
       window.removeEventListener("osan:home", goHome);
     };
-  }, [apartments, fallback.lat, fallback.lon, fallback.name, setSheet, ownsEntry]);
+  }, [savedHome, fallback.lat, fallback.lon, setSheet, ownsEntry]);
 
-  const candidate = useMemo(() => homeCandidate(pin, apartments), [apartments,pin]);
+  const candidate = useMemo(() => {
+    const current=homeCandidate(pin, apartments);
+    return current.inside && pin.label ? {...current,...pin.label} : current;
+  },[apartments,pin]);
+  const choosePin = (point:HomePin)=>{
+    setSaveError(false);
+    setPin(point);
+  };
+  const position=useHomeLocation(ready && !registered && !sheet && registerMap!=="failed" && (editing ? "edit" : "new"),choosePin);
 
   // Deep links to a facility and its articles keep the same map centre.
   // The station timetable and campsite booking do not need a calendar fetch.
@@ -521,26 +556,12 @@ export function HomeApp({
   const wantsSchedule=publicOpen && (!publicSite || hasFacilityDetails(publicSite.name));
   useEffect(()=>{
     if (!wantsSchedule) return;
-    const watch=()=>pollJson<PublicSchedule>("/api/calendar",60_000,result=>{
+    // A draft pin stays in this browser. The schedule and map directories
+    // are citywide feeds that work before any home has been saved.
+    return pollJson<PublicSchedule>("/api/calendar",60_000,result=>{
       setPublicSchedule(previous=>Array.isArray(result?.local_events) ? result : previous ?? null);
     });
-    if (!registerNearby) return watch();
-    // The pin preview stops polling while the public sheet is open.
-    // Reuse it for the first minute, then refresh without coordinates.
-    let stop:(()=>void)|undefined;
-    const timer=window.setTimeout(()=>{ stop=watch(); },60_000);
-    return ()=>{ window.clearTimeout(timer); stop?.(); };
-  },[wantsSchedule,publicRetry,registerNearby]);
-
-  useEffect(() => {
-    if (!ready || independent || publicOpen || trafficOpen || (home && !editing) || !candidate.inside) return;
-    const lat = pin.lat, lon = pin.lon;
-    return pollNearby<NearbyPayload>({ lat, lon }, data => {
-      setPinFailure(undefined);
-      setPublicSchedule(undefined);
-      setPreviewNearby({lat, lon, data});
-    }, 280, (retry,asOf)=>setPinFailure({lat,lon,retry,asOf}));
-  }, [ready, independent, publicOpen, trafficOpen, home, editing, candidate.inside, pin.lat, pin.lon]);
+  },[wantsSchedule,publicRetry]);
 
   useEffect(() => {
     if (!home || editing) return;
@@ -548,18 +569,20 @@ export function HomeApp({
       setFailure(undefined);
       setNearby(payload);
       setPlace(previous => previous && ([...payload.places, ...payload.open_places, ...payload.life_places].find(item => item.id === previous.id) ?? previous));
-    }, 0, (retry,asOf)=>setFailure({lat:home.lat,lon:home.lon,retry,asOf}));
+    }, 0, (retry,asOf)=>setFailure({lat:home.lat,lon:home.lon,retry,asOf}),()=>{
+      const stored=readHome();
+      return stored?.lat===home.lat && stored.lon===home.lon;
+    });
   }, [home, editing]);
 
   const saveHome = () => {
-    if (!candidate.inside || registerMap!=="ready") return;
+    if (!candidate.inside || registerMap!=="ready" || position.pending || position.error) return;
     const next = { name: candidate.name, address: candidate.address, dong: candidate.dong, lat: candidate.lat, lon: candidate.lon };
     try {
       localStorage.setItem(HOME_KEY, JSON.stringify(next));
       setSaveError(false);
     } catch { setSaveError(true); return; }
     setFailure(undefined);
-    setPinFailure(undefined);
     setShopCategory("");
     setHome(next);
     setStopId("");
@@ -589,7 +612,7 @@ export function HomeApp({
   };
 
   const now=new Date();
-  const scheduleData=publicOpen ? publicSchedule ?? registerNearby : nearby;
+  const scheduleData=publicOpen ? publicSchedule : nearby;
   const scheduleItems=scheduleData?.local_events && currentEvents(scheduleData.local_events,now);
   const life=currentArticle(savedLife,scheduleItems,now);
   const changes=(nearby?.changes ?? []).filter(item=>changeIsCurrent(item,now));
@@ -758,7 +781,7 @@ export function HomeApp({
       <CityMap variant="home" activeId={publicSite.name} markers={stops.markers} onMarker={selectPlatform} roadFeed={roadFeed} focus={publicSite} busMode="off" {...mapWeather} />
       {sheet==="site" ?
         <SitePanel videos={videos} pins={pins} onBack={back} previous={previousLabel} key={publicSite.id} site={publicSite} onClose={closeSite} articles={articles} openArticle={openArticle}
-          retrySchedule={wantsSchedule && !registerNearby && publicSchedule===null ? retrySchedule : undefined}/>
+          retrySchedule={wantsSchedule && publicSchedule===null ? retrySchedule : undefined}/>
         : <section className="home-sheet detail-sheet" aria-label="시설 일정 상세">
           <div className="panel-actions">
             <button className="sheet-back" type="button" onClick={back}>‹ {publicSite.name}</button>
@@ -773,11 +796,13 @@ export function HomeApp({
     const eventPoint=sheet==="life" && life?.kind==="event" && life.lat!=null && life.lon!=null
       ? {lat:life.lat,lon:life.lon} : undefined;
     const browsingCameras = sheet === "cameras";
-    const stopDist = registerNearby?.stop?.dist_m;
-    const clinicDist = registerNearby?.places.find((item) => item.kind === "clinic")?.dist_m ?? candidate.clinic;
-    const libraryDist = registerNearby?.places.find((item) => item.kind === "library")?.dist_m ?? candidate.library;
+    const stopDist = stops.all.find(stop=>!stop.boarding)?.dist_m;
+    const clinicDist = pinPlaces.find(p=>p.kind==="clinic")?.dist_m ?? candidate.clinic;
+    const libraryDist = pinPlaces.find(p=>p.kind==="library")?.dist_m ?? candidate.library;
+    const aroundPin=pinPlaces.filter(item=>(item.dist_m ?? Infinity)<=HOME_RADIUS_M);
+    const picking=!independent && !trafficOpen && !publicOpen;
     const registerMarkers: HomeMarker[] = [
-      ...mapPlaces(registerNearby).flatMap((item) => item.lat == null || item.lon == null ? [] : [{
+      ...mapPlaces({places:aroundPin,open_places:aroundPin.filter(p=>p.open),life_places:[]}).flatMap((item) => item.lat == null || item.lon == null ? [] : [{
         id: item.id,
         kind: item.kind,
         lat: item.lat,
@@ -792,22 +817,30 @@ export function HomeApp({
     const registerPreview = sheet==="bus" ? busStop : sheet==="place" && place?.lat!=null && place.lon!=null
       ? {lat:place.lat,lon:place.lon} : sheet==="civic" ? civic : null;
     return (
-      <main className="map-page home-page register-page">
-        {!independent && !trafficOpen && !publicOpen && <TrafficBar feed={roadFeed} onOpen={setSheet} />}
-        {!independent && !trafficOpen && !publicOpen && <div className="register-bar">
-          {editing && <button className="edit-house" type="button" onClick={() => { setEditing(false); setNearHome(true); setRecenter(n => n + 1); }}>취소</button>}
-          {registerMap!=="failed" && <span className="pin-help">{registerMap==="loading" ? "지도를 불러오고 있어요." : "지도를 움직여 집을 가운데에 맞춰 주세요"}</span>}
-        </div>}
-        <CityMap key={mapAttempt} onMapState={setRegisterMap} onMedical={setMedical} roadFeed={roadFeed} variant="register" recenter={recenter} focus={pin} busMode="off" {...mapWeather}
+      <main className="map-page home-page register-page" data-picking={picking}>
+        <div className="register-map" onPointerDownCapture={e=>{
+          if (e.target instanceof Element && e.target.closest(".map-wrap")) position.cancel();
+        }}>
+        {picking && <TrafficBar feed={roadFeed} onOpen={setSheet} />}
+        {picking && registerMap!=="failed" &&
+          <HomeFinder key={editing ? "edit" : "new"} apartments={apartments} select={choosePin} position={position}/>}
+        {picking && registerMap==="ready" && <span aria-hidden="true" className="home-clay-marker home home-target">
+          <Image unoptimized width={42} height={42} alt="" src={clayIcon("home")}/>
+        </span>}
+        <CityMap key={mapAttempt} onMapState={setRegisterMap} onMedical={setMedical} roadFeed={roadFeed} variant="register" recenter={recenter} focus={pin} registrationPick={pin.source ? pin : undefined} busMode="off" {...mapWeather}
           localPosts={sheet ? undefined : posts} placeVideos={videos} onPost={openPost}
           markers={browsingCameras ? [...cameraMarkers,...stops.markers] : registerMarkers}
-          onCenterChange={independent || trafficOpen || publicOpen ? undefined : setPin}
-          preview={registerPreview ?? (trafficOpen ? (browsingCameras && camera) || pin : publicOpen ? eventPoint ?? pin : undefined)}
+          onCenterChange={!picking ? undefined : point=>{
+            position.cancel();
+            if (Math.abs(point.lat-pin.lat)+Math.abs(point.lon-pin.lon)>1e-9) choosePin(point);
+          }}
+          preview={registerPreview ?? (trafficOpen ? (browsingCameras && camera) || pin : !picking ? eventPoint ?? pin : undefined)}
           activeId={stopActive ?? (browsingCameras && camera ? "camera:" + camera.id : eventPoint ? life?.place : undefined)}
           onMarker={marker=>{
             if(marker.kind==="stop") selectPlatform(marker);
             else if(browsingCameras && marker.id.startsWith("camera:")) chooseCamera(trafficCameras.items.find(item => "camera:" + item.id === marker.id));
           }}/>
+        </div>
         {independent ? <section className={"home-sheet detail-sheet"+sheetClass} key={sheet+String(depth)} aria-label="상세 안내">
           <div className="panel-actions">
             {previousLabel && <button className="sheet-back" type="button" onClick={back}>‹ {previousLabel}</button>}
@@ -833,28 +866,34 @@ export function HomeApp({
             <Traffic feed={roadFeed} cameras={sheet === "cameras"} onOpen={setSheet} camera={camera} onCamera={chooseCamera} closeCamera={inlineCameraClose} />
           </section> :
         <section className="home-sheet register-sheet">
-          <div className="sheet-handle" />
           {registerMap==="failed" ? <p role="alert">지도를 불러오지 못했어요. 지도가 열리면 집 위치를 다시 확인해 주세요.</p> : <>
-            <div className="home-title">
-              <strong>{candidate.name}</strong>
-              <span>{candidate.dong}</span>
+            <div aria-live="polite" aria-atomic="true" className="register-preview">
+              <div className="home-title">
+                <strong>{candidate.name}</strong>
+                <span>{candidate.dong}</span>
+              </div>
+              {candidate.address && <p className="small muted">{candidate.address}</p>}
+              <p className="pin-help" data-error={!!position.error || !candidate.inside}>
+                {position.pending ? "기기에서 현재 위치를 찾고 있어요." : position.error ||
+                  (registerMap==="loading" ? "지도를 불러오고 있어요." :
+                    !candidate.inside ? "오산시 안으로 지도를 옮겨 주세요." :
+                    pin.source==="gps" ? (pin.accuracy ? "예상 오차 "+pin.accuracy+"m · " : "현재 위치 · ")+"집 위치에 맞춰 지도를 움직여 주세요." :
+                    pin.source==="search" ? "대표 위치예요. 지도를 움직여 집 위치를 조정하세요." :
+                    "지도를 움직여 집 아이콘을 우리집에 맞춰 주세요.")}
+              </p>
             </div>
-            <p className="small muted">{candidate.address}</p>
-            {pinFailure && pinFailure.lat === pin.lat && pinFailure.lon === pin.lon && candidate.inside &&
-              <button className="nearby-retry" type="button" disabled={pinFailure.pending}
-                onClick={()=>{ setPinFailure({...pinFailure,pending:true});pinFailure.retry(); }}>
-                {pinFailure.pending ? "주변 시설을 다시 불러오는 중…" : "주변 시설을 불러오지 못했어요. 다시 시도"}
-              </button>}
-            <div className="dist-row">
-              {stopDist != null ? <span>버스 {stopDist}m</span> : null}
-              {clinicDist != null ? <span>병원 {clinicDist}m</span> : null}
-              {libraryDist != null ? <span>도서관 {libraryDist}m</span> : null}
-            </div>
-            <p className="small">아침엔 집 앞 버스와 날씨를, 잠들기 전엔 내일 일정과 신청 마감을 확인하세요.</p>
-            <p className="small muted">이 기기에 집을 저장해요. 주변을 안내할 때 좌표를 앱 서버로 보내요.</p>
+            {candidate.inside && <div className="dist-row" aria-label="가까운 시설까지 직선거리">
+              {stopDist != null && <span>버스 {stopDist}m</span>}
+              {clinicDist != null && <span>병원 {clinicDist}m</span>}
+              {libraryDist != null && <span>도서관 {libraryDist}m</span>}
+            </div>}
+            <p className="small muted register-privacy">집은 이 기기에 저장해요. 저장 후 주변 안내에 쓸 좌표를 앱 서버로 보내요.</p>
             {saveError && <p role="alert">저장할 수 없어요. 브라우저에서 사이트 데이터 저장을 허용해 주세요.</p>}
           </>}
           <div className="register-actions">
+            {editing && <button type="button" className="edit-house" onClick={()=>{
+              setEditing(false); setNearHome(true); setRecenter(n=>n+1);
+            }}>취소</button>}
             {!editing && <button className="calendar-open" type="button" onClick={()=>{setCalendar({view:"month"});setSheet("news")}}>
               <SheetIcon name="news"/>행사·공지
             </button>}
@@ -867,7 +906,7 @@ export function HomeApp({
                   setRegisterMap("loading");
                   setMapAttempt(n=>n+1);
                 }}>지도 다시 불러오기</button>
-              : <button className="home-save" type="button" onClick={saveHome} disabled={!candidate.inside || registerMap!=="ready"}>{!candidate.inside ? "오산시 안으로 지도를 옮겨 주세요" : editing ? "이 위치로 변경" : "집 등록"}</button>}
+              : <button className="home-save" type="button" onClick={saveHome} disabled={position.pending || !!position.error || !candidate.inside || registerMap!=="ready"}>{editing ? "이 위치로 변경" : "집 등록"}</button>}
           </div>
         </section>}
       </main>
@@ -995,9 +1034,7 @@ export function HomeApp({
             <em>{home.dong}</em>
           </span>
           <button className="edit-house" type="button" onClick={() => {
-            setPin({lat:home.lat, lon:home.lon});
-            setPinFailure(undefined);
-            setPreviewNearby(nearby && {lat:home.lat,lon:home.lon,data:nearby});
+            choosePin({lat:home.lat,lon:home.lon,label:{name:home.name,address:home.address}});
             setSheet(null);
             setEditing(true);
             setRecenter(n => n + 1);
