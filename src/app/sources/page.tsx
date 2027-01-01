@@ -8,7 +8,7 @@ import {coursePortal,timetables} from "@/lib/center-visit";
 import { shopReferences } from "@/lib/nearby-shops";
 import { checkedDay } from "@/lib/service-day";
 import { formatDateTime } from "@/lib/format";
-import { osanFactorySource, typeOneTerms } from "@/lib/licenses";
+import { hiraFacilitySource, osanFactorySource, typeOneTerms } from "@/lib/licenses";
 import { DataLicenses } from "@/components/DataLicenses";
 import { PrivacyChoices } from "@/components/PrivacyChoices";
 import { facilities } from "@/lib/map/municipal";
@@ -368,6 +368,9 @@ export default async function SourcesPage() {
           <li>경기도 오산시가 <a href={typeOneTerms}>공공누리 제1유형</a>으로 개방한
             {" "}<a href={osanFactorySource}>기업체 현황(공장등록현황)</a>에서 위치를 대조한 사업장을 추려 행정동을 붙였습니다.
             명부는 2026년 6월 30일, 위치 대조에 쓴 <a href="https://www.data.go.kr/data/15057023/openapi.do">경기도 공장등록 현황</a>은 2025년 12월 31일 기준입니다.</li>
+          <li>건강보험심사평가원이 <a href={typeOneTerms}>공공누리 제1유형</a>으로 개방한
+            {" "}<a href={hiraFacilitySource}>전국 병의원 및 약국 현황</a>에서 오산시 병·의원 267곳과 약국 103곳을 추려
+            시설 유형과 행정동을 붙였습니다. 2026년 9월 30일 기준이며 진료·영업시간은 별도로 갱신합니다.</li>
           <li>우리집 주소 검색에 쓰는 <a href="#apartments">상가·승강기 건물 자료</a>도 위치 대조에 이용했습니다.
             주소 대표점은 실제 출입구와 떨어져 있을 수 있어요.</li>
           <li>지도에만 있는 유치원 표식은 어린이집과 중복될 수 있어 동별 집계에서 뺐습니다. 학교와 의료기관의 전용 지도 정보는 별도 명부로 갱신합니다.</li>
@@ -395,7 +398,7 @@ export default async function SourcesPage() {
             <a href="https://www.osanlibrary.go.kr/intro/menu/10065/program/30041/smallLibraryMap.do"> 공립 작은도서관</a> 3곳을 포함합니다.
             <a href="https://www.osanlibrary.go.kr/cheonghak/index.do">청학도서관</a>은 청학로 80 남촌동 복합청사 위치로 바로잡았습니다.</li>
           <li>병·의원은 <a href="https://www.data.go.kr/data/15000736/openapi.do">국립중앙의료원 병·의원 자료</a> 12월 30일 수집분 264곳을 비교합니다.
-            지도 기초자료는 <a href="https://www.data.go.kr/data/15051059/fileData.do">건강보험심사평가원 9월 30일 명부</a> 267곳입니다. 진료 여부는 운영시간을 따릅니다.</li>
+            <a href="#facility-districts">지도의 시설 수</a>는 심평원이 9월 30일에 집계한 수입니다.</li>
           <li>실거래 조회명은 <a href="https://rt.molit.go.kr/pt/xls/xls.do">국토교통부 실거래가 공개시스템</a>의 법정동·도로명·건축 연도와 대조했습니다.
             동일한 주소에 여러 단지명이 쓰이면 구분해 안내합니다.</li>
         </ul>
@@ -411,10 +414,9 @@ export default async function SourcesPage() {
           <li>현재 날씨, 시간별 예보, 오늘·내일 최저·최고 기온과 강수확률은 기상청 격자 값입니다. 기상청 값이 없으면 Open-Meteo 모델 값을 추정으로 표시합니다. 월별 기온·강수 기록은 Open-Meteo 모델 값입니다.</li>
           <li>집 화면의 초미세먼지·미세먼지는 CAMS 자료를 바탕으로 Open-Meteo에서 제공한 오산 지역 추정치입니다. 실측값은 에어코리아에서 확인할 수 있습니다.</li>
           <li>오산천 수위는 <a href="https://www.hrfco.go.kr/sumun/waterlevelList.do">한강홍수통제소 오산시(탑동대교)</a> 관측값입니다. 앱에서는 갱신 실패 시 또는 관측 후 20분부터 오래된 값으로 표시하고, 60분부터 수치를 숨깁니다. <a href="https://www.hrfco.go.kr/flood/fldfctCurrentList.do">홍수특보</a>는 별도로 확인하세요.</li>
-          <li>지도 파일의 시설 기준일은 해당 명부의 날짜입니다. 문을 여는 시간과 버스 도착 예정 시각은 별도로 갱신합니다.
+          <li>시설 위치는 명부 기준일을 따릅니다. 버스 도착 예정 시각은 별도로 갱신합니다.
             {" "}<a href="https://www.data.go.kr/data/15012891/standard.do">어린이보호구역</a>은 2026년 8월 3일,
-            {" "}<a href="https://www.data.go.kr/data/15012896/standard.do">주차장 표준자료</a>는 10월 13일,
-            {" "}<a href="https://www.data.go.kr/data/15051059/fileData.do">심평원 병·의원과 약국 명부</a>는 9월 30일 기준입니다.
+            {" "}<a href="https://www.data.go.kr/data/15012896/standard.do">주차장 표준자료</a>는 10월 13일 기준입니다.
             유치원과 철도역의 <a href="https://download.geofabrik.de/asia/south-korea.html">OpenStreetMap 위치</a>는 12월 31일 추출본으로 대조했습니다.</li>
           <li>시설 좌표에는 확인된 위치, 도로명 보간, 대략 위치가 있습니다. 대략 위치는 실제와 수백 m 차이가 날 수 있습니다.</li>
           <li>정류장은 같은 이름이어도 번호와 운행 방향별로 나눕니다. 종점이나 승차 노선을 연결할 수 없는 곳은 도착 예측을 표시하지 않습니다.</li>

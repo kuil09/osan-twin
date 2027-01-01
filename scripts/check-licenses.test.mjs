@@ -76,6 +76,20 @@ test("오산시 공장 명부와 경기도의 위치 자료는 제공기관과 �
   assert.ok(page.includes("15057023/openapi.do"));
 });
 
+test("심평원 명부의 파일 출처와 기준일이 병·의원 및 약국 두 유형을 모두 포함한다", () => {
+  const info = dataNotice("facilities.geojson");
+  const records = JSON.parse(read("data/facilities.geojson")).features.map(f => f.properties)
+    .filter(p => p.source_id === "15051059");
+  assert.equal(records.length, 370);
+  assert.equal(records.filter(p => p.t === "hospital_clinic").length, 267);
+  assert.equal(records.filter(p => p.t === "pharmacy").length, 103);
+  assert.ok(records.every(p => p.reference_date === "2026-09-30"));
+  assert.match(info.attribution, /건강보험심사평가원 전국 병의원 및 약국 현황 2026-09-30/);
+  assert.ok(info.attribution.includes("https://www.data.go.kr/data/15051059/fileData.do"));
+  assert.match(info.notice, /source_id 15051059.+공공누리 제1유형/);
+  assert.match(read("src/app/sources/page.tsx"), /href=\{hiraFacilitySource\}>전국 병의원 및 약국 현황/);
+});
+
 test("침수 참고 자료는 강수량 자료와 지형 조건을 구분한다",()=>{
   const file="scenario_flood.json",info=dataNotice(file);
   const field="top_rainfall_days_openmeteo_2020_2026";

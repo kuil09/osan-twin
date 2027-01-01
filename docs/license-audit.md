@@ -4,6 +4,10 @@
 
 2027년 1월 1일에는 [오산시·도시공사 32종의 배포 정보](data-sources.md#osan-files)를 다시 확인했다. 31종은 포털의 이용허락범위에 제한 없음으로 표시됐다. [경기도 오산시 기업체 현황](https://www.data.go.kr/data/15033599/fileData.do)은 [공공누리 제1유형](https://www.kogl.or.kr/info/licenseType1.do)이므로 제공기관, 원본, 가공 내용, 이용 조건을 [출처 화면](https://osan-twin.vercel.app/sources#facility-districts)과 시설 다운로드에 표시한다. 명부의 조건을 경기도의 별도 좌표 자료나 OSM에 일괄 적용하지 않는다. 배포 전 [조건과 공개 응답을 대조](architecture.md#verify-external)한다.
 
+2027년 1월 2일 [목록 검토](public-data-audit.md) 중 [검색서비스](https://www.data.go.kr/data/15160586/openapi.do)의 이용허락 표기가 [11월 공개 목록](https://www.data.go.kr/data/15062804/fileData.do) 및 개별 원문과 다른 경우를 발견했다. 검색에서 제한 없음으로 반환된 [심평원 명부](https://www.data.go.kr/data/15051059/fileData.do), [오산시 공장 명부](https://www.data.go.kr/data/15033599/fileData.do), [국토교통부 CCTV](https://www.data.go.kr/data/15040466/openapi.do)는 개별 페이지에서 모두 공공누리 제1유형이다. 새 자료를 적용할 때는 개별 공식 원문과 실제 내려받을 배포판의 고지, 제3자 권리 및 신청 목적을 다시 대조한다.
+
+[시설 위치와 동별 집계](https://osan-twin.vercel.app/sources#facility-districts)와 시설 GeoJSON의 `_license`에 건강보험심사평가원, 「전국 병의원 및 약국 현황」, 기준일 2026-09-30, 원문과 [출처 표시 조건](https://www.kogl.or.kr/info/licenseType1.do)을 기재했다. `source_id=15051059`인 병·의원 267곳과 약국 103곳을 추려 유형과 행정동을 붙였다. 일반·지도용 파일과 두 압축본에 모두 적용한다. 영업시간을 제공하는 국립중앙의료원의 별도 API와 구별한다.
+
 ## 현재 적용한 조치
 
 | 대상 | 확인한 조건과 적용 |

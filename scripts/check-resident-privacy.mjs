@@ -56,12 +56,17 @@ try {
   const files=page.locator("#map-data a[download]");
   assert.equal(await files.count(),7);
   assert.equal(await files.filter({hasText:"지도 시설 위치"}).getAttribute("href"),"/api/data/facilities.geojson?view=map");
+  const medicalSource=page.locator("#facility-districts a[href='https://www.data.go.kr/data/15051059/fileData.do']");
+  assert.equal(await medicalSource.innerText(),"전국 병의원 및 약국 현황");
   for (const query of ["","?view=map"]) {
     const url=base+"/api/data/facilities.geojson"+query;
     const file=await (await page.request.get(url)).json();
     assert.ok(file.features.some(f=>f.properties.ds?.startsWith("osm_")));
     assert.match(file._license.attribution,/OpenStreetMap/);
     assert.match(file._license.notice,/matched_osm/);
+    assert.match(file._license.attribution,/건강보험심사평가원 전국 병의원 및 약국 현황 2026-09-30/);
+    assert.match(file._license.notice,/source_id 15051059.+공공누리 제1유형/);
+    assert.equal(file.features.filter(f=>f.properties.source_id==="15051059").length,370);
     const archive=await page.request.get(url+(query?"&":"?")+"format=gzip");
     assert.deepEqual(JSON.parse(gunzipSync(await archive.body()).toString()),file);
   }

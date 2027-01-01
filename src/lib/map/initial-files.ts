@@ -13,7 +13,7 @@ export const mapRevisions = {
   "landuse.geojson": "8cee8fcbed99409afc2b385b",
   "dong_stats.json": "e1841d028cd37f956c8f028d",
   "stores.json": "bba75402f71ae03f41318c11",
-  "facilities.geojson": "06682d136c18326ba85bdd99",
+  "facilities.geojson": "99cd46f55d28f7e1648609d2",
   "city_stats.json": "0c6645a4f27f834b1ed17c9e",
   "scenario_flood.json": "2b6e53fbb18ef62491d0f6f5",
 } satisfies Partial<Record<DataFile, string>>;
