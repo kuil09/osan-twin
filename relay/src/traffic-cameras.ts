@@ -132,11 +132,18 @@ async function read(type:RoadClass,key:string,rendition:Rendition):Promise<Group
 // even when both use HTTP 401. Never retry an authorization or quota error
 // with another media type. For an outage try the HTTPS clip on the next
 // scheduled refresh, without spending a third request in this window.
-function outage(status:string) {
-  return status==="http-401-4009" || status==="provider-4009";
+function blocked(group: Group) {
+  // The live gateway also sends 4009 with a service-enrolment denial.
+  // A known denial takes precedence over that ambiguous numeric code.
+  return group.detail==="service-not-enabled" || group.detail==="approval-pending" ||
+    group.detail==="origin-not-approved" || group.detail==="quota";
 }
-function transient(status:string){
-  return outage(status) || status==="timeout" || status==="unavailable" || /^http-5/.test(status);
+function outage(group: Group) {
+  return !blocked(group) && (group.status==="http-401-4009" || group.status==="provider-4009");
+}
+function transient(group:Group){
+  const status=group.status;
+  return outage(group) || status==="timeout" || status==="unavailable" || /^http-5/.test(status);
 }
 
 export class TrafficCameraCache {
@@ -157,7 +164,11 @@ export class TrafficCameraCache {
     // A newly provisioned, separate service key must not be held back by
     // the previous service's two-hour denial. Never reset the call budget.
     const sameSource=(st.dedicated ?? false)===dedicated && st.rendition===HLS_HTTPS;
-    if(st.groups?.length && st.groups.every(g=>transient(g.status))) {
+    if(st.groups?.length && st.groups.every(blocked)) {
+      // One inexpensive check per day while the account lacks this service.
+      // Setting a separate, approved key below still takes effect immediately.
+      st.next=Math.max(st.next,st.attemptedAt+24*HOUR);
+    } else if(st.groups?.length && st.groups.every(transient)) {
       st.next=Math.min(st.next,st.attemptedAt+15*60_000);
     }
     if((sameSource && st.next>now) || st.calls+classes.length>allowance) return st;
@@ -173,11 +184,12 @@ export class TrafficCameraCache {
     st.groups=[];
     for (const [index,type] of classes.entries()) {
       const old=previous?.[index];
-      const rendition=old && outage(old.status) && old.rendition!==CLIP_HTTPS ? CLIP_HTTPS : HLS_HTTPS;
+      const rendition=old && outage(old) && old.rendition!==CLIP_HTTPS ? CLIP_HTTPS : HLS_HTTPS;
       const group=await read(type,key,rendition);
       st.groups.push({...group,rendition});
     }
-    if(st.groups.every(g=>transient(g.status))) st.next=now+15*60_000;
+    if(st.groups.every(blocked)) st.next=now+24*HOUR;
+    else if(st.groups.every(transient)) st.next=now+15*60_000;
     await this.state.storage.put("osan",st);
     return st;
   }
@@ -188,9 +200,9 @@ export class TrafficCameraCache {
     const work=this.pending ??= this.refresh(key).finally(()=>{this.pending=undefined});
     const st=await work;
     const valid=Date.now()>=st.attemptedAt && Date.now()<st.attemptedAt+2*HOUR;
-    const groups=valid ? st.groups??[] : [];
+    const groups=st.groups??[];
     return Response.json({
-      items:groups.flatMap(g=>g.rows),checkedAt:st.attemptedAt?new Date(st.attemptedAt).toISOString():null,
+      items:valid ? groups.flatMap(g=>g.rows) : [],checkedAt:st.attemptedAt?new Date(st.attemptedAt).toISOString():null,
       reports:groups.map(({status,detail,reported,rejected,rendition},i)=>({type:classes[i],status,detail,reported,rejected,rendition})),
       refresh:{month:st.month,calls:st.calls,monthlyCap:MAX_CALLS},
     });

@@ -141,3 +141,21 @@ test("XML 및 JSON의 동형 401 응답에서 정해진 원인만 남기고 본�
   assert.deepEqual(data.reports.map(i=>[i.status,i.detail]),[["http-401-4009","cctv-relay"],["http-401-4005","service-not-enabled"]]);
   assert.doesNotMatch(JSON.stringify([data,ctx.state()]),/test-private|신청|resultMsg/);
 });
+
+test("등록되지 않은 CCTV 서비스가 4009를 보내도 형식을 바꾸거나 매번 재요청하지 않는다",async t=>{
+  const ctx=setup(t,(_type,rendition)=>{
+    assert.equal(rendition,"4");
+    return Response.json({header:{resultCode:"4009", resultMsg:"요청한 API는 인증키 신청 항목에 포함되어 있지 않습니다."}},{status:401});
+  });
+  await ctx.read();
+  ctx.change(15*60000);
+  assert.equal((await ctx.read()).refresh.calls,2);
+  ctx.change(23*3600000);
+  const second=await ctx.read();
+  assert.equal(second.reports[0].detail,"service-not-enabled");
+  assert.deepEqual(second.items,[]);
+  assert.equal(second.refresh.calls,2);
+  ctx.change(3600000);
+  assert.equal((await ctx.read()).refresh.calls,4);
+  assert.equal(ctx.io.mock.callCount(),4);
+});
