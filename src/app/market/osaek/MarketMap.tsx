@@ -12,12 +12,12 @@ function at(p: Point, tone?: string): CSSProperties {
   return {left:p.x,top:p.y,"--sign":tone} as CSSProperties;
 }
 
-export function MarketMap({lane, facility, building, visit, matching, choose}: {
-  lane?: string; facility?: Facility; building?: Building; visit: boolean;
+export function MarketMap({lane, facility, building, visit, matching, choose, expanded}: {
+  lane?: string; facility?: Facility; building?: Building; visit: boolean; expanded: boolean;
   matching: Building[]; choose: (key: string) => void;
 }) {
   const focus = useMemo(()=> building ?? (facility && project(facility)),[building,facility]);
-  const {size, frame, zoom, zoomBy, reset, recenter, handlers} = useMapCamera(focus,lane);
+  const {size, frame, zoom, zoomBy, reset, recenter, handlers} = useMapCamera(expanded,focus,lane);
   const { width, height } = size;
   const point = (p:Point) => ({ x:frame.left+p.x*frame.width/400, y:frame.top+p.y*frame.height/480 });
   const detail = zoom >= 1.55;

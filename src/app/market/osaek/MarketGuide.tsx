@@ -11,6 +11,15 @@ import s from "./market.module.css";
 
 const tabs = [["lanes", "골목별"],["shops","전체 점포"],["visit","주차·편의시설"]];
 const total = shopCount(buildings);
+
+function ViewIcon({list}:{list:boolean}) {
+  return <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="1.9" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
+    {list ? <path d="M3 5h1m4 0h13M3 12h1m4 0h13M3 19h1m4 0h13"/> :
+      <path d="M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3V5Zm7-3v17m6-14v17"/>}
+  </svg>;
+}
+
 function Directions({ name, point }: {name:string;point:Location}) {
   return <a className={s.directions} href={destinationHref(name,point.lat,point.lon)}
     target="_blank" rel="noopener noreferrer">길찾기 ↗</a>;
@@ -33,23 +42,28 @@ function VisitDetails({ place }: { place:Facility }) {
 }
 
 function AddressDetails({ building, shop }: { building:Building; shop?:string }) {
-  const list = [...building.shops].sort((a,b)=>Number(b.name===shop)-Number(a.name===shop));
+  const chosen = building.shops.find(u=>u.name===shop);
+  const others = building.shops.filter(u=>u!==chosen);
   return <>
     <div className={s.heading}>
       <div>
-        <h2>{building.address}</h2>
-        <span>온누리 가맹점 {list.length}곳 · 건물 위치 기준</span>
+        <h2>{chosen?.name ?? building.address}</h2>
+        {chosen ?
+          <span><b>{building.address}</b>{chosen.unit && " · "+chosen.unit} · {chosen.item}</span> :
+          <span>온누리 가맹점 {others.length}곳 · 건물 위치 기준</span>}
       </div>
-      <Directions name={"오산시 "+building.address} point={building}/>
+      <Directions name={chosen?.name ?? "오산시 "+building.address} point={building}/>
     </div>
     <p className={s.blockHint}>{streetHint(building)}</p>
-    <ul className={s.tenants}>
-      {list.map(u=><li key={u.name} data-current={shop===u.name || undefined}>
+    {chosen && others.length>0 && <h3 className={s.others}>같은 건물의 다른 가게 {others.length}곳</h3>}
+    {others.length>0 && <ul className={s.tenants}>
+      {others.map(u=><li key={u.name}>
         <strong>{u.name}</strong>
         <span>{u.item}{u.unit && " · "+u.unit}</span>
       </li>)}
-    </ul>
-    <small className={s.info}>{asOf} 기준 · 가게마다 영업시간과 쉬는 날이 달라요.</small>
+    </ul>}
+    <small className={s.info}>온누리 가맹점 · {asOf} 기준<br/>
+      {chosen && "길찾기는 건물 위치를 안내해요. "}가게마다 영업시간과 쉬는 날이 달라요.</small>
   </>;
 }
 
@@ -68,13 +82,16 @@ function VisitList({ choose }: { choose:(id:string)=>void }) {
 }
 
 export function MarketGuide() {
-  const {view,group,setGroup,large,setLarge,list,navigate,back,backTitle} = useMarketView();
+  const {view,group,setGroup,large,setLarge,toggleMap,list,navigate,back,backTitle} = useMarketView();
   const {area,building,facility,tab,shop} = view;
+  const catalog = !building && !facility && (!!area || tab==="shops");
   const matching = useMemo(()=>{
     const local = area ? buildings.filter(b=>b.lane===area.id) : buildings;
     return !group ? local : local.map(b=>({...b, shops:b.shops.filter(u=>u.group===group)})).filter(b=>b.shops.length);
   }, [area,group]);
-  return <main className={s.guide} data-large={large || undefined}
+  const count = shopCount(matching);
+  return <main className={s.guide} data-large={large || undefined} data-catalog={catalog || undefined}
+    data-detail={!!(building || facility) || undefined}
     onKeyDown={e=>{
       if (e.key==="Escape") {
         if (large) setLarge(false);
@@ -88,35 +105,48 @@ export function MarketGuide() {
     </header>
     <div className={s.layout}>
       <MarketMap lane={area?.id} facility={facility} building={building}
-        visit={tab==="visit"} matching={matching} choose={navigate}/>
+        visit={tab==="visit"} expanded={large} matching={matching} choose={navigate}/>
       <section className={s.directory} aria-label="오색시장 가게와 방문 안내">
         <div className={s.tabs}>
           {tabs.map(([id,title])=>
             <button key={id} type="button" aria-pressed={id===tab}
               onClick={()=>navigate(id)}>{title}</button>)}
-          <button type="button" className={s.expand} aria-label={large?"목록 크게 보기":"지도 크게 보기"}
-            aria-expanded={large} onClick={()=>setLarge(v=>!v)}>
+          {!catalog && <button type="button" className={s.expand} aria-label={large?"목록 크게 보기":"지도 크게 보기"}
+            aria-expanded={large} onClick={toggleMap}>
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
               <path d="M5 15L12 8L19 15" stroke="currentColor" strokeWidth="2.5" fill="none"
                 strokeLinecap="round" strokeLinejoin="round"/>
             </svg>
-          </button>
+          </button>}
         </div>
-        {backTitle && <button type="button" className={s.back} onClick={back}>
+        {catalog ? <>
+          <div className={s.catalogBar}>
+            {backTitle && <button type="button" className={s.previous} aria-label={"‹ "+backTitle} onClick={back}>
+              <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
+                strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+            </button>}
+            <div className={s.catalogTitle} aria-live="polite" aria-atomic="true">
+              {area ? <>
+                <h2 style={{color:area.tone}}>{area.name}</h2>
+                <span>{area.id!=="edge" && area.road+" · "}{group || "온누리"} {count}곳</span>
+              </> : <h2>{group || "온누리 가맹점"} {count}곳</h2>}
+            </div>
+            <button type="button" className={s.viewToggle} aria-expanded={large}
+              onClick={toggleMap}>
+              <ViewIcon list={large}/>{large?"가게 목록":"지도 보기"}
+            </button>
+          </div>
+          {area && <p className={s.laneNote}>{area.note}</p>}
+        </> : backTitle && <button type="button" className={s.back} onClick={back}>
           ‹ {backTitle}
         </button>}
         <div className={s.list} tabIndex={-1} ref={list} aria-label="선택한 구역 안내">
           {facility ? <VisitDetails place={facility}/> : building ? <AddressDetails building={building} shop={shop}/> :
            tab==="visit" ? <VisitList choose={navigate}/> :
-           area || tab==="shops" ? <>
-            <div className={s.heading}>
-              <h2 style={{ color:area?.tone }}>{area?.name || "전체 점포"}</h2>
-              <span>{area && area.id!=="edge" && area.road+" · "}온누리 {shopCount(matching)}곳</span>
-            </div>
-            {area && <p className={s.note}>{area.note}</p>}
+           catalog ? <>
             <div className={s.filters} role="group" aria-label="품목 선택">
               {["",...shopGroups].map(g=>
-                <button key={g} aria-pressed={group===g} type="button" onClick={()=>setGroup(g)}>{g || "전체"}</button>)}
+                <button key={g} aria-pressed={group===g} type="button" onClick={()=>{setGroup(g);list.current?.scrollTo(0,0);}}>{g || "전체"}</button>)}
             </div>
             {!matching.length && <p>이 골목에 등록된 {group} 점포가 없어요. 다른 품목을 골라 보세요.</p>}
             {matching.map(b=>b.shops.map(u=>

@@ -41,7 +41,7 @@ function center(points: Map<number,Point>) {
     { ...a, distance:0 };
 }
 
-export function useMapCamera(focus?: Point, lane?:string) {
+export function useMapCamera(expanded: boolean, focus?: Point, lane?:string) {
   const ref = useRef<HTMLDivElement>(null);
   const [size,setSize] = useState({width:360,height:390});
   const [camera,setCamera] = useState<Camera>(overview);
@@ -51,16 +51,20 @@ export function useMapCamera(focus?: Point, lane?:string) {
   const recenter = useCallback(() => {
     setCamera(focus ? {x:focus.x,y:focus.y,zoom:lane ? 2.9 : 1.95} : overview);
   }, [focus,lane]);
+  // Picking a shop, returning to an alley, or revealing the map can resize
+  // the surface in the same commit. Update the drawing and its tap targets
+  // before the first paint, without reading layout on every drag frame.
+  const resize = useCallback(() => {
+    const {clientWidth:width, clientHeight:height} = ref.current!;
+    if (width && height) {
+      setSize(prev=>prev.width===width && prev.height===height ? prev : {width,height});
+    }
+  }, []);
   useLayoutEffect(recenter,[recenter]);
+  useLayoutEffect(resize,[resize,recenter,expanded]);
 
   useLayoutEffect(() => {
     const element = ref.current!;
-    const resize = () => {
-      if (element.clientWidth && element.clientHeight) {
-        setSize({width:element.clientWidth,height:element.clientHeight});
-      }
-    };
-    resize();
     const observer = new ResizeObserver(resize);
     observer.observe(element);
     const wheel = (event: WheelEvent) => {
@@ -85,7 +89,7 @@ export function useMapCamera(focus?: Point, lane?:string) {
       window.removeEventListener("pointercancel",release);
       window.removeEventListener("pointerup",release);
     };
-  }, []);
+  }, [resize]);
 
   const local = (e: PointerEvent) => {
     const bounds = ref.current!.getBoundingClientRect();

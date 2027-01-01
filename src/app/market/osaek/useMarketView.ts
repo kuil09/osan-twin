@@ -5,7 +5,8 @@ type View = ReturnType<typeof readView>;
 const depth = (v: View) => v.building ? 2 : v.area || v.facility ? 1 : 0;
 const parent = (v: View) => v.facility ? "visit" : v.building ? v.area!.id : "lanes";
 function returnTitle(v: View) {
-  return v.area?.name ?? (v.tab === "visit" ? "주차·편의시설" : v.tab === "shops" ? "전체 점포" : "골목 목록");
+  if (v.area) return v.area.name+" 목록";
+  return v.tab === "visit" ? "주차·편의시설" : v.tab === "shops" ? "전체 점포" : "골목 목록";
 }
 
 function write(hash: string, trail: string[], push = false) {
@@ -22,6 +23,11 @@ export function useMarketView() {
   const [group,setGroup] = useState("");
   const [large,setLarge] = useState(false);
   const list = useRef<HTMLDivElement>(null);
+  const beforeMap = useRef(0);
+  const toggleMap = () => {
+    if (!large) beforeMap.current = list.current?.scrollTop ?? 0;
+    setLarge(v=>!v);
+  };
   const pendingTab = useRef<string | undefined>(undefined);
   const saved = useRef(new Map<string,{ y:number; key?:string; filter:string }>());
   const view = useMemo(()=>readView(hash),[hash]);
@@ -68,7 +74,9 @@ export function useMarketView() {
     const push = depth(next)>depth(view);
     if (push) {
       const active = document.activeElement;
-      saved.current.set(hash,{y:list.current?.scrollTop ?? 0, filter:group,
+      // A hidden mobile list reports zero even when it is midway down.
+      const y = list.current?.clientHeight ? list.current.scrollTop : beforeMap.current;
+      saved.current.set(hash,{y, filter:group,
         key:active instanceof HTMLElement ? active.dataset.returnKey : undefined});
     }
     const path = push ? [...trail,hash] : trail;
@@ -101,6 +109,6 @@ export function useMarketView() {
     saved.current.delete(hash);
   },[hash,group,view]);
 
-  return { view, group, setGroup, large, setLarge, list, navigate, back,
+  return { view, group, setGroup, large, setLarge, toggleMap, list, navigate, back,
     backTitle:depth(view) ? backTitle : undefined };
 }

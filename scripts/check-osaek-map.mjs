@@ -29,6 +29,16 @@ const tap = loc=>mobile ? loc.tap() : loc.click();
 const map = page.getByRole("region",{name:"오색시장 골목 지도"});
 const list = page.locator('[aria-label="선택한 구역 안내"]');
 const shot = name=>out && page.screenshot({path:out+"/"+name+".png",animations:"disabled"});
+// Count usable rows, not elements hidden by the map, sticky filters or sheet.
+const visibleShops = () => list.evaluate(el=>{
+  const view=el.getBoundingClientRect();
+  const top=el.querySelector('[aria-label="품목 선택"]').getBoundingClientRect().bottom;
+  return [...el.querySelectorAll("[data-return-key]")].filter(row=>{
+    const rect=row.getBoundingClientRect();
+    return rect.height>=44 && rect.top>=top-.5 && rect.bottom<=view.bottom+.5 &&
+      row.contains(document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2));
+  }).length;
+});
 const loaded = async () => {
   await page.getByRole("heading",{name:"다섯 골목 둘러보기"}).waitFor();
   await page.waitForFunction(()=>document.querySelector('[aria-label="오색시장 골목 지도"] svg')?.getBoundingClientRect().width>10);
@@ -38,8 +48,13 @@ const checkArt = async (name,width,height)=>{
   await image.evaluate(async el=>{ await el.decode(); });
   const dimensions=await image.evaluate(el=>[el.naturalWidth,el.naturalHeight]);
   assert.deepEqual(dimensions,[width,height],name);
-  const plan=await map.locator("svg").first().boundingBox();
-  const art=await image.boundingBox();
+  // The map becomes visible again after picking a shop. Measure both
+  // layers together after the ResizeObserver updates the camera.
+  await wait();
+  const [plan,art]=await image.evaluate(el=>[
+    el.parentElement.querySelector("svg").getBoundingClientRect().toJSON(),
+    el.getBoundingClientRect().toJSON(),
+  ]);
   assert.ok(Math.abs((art.x+art.width/2)-(plan.x+plan.width/2))<1,"east-west alignment");
   assert.ok(Math.abs((art.y+art.height/2)-(plan.y+plan.height/2))<1,"north-south alignment");
 };
@@ -131,9 +146,14 @@ try {
   const x=frame.x+frame.width*177/400, streetY=frame.y+frame.height*157/480;
   if (mobile) await page.touchscreen.tap(x,streetY);
   else await page.mouse.click(x,streetY);
-  await list.getByText("아름거리",{exact:true}).waitFor();
+  await page.getByRole("heading",{name:"아름거리",exact:true}).waitFor();
   assert.equal(new URL(page.url()).hash,"#areum");
+  await tap(btn("지도 보기"));
+  await btn("가게 목록").waitFor();
+  await map.waitFor();
+  await wait();
   await shot("arcade");
+  await tap(btn("가게 목록"));
   await tap(btn(/‹ 골목 목록/));
   await loaded();
   await tap(btn("녹색길",map));
@@ -148,7 +168,10 @@ try {
   await checkArt("detail",3024,3584);
   await btn("녹색길 31 · 성호새싹길 31 위치로 다시 맞추기",map).waitFor();
   await shot("selected-shop");
-  const selected=list.locator("li[data-current=true]");
+  const selected=list.getByRole("heading",{name:"춘가통닭",exact:true});
+  await btn("‹ 녹색길 목록").waitFor();
+  assert.equal(await list.getByText("춘가통닭",{exact:true}).count(),1);
+  assert.equal(await list.locator("li").count(),9);
   assert.match(await selected.innerText(),/춘가통닭/);
   assert.ok(decodeURIComponent(page.url()).endsWith("성호새싹길-31/춘가통닭"));
   assert.match(await list.getByRole("link",{name:/길찾기/}).getAttribute("href"),/^https:\/\/map\.kakao\.com\/link\/to\/.*?,37\.15\d+,127\.07\d+$/);
@@ -166,10 +189,44 @@ try {
   assert.match(await selected.innerText(),/춘가통닭/);
   await tap(btn("지도 전체 보기"));
   await tap(btn("빨강길",map));
-  await list.getByText("빨강길",{exact:true}).waitFor();
+  await page.getByRole("heading",{name:"빨강길",exact:true}).waitFor();
+  for (const [width,height,min] of [[320,480,3],[320,568,4],[568,320,2],[844,390,3],[1280,820,5],[393,690,6]]) {
+    await page.setViewportSize({width,height});
+    await wait();
+    assert.equal(await list.locator("[data-return-key]").count(),88);
+    const shown=await visibleShops();
+    assert.ok(shown>=min,`${width}×${height}: only ${shown} complete shops`);
+    assert.equal(await map.isVisible(),width>519,"keep the landscape map visible");
+    if(width===393 || width===844) await shot(width+"-shops");
+  }
+  await list.evaluate(el=>el.scrollTop=523);
+  const scroll=await list.evaluate(el=>el.scrollTop);
+  assert.ok(scroll>400);
+  await tap(btn("지도 보기"));
+  await btn("빨강길",map).waitFor();
+  await wait();
+  await shot("alley-map");
+  await tap(btn("가게 목록"));
+  await wait();
+  assert.ok(Math.abs(scroll-await list.evaluate(el=>el.scrollTop))<3,"keep the reading position");
+  await tap(btn("지도 보기"));
+  await tap(btn("지도 확대"));
+  await tap(btn(/점포 [0-9]+곳/,map).first());
+  await list.getByText(/건물 위치 기준/).waitFor();
+  await tap(btn("‹ 빨강길 목록"));
+  await btn("생활",list).waitFor();
+  await wait();
+  assert.ok(Math.abs(scroll-await list.evaluate(el=>el.scrollTop))<3,"restore the list behind the map");
+  await tap(btn("먹거리",list));
+  await wait();
+  assert.equal(await list.evaluate(el=>el.scrollTop),0,"start from the first match on filter change");
+  assert.ok(await visibleShops()>=5);
   await tap(btn("전체 점포"));
   await btn("장보기",list).waitFor();
   assert.equal(await list.locator("[data-return-key]").count(),282);
+  assert.ok(await visibleShops()>=5);
+  await shot("all-shops");
+  await list.evaluate(el=>el.scrollTop=3100);
   await tap(btn("장보기",list));
   await tap(btn(/서산방앗간/,list));
   await list.getByText("오산로272번길 8",{exact:true}).waitFor();
