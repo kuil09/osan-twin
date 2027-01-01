@@ -2,6 +2,7 @@ import { DAY_MS, holidayDates, seoulDay } from "./service-day";
 
 // Compact projection of data/osan_life.json.waste_rules. Tests check the full snapshot.
 export const wasteSources = {
+  bagPrices: "https://www.data.go.kr/data/15025538/standard.do",
   standard: "https://www.data.go.kr/data/15025450/standard.do",
   regionalFile: "https://file.localdata.go.kr/file/household_waste_info/info",
   disposal: "https://www.osan.go.kr/depart/contents.do?mId=0602010000",
@@ -18,6 +19,7 @@ export const wasteSources = {
   appliances: "https://www.15990903.or.kr/portal/reserve/reserve.do",
 };
 
+export const bagPriceReferenceDate = "2026-08-25";
 export const wasteCheckedAt = "2026-12-31";
 
 export const wastePhones = {
@@ -58,7 +60,7 @@ export const bagPrices: Record<string, Record<string, number>> = {
   일반용_분홍색: { "3L": 100, "5L": 140, "10L": 260, "20L": 480, "30L": 720, "50L": 1200, "75L": 2000 },
   재사용용_연그린색: { "5L": 140, "10L": 260, "20L": 480 },
   음식물_황색: { "1L": 40, "2L": 80, "3L": 130, "5L": 220, "10L": 440, "20L": 880 },
-  소량폐기물마대_동행정복지센터판매: { "30L": 1500, "50L": 2000 },
+  소량폐기물마대_동행정복지센터판매: { "20L": 1500, "50L": 2000 },
 };
 
 export const stickerValues = [1000, 2000, 5000, 10000];

@@ -183,9 +183,10 @@ function blankRecord(partial: Partial<LifeRecord> & Pick<LifeRecord, "id" | "kin
   };
 }
 
-function bagPriceText(value: unknown) {
+function bagPriceText(value: unknown, standard: unknown) {
   if (!value || typeof value !== "object") return "";
-  return Object.entries(value as Record<string, unknown>)
+  const basis = text((standard as { reference_date?: unknown } | null)?.reference_date);
+  const list = Object.entries(value as Record<string, unknown>)
     .map(([group, prices]) => {
       if (typeof prices === "string") return `${group.replaceAll("_", " ")} ${prices}`;
       if (!prices || typeof prices !== "object") return "";
@@ -193,7 +194,8 @@ function bagPriceText(value: unknown) {
       return `${group.replaceAll("_", " ")} ${bits.join(", ")}`;
     })
     .filter(Boolean)
-    .join(" · ");
+    .join("\n");
+  return basis ? `봉투·마대 가격 기준일 ${basis}\n${list}` : list;
 }
 
 export async function loadPilot() {
@@ -338,7 +340,7 @@ export async function loadNeighborhood(today = seoulToday(), notices: Notice[] =
       title: item.collector ? text(item.area) + " 수거 문의" : "쓰레기 배출 시간과 봉투 가격",
       phone: text(item.contact),
       summary: item.collector ? [text(item.collector),text(item.contact)].filter(Boolean).join(" · ") :
-        [text(item.disposal_time),bagPriceText(item.bag_prices_krw)].filter(Boolean).join("\n"),
+        [text(item.disposal_time),bagPriceText(item.bag_prices_krw, item.bag_price_standard)].filter(Boolean).join("\n"),
       lat: coord(item.lat),
       lon: coord(item.lon),
       dong: text(item.dong),

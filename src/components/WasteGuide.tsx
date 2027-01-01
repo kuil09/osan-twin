@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { regularWindows, wasteReferenceDate, wasteSchedule, bagPrices, stickerValues, wasteCheckedAt, wasteContacts, wastePhones, wasteSources as links } from "@/lib/waste";
+import { regularWindows, wasteReferenceDate, wasteSchedule, bagPrices, bagPriceReferenceDate, stickerValues, wasteCheckedAt, wasteContacts, wastePhones, wasteSources as links } from "@/lib/waste";
 import styles from "./WasteGuide.module.css";
 
 const bags = [
@@ -137,7 +137,8 @@ export function WasteGuide({ address, expanded = false }: { address?: string; ex
               ))}
             </tbody>
           </table>
-          <p>소량 폐기물 마대는 구매 전 동 행정복지센터에 가격과 재고를 확인하세요.</p>
+          <small><LinkOut href={links.bagPrices}>오산시 봉투·마대 가격표</LinkOut> · {bagPriceReferenceDate} 기준</small>
+          <p>마대는 동 행정복지센터에 규격과 재고를 확인하고 방문하세요.</p>
           <p><b>대형폐기물 스티커</b><br />{stickerValues.map(price => won(price) + "원").join(" · ")}</p>
           <div className={styles.links}>
             <LinkOut href={links.fees}>품목별 수수료</LinkOut>

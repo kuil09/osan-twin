@@ -25,11 +25,11 @@ registerHooks({
     return { format: "module", shortCircuit: true, source: outputText };
   },
 });
-const { bagPrices, stickerValues, collectors, wasteContacts, wasteCheckedAt, wastePhones, wasteSources, wasteSchedule, wasteReferenceDate, regularWindows } =
+const { bagPrices, bagPriceReferenceDate, stickerValues, collectors, wasteContacts, wasteCheckedAt, wastePhones, wasteSources, wasteSchedule, wasteReferenceDate, regularWindows } =
   await import("../src/lib/waste.ts");
 const [common, ...routes] = JSON.parse(read("../data/osan_life.json")).waste_rules;
 
-test("봉투·마대 전 규격 가격과 스티커 권종이 시청 자료와 일치한다", () => {
+test("봉투·마대 전 규격 가격과 스티커 권종이 보관 자료와 일치한다", () => {
   assert.deepEqual({
     ...bagPrices,
     대형폐기물스티커: stickerValues.map(value => value.toLocaleString("ko-KR") + "원").join(" / ") + "권",
@@ -88,6 +88,19 @@ test("오산시 유형별 안내와 문의처는 원자료를 보존하고 수�
 
 const { WasteGuide } = await import("../src/components/WasteGuide.tsx");
 const guide = address => renderToStaticMarkup(createElement(WasteGuide, { address }));
+
+test("마대 1,500원은 20L에만 표시하고 일반 30L·스티커와 구분한다", () => {
+  assert.equal(bagPrices.일반용_분홍색["30L"], 720);
+  assert.deepEqual(bagPrices.소량폐기물마대_동행정복지센터판매, { "20L": 1500, "50L": 2000 });
+  assert.deepEqual(stickerValues, [1000, 2000, 5000, 10000]);
+  assert.equal(common.bag_price_standard.url, wasteSources.bagPrices);
+  assert.equal(common.bag_price_standard.reference_date, bagPriceReferenceDate);
+  assert.equal(bagPriceReferenceDate, "2026-08-25");
+  const html = guide();
+  assert.ok(html.includes(wasteSources.bagPrices) && html.includes(bagPriceReferenceDate));
+  assert.match(html, /20L<\/th><td>480<\/td><td>480<\/td><td>880<\/td><td>1,500<\/td>/);
+  assert.match(html, /30L<\/th><td>720<\/td><td>—<\/td><td>—<\/td><td>—<\/td>/);
+});
 
 test("동별 배출 시각을 임의로 만들지 않고 주택 유형과 품목별 처리 방법을 구분한다", () => {
   const html = guide("경기도 오산시 지곶동 1");

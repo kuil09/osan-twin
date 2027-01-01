@@ -95,6 +95,8 @@
 2. 공식 API 방식은 `python3 scripts/osan_catalog.py --api --request-budget 20`이다. 숫자는 전체 호출 상한 예시다. `HEADERS`와 등록된 API 주소가 모두 있는 표만 조회하고 나머지는 보존한다. 로컬 파일 방식은 `python3 scripts/osan_catalog.py --cache /경로/공식파일폴더`이며 해당 폴더에 `catalog.json`과 전체 대상 `{id}.csv`가 필요하다. UTF-8 BOM·CP949를 지원한다. 원본 열·행 수·휴대전화 포함 여부와 크기 검사를 통과한 가공본만 저장한다. `--api`는 기존 `api` 주소와 `updated`를 재사용하고 `asOf`만 실행일로 바꾼다. `--cache`는 입력 `catalog.json`의 두 날짜를 유지한다. 매번 포털의 데이터셋 버전과 기준일을 대조한 뒤 해당 주소와 날짜를 함께 고친다.
 3. 나머지 두 항목은 [오산도시공사 종량제봉투 판매소](https://www.osuc.or.kr/brd/board/340/L/menu/214) 검토본 `bag-stores.json`과 [주차포털](https://parking.osuc.or.kr/park/introduction) 자료 `map/parking.json`이다. 판매소 좌표는 `python3 scripts/link-bag-stores.py osan.csv --output /경로/review.json`으로 상가정보와 대조한다. 현재 462건 중 상호·주소가 맞는 171건에만 위치를 연결했다. 결과를 검토한 뒤 반영한다.
 
+[오산시 봉투·마대 가격](https://www.data.go.kr/data/15025538/standard.do)은 2026-08-25 기준 오산시 제공 4행의 0원 초과 규격 18개를 2027-01-02에 대조했다. 소량폐기물 마대는 20L당 1,500원, 50L당 2,000원이다. `data/osan_life.json`의 `bag_price_standard`와 `src/lib/waste.ts`의 가격표를 함께 고치고 `scripts/check-waste.test.mjs`로 열 위치를 검증한다. 일반 봉투, 마대, 대형폐기물 스티커는 각각 분리한다. 문전 배출 시간의 기준일과 스티커 권종은 이 파일의 적용 대상에서 제외한다. 판매소 표준 15114144의 좌표는 도로명 건물 대표점과 대조 가능한 510행 중 481행에서 150m 넘게 빗나가 기존 검증 위치를 유지한다.
+
 <a id="verify-files"></a>
 
 ### 오산시 배포 파일 교차 검증

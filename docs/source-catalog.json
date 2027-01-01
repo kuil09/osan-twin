@@ -199,7 +199,7 @@
     "title": "시청 관련 서비스·주차·폐기물",
     "guide": "community-data.md",
     "origin": "시청 연관 사이트와 담당 기관 안내, 오산시·도시공사 공식 파일과 판매소·주차장",
-    "sources": ["https://www.osan.go.kr/", "https://www.osuc.or.kr/brd/board/340/L/menu/214", "https://parking.osuc.or.kr/park/introduction", "https://www.data.go.kr/data/15097803/fileData.do", "https://www.data.go.kr/data/15033599/fileData.do", "https://www.osuc.or.kr/brd/board/339/L/menu/211"],
+    "sources": ["https://www.osan.go.kr/", "https://www.osuc.or.kr/brd/board/340/L/menu/214", "https://parking.osuc.or.kr/park/introduction", "https://www.data.go.kr/data/15097803/fileData.do", "https://www.data.go.kr/data/15025538/standard.do", "https://www.data.go.kr/data/15033599/fileData.do", "https://www.osuc.or.kr/brd/board/339/L/menu/211"],
     "use": "주제별 공식 링크를 분류하고 주차장·판매소·수거 권역은 이름과 도로명으로 대조한다. 예약 가능 여부는 추정하지 않는다.",
     "files": ["src/lib/osan-catalog.json", "src/lib/bag-stores.json", "src/lib/map/parking.json", "public/osan-portal-inventory.csv"],
     "routes": ["osan-catalog", "osan-catalog/[category]"],
