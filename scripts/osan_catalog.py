@@ -1,6 +1,5 @@
 """Build the public Osan catalogue with Python 3.9+.
 
-python3 scripts/osan_catalog.py --download
 python3 scripts/osan_catalog.py --cache /tmp/osansrc
 python3 scripts/osan_catalog.py --api --request-budget 20
 
@@ -18,10 +17,9 @@ import os
 import re
 from pathlib import Path
 from urllib.parse import urlencode, unquote
-from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 OUT = Path(__file__).resolve().parents[1] / 'src/lib/osan-catalog.json'
-BASE = 'https://www.data.go.kr'
 NAMES = {
     '15097803': '대형폐기물 수수료', '15097809': '대형폐기물 수거업체',
     '3082153': '착한가격업소', '15139670': '공영주차장', '15127124': '의류수거함',
@@ -128,35 +126,6 @@ class OdCloud:
                 return
 
 
-def fetch(url):
-    with urlopen(url, timeout=35) as response:
-        return response.read()
-
-
-def download(item):
-    # Resolve the portal's public download button again if the attachment changes.
-    pk = item['id']
-    page = fetch(item['url']).decode('utf-8')
-    match = re.search(r"fn_fileDataDown\('" + pk + r"',\s*'([^']+)',\s*'([^']*)',\s*'(\d+)'", page)
-    if not match:
-        raise ValueError('Missing public download for ' + pk)
-    detail, attachment, serial = match.groups()
-    query = urlencode(dict(publicDataPk=pk, publicDataDetailPk=detail, atchFileId=attachment,
-                           fileDetailSn=serial, publicDataTyCode='PR0051'))
-    data = json.loads(fetch(BASE + '/tcs/dss/selectFileDataDownload.do?' + query))
-    metadata = data['dataSetFileDetailInfo']
-    item['updated'] = metadata['updtDt'][:10]
-    item.pop('api', None)
-    spec = metadata.get('swaggerUrl') or ''
-    if spec.startswith('https://infuser.odcloud.kr/oas/docs?'):
-        docs = json.loads(fetch(spec))
-        path = next((p for p in docs['paths'] if p.endswith('/' + detail)), None)
-        if path:
-            item['api'] = 'https://api.odcloud.kr/api' + path
-    args = urlencode(dict(atchFileId=data['atchFileId'], fileDetailSn=data['fileDetailSn']))
-    return fetch(BASE + '/cmm/cmm/fileDownload.do?' + args)
-
-
 def join(*values):
     return ' · '.join(v for v in values if v and v != '-')
 
@@ -209,7 +178,7 @@ def display(pk, r):
     return None
 
 
-def build(cache, online, client=None):
+def build(cache, client=None):
     source = json.loads((cache / 'catalog.json' if cache else OUT).read_text(encoding='utf-8'))
     index = {item['id']: item for item in source['items']}
     result = []
@@ -222,7 +191,7 @@ def build(cache, online, client=None):
             header = HEADERS[pk].split('|')
             reader = client.rows(item)
         else:
-            raw = download(item) if online else (cache / (pk + '.csv')).read_bytes()
+            raw = (cache / (pk + '.csv')).read_bytes()
             try:
                 text = raw.decode('utf-8-sig')
             except UnicodeDecodeError:
@@ -249,7 +218,7 @@ def build(cache, online, client=None):
         result.append(dict(id=pk, name=name, provider=item['provider'], url=item['url'],
                            updated=item['updated'], count=count, rows=rows,
                            **({'api': item['api']} if item.get('api') else {})))
-    as_of = datetime.now(timezone(timedelta(hours=9))).date().isoformat() if online or client is not None else source['asOf']
+    as_of = datetime.now(timezone(timedelta(hours=9))).date().isoformat() if client is not None else source['asOf']
     payload = json.dumps(dict(asOf=as_of, items=result), ensure_ascii=False, separators=(',', ':'))
     size = len(payload.encode())
     if size >= 600_000 or re.search(r'01[016789]-?\d{3,4}-?\d{4}', payload):
@@ -261,7 +230,6 @@ def build(cache, online, client=None):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     mode = parser.add_mutually_exclusive_group(required=True)
-    mode.add_argument('--download', action='store_true')
     mode.add_argument('--cache', type=Path)
     mode.add_argument('--api', action='store_true', help='Refresh only public display tables with an API')
     parser.add_argument('--request-budget', type=int, help='Total ODcloud requests allowed across tables (1-150)')
@@ -269,6 +237,6 @@ if __name__ == '__main__':
     if args.api != (args.request_budget is not None):
         parser.error('Use --api and --request-budget together')
     try:
-        build(args.cache, args.download, OdCloud(args.request_budget) if args.api else None)
+        build(args.cache, OdCloud(args.request_budget) if args.api else None)
     except ValueError as exc:
         parser.error(str(exc))

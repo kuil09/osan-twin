@@ -115,6 +115,7 @@ export default async function SourcesPage() {
       {title:"모두의 CCTV 오산시 지점별 영상",url:"https://mylink.kr/cctv/region.php?sido=경기도&sigungu=오산시",checked_at:cameras.viewerCheckedAt},
     ]],
     ["학교와 행정복지센터", [
+      {title:"교육부 나이스 · 급식식단정보",url:"https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN17320190722180924242823&infSeq=2",checked_at:"2027-01-01"},
       ...civicLinks.map(place=>({title:place.name,url:place.url,checked_at:"2026-12-31"})),
       {title:"대원2동 하모니카 · 복된우리교회 주소와 건물동", url:"https://koreachurchmap.com/church/복된우리교회-오산시/", checked_at:"2026-12-31"},
       {title:"대원2동 노래교실 · 벧엘교회 건물 주소", url:"https://ion.or.kr/34907/content/location", checked_at:"2026-12-31"},

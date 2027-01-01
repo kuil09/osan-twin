@@ -201,20 +201,6 @@ test("내일 준비는 가까운 접수·시 전체 마감과 행사일을 구�
   assert.equal(tomorrowNotice({...atLibrary,dong:"대원1동"},events,date).item.id,atLibrary.id);
 });
 
-test("지역 소식은 공용 달력과 동별 목록에서 같은 게시 기간을 쓰고 수집 시각을 기사 작성일로 만들지 않는다",async ()=>{
-  const {regionalNews}=await import("../src/lib/local-data.ts");
-  const row=(title,published_at_kst,dong="오산시 전체")=>({title,published_at_kst,dongs:[dong],sources:[]});
-  const file={generated_at_kst:"2026-12-31T04:30:00+09:00",freshness_window_days:30,events:[
-    row("미래","2027-01-01"),row("월말","2026-12-31","대원1동"),row("30일","2026-12-02"),
-    row("31일","2026-12-01"),row("수집일","2026-12-31T04:30:00+09:00"),
-  ]};
-  const all=regionalNews(file,"","2026-12-31");
-  assert.deepEqual(all.map(a=>a.title),["월말","30일","수집일"]);
-  assert.equal(all.at(-1).published_at,null);
-  assert.deepEqual(regionalNews(file,"중앙동","2026-12-31").map(a=>a.title),["30일","수집일"]);
-  assert.deepEqual(regionalNews(file,"","2027-01-31"),[]);
-});
-
 test("내일 준비는 반납일과 학교·도서관 예외를 지역 일정 한 건으로 연결한다",async()=>{
   for(const [id,date,label,title] of [
     ["letter-woonam-m-1354553","2027-01-06","등교 시각 변경",/9시 55분/],
@@ -271,4 +257,62 @@ test("내일 준비에 첫 수업과 학교도서관 휴관·이용 제한 첫�
     const next=new Date(Date.parse(day)+86400000).toISOString().slice(0,10);
     assert.equal(tomorrowNotice(home,[row],next),undefined);
   }
+});
+
+test("달력과 동별 소식은 실제 게시일이 있는 최근 30일 공식 글만 보여 준다", async () => {
+  const {regionalNews}=await import("../src/lib/local-data.ts");
+  const city={publisher:"오산시청 공지사항",url:"https://www.osan.go.kr/portal/bbs/view.do?bIdx=100"};
+  const row=(title,published_at_kst,dong="오산시 전체")=>({
+    title,published_at_kst,dongs:[dong],source_type:"official_board",sources:[city],
+  });
+  const file={generated_at_kst:"2026-12-31T04:30:00+09:00",freshness_window_days:30,events:[
+    row("미래","2027-01-01"),row("월말","2026-12-31","대원1동"),row("30일","2026-12-02"),
+    row("31일","2026-12-01"),row("수집일","2026-12-31T04:30:00+09:00"),
+    row("게시일 누락",null),row("저장 이후","2026-12-31T06:30:00+09:00"),
+    row("존재하지 않는 날","2026-11-31"),row("존재하지 않는 시간","2026-12-30T24:00:00+09:00"),
+    row("한국 시각 30일","2026-12-01T15:00:00Z"),row("공시송달 공고","2026-12-31"),
+  ]};
+  const all=regionalNews(file,"","2026-12-31");
+  assert.deepEqual(all.map(a=>a.title),["월말","30일","한국 시각 30일"]);
+  assert.deepEqual(regionalNews(file,"중앙동","2026-12-31").map(a=>a.title),["30일","한국 시각 30일"]);
+  assert.deepEqual(regionalNews(file,"","2027-01-31"),[]);
+  assert.deepEqual(regionalNews({...file,generated_at_kst:"잘못된 날짜"},"","2026-12-31"),[]);
+});
+
+test("공식 게시판·기관 피드만 허용하고 URL이나 출처 유형을 바꾼 사설 기사는 제외한다", async () => {
+  const {regionalNews}=await import("../src/lib/local-data.ts");
+  const row=(publisher,url,source_type="official_board")=>({
+    title:publisher,published_at_kst:"2026-12-02",dongs:["전체"],source_type,sources:[{publisher,url}],
+  });
+  const file={generated_at_kst:"2026-12-30T04:30:35+09:00",freshness_window_days:30,
+    board_fetch_status:{"오산시 공식 블로그":{status:"ok",asOf:"2026-12-31T11:00:00+09:00"}},events:[
+    row("오산시청 보도자료","https://www.osan.go.kr/portal/bbs/view.do?bIdx=33","news_clustered"),
+    row("오산시의회 언론보도","https://www.osancouncil.go.kr/council/kr/pressBBSview.do?uid=533"),
+    row("오산시청 보도자료","https://www.osan.go.kr.example.org/portal"),
+    row("오산시청 공지사항","https://private.example@www.osan.go.kr/"),
+    row("민간 언론","https://www.osan.go.kr/"),
+    row("오산도시공사 소식알림","https://www.osuc.or.kr/brd/board/385/L/menu/269"),
+    {...row("오산시 공식 블로그","https://blog.naver.com/osan_si/22345","official_feed"),published_at_kst:"2026-12-31T10:00:00+09:00"},
+    {...row("오산시 공식 블로그","https://blog.naver.com/osan_si/22346","official_feed"),published_at_kst:"2026-12-31T12:00:00+09:00"},
+    row("오산시 공식 블로그","https://blog.naver.com/unverified/22345","official_feed"),
+    row("오산문화재단 공식 유튜브","https://www.youtube.com/watch?v=012345abcde","official_feed"),
+    row("개인 유튜브","https://www.youtube.com/watch?v=012345abcde","official_feed"),
+  ]};
+  assert.deepEqual(regionalNews(file,"","2026-12-31").map(a=>a.source),
+    ["오산시의회 언론보도","오산도시공사 소식알림","오산시 공식 블로그","오산문화재단 공식 유튜브"]);
+});
+
+test("실제 저장본의 민간 기사가 달력과 8개 동의 지역 소식에 섞이지 않는다",async t=>{
+  const {regionalNews}=await import("../src/lib/local-data.ts");
+  const archive=await readDataJson("events.json");
+  const media=new Set(archive.events.filter(row=>row.source_type==="news_clustered").map(row=>row.title));
+  assert.ok(media.size>0);
+  const calls=t.mock.method(globalThis,"fetch",()=>{throw Error("network not allowed");});
+  for(const dong of ["","중앙동","대원1동","대원2동","남촌동","신장1동","신장2동","세마동","초평동"]){
+    const items=regionalNews(archive,dong,"2027-01-01");
+    assert.ok(items.length>0 && items.length<=8,dong);
+    assert.ok(items.every(row=>!media.has(row.title) && row.published_at));
+    assert.ok(items.every(row=>/^https:\/\/www\.(osan\.go|osancouncil\.go|osuc\.or)\.kr\//.test(row.url)));
+  }
+  assert.equal(calls.mock.callCount(),0);
 });

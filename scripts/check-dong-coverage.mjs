@@ -19,7 +19,6 @@ const { homeDistrict } = await import("../src/lib/home-candidate.ts");
 const { nearbyShops } = await import("../src/lib/nearby-shops.ts");
 const { wasteContacts } = await import("../src/lib/waste.ts");
 const { shopDirectory, shopListing, homeDistance, SHOP_RADIUS_M } = await import("../src/lib/home-range.ts");
-const { boardsFor } = await import("../src/lib/live/notice-feed.ts");
 const { isDining, isLocalShop } = await import("../src/lib/public-exposure.ts");
 const read = file => JSON.parse(readFileSync(new URL("../" + file, import.meta.url), "utf8"));
 const offices = read("src/lib/map/municipal-offices.json");
@@ -36,7 +35,10 @@ const data = await snapshot();
 assert.ok(data.pilot && data.places.length && data.waste.length, "저장 자료를 불러오지 못했습니다. 저장소 루트에서 실행하세요.");
 
 const dongs = new Set(read("src/lib/map/district-boundaries.json").features.map(f => f.properties.name));
-const boards = Array.from({length: 5}, (_,i) => boardsFor(i)).flat().filter(b => b.kind === "dong");
+const menus = {
+  중앙동: "0101020100", 대원1동: "0102070100", 대원2동: "0107020100", 남촌동: "0103020100",
+  신장1동: "0104020100", 신장2동: "0108020100", 세마동: "0105020100", 초평동: "0106020100",
+};
 const common = read("data/osan_life.json").waste_rules[0].doorstep;
 assert.equal(common.area, "오산시 전역(관내)");
 assert.equal(dongs.size, 8);
@@ -65,18 +67,17 @@ const fmt = rows => rows.map(r => r.id).join(", ") || "—";
 const unassigned = events.filter(r => !tags(r).length && r.lat != null && r.lon != null);
 const problems = [];
 const detail = [];
-assert.equal(boards.length, dongs.size);
+assert.equal(new Set(Object.values(menus)).size, dongs.size);
 console.log(day + " 12:00 KST · 저장 자료");
 console.log("| 행정동 | 센터 | 일정·공지 | 학교 | 강좌·공연 | 개발·도로 | 비음식 가게 | 센터 반경 " + SHOP_RADIUS_M + "m |");
 console.log("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
 for (const [, name, address, lon, lat] of centers) {
   const dong = name.replace(/ 행정복지센터$/, "");
   const office = offices.filter(row => row.name === name);
-  const board = boards.find(row => row.name === name);
   assert.ok(dongs.has(dong) && homeDistrict(lon,lat) === dong, name);
   assert.equal(office.length,1,name);
-  assert.ok(office[0].phone && office[0].homepage && board, name);
-  assert.equal(new URL(office[0].noticeUrl).searchParams.get("mId"), new URL(board.list).searchParams.get("mId"));
+  assert.ok(office[0].phone && office[0].homepage, name);
+  assert.equal(office[0].noticeUrl, "https://www.osan.go.kr/csc/contents.do?mId=" + menus[dong]);
   const named = r => tags(r).includes(dong);
   const local = events.filter(named);
   const activities = local.filter(r => program(r) && dated(r));

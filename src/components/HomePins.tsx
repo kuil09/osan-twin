@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useMemo, type ReactNode } from "react";
 import { stopDirection, stopName, stopKey, type Platform } from "@/lib/stop-directory";
 import { placeKey } from "@/lib/home-pins";
@@ -10,6 +11,7 @@ import type { HomeMarker } from "./CityMap";
 import type { NearbyPlace } from "./HomeApp";
 import { PinButton, PinIcon } from "./PinButton";
 
+const SchoolMeals=dynamic(()=>import("./SchoolMeals").then(m=>m.SchoolMeals));
 const station=sites.find(s=>s.id==="osan-station")!;
 export type PinView="saved"|"stops"|"care";
 
@@ -60,6 +62,12 @@ export function HomePins({pins,home,view,setView,all,places,civics,stopError,ret
     const place=places.find(p=>placeKey(p)===key);
     if(place) return placeRow(place);
     const civic=civics.find(m=>m.id===key);
+    if(civic && key.startsWith("civic:school:")) return <div key={key} className="pin-school">
+      <PinRow id={key} name={civic.label} pins={pins} open={()=>chooseCivic(civic)}>
+        <small>{civic.lines?.[1]}</small>
+      </PinRow>
+      <SchoolMeals name={civic.label}/>
+    </div>;
     if(civic) return <PinRow key={key} id={key} name={civic.label} pins={pins} open={()=>chooseCivic(civic)}>
       <small>{civic.lines?.[1]}</small>
     </PinRow>;

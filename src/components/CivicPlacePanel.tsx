@@ -1,5 +1,6 @@
 import { WorkDetail } from "./WorkGuide";
 import Image from "next/image";
+import { SchoolMeals } from "./SchoolMeals";
 import { FacilityDetails, hasFacilityDetails } from "./FacilityDetails";
 import { VisitLink } from "./PlaceDetails";
 import { roadAddress } from "@/lib/place-format";
@@ -29,8 +30,9 @@ export function CivicPlacePanel({ marker, home, compact, excludeNotices, pinCont
       {links.map(entry=><a key={entry.name} target="_blank" rel="noopener noreferrer" href={entry.url}>
         {links.length>1 ? entry.name : school ? "학교 홈페이지" : "센터 안내"} ↗
       </a>)}
-      {links.length===1 && links[0].menu && <a target="_blank" rel="noopener noreferrer" href={links[0].menu}>{links[0].label} ↗</a>}
+      {links.length===1 && links[0].menu && (!school || links[0].label!=="급식 안내") && <a target="_blank" rel="noopener noreferrer" href={links[0].menu}>{links[0].label} ↗</a>}
     </div>
+    {school && <SchoolMeals name={name}/>}
     {city && <FacilityDetails name={name} excludeNotices={excludeNotices}/>}
   </section>;
 }

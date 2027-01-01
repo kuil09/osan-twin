@@ -141,3 +141,24 @@ test("오산청년봉사단은 모집일과 마감일만 쓰고 거주지·활�
   assert.ok(isApplication(live[0],new Date("2027-01-15T10:00:00+09:00")));
   assert.ok(!(await loadNeighborhood("2027-01-16")).events.some(e=>e.id===id));
 });
+
+test("8개 동에서 자동으로 읽었던 게시판 글은 숨기고 각 센터의 직접 공지 주소를 유지한다", async () => {
+  const offices = JSON.parse(readFileSync(new URL("../src/lib/map/municipal-offices.json", import.meta.url), "utf8"));
+  const urls = new Set();
+  const legacy = [...dongs].map((dong, i) => {
+    const office = offices.find(item => item.name === dong + " 행정복지센터");
+    assert.match(office.noticeUrl, /^https:\/\/www\.osan\.go\.kr\/csc\/contents\.do\?mId=\d{10}$/);
+    urls.add(office.noticeUrl);
+    return {
+      id: "notice-dong-" + i, title: "이전 글", category: "기관 공지", source: office.name, dong,
+      url: "https://www.osan.go.kr/csc/bbs/view.do?bIdx=" + (1234500 + i),
+      published_at: "2026-12-30", checked_at: "2026-12-31", summary: "이전 저장본",
+    };
+  });
+  assert.equal(urls.size, 8);
+  const today = "2027-01-01";
+  assert.deepEqual(currentNotices(legacy, today), []);
+  const before = await loadNeighborhood(today);
+  const after = await loadNeighborhood(today, legacy);
+  assert.deepEqual(after.events.map(x => x.id), before.events.map(x => x.id));
+});

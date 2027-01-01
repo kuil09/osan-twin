@@ -20,9 +20,9 @@
     }
   },
   "refresh_cadence": {
-    "official_boards": "1~3시간 (키 불필요, HTML 직접 수집)",
-    "clustered_news_rss": "1~3시간 (키 불필요, 제목 유사도 클러스터링·30일 필터)",
-    "verified_services": "월 1회 (표준데이터·공식 지정 현황)"
+    "official_boards": "기관 게시판은 저장 당시 자료와 공식 원문 링크 제공. 자동 조회하지 않음",
+    "clustered_news_rss": "검색 뉴스 묶음은 당시 저장 자료를 유지하며 자동 갱신하지 않음",
+    "verified_services": "공식 공개 자료와 직접 대조한 뒤 갱신"
   },
   "verified_services": {
     "emergency_medical": [

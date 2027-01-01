@@ -73,7 +73,7 @@ function PublishedDocuments({kind,data}:{kind:Listing;data:PortalList|null|undef
   if(!rows.length && !data.stale)return null;
   return <div className="portal-publications">
     {!!rows.length && <h4>{kind==="manual"?"다른 분기와 개정 공지":"다른 위원회 회의록"}</h4>}
-    {data.stale && <small>지난 조회 자료예요. 최신 글은 아래 시청 게시판에서 확인하세요.</small>}
+    {data.stale && <small>{data.reviewedAt ? data.reviewedAt.replaceAll("-",".")+"에 대조한 자료예요." : "지난 조회 자료예요."} 최신 글은 아래 시청 게시판에서 확인하세요.</small>}
     {rows.map(row=><a key={row.url} href={row.url} target="_blank" rel="noreferrer">
       <small>{row.date.replaceAll("-",".")} 게시{row.department && " · "+row.department}</small>
       <span>{row.title} <span aria-hidden="true">↗</span></span>

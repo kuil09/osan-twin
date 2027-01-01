@@ -1,7 +1,7 @@
 import { mayorFeed, mpBlogFeed } from "@/lib/live/civic-posts";
 import { combine, duringTerm, type Entry as Item, type Feed } from "@/lib/civic-feed";
 import type { TwinEvent } from "@/lib/data";
-import { fetchCouncilPress, getSnapshotEvents } from "@/lib/live/events";
+import { getSnapshotEvents } from "@/lib/live/events";
 import civic from "@/lib/civic.json";
 import { cached, cachedAt, peekCache } from "@/lib/live/cache";
 
@@ -54,14 +54,14 @@ async function latestVideos(): Promise<Item[]> {
   return items;
 }
 
-function councilNews(rows: TwinEvent[]): Item[] {
+function councilNews(rows: TwinEvent[], saved: string): Item[] {
   const source = "오산시의회 언론보도";
   const today = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   const items: Item[] = [];
   for (const row of rows) {
     const publication = row.sources.find(entry => entry.publisher === source);
     const date = row.published_at_kst?.slice(0, 10);
-    if (!publication || !date || date > today || !URL.canParse(publication.url)) continue;
+    if (!publication || !date || date > today || date > saved || !URL.canParse(publication.url)) continue;
     const parsed = new URL(publication.url);
     if (parsed.username || parsed.password || parsed.origin !== "https://www.osancouncil.go.kr" || parsed.pathname !== "/council/kr/pressBBSview.do") continue;
     const uid = parsed.searchParams.get("uid");
@@ -71,7 +71,7 @@ function councilNews(rows: TwinEvent[]): Item[] {
         !Number.isFinite(stamp) || new Date(stamp).toISOString().slice(0, 10) !== date) continue;
     // Ignore list pagination and search params so the same post only appears once.
     const url = parsed.origin + parsed.pathname + "?uid=" + uid.toUpperCase();
-    items.push({ role: "시의회", title, date, source, url, summary: "", stage: "보도 게시" });
+    items.push({ role: "시의회", title, date, source: source + " · " + saved + " 저장본", url, summary: "", stage: "보도 게시" });
   }
   return items;
 }
@@ -86,20 +86,17 @@ export async function GET() {
     const today = checkedAt.slice(0, 10);
     const mpActive = duringTerm("국회의원", today);
     const mayorActive = duringTerm("오산시장", today);
-    const [videos, press, mayor, mpBlog] = await Promise.all([
+    const [videos, archive, mayor, mpBlog] = await Promise.all([
       mpActive ? cached("civic:videos:" + channel, fullTtl, latestVideos).catch(() => null) : null,
-      cached("civic:press", fullTtl, async () => {
-        const board = await fetchCouncilPress(4200);
-        const articles = councilNews(board.items);
-        if (!articles.length) throw new Error("No verified council articles");
-        return articles;
-      }).catch(() => null),
+      // Council web pages are for the user's original links only.
+      getSnapshotEvents().catch(() => null),
       mayorActive ? mayorFeed().catch(()=>null) : null,
       mpActive ? mpBlogFeed().catch(()=>null) : null,
     ]);
     const previous = peekCache<Feed>(key)?.items ?? [];
     // Do not keep returning a withdrawn personal text during an outage.
     const blog=mayor ?? [];
+    const councilAsOf = archive?.generated_at_kst.slice(0, 10);
     const updates = [
       ...blog.filter(post=>Date.parse(today)-Date.parse(post.date)<30*86400000).map(post=>{
         const item:Item={role:post.role, date:post.date, time:post.time, title:post.title, source:post.source,
@@ -108,20 +105,17 @@ export async function GET() {
         return item;
       }),
       ...(videos ?? previous.filter(item => item.role === "국회의원")),
-      ...(press ?? previous.filter(item => item.role === "시의회")),
+      ...(archive && councilAsOf ? councilNews(archive.events, councilAsOf) : []),
     ];
-    if (!press && !previous.length) {
-      const snapshot = await getSnapshotEvents().catch(() => null);
-      if (snapshot) updates.push(...councilNews(snapshot.events));
-    }
-    const partial = (mayorActive && !mayor) || (mpActive && (!videos || !mpBlog)) || !press;
+    // A saved source is not an outage. Retry only failed RSS/Atom publishers.
+    const partial = (mayorActive && !mayor) || (mpActive && (!videos || !mpBlog));
     const now=Date.now();
-    const sources=["civic:press",...(mpActive ? ["civic:videos:"+channel,"civic:blog:mp"] : []),
+    const sources=[...(mpActive ? ["civic:videos:"+channel,"civic:blog:mp"] : []),
       ...(mayorActive ? ["civic:blog:mayor"] : [])];
-    const refreshAt=partial ? now+retryTtl : Math.min(...sources.map(k=>(cachedAt(k) ?? now)+fullTtl));
+    const refreshAt=partial ? now+retryTtl : Math.min(now+fullTtl, ...sources.map(k=>(cachedAt(k) ?? now)+fullTtl));
     // Always the same public payload. The selected person never leaves the browser.
     return { checkedAt, partial, refreshAt, mpBlog:mpBlog?.slice(0,6), items: combine(updates, today, civic),
-      mayorRefreshed: mayor !== null, refreshed: videos !== null, councilRefreshed: press !== null };
+      mayorRefreshed: mayor !== null, refreshed: videos !== null, councilRefreshed: false, councilAsOf };
   });
   const current = new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
   const seconds=Math.max(0,Math.floor(((result.refreshAt ?? 0)-Date.now())/1000));

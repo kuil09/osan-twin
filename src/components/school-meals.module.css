@@ -1,0 +1,124 @@
+.panel {
+  padding: 12px 14px;
+  margin-block: 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface-soft);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.panel p {
+  margin: 6px 0 0;
+  font-size: .9rem;
+  color: var(--muted);
+}
+
+.heading, .choices {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.heading {
+  justify-content: space-between;
+  min-height: 40px;
+}
+
+.panel a, .panel button, .notes summary {
+  font-size: .88rem;
+  font-weight: 700;
+  color: var(--primary-strong);
+  cursor: pointer;
+  padding-block: 9px;
+}
+
+.panel button {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding-inline: 8px;
+  background: var(--surface);
+}
+
+.choices button {
+  flex: 1 1 125px;
+  line-height: 1.35;
+}
+
+.choices button[aria-pressed=true] {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: var(--primary);
+}
+
+.date {
+  font-size: .92rem;
+  font-weight: 700;
+  color: var(--primary-strong);
+  margin-top: 4px;
+}
+
+.meal {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 12px;
+  padding-block: 10px;
+  font-size: .95rem;
+}
+
+.meal + .meal, .notes {
+  border-top: 1px solid var(--line);
+}
+
+.meal b {
+  color: var(--primary-strong);
+}
+
+.meal ul, .notes ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.meal li + li {
+  margin-top: 3px;
+}
+
+.notes ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: .88rem;
+}
+
+.notes a {
+  display: inline-block;
+}
+
+.link, .picker {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.picker {
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: .9rem;
+  color: var(--muted);
+  margin-bottom: 8px;
+}
+
+.picker input {
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--ink);
+}

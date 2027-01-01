@@ -375,13 +375,13 @@ test("시청 공지는 보이는 탭에서만 재시도하고, 갱신 실패 중
   visible(true);
   await flush();
   assert.equal(calls,3);
-  assert.match(render(),/갱신에 실패/);
+  assert.match(render(),/보관 자료를 다시 불러오지 못했어요/);
   assert.match(render(),/bIdx=279331/);
   assert.doesNotMatch(render(),/bIdx=278812|미래 게시/);
   t.mock.timers.tick(60000);
   await flush();
-  assert.match(render(),/새 공지가 없어요/);
-  assert.doesNotMatch(render(),/갱신에 실패|bIdx=279331/);
+  assert.match(render(),/보관 공지가 없어요/);
+  assert.doesNotMatch(render(),/보관 자료를 다시 불러오지 못했어요|bIdx=279331/);
   stop();
   stop=undefined;
   visible(true);

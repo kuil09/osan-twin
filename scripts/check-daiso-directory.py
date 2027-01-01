@@ -1,89 +1,74 @@
-"""Check official Osan branch facts. Run with --write only after reviewing the diff."""
+"""저장된 오산 다이소 자료를 오프라인에서 검사한다.
+
+담당자가 공식 매장찾기에서 직접 확인한 경우에만 daiso.json을 수정한다.
+이 검사는 매장 운영 여부를 조회하거나 확인일을 갱신하지 않는다.
+"""
 import argparse
 import datetime as dt
 import json
-import pathlib
+import math
+from pathlib import Path
 import re
-import urllib.parse
-import urllib.request
-from html.parser import HTMLParser
 
+MAP = Path(__file__).resolve().parents[1] / "src/lib/map"
 FINDER = "https://www.daiso.co.kr/cs/shop"
-TARGET = pathlib.Path(__file__).resolve().parents[1] / "src/lib/map/daiso.json"
+BRANCHES = {
+    "다이소 궐동점", "다이소 세마대사거리점", "다이소 오산농민마트점",
+    "다이소 오산원동점", "다이소 오산점", "다이소 홈플러스오산점",
+}
+SERVICES = {"주차", "출입구 경사로", "엘리베이터", "매장 픽업", "포토 스티커", "네임 스티커"}
 
 
-class Stores(HTMLParser):
-    def __init__(self):
-        super().__init__()
-        self.rows = []
-        self.field = ""
-
-    def handle_starttag(self, tag, attrs):
-        a = dict(attrs)
-        field = a.get("class", "")
-        if field == "bx-store":
-            info = json.loads(a["data-info"])
-            self.rows.append({
-                "lat": float(a["data-lat"]), "lon": float(a["data-lng"]),
-                "hours": a["data-start"] + "-" + a["data-end"],
-                "services": [name for key, name in (
-                    ("shp_pak", "주차"), ("entrramp", "출입구 경사로"),
-                    ("elvtor", "엘리베이터"), ("online_yn", "매장 픽업"),
-                    ("ptstk", "포토 스티커"), ("nmstk", "네임 스티커"),
-                ) if info[key] == "Y"]
-            })
-        if self.rows and field in ("place", "phone", "addr"):
-            self.field = field
-
-    def handle_data(self, text):
-        if not self.field or not text.strip():
-            return
-        row = self.rows[-1]
-        if self.field == "addr":
-            address = re.fullmatch(r"(경기도 오산시 .+?\))\s*(1(?:~\d+)?)층", text.strip())
-            if not address:
-                raise ValueError("Review branch address and floor")
-            row["address"], row["floors"] = address.groups()
-        elif self.field == "place":
-            row["name"] = "다이소 " + text.strip()
-        else:
-            row["phone"] = re.sub(r"^T\.\s*", "", text.strip())
-        self.field = ""
+def inside_ring(lon, lat, ring):
+    # District rings are closed. Only count crossings to the right of the point.
+    inside = False
+    for (x1, y1), (x2, y2) in zip(ring, ring[1:]):
+        if (y1 > lat) != (y2 > lat) and lon < x1 + (x2 - x1) * (lat - y1) / (y2 - y1):
+            inside = not inside
+    return inside
 
 
-def find(params):
-    query = urllib.parse.urlencode(params)
-    req = urllib.request.Request("https://www.daiso.co.kr/cs/ajax/shop_search?" + query,
-                                 headers={"Referer": FINDER})
-    parser = Stores()
-    with urllib.request.urlopen(req, timeout=15) as res:
-        parser.feed(res.read().decode("utf-8"))
-    results = {s["name"]: s for s in parser.rows if s["address"].startswith("경기도 오산시 ")}
-    if not results or len(results) != len(parser.rows):
-        raise ValueError("Review scope or duplicate names")
-    return results
+def validate(directory):
+    if directory["url"] != FINDER:
+        raise ValueError("공식 매장찾기 주소가 필요합니다.")
+    checked = directory["checkedAt"]
+    if dt.date.fromisoformat(checked).isoformat() != checked:
+        raise ValueError("확인일은 YYYY-MM-DD 형식이어야 합니다.")
+    rows = directory["stores"]
+    if len(rows) != len(BRANCHES) or {s["name"] for s in rows} != BRANCHES:
+        raise ValueError("오산 매장 목록과 지도 지점명을 대조하세요.")
+
+    boundaries = json.loads((MAP / "district-boundaries.json").read_text(encoding="utf-8"))
+    polygons = [p for feature in boundaries["features"] for p in feature["geometry"]["coordinates"]]
+    seen = set()
+    for store in rows:
+        name = store["name"]
+        lon, lat = store["lon"], store["lat"]
+        if not all(isinstance(v, (int, float)) and math.isfinite(v) for v in (lon, lat)) or not any(
+            inside_ring(lon, lat, outer) and not any(inside_ring(lon, lat, hole) for hole in holes)
+            for outer, *holes in polygons
+        ):
+            raise ValueError(f"{name} 오산시 행정구역 안의 좌표가 필요합니다.")
+        if (lon, lat) in seen:
+            raise ValueError(f"{name} 다른 지점과 좌표가 겹칩니다.")
+        seen.add((lon, lat))
+        if not re.fullmatch(r"경기도 오산시 [^()]+ \([가-힣0-9]+동\)", store["address"]):
+            raise ValueError(f"{name} 오산시 도로명주소를 확인하세요.")
+        if not re.fullmatch(r"031-\d{3,4}-\d{4}|1522-4400", store["phone"]):
+            raise ValueError(f"{name} 매장 또는 고객센터 전화번호를 확인하세요.")
+        if not re.fullmatch(r"1(?:~[23])?", store["floors"]):
+            raise ValueError(f"{name} 이용 층을 확인하세요.")
+        times = store["hours"].split("-")
+        if (len(times) != 2 or not all(re.fullmatch(r"(?:[01]\d|2[0-3])[0-5]\d", t) for t in times)
+                or times[0] >= times[1]):
+            raise ValueError(f"{name} 개점·폐점 시각을 확인하세요.")
+        amenities = store["services"]
+        if not isinstance(amenities, list) or len(set(amenities)) != len(amenities) or set(amenities) - SERVICES:
+            raise ValueError(f"{name} 편의시설 항목을 확인하세요.")
 
 
 if __name__ == "__main__":
-    args = argparse.ArgumentParser()
-    args.add_argument("--write", action="store_true")
-    args.add_argument("--snapshot", type=pathlib.Path)
-    options = args.parse_args()
-    if options.snapshot:
-        parser = Stores()
-        parser.feed(options.snapshot.read_text())
-        data = {s["name"]: s for s in parser.rows}
-    else:
-        data = find({"sido": "경기", "gugun": "오산시"})
-        if data != find({"name_address": "오산"}):
-            raise ValueError("City and place-name searches disagree")
-    rows = [data[name] for name in sorted(data)]
-    if options.write:
-        if options.snapshot:
-            raise ValueError("Only refresh dates after a live comparison")
-        now = dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date()
-        TARGET.write_text(json.dumps({"checkedAt": str(now), "url": FINDER, "stores": rows},
-                                     ensure_ascii=False, indent=2) + "\n")
-    if rows != json.loads(TARGET.read_text())["stores"]:
-        raise ValueError("Store data changed. Review map anchors, hours and shared buildings")
-    print("Osan branch details match", len(rows))
+    argparse.ArgumentParser(description=__doc__).parse_args()
+    data = json.loads((MAP / "daiso.json").read_text(encoding="utf-8"))
+    validate(data)
+    print(f"오산 다이소 {len(data['stores'])}곳 저장 자료 검사 완료 · 자료 확인일 {data['checkedAt']}")

@@ -6,7 +6,7 @@ import { prepareLocalNotices, kickLocalRefresh, refreshedNotices } from "@/lib/l
 export const dynamic = "force-dynamic";
 
 // A shared calendar link doesn't require a residential point. It uses the
-// existing board refresh lease and never calls transport or medical providers.
+// shared NEIS schedule cache and never calls transport or medical providers.
 export async function GET() {
   after(kickLocalRefresh);
   const [{today,events}, news] = await Promise.all([

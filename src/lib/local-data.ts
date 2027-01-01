@@ -1,4 +1,5 @@
-import type { EventsFile } from "@/lib/data";
+import type { EventsFile, TwinEvent } from "@/lib/data";
+import { seoulDay } from "@/lib/service-day";
 import { municipalCalendar } from "@/lib/municipal-calendar";
 import { applicationTiming, lastCourseMonth, onMilestone, validMilestones, type DatedNotice } from "@/lib/life-timing";
 import { currentNotices, manualNotices, noticeKey, type Notice } from "@/lib/live/notice-feed";
@@ -488,24 +489,64 @@ export function lifeSearchText(item: LifeRecord) {
   ].join(" ");
 }
 
-// Post dates describe news, not attendance. Never turn a batch timestamp
-// into an event or keep an old snapshot on the public bulletin board forever.
+// Calendar and nearby views read the archive directly. Restrict them to the
+// same public institutions as the events feed, even in mixed-source files.
+const publicBoards = new Map([
+  ["https://www.osan.go.kr", /^오산시(?:청|보건소)?(?:\s|$)/],
+  ["https://www.osancouncil.go.kr", /^오산시의회(?:\s|$)/],
+  ["https://www.osuc.or.kr", /^오산도시공사(?:\s|$)/],
+]);
+
+function regionalSource({ source_type, sources }: TwinEvent) {
+  if (source_type !== "official_board" && source_type !== "official_feed") return;
+  return sources.find(({ publisher, url }) => {
+    const link = URL.parse(url);
+    if (!link || link.username || link.password) return false;
+    if (source_type === "official_board") return publicBoards.get(link.origin)?.test(publisher);
+    // Only accept releases already authenticated by the public feed loaders.
+    return (publisher === "오산시 공식 블로그" && /^https:\/\/blog\.naver\.com\/osan_si\/\d+$/.test(url)) ||
+      (/^(?:오산시|오산문화재단|오산시립미술관) 공식 유튜브$/.test(publisher) &&
+        /^https:\/\/www\.youtube\.com\/watch\?v=[\w-]{11}$/.test(url));
+  });
+}
+
+function newsStamp(value: string) {
+  if (!/^\d{4}-\d\d-\d\d(?:T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|\+09:00))?$/.test(value)) return;
+  const day = value.slice(0, 10);
+  const time = Date.parse(value.length === 10 ? day + "T00:00:00+09:00" : value);
+  if (Number.isFinite(time) && new Date(day).toISOString().slice(0, 10) === day) return time;
+}
+
 export function regionalNews(file: EventsFile, dong: string, today: string) {
+  const saved = newsStamp(file.generated_at_kst);
+  if (saved === undefined) return [];
   const local = dong.trim();
   const start = shiftSeoulDate(today, 1 - Math.min(30, Math.max(1, file.freshness_window_days || 30)));
-  return file.events.flatMap(event => {
-    if (local && !event.dongs.some(name => name.includes(local) || name.includes("전체"))) return [];
+  const news = [];
+  for (const event of file.events) {
+    if (local && !event.dongs.some(name => name.includes(local) || name.includes("전체"))) continue;
+    if (/공시송달|선거운동|후원계좌/.test(event.title)) continue;
+    const source = regionalSource(event);
     const posted = articleTime(event.published_at_kst, file.generated_at_kst);
-    const date = (posted || file.generated_at_kst).slice(0, 10);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < start || date > today) return [];
-    return [{
+    if (!source || !posted) continue;
+    const time = newsStamp(posted);
+    // Live feed rows can be newer than the accompanying board archive.
+    const status = file.board_fetch_status?.[source.publisher];
+    const limit = event.source_type === "official_feed" && status?.status === "ok" &&
+      "asOf" in status && typeof status.asOf === "string" ? newsStamp(status.asOf) : saved;
+    if (time === undefined || limit === undefined || time > limit) continue;
+    const date = seoulDay(new Date(time)).date;
+    if (date < start || date > today) continue;
+    news.push({
       title: event.title,
       category: event.category,
       published_at: posted,
       dongs: event.dongs,
-      source: event.sources[0]?.publisher ?? "",
-      url: event.sources[0]?.url ?? "",
+      source: source.publisher,
+      url: source.url,
       summary: event.summary ?? "",
-    }];
-  }).slice(0, 8);
+    });
+    if (news.length === 8) break;
+  }
+  return news;
 }
