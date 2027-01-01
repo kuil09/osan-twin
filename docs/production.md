@@ -24,14 +24,23 @@ npm run check:sources
 npm run check:sources:portal
 npm run test:unit
 out=$(mktemp -d)
-npm run release:prepare -- --build --out "$out/upload"
+npm run release:prepare -- --build --split --out "$out/upload"
 git rev-parse HEAD
 git ls-remote origin refs/heads/main
 ```
 
-4. `receipt.json`의 `commit`을 위 두 SHA와 대조하고, `files.json`의 바이트 수와 SHA-256을 전송 직전에 다시 확인한다. `files.json`은 전송용 파일 배열이며 공개 자료로 제공하지 않는다. 영수증에는 커밋, 전송 수, 복원 수, 바이트 수, 지문, 빌드 명령만 있다. 해시는 동일한 바이트의 확인에 쓰며 Git·압축 도구 버전이 다르면 압축 결과는 달라질 수 있다.
-5. 배포를 승인받은 경우에만 연결된 Vercel의 기존 `osan-twin` 프로젝트와 대상 환경을 확인한다. 소스 파일 방식의 `files`에 배열을 전달하고 프레임워크는 `nextjs`, 해당 배포의 `projectSettings.buildCommand`에는 영수증의 `tar -xzf map-data.tar.gz && npm run build`를 쓴다. `meta.release`에는 커밋을 기록한다. 이 명령을 압축 파일이 없는 일반 Git 빌드에 쓰면 실패한다. 별칭이 `osan-twin.vercel.app`로 연결되어야 하는 운영 배포와 미리보기를 구별한다.
+4. `receipt.json`의 `commit`을 위 두 SHA와 대조하고, `files.json`의 바이트 수와 SHA-256을 전송 직전에 다시 확인한다. `files.json`은 전송용 파일 배열이며 공개 자료로 제공하지 않는다. 영수증에는 커밋, 전송 수, 복원 수, 바이트 수, 지문, 빌드 명령을 기록한다. `--split`을 사용하면 `parts`에 두 전송 파일의 크기와 SHA-256도 기록한다. 해시는 동일한 바이트의 확인에 쓰며 Git·압축 도구 버전이 다르면 압축 결과는 달라질 수 있다.
+5. 배포를 승인받은 경우에만 연결된 Vercel의 기존 `osan-twin` 프로젝트와 대상 환경을 확인한다. 아래 절차로 소스 파일 배열을 정한 뒤 프레임워크는 `nextjs`, 해당 배포의 `projectSettings.buildCommand`에는 영수증의 `tar -xzf map-data.tar.gz && npm run build`를 쓴다. `meta.release`에는 커밋을 기록한다. 이 명령을 압축 파일이 없는 일반 Git 빌드에 쓰면 실패한다. 별칭이 `osan-twin.vercel.app`로 연결되어야 하는 운영 배포와 미리보기를 구별한다.
 6. 배포가 준비되면 [API와 파일 대조](architecture.md#verify-external), 변경한 화면의 브라우저 검증을 수행한다. 배포 ID, 커밋, 검증 범위를 이슈에 기록한다. 성공 또는 실패 원인 확인을 마치면 작업자가 만든 임시 전송물만 지운다.
+
+### 요청 크기 제한과 파일 참조
+
+2027년 1월 2일 #186 반영 시 Vercel의 단일 요청이 10MB를 넘어 `400 Request body too large`로 거절됐다. `--split`은 같은 커밋을 두 요청으로 나눌 수 있게 준비한다. 도구 자체는 업로드나 배포를 실행하지 않는다.
+
+1. `receipt.json`의 `parts`와 두 파일의 지문을 각각 대조한다. 모두 같은 폴더의 파일을 쓴다. 업로드 자료를 로그에 출력하지 않는다.
+2. Vercel 연결의 `upload_file`에 `archive-upload.json`의 값을 전달한다. `requestBody`는 지도 압축 파일의 Base64, `contentLength`와 `xVercelDigest`는 디코딩한 바이트 수와 Vercel 파일 ID다.
+3. 업로드가 성공한 경우에만 같은 팀의 `create_deployment`에 `files-ref.json` 배열을 `files`로 넘긴다. 이 배열에는 압축 파일 한 개의 `file`·`sha`·`size`와 나머지 인라인 파일이 있다. `files.json`을 다시 합치면 제한을 초과한다. 요청 크기에 여유가 있는 단일 전송은 원래의 `files.json`만 사용한다.
+4. 전송 파일 하나가 9,900,000바이트를 초과하면 도구가 중단한다. 이 값은 프로젝트·대상·빌드 명령을 위한 여유를 둔 로컬 검사값이다. 필요하면 동일한 파일 참조 방식으로 나눌 파일을 늘리고 복원 검사를 갱신한다.
 
 **파일 구성.** `git ls-tree`에서 배포 허용 범위를 고른 뒤 같은 커밋의 `git archive`로 원본과 압축 파일을 만든다. 앱 진입점, 정적 파일, 마이그레이션, 설치·프로젝트 설정은 먼저 전송한다. 데이터, 라이브러리와 컴포넌트, 검증 스크립트, 문서와 출처 검사에 필요한 Worker 소스는 `map-data.tar.gz`에 넣는다. 호스팅 도구가 빌드 전 설정을 바꿔도 검사 시점에는 저장소와 같도록 `package.json`, `next.config.ts`, `vercel.json`, `scripts/migrate.mjs`는 양쪽에 둔다. 두 버전이 다르거나 링크·중복 경로·필수 파일 누락이 생기면 중단한다. 원격 DB의 권한이나 Worker 배포는 검증하지 않는다.
 

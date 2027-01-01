@@ -78,3 +78,39 @@ with patch.dict(os.environ, {"DATABASE_URL":"example", "NEIS_API_KEY":"mock"}):
         assert not any(k in passed for k in ("DATABASE_URL","NEIS_API_KEY"))
         assert passed["NEXT_TELEMETRY_DISABLED"]=="1"
 `));
+
+test("분할 업로드와 파일 참조로 원래 묶음을 복원하고 요청별 용량과 지문을 검증한다",()=>check(`
+import base64, hashlib, json
+encode, split = module["encode"], module["split_upload"]
+raw = tar([("data/terrain.json", b"a")])
+archive = encode(module["ARCHIVE"], raw)
+direct = encode("vercel.json", b"{}")
+def pack(rows):
+    return json.dumps(rows, separators=(",", ":")).encode()
+payload = pack([archive, direct])
+reject(split, pack([direct]))
+reject(split, pack([archive, direct, archive]))
+reject(split, pack([{**archive, "encoding":"utf8"}]))
+reject(split, pack([{**archive, "data":"bad!"}]))
+reject(split, pack([archive, {"file":"large", "data":"x"*9_900_000}]))
+with tempfile.TemporaryDirectory() as tmp:
+    out = pathlib.Path(tmp)/"out"
+    module["save"](out, payload, {}, split=True)
+    assert (out/"files.json").read_bytes()==payload
+    receipt = json.loads((out/"receipt.json").read_bytes())
+    assert set(receipt["parts"])=={"archive-upload.json","files-ref.json"}
+    for name, meta in receipt["parts"].items():
+        data = (out/name).read_bytes()
+        assert len(data)==meta["bytes"]
+        assert hashlib.sha256(data).hexdigest()==meta["sha256"]
+    upload = json.loads((out/"archive-upload.json").read_bytes())
+    refs = json.loads((out/"files-ref.json").read_bytes())
+    content = base64.b64decode(upload["requestBody"], validate=True)
+    assert content==raw
+    assert refs[0]=={"file":module["ARCHIVE"],"size":len(content),
+                     "sha":hashlib.sha1(content,usedforsecurity=False).hexdigest()}
+    assert upload["contentLength"]==refs[0]["size"]
+    assert upload["xVercelDigest"]==refs[0]["sha"]
+    refs[0] = encode(refs[0]["file"], content)
+    assert pack(refs)==payload
+`));

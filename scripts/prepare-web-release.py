@@ -158,12 +158,39 @@ def rehearse(restored, build):
         subprocess.run(command, check=True, env=env, cwd=work)
 
 
-def save(directory, payload, receipt):
+def split_upload(payload):
+    """Stage two Vercel requests locally. This does not contact the provider."""
+    files = json.loads(payload)
+    indexes = [i for i, row in enumerate(files) if row["file"] == ARCHIVE]
+    if len(indexes) != 1:
+        raise ValueError("Expected one verified archive")
+    index = indexes[0]
+    archive = files[index]
+    if archive.get("encoding") != "base64" or not archive.get("data"):
+        raise ValueError("Expected an inline archive")
+    raw = base64.b64decode(archive["data"], validate=True)
+    # Vercel uses a SHA-1 file identifier. Keep SHA-256 on the delivery receipt.
+    digest = hashlib.sha1(raw, usedforsecurity=False).hexdigest()
+    files[index] = {"file": ARCHIVE, "sha": digest, "size": len(raw)}
+    upload = {"requestBody": archive["data"], "xVercelDigest": digest, "contentLength": len(raw)}
+    requests = {"archive-upload.json": upload, "files-ref.json": files}
+    parts = {name: json.dumps(body, separators=(",", ":")).encode("ascii")
+             for name, body in requests.items()}
+    if any(len(body) > 9_900_000 for body in parts.values()):
+        raise ValueError("Split payload still too large for the 10 MB request limit")
+    return parts
+
+
+def save(directory, payload, receipt, *, split=False):
     target = directory.resolve()
     if ROOT == target or ROOT in target.parents or directory.is_symlink():
         raise ValueError("Output must be a new folder outside the repository")
+    parts = split_upload(payload) if split else {}
+    if parts:
+        receipt["parts"] = {name: {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+                            for name, data in parts.items()}
     target.mkdir(mode=0o700, exist_ok=False)
-    for name, data in [("files.json", payload),
+    for name, data in [("files.json", payload), *parts.items(),
                        ("receipt.json", (json.dumps(receipt, indent=2) + "\n").encode())]:
         with (target / name).open("xb") as stream:
             stream.write(data)
@@ -173,12 +200,15 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--build", action="store_true", help="Run the local production build on restored files")
     parser.add_argument("--out", type=Path, help="Write files.json and receipt.json in a new private directory")
+    parser.add_argument("--split", action="store_true", help="Also prepare archive upload and its file reference")
     args = parser.parse_args()
+    if args.split and not args.out:
+        parser.error("--split requires --out")
     commit = git("rev-parse", "--verify", "HEAD^{commit}").decode().strip()
     payload, receipt, restored = prepare(commit)
     rehearse(restored, args.build)
     if args.out:
-        save(args.out, payload, receipt)
+        save(args.out, payload, receipt, split=args.split)
     print(json.dumps(receipt, indent=2))
 
 
