@@ -34,15 +34,89 @@ function model() {
   return { add, finish };
 }
 
+// +X is the nose, +Z the kerb. The home camera looks down on the roof
+// and boarding side, so keep the yellow visor and two-leaf door legible there.
+function villageBus(paint: number, size: number) {
+  const { add, finish } = model();
+  const ink = 0x193951, sky = 0x74c6d8, honey = 0xffbd39, pine = 0x125b50;
+  const box = (color: number, x: number, y: number, z: number, w: number, h: number, d: number, r = 0) =>
+    add(r ? new RoundedBoxGeometry(w, h, d, 1, r) : new THREE.BoxGeometry(w, h, d), color, x, y, z);
+
+  // A shallow, bevelled clay stamp. Only its outer face is visible against
+  // the body. A 3 × 3 grid uses 18 triangles per pane instead of 108 per box.
+  const panel = (side: "front" | "rear" | "left" | "right", color: number,
+    x: number, y: number, z: number, w: number, h: number, r: number) => {
+    const face = new THREE.PlaneGeometry(1, 1, 3, 3);
+    const { position } = face.attributes;
+    for (let i = 0; i < position.count; i++) {
+      const u = position.getX(i), v = position.getY(i);
+      const rimX = Math.abs(u) > .4, rimY = Math.abs(v) > .4;
+      const cut = rimX && rimY ? .32 * r : 0;
+      position.setXYZ(i, Math.sign(u) * (w / 2 - (rimX ? cut : r)),
+        Math.sign(v) * (h / 2 - (rimY ? cut : r)), rimX || rimY ? -.06 : .24);
+    }
+    face.computeVertexNormals();
+    add(face.rotateY({ front: Math.PI / 2, rear: -Math.PI / 2, left: Math.PI, right: 0 }[side]), color, x, y, z);
+  };
+
+  box(paint, .02, 0, 0, 23.56, 13.5, 16.6, 2.3);
+  box(cream, -.1, 6.1, 0, 22.9, 2.4, 16.5, 1.15);
+  // Raised route board and ribbed roof vent. The live label supplies the
+  // actual route number, so the shared geometry never hardcodes a route.
+  box(honey, 8.45, 7.3, 0, 5.4, 2.9, 11.7, 1.2);
+  panel("front", ink, 11.15, 7.25, 0, 9.4, 2.1, .55);
+  for (const z of [-2.6, 0, 2.6])
+    add(new THREE.PlaneGeometry(1.6, .82).rotateY(Math.PI / 2), 0xffed93, 11.42, 7.25, z);
+  box(paint, -3.75, 7.38, 0, 10, 1.74, 9.5, .84);
+  for (const x of [-6.05, -3.75, -1.45]) box(pine, x, 8.26, 0, 1.05, .3, 6.5);
+
+  panel("front", ink, 11.8, 1.37, 0, 12.8, 6.9, 1.12);
+  panel("front", glass, 12.05, 1.37, 0, 11.3, 5.45, .86);
+  box(sky, 12.31, 2.9, 2.3, .13, .72, 4.1);
+  panel("rear", glass, -11.69, 1.52, 0, 11.8, 5.75, .95);
+  box(sky, -11.95, 2.66, -2.34, .1, .68, 4.35);
+  box(cream, -11.72, -2.1, 0, .32, 1.1, 12);
+  box(honey, -11.74, -4.55, 0, .42, 1.72, 4.1);
+  const grille = new THREE.TorusGeometry(2.75, .52, 4, 6, 1.92);
+  add(grille.rotateZ(-Math.PI / 2 - .96).rotateY(Math.PI / 2), ink, 11.88, -1.7, 0);
+
+  for (const side of [-1, 1]) {
+    // Yellow mirrors bracket the cab even when viewed from the roof.
+    box(ink, 10.12, 3.67, side * 9.11, .9, .81, 3.64);
+    add(new THREE.IcosahedronGeometry(1).scale(1.12, 2.05, 1.21), honey, 10.12, 2.44, side * 10.72);
+    const face = side > 0 ? "right" : "left";
+    for (const x of [-6.5, 0, 6.5]) {
+      if (side > 0 && x === 0) continue;
+      panel(face, glass, x, 1.58, side * 8.3, 5.68, 5.92, .85);
+      box(sky, x, 3.17, side * 8.55, 3.75, .62, .18);
+    }
+    box(cream, 0, -2.2, side * 8.26, 19.5, 1.19, .48);
+    add(new THREE.SphereGeometry(1, 8, 4).scale(.857, 1.4, 1.42), 0xffed93, 11.93, -3.66, side * 4.8);
+    panel("rear", 0xf36248, -11.76, -3.94, side * 5, 1.62, 2.43, .52);
+    for (const x of [-7, 7]) {
+      add(new THREE.CylinderGeometry(3.3, 3.3, 2.4, 12).rotateX(Math.PI / 2), 0x322f40, x, -6.2, side * 7.9);
+      add(new THREE.CylinderGeometry(1.76, 1.76, .44, 8).rotateX(Math.PI / 2), cream, x, -6.2, side * 9.1);
+      add(new THREE.CylinderGeometry(.86, .86, .2, 6).rotateX(Math.PI / 2), honey, x, -6.2, side * 9.3);
+    }
+  }
+  panel("right", honey, 0, -.51, 8.35, 6.2, 11.75, .84);
+  for (const x of [-1.23, 1.23]) panel("right", ink, x, .13, 8.58, 1.97, 7.88, .54);
+  box(ink, 0, -5.89, 8.59, 6.04, .8, .82);
+  // A narrower body leaves room for both mirrors within the old footprint.
+  return finish().scale(size, size, size * .8);
+}
+
 export function busGeometry(paint: number, mobile: boolean, village = false) {
+  const size = mobile ? 44 / 30 : 1;
+  if (village) return villageBus(paint, size);
   const { add, finish } = model();
   add(new RoundedBoxGeometry(30, 14, 17, 1, 3), paint);
   add(new RoundedBoxGeometry(28, 2.5, 15, 1, 1.2), cream, 0, 6.8);
   add(new RoundedBoxGeometry(9, 1.3, 8, 1, 0.6), 0xe4ba90, -2, 8.1);
   add(new RoundedBoxGeometry(1.2, 6, 12, 1, 0.6), glass, 14.7, 1.4);
   for (const side of [-1, 1]) {
-    for (const x of village ? [-8, 0, 8] : [-9, -3, 3, 9]) {
-      add(new RoundedBoxGeometry(village ? 7 : 5.3, 5.8, 1, 1, 0.5), glass, x, 1.6, side * 8.3);
+    for (const x of [-9, -3, 3, 9]) {
+      add(new RoundedBoxGeometry(5.3, 5.8, 1, 1, 0.5), glass, x, 1.6, side * 8.3);
     }
     add(new THREE.BoxGeometry(26, 1, 0.5), cream, 0, -2.4, side * 8.5);
     for (const x of [-9, 9]) {
@@ -51,9 +125,7 @@ export function busGeometry(paint: number, mobile: boolean, village = false) {
     }
     add(new THREE.SphereGeometry(1.35, 8, 5), 0xffdf86, 14.7, -3.4, side * 5);
   }
-  const size = mobile ? 44 / 30 : 1;
-  // A shorter three-window shuttle remains distinct without colour.
-  return finish().scale(village ? size * .8 : size, size, size);
+  return finish().scale(size, size, size);
 }
 
 export function pinGeometry(paint: number, mobile: boolean, kind: string) {
