@@ -6,7 +6,7 @@ import type { Camera } from "@/lib/live/cameras";
 import { cameraViewer, matchCamera, type LocalCamera } from "@/lib/map/camera-points";
 import sites from "@/lib/map/traffic-cameras.json";
 
-export type CameraProps = {camera?: LocalCamera; onCamera?: (camera?: LocalCamera) => void};
+export type CameraProps = {camera?: LocalCamera; closeCamera?: () => void; onCamera?: (camera?: LocalCamera) => void};
 
 const roads = ["시내 교차로", "국도 1호선", "경부고속도로", "수도권제2순환선", "평택화성고속도로"];
 
@@ -21,15 +21,33 @@ function localDetail(point: LocalCamera) {
 function PointPlayer({point, direct, retry}: {point: LocalCamera; direct?: Camera; retry: () => void}) {
   const [native, setNative] = useState<PlayerCamera | undefined>(() =>
     direct ?? (point.itsName ? {point:point.slug, name:point.itsName, provider:"국가교통정보센터"} : undefined));
-  const [loaded, setLoaded] = useState(false);
   const fallback = useCallback(() => setNative(undefined), []);
   if (native) return <CameraPlayer camera={native} retry={retry} fallback={fallback}/>;
+  return <PublicPlayer point={point} retry={retry}/>;
+}
+
+function PublicPlayer({point, retry}: {point: LocalCamera; retry: () => void}) {
   const href = cameraViewer(point);
+  const frame = useRef<HTMLIFrameElement>(null);
+  const [loaded, setLoaded] = useState(false);
+  useLayoutEffect(() => {
+    // A fast cross-origin navigation can resolve the video fragment while
+    // its frame is still 0x0. Chromium then leaves the page scrolled to its
+    // header. Size the empty frame before navigating once, even on rotation.
+    const target = frame.current!;
+    const observer = new ResizeObserver(([entry]) => {
+      if (!target.isConnected || !entry.contentRect.width || !entry.contentRect.height) return;
+      observer.disconnect();
+      target.src = href;
+    });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [href]);
   return <figure className="camera-player">
     <div className="camera-viewport" data-aspect={point.aspect ?? "16:9"} aria-busy={!loaded}>
       {!loaded && <span className="camera-connecting" role="status">{point.name} 영상 연결 중…</span>}
-      <iframe title={point.name + " 교통 영상 · 모두의 CCTV"} src={href}
-        onLoad={() => setLoaded(true)} scrolling="no"
+      <iframe ref={frame} title={point.name + " 교통 영상 · 모두의 CCTV"}
+        onLoad={event => { if (event.currentTarget.getAttribute("src") === href) setLoaded(true); }} scrolling="no"
         {...{credentialless:""}} loading="eager" referrerPolicy="no-referrer"
         sandbox="allow-scripts allow-same-origin"
         allow="autoplay; fullscreen; picture-in-picture; geolocation 'none'; microphone 'none'; camera 'none'"/>
@@ -41,7 +59,7 @@ function PointPlayer({point, direct, retry}: {point: LocalCamera; direct?: Camer
   </figure>;
 }
 
-export function CameraPanel({camera, onCamera}:CameraProps) {
+export function CameraPanel({camera, onCamera, closeCamera}:CameraProps) {
   const [list, setList] = useState<Camera[]>([]);
   const [requested, select] = useState("");
   const [attempt, retry] = useState(0);
@@ -103,9 +121,12 @@ export function CameraPanel({camera, onCamera}:CameraProps) {
   }
 
   return <section className="traffic-view camera-panel" aria-label="오산 교통 CCTV">
-    <div className="camera-choice" ref={choice} tabIndex={-1} role="group" aria-label={(name ?? "오산")+" CCTV"}>
-      <h2><b>{name ?? "오산"}</b> <span>CCTV</span></h2>
-      {camera && <small>{localDetail(camera)}</small>}
+    <div className={closeCamera ? "panel-actions camera-title" : "camera-title"}>
+      <div className="camera-choice" ref={choice} tabIndex={-1} role="group" aria-label={(name ?? "오산")+" CCTV"}>
+        <h2><b>{name ?? "오산"}</b> <span>CCTV</span></h2>
+        {camera && <small>{localDetail(camera)}</small>}
+      </div>
+      {closeCamera && <button className="sheet-close" type="button" onClick={closeCamera}>닫기</button>}
     </div>
     {paused ? <div className="camera-resume">
       <span role="status">화면을 벗어나 재생을 중지했어요.</span>

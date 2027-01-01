@@ -54,7 +54,7 @@ try{
       await selection.getByText(item.name,{exact:true}).waitFor();
       assert.equal(page.url(),base+"/#cctv/"+item.slug);
       const frame=viewer.locator("iframe");
-      await frame.waitFor();
+      await viewer.locator("iframe[src]").waitFor();
       assert.equal(await frame.count(),1);
       assert.equal(await frame.getAttribute("src"),"https://mylink.kr/cctv/"+item.viewerId+
         (item.road==="시내 교차로"?"#cctv-gits-"+item.viewerId:"#cctv-hls-video"));
@@ -75,8 +75,27 @@ try{
         return r.width>0 && b.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
       },label,{timeout:4200});
     };
+    // Force the zero-height load race that skips the external video anchor
+    // on Chrome. The empty panel may be mounted, but must not navigate yet.
+    if (saved) await page.addInitScript(()=>{
+      if (window !== window.top || sessionStorage.getItem("sized")) return;
+      sessionStorage.setItem("sized","1");
+      const style=document.createElement("style");
+      style.id="hold-frame";
+      style.textContent=".camera-viewport iframe{height:0!important}";
+      if (document.documentElement) document.documentElement.append(style);
+      else document.addEventListener("readystatechange",()=>document.documentElement.append(style),{once:true});
+    });
     try{
       await page.goto(base+"/#cctv/osan-ic",{waitUntil:"domcontentloaded"});
+      if (saved) {
+        await viewer.locator("iframe").waitFor({state:"attached"});
+        await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
+        assert.equal(await viewer.locator("iframe").evaluate(f=>f.clientHeight),0);
+        assert.equal(await viewer.locator("iframe").getAttribute("src"),null);
+        assert.deepEqual(frames,[]);
+        await page.locator("#hold-frame").evaluate(s=>s.remove());
+      }
       const first=points.find(p=>p.slug==="osan-ic"),north=points.find(p=>p.slug==="north-osan-ic");
       await expectPoint(first);
       await sheet.getByRole("status").filter({hasText:"오산IC 영상 연결 중"}).waitFor();
@@ -89,6 +108,17 @@ try{
           const viewport=document.querySelector(".camera-viewport");
           return viewport?.getAttribute("aria-busy")==="false" && viewport.scrollTop===0;
         });
+        // In Chromium the child's load event can precede the fragment
+        // scroll by a frame. Assert its final bounds after the anchor lands.
+        await picture.evaluate(el=>new Promise((resolve,reject)=>{
+          const deadline=performance.now()+1500;
+          const check=()=>{
+            if(Math.abs(el.getBoundingClientRect().top)<=1)return resolve();
+            if(performance.now()>=deadline)return reject(new Error("영상 위치로 이동하지 않음"));
+            requestAnimationFrame(check);
+          };
+          check();
+        }));
         const box=await picture.boundingBox(),slot=await viewer.boundingBox();
         assert.ok(box.y>=slot.y-1 && box.y+box.height<=slot.y+slot.height+1,JSON.stringify({box,slot}));
         assert.ok(box.y>=0 && box.y+box.height<=page.viewportSize().height+1);

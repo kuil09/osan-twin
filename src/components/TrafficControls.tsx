@@ -34,8 +34,8 @@ export function TrafficBar({feed,onOpen}: ControlProps) {
 }
 
 const corridors = ["경부고속도로","수도권제2순환고속도로","경기대로","동부대로","성호대로","오산로","남부대로","대원로"];
-export function Traffic({feed, cameras, onOpen, camera, onCamera}: ControlProps & CameraProps & { cameras?: boolean }) {
-  if (cameras) return <CameraPanel camera={camera} onCamera={onCamera} />;
+export function Traffic({feed, cameras, onOpen, camera, onCamera, closeCamera}: ControlProps & CameraProps & { cameras?: boolean }) {
+  if (cameras) return <CameraPanel camera={camera} onCamera={onCamera} closeCamera={closeCamera} />;
   const fresh = isTrafficFresh(feed);
   const rows = (fresh && feed ? feed.roads : []).flatMap(({road,speed}) => {
     const state = trafficStyle(road,speed);

@@ -735,6 +735,7 @@ export function HomeApp({
     vehicle:"버스 위치", health:"병의원·약국", bus:"버스", traffic:"도로 상황", venue:"소식 목록", place:"이전 장소",
     cameras:"CCTV", civic:"시설 안내", life:"이전 소식", venueItem:"소식", pins:"우리집 고정 장소", officials:"시장·의원", videos:"오산 영상", post:post?.video?"동네 영상":"동네 글",
   })[previous];
+  const inlineCameraClose = sheet==="cameras" && !previousLabel ? closeSite : undefined;
   const stopActive=sheet==="bus" && busStop ? stopKey(busStop) : undefined;
   const selectPlatform=(marker:HomeMarker)=>{
     if (marker.kind==="stop" && marker.id.startsWith("stop:")) openBus(marker.id.slice(5));
@@ -815,11 +816,11 @@ export function HomeApp({
             {article}
           </section> : trafficOpen ?
           <section className="home-sheet detail-sheet" key={sheet} aria-label="교통 정보">
-            <div className="panel-actions">
+            {!inlineCameraClose && <div className="panel-actions">
               {previous === "traffic" && <button className="sheet-back" type="button" onClick={back}>‹ 도로 상황</button>}
               <button className="sheet-close" type="button" onClick={() => setSheet(null)}>닫기</button>
-            </div>
-            <Traffic feed={roadFeed} cameras={sheet === "cameras"} onOpen={setSheet} camera={camera} onCamera={chooseCamera} />
+            </div>}
+            <Traffic feed={roadFeed} cameras={sheet === "cameras"} onOpen={setSheet} camera={camera} onCamera={chooseCamera} closeCamera={inlineCameraClose} />
           </section> :
         <section className="home-sheet register-sheet">
           <div className="sheet-handle" />
@@ -1041,11 +1042,11 @@ export function HomeApp({
 
       {!site && sheet ? (
         <section key={sheet+depth} aria-label="상세 안내" className={`home-sheet detail-sheet${sections.some(({ id }) => id === sheet) ? " dock-sheet" : ""}${sheet === "news" ? " calendar-sheet" : ""}${sheetClass}`}>
-          <div className="panel-actions">
+          {!inlineCameraClose && <div className="panel-actions">
             {calendarTabs}
             {previousLabel && !(sheet==="news" && previous==="news") && <button type="button" className="sheet-back" onClick={back}>‹ {previousLabel}</button>}
             <button className="sheet-close" type="button" onClick={() => setSheet(null)}>닫기</button>
-          </div>
+          </div>}
           {unavailable && ["health","today","place","apply","news","changes","bus","life","venue","venueItem"].includes(sheet) && (
             <div className="nearby-outage" role="status">
               <span>{nearby ? (unavailable.asOf ? formatDateTime(unavailable.asOf) + "에 받은 주변 정보예요." : "이전에 받은 주변 정보예요.") :
@@ -1056,7 +1057,7 @@ export function HomeApp({
             </div>
           )}
           {civicPanel}{pinPanel}{publications}
-          {(sheet === "traffic" || sheet === "cameras") && <Traffic feed={roadFeed} cameras={sheet === "cameras"} onOpen={setSheet} camera={camera} onCamera={chooseCamera} />}
+          {(sheet === "traffic" || sheet === "cameras") && <Traffic feed={roadFeed} cameras={sheet === "cameras"} onOpen={setSheet} camera={camera} onCamera={chooseCamera} closeCamera={inlineCameraClose} />}
           {sheet === "weather" && <WeatherPanel weather={weather} air={air} tomorrow={weatherDate===seoulDay(new Date(Date.now()+DAY_MS)).date} />}
           {sheet === "health" && <>
             <h2>집 근처 병의원·약국</h2>
