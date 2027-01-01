@@ -162,3 +162,23 @@
   .home-page :is(.jobs-entry,.benefits-entry) small {word-break:keep-all;line-height:1.45}
   .home-page .benefits-entry .sheet-icon {width:40px;height:40px}
 }
+
+/* On a phone keep the first rows of the school directory and timetable
+   within reach while the global navigation remains available. */
+@media (max-width:819px) {
+  .home-shell .home-page:has(.education-sheet) .home-sheet.detail-sheet.education-sheet {
+    max-height: min(91%, calc(100% - 24px - env(safe-area-inset-top)));
+    overscroll-behavior: contain;
+  }
+  .home-page:has(.education-sheet) :is(.home-top,.daily-brief) { visibility: hidden }
+}
+
+.campus-schools {display:flex; flex-wrap:wrap; gap:6px; margin:10px 0}
+.campus-schools button {
+  flex:1 1 110px; min-height:44px; font-size:.95rem; font-weight:700;
+  border:1px solid var(--control-edge); border-radius:12px;
+  color:var(--primary-strong); background:var(--surface);
+}
+.campus-schools button[aria-pressed=true] {
+  color:var(--on-primary); background:var(--primary); border-color:var(--primary);
+}

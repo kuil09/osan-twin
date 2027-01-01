@@ -8,7 +8,7 @@
   overflow-wrap: anywhere;
 }
 
-.panel p {
+.meals p {
   margin: 6px 0 0;
   font-size: .9rem;
   color: var(--muted);
@@ -26,7 +26,7 @@
   min-height: 40px;
 }
 
-.panel a, .panel button, .notes summary {
+.meals a, .meals button, .choices button, .notes summary, .facts summary {
   font-size: .88rem;
   font-weight: 700;
   color: var(--primary-strong);
@@ -34,7 +34,7 @@
   padding-block: 9px;
 }
 
-.panel button {
+.meals button, .choices button {
   min-height: 44px;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -62,8 +62,8 @@
 
 .meal {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
   padding-block: 10px;
   font-size: .95rem;
 }
@@ -93,10 +93,6 @@
   font-size: .88rem;
 }
 
-.notes a {
-  display: inline-block;
-}
-
 .link, .picker {
   display: flex;
   align-items: center;
@@ -121,4 +117,99 @@
   border-radius: 12px;
   background: var(--surface);
   color: var(--ink);
+}
+
+.profile, .profile span, .kind {
+  display: flex;
+  align-items: center;
+  gap: 4px 10px;
+  flex-wrap: wrap;
+}
+
+.profile, .kind {
+  justify-content: space-between;
+  font-size: .92rem;
+}
+
+.profile span {
+  flex: 1 1 auto;
+  line-height: 1.5;
+}
+
+.profile small, .kind span, .facts dt {
+  color: var(--muted);
+  font-size: .85rem;
+}
+
+.profile a {
+  color: var(--primary-strong);
+  font-weight: 700;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: 1fr 1.22fr 1fr;
+  border-radius: 15px;
+  padding: 4px;
+  background: var(--line);
+  margin: 6px 0 10px;
+}
+
+.tabs button {
+  min-width: 0;
+  padding: 6px 2px;
+  min-height: 44px;
+  border: 0;
+  font-weight: 700;
+  color: var(--ink);
+  font-size: .9rem;
+  cursor: pointer;
+  border-radius: 12px;
+  background: transparent;
+}
+
+.tabs button[aria-pressed=true] {
+  color: var(--on-primary);
+  background: var(--primary);
+}
+
+.facts summary, .notes summary {
+  min-height: 44px;
+}
+
+.facts dl {
+  padding: 8px 12px;
+  margin: 0;
+  background: var(--surface);
+  border-radius: 12px;
+  font-size: .9rem;
+}
+
+.facts dl div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  padding: 6px 0;
+}
+
+.facts dl div + div {
+  border-top: 1px solid var(--line);
+}
+
+.facts dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 360px) {
+  .panel { padding: 8px; }
+  .profile { margin-top: 6px; }
+  .tabs button { font-size: .85rem; }
 }

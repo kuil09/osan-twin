@@ -47,9 +47,9 @@ try {
       await school.getByText("시래기국 (5.6.)",{exact:true}).waitFor();
       await school.getByRole("button",{name:/다음/}).click();
       await school.getByText("두부조림 (5.6.)",{exact:true}).waitFor();
-      await school.locator("summary").click();
+      await school.getByText("알레르기 번호 안내",{exact:true}).click();
       assert.match(await school.innerText(),/우유/);
-      await school.locator("summary").click();
+      await school.getByText("알레르기 번호 안내",{exact:true}).click();
     }else{
       const weekly=school.getByRole("link",{name:/주간/});
       assert.equal(new URL(await weekly.getAttribute("href")).hostname,"unam-e.goehs.kr");

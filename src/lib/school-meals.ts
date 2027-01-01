@@ -62,7 +62,15 @@ export function schoolsAt(name: string) {
 }
 
 const kinds = ["조식", "중식", "석식", "급식"] as const;
-export type Meal = { date: string; kind: (typeof kinds)[number]; dishes: string[] };
+export type MealFact = { label: string; value: string };
+export type Meal = {
+  date: string;
+  kind: (typeof kinds)[number];
+  dishes: string[];
+  kcal?: number;
+  nutrients?: MealFact[];
+  origins?: MealFact[];
+};
 export type SchoolMenu = {
   date: string;
   through: string;
@@ -103,6 +111,18 @@ function dishes(text: string) {
     !/^(?:[-.]+|급식\s*없음|미급식|(?:여름|겨울)?방학|휴업일|공휴일|휴일)$/.test(line));
 }
 
+function facts(field: unknown): MealFact[] {
+  if (typeof field !== "string" || field.length > 5_000) return [];
+  return field.split(/<br\s*\/?>|\r?\n/i).flatMap(part=>{
+    const text = dishText(part);
+    if (/[<>@]|https?:|01[016789][- .]?\d{3,4}[- .]?\d{4}/i.test(text)) return [];
+    const pair = /^([^:：]{1,60})[:：]\s*(.{1,140})$/.exec(text);
+    const label = pair?.[1].trim();
+    const value = pair?.[2].trim();
+    return label && value && !/^(?:null|-+)$/i.test(value) ? [{ label, value }] : [];
+  });
+}
+
 type NeisMeals = {
   RESULT?: { CODE?: string };
   mealServiceDietInfo?: [
@@ -112,10 +132,10 @@ type NeisMeals = {
 };
 
 export function neisMenus(data: NeisMeals, school: MealSchool, from: string, to: string): Meal[] {
-  if (data?.RESULT?.CODE === "INFO-200") return [];
+  if (data?.RESULT?.CODE === "INFO-200" && !data.mealServiceDietInfo) return [];
   const head = data?.mealServiceDietInfo?.[0]?.head;
   const rows = data?.mealServiceDietInfo?.[1]?.row;
-  if (!Array.isArray(rows) || head?.[1]?.RESULT?.CODE !== "INFO-000" || head[0]?.list_total_count !== rows.length) {
+  if (data?.RESULT || !Array.isArray(rows) || head?.[1]?.RESULT?.CODE !== "INFO-000" || head[0]?.list_total_count !== rows.length) {
     throw Error("Incomplete NEIS meal response");
   }
   return rows.flatMap(row => {
@@ -125,6 +145,14 @@ export function neisMenus(data: NeisMeals, school: MealSchool, from: string, to:
       !kind || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date < from || date > to || plusDays(date, 0) !== date ||
       typeof row.DDISH_NM !== "string") throw Error("Unexpected NEIS meal");
     const items = dishes(row.DDISH_NM);
-    return items.length ? [{ date, kind, dishes: items }] : [];
+    const kcal = Number(/^([0-9]{1,4}(?:\.\d+)?)\s*kcal$/i.exec(row.CAL_INFO?.trim?.() ?? "")?.[1]);
+    const nutrients = facts(row.NTR_INFO);
+    const origins = facts(row.ORPLC_INFO);
+    return items.length ? [{
+      date, kind, dishes: items,
+      ...(kcal > 0 ? { kcal } : {}),
+      ...(nutrients.length ? { nutrients } : {}),
+      ...(origins.length ? { origins } : {}),
+    }] : [];
   });
 }

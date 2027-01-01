@@ -128,3 +128,15 @@ test("인증 오류를 휴식일이나 등록된 식단 없음으로 응답하�
   assert.equal(calls.mock.callCount(), 1);
   assert.doesNotMatch(await response.text(), /local-unit-test|ERROR-290/);
 });
+
+test("열량과 영양소·원산지만 식단에 붙이고 연락처와 손상된 표기는 보내지 않는다",()=>{
+  const data=payload(school,week,{
+    CAL_INFO:"704.7 Kcal", NTR_INFO:"탄수화물(g) : 123.0<br/>단백질(g) : 24.9<br/>전화 : 010-2222-9999",
+    ORPLC_INFO:"쇠고기(종류) : 국내산(한우)<br>밥 : 국내산<br>부재료 : -<br>링크 : https://example.org",
+  });
+  const [meal]=neisMenus(data,school,week,week);
+  assert.equal(meal.kcal,704.7);
+  assert.deepEqual(meal.nutrients,[{label:"탄수화물(g)",value:"123.0"},{label:"단백질(g)",value:"24.9"}]);
+  assert.deepEqual(meal.origins,[{label:"쇠고기(종류)",value:"국내산(한우)"},{label:"밥",value:"국내산"}]);
+  assert.throws(()=>neisMenus({...data,RESULT:{CODE:"INFO-200"}},school,week,week));
+});

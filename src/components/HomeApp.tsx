@@ -39,7 +39,7 @@ import { municipalEntries } from "@/lib/map/municipal";
 import type { MapPost, PlaceVideo } from "@/lib/map/post-label";
 import { VenueVideos, VideoIndex, type VideoSection } from "./PlaceVideos";
 import { PinButton } from "./PinButton";
-import { placeKey, useHomePins } from "@/lib/home-pins";
+import { placeKey, schoolMarker, useHomePins } from "@/lib/home-pins";
 import { homePlatform, otherPlatform, stopKey } from "@/lib/stop-directory";
 import { homeDistance } from "@/lib/home-range";
 import { useArrivals } from "@/lib/live/use-arrivals";
@@ -172,7 +172,7 @@ const sections = [
   { id: "officials", label: "시정·의정", icon: "assembly" },
 ] as const;
 type Section = typeof sections[number]["id"];
-const publicRoutes = {benefits:"#benefits",jobs:"#jobs",videos:"#videos",officials:"#civic",pins:"#pins",rentals:"#rentals"} as const;
+const publicRoutes = {benefits:"#benefits",jobs:"#jobs",videos:"#videos",officials:"#civic",pins:"#pins",rentals:"#rentals",schools:"#schools",academies:"#academies"} as const;
 type PublicPanel = keyof typeof publicRoutes;
 function publicPanel(id:string|null):id is PublicPanel {
   return !!id && Object.hasOwn(publicRoutes,id);
@@ -245,6 +245,12 @@ function mapPlaces(payload: Pick<NearbyPayload,"places"|"open_places"|"life_plac
 
 const Benefits = dynamic(()=>import("./Benefits").then(m=>m.Benefits), {
   loading:()=> <p role="status">생활 혜택을 열고 있어요.</p>,
+});
+const Schools = dynamic(()=>import("./Schools").then(m=>m.Schools), {
+  loading:()=> <p role="status">학교 목록을 불러오고 있어요.</p>,
+});
+const Academies = dynamic(()=>import("./Academies").then(m=>m.Academies), {
+  loading:()=> <p role="status">학원·교습소 목록을 불러오고 있어요.</p>,
 });
 const RentalDirectory = dynamic(()=>import("./RentalDirectory").then(m=>m.RentalDirectory), {
   loading:()=> <p role="status">대여 장소를 불러오고 있어요.</p>,
@@ -449,6 +455,7 @@ export function HomeApp({
     document.addEventListener("visibilitychange", visible);
     return () => {clearTimeout(timer);document.removeEventListener("visibilitychange", visible)};
   }, [nearby,publicSchedule,savedLife,clockTick,weather.observed_at,air?.time]);
+  const [schoolType,setSchoolType]=useState("전체");
   const [jobFilter,setJobFilter]=useState<JobFilter>("전체");
   const [jobDay,chooseJobDay]=useState("");
   const [jobScope,setJobScope]=useState({regional:false,street:"",map:false});
@@ -829,8 +836,7 @@ export function HomeApp({
     icon={markerImage(place)} initialDate={placeDate}
     news={articles?.length ? {items:articles,content:<VenueArticles items={articles} open={openArticle}/>} : undefined}
     pinControl={place.kind!=="shop" && <PinButton key={place.id} id={placeKey(place)} name={place.name} pins={pins}/>}/>;
-  const civicPin=(marker:HomeMarker)=><PinButton key={marker.id} id={marker.id} name={marker.label} pins={pins}/>;
-  const civicPanel=sheet==="civic" && civic && <CivicPlacePanel marker={civic} home={registered?home:null} pinControl={civicPin(civic)}/>;
+  const civicPanel=sheet==="civic" && civic && <CivicPlacePanel marker={civic} home={registered?home:null} pins={pins}/>;
   const openVideoPlace=(item:PlaceVideo)=>{
     const site=sites.find(s=>s.id===item.video.site);
     if(site){setSite(site);setSheet("site","#site-"+site.id);return}
@@ -845,11 +851,21 @@ export function HomeApp({
       source:"오산시 도서관 자료실 운영시간",checked_at:branch?.checkedAt ?? "",
     });
   };
-  const publications=sheet==="benefits" ? <Benefits/> : sheet==="rentals" ? <RentalDirectory/> : sheet==="jobs" ? <Jobs filter={jobFilter} change={setJobFilter} day={jobDay} chooseDay={chooseJobDay} scope={jobScope} setScope={setJobScope}/> : sheet==="videos" ? <VideoIndex videos={videos} section={videoSection} select={setVideoSection} open={openVideoPlace} retry={retryVideos}/> :
+  const publications=sheet==="schools" ?
+    <Schools home={registered?home:null} type={schoolType} change={setSchoolType}
+      academies={()=>setSheet("academies")} open={name=>{
+        const point=schoolMarker(civicMarkers,name);
+        if (!point) return;
+        setCivic(point);
+        setSheet("civic");
+      }}/> :
+    sheet==="academies" ? <Academies/> : sheet==="benefits" ? <Benefits/> : sheet==="rentals" ? <RentalDirectory/> : sheet==="jobs" ? <Jobs filter={jobFilter} change={setJobFilter} day={jobDay} chooseDay={chooseJobDay} scope={jobScope} setScope={setJobScope}/> : sheet==="videos" ? <VideoIndex videos={videos} section={videoSection} select={setVideoSection} open={openVideoPlace} retry={retryVideos}/> :
     sheet==="officials" ? <CivicFeed/> : sheet==="post" && post ? <LocalPost post={post} posts={posts} videos={videos} retry={retryVideos} open={openVideoPlace} onVideos={()=>setSheet("videos")}/> : null;
-  const sheetClass=sheet==="jobs"?" jobs-sheet":sheet==="bus"?" bus-sheet":sheet==="pins"?" pin-sheet":sheet==="officials"?" civic-sheet":"";
+  const educationSheet=sheet==="schools" || sheet==="academies" ||
+    (sheet==="civic" && civic?.id.startsWith("civic:school:"));
+  const sheetClass=educationSheet?" education-sheet":sheet==="jobs"?" jobs-sheet":sheet==="bus"?" bus-sheet":sheet==="pins"?" pin-sheet":sheet==="officials"?" civic-sheet":"";
   const previousLabel = previous && ({
-    benefits:"생활 혜택", rentals:"공구·공간 대여", jobs:"오산 일자리", today:"생활편의", site:"시설 안내", weather:"날씨", apply:"일자리·지원", news:"일정·공지", changes:"공사·개발",
+    schools:"오산 학교", academies:"학원·교습소", benefits:"생활 혜택", rentals:"공구·공간 대여", jobs:"오산 일자리", today:"생활편의", site:"시설 안내", weather:"날씨", apply:"일자리·지원", news:"일정·공지", changes:"공사·개발",
     vehicle:"버스 위치", health:"병의원·약국", bus:"버스", traffic:"도로 상황", venue:"소식 목록", place:"이전 장소",
     cameras:"CCTV", civic:"시설 안내", life:"이전 소식", venueItem:"소식", pins:"우리집 고정 장소", officials:"시정·의정", videos:"오산 영상", post:post?.video?"동네 영상":"동네 글",
   })[previous];
@@ -937,6 +953,9 @@ export function HomeApp({
               {sheet!=="news" && previousLabel && <button type="button" className="sheet-back" onClick={back}>‹ {previousLabel}</button>}
               <button className="sheet-close" type="button" onClick={()=>setSheet(null)}>닫기</button>
             </div>
+            {sheet==="news" && calendar.view==="month" && <button type="button" className="today-row" onClick={()=>setSheet("schools")}>
+              <span><SheetIcon name="school"/>학교별 일정·급식·시간표 ›</span>
+            </button>}
             {schedule}
             {applications}
             {article}
@@ -1204,7 +1223,7 @@ export function HomeApp({
                 : !venueWork && <p role="status">이곳에 현재 표시할 소식이 없어요.</p>}
               <VenueVideos videos={videos} name={venueNews.name}/>
               {venueCivic ?
-                <CivicPlacePanel marker={venueCivic} pinControl={civicPin(venueCivic)} home={home} compact excludeNotices={venueNews.items}/> :
+                <CivicPlacePanel marker={venueCivic} pins={pins} home={home} compact excludeNotices={venueNews.items}/> :
                 <FacilityDetails name={venueNews.name} excludeNotices={venueNews.items}/>}
               {venuePlace && <button type="button" className="today-row" onClick={()=>openPlace(venuePlace)}>
                 {venuePlace.kind==="library" ? "도서관 이용시간·길찾기" : "장소 정보·길찾기"} ›
@@ -1234,6 +1253,13 @@ export function HomeApp({
               <button className="today-row" type="button" onClick={showStops}>버스 정류장 전체 보기 · 방향별 도착과 시간표 ›</button>
               <button className="today-row" type="button" onClick={() => openDaily("health")}>집 근처 병의원·약국 운영시간</button>
               <ShopList items={shops} selected={shopCategory} onSelect={setShopCategory} onOpen={openPlace} onLoad={loadShops} loading={loadingShops} loaded={!!directory} />
+              <h3>학교·교육</h3>
+              <button type="button" className="today-row" onClick={()=>setSheet("schools")}>
+                <span><SheetIcon name="school"/>학교 급식·학사일정·시간표 ›</span>
+              </button>
+              <button type="button" className="today-row" onClick={()=>setSheet("academies")}>
+                <span><SheetIcon name="class"/>학원·교습소와 교습비 ›</span>
+              </button>
               <h3>날씨·안전</h3>
               <button type="button" className="today-row" onClick={() => openDaily("weather")}>{todayWeatherLabel(weather)}</button>
               <WaterLevelPanel />

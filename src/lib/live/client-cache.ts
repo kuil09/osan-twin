@@ -33,6 +33,12 @@ export function cachedJson<T>(url: string, ttlMs: number): Promise<T> {
   return pending;
 }
 
+// A manual retry must bypass partial payloads without forking a request
+// already in progress in another panel.
+export function invalidateJson(url: string) {
+  if (responses.get(url)?.finishedAt != null) responses.delete(url);
+}
+
 // Resume at the original expiry, even when joining another view's request.
 export function pollJson<T>(url: string, ttlMs: number, receive: (data: T | null) => void,
   retryMs = ttlMs, incomplete?: (value: T) => boolean, refreshBy?: (value: T) => number) {

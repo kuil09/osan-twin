@@ -37,7 +37,7 @@ const schools: CalendarSchool[] = mealSchools.flatMap(({ code, name }) => {
 
 function apiKey() {
   const key = process.env.NEIS_API_KEY?.trim();
-  return key && !/^sample(?:\s*key)?$/i.test(key) ? key : undefined;
+  return key && !/^sample(?:[\s_-]*key)?$/i.test(key) ? key : undefined;
 }
 
 function usable(state: Refresh | undefined, now: number) {

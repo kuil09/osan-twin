@@ -6,7 +6,6 @@
 
 ## 일정과 생활 정보
 
-- [학교 급식 안내](https://osan-twin.vercel.app/sources)는 경기도교육청 학교 코드와 한국 날짜를 사용합니다. 학교 주간 식단 링크만 있으면 당일 메뉴나 급식 여부를 추정하지 마세요.
 - [일정과 공지 JSON](https://osan-twin.vercel.app/api/calendar): local_events는 일정·모집, events는 게시 소식입니다. 접수 기간과 실제 행사일을 구분하세요.
 - 하단 메뉴는 생활편의, 일정·공지, 일자리·지원, 공사·개발, 시정·의정 순입니다. 행사 일자는 일정·공지에서, 신청 조건과 접수 여부는 일자리·지원에서 확인합니다.
 - [생활 혜택](https://osan-twin.vercel.app/#benefits)은 정부24의 지원 대상과 신청 기한, 구비서류를 안내합니다. 화면에 표시된 제도만으로 개인의 수급 자격을 단정하지 마세요.
@@ -19,6 +18,12 @@
 - [공구·도서관 공간·측정기](https://osan-twin.vercel.app/#rentals)는 공유누리와 오산시 교육포털의 기관별 신청 조건을 제공합니다. 등록 품목 수는 실시간 재고가 아닙니다.
 - 오색전 표시에는 경기도 가맹 자료의 조회일을 함께 밝혀 주세요. 온누리와 오색전은 가맹 기준이 다르며 표시가 없더라도 사용 불가로 해석하지 마세요.
 - [오산오색시장 골목 지도](https://osan-twin.vercel.app/market/osaek)는 다섯 골목의 온누리 가맹점과 주차장·화장실·정류장을 안내합니다. 표시된 위치는 도로명주소 기준이며 점포별 실시간 영업 여부는 제공하지 않습니다.
+
+## 학교와 학원
+
+- [오산 학교](https://osan-twin.vercel.app/#schools)에서 초·중·고·특수학교의 전화번호, 식단, 일정, 이번 주와 다음 주 시간표를 봅니다. 오산중과 오산고는 같은 주소에서 별도 학교를 고릅니다. 대학은 각 대학 학사일정으로 안내합니다.
+- 학교별 나이스 공개 자료의 예시는 [급식](https://osan-twin.vercel.app/api/school-meals?school=7679089), [학사일정](https://osan-twin.vercel.app/api/school-calendar?school=7679089), [시간표](https://osan-twin.vercel.app/api/school-classes?school=7679089&week=0)입니다. 빈 응답으로 휴업·결식·휴강을 판단하지 마세요. 학년이나 반은 서버로 보내지 마세요.
+- [학원·교습소](https://osan-twin.vercel.app/#academies)는 [교육청 등록 자료](https://osan-twin.vercel.app/api/academies)를 주소로 대조합니다. asOf는 조회일이고 stale이 참이면 저장 자료입니다. 가격이 없으면 무료로 추정하지 마세요. 위치는 건물이나 단지 대표 위치입니다.
 
 ## 교통
 

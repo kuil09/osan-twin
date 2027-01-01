@@ -300,16 +300,29 @@
   },
   {
     "id": "school",
-    "title": "학교·급식·학사일정",
+    "title": "학교·급식·일정·시간표",
     "guide": "education-data.md",
-    "origin": "나이스 학교기본정보와 급식·일정 API, 화성오산교육지원청 학교별 공식 홈페이지",
-    "sources": ["https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN17020190531110010104913&infSeq=2", "https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN17320190722180924242823&infSeq=2", "https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN17220190722175038389180&infSeq=2"],
-    "use": "경기도 J10과 표준학교코드·학교명을 대조한다. 같은 부지의 학교는 별도로 선택하고 급식 미제공 여부를 빈 응답으로 단정하지 않는다.",
-    "files": [],
-    "routes": ["school-meals"],
-    "code": ["src/lib/school-meals.ts", "src/lib/live/notice-feed.ts", "src/lib/live/local-refresh.ts"],
-    "tests": ["scripts/check-school-meals.test.mjs", "scripts/check-notice-feed.test.mjs"],
-    "views": ["src/components/SchoolMeals.tsx", "src/components/CivicPlacePanel.tsx", "src/components/HomePins.tsx"]
+    "origin": "교육부 나이스 학교기본정보·급식·일정·학급·학과·계열·강의실과 학교급별 시간표, 학교 홈페이지",
+    "sources": ["https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN17020190531110010104913&infSeq=2", "https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN17320190722180924242823&infSeq=2", "https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN17220190722175038389180&infSeq=2", "https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN15320190408174919197546&infSeq=2", "https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN13920190311110530306647&infSeq=2", "https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN14020190311111456561190&infSeq=2", "https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN14120190311112536362172&infSeq=2", "https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN15020190408160341416743&infSeq=2", "https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN15120190408165334348844&infSeq=2", "https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN18620200826103326268120&infSeq=2", "https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN18520200826093359591792&infSeq=2"],
+    "use": "J10과 학교 코드·명칭·주소·공식 도메인을 대조한다. 학년도는 3월에 바뀌며, 학교 선택과 별개로 학년·반은 기기에서만 고른다. 무자료와 오류를 구분한다.",
+    "files": ["src/lib/school-directory.json"],
+    "routes": ["school-meals", "school-calendar", "school-classes"],
+    "code": ["src/lib/school-meals.ts", "src/lib/live/notice-feed.ts", "src/lib/live/local-refresh.ts", "src/lib/school-classes.ts", "src/lib/live/school-classes.ts", "src/lib/school-calendar.ts", "scripts/import-school-directory.mjs"],
+    "tests": ["scripts/check-school-meals.test.mjs", "scripts/check-notice-feed.test.mjs", "scripts/check-education-directory.test.mjs", "scripts/check-school-calendar.test.mjs", "scripts/check-school-classes.test.mjs", "scripts/check-school-meals.mjs", "scripts/check-education.mjs", "scripts/check-education-api.mjs"],
+    "views": ["src/components/SchoolMeals.tsx", "src/components/CivicPlacePanel.tsx", "src/components/HomePins.tsx", "src/components/Schools.tsx", "src/components/SchoolClasses.tsx", "src/components/SchoolCalendar.tsx", "src/components/HomeApp.tsx"]
+  },
+  {
+    "id": "academies",
+    "title": "학원·교습소와 공개 교습비",
+    "guide": "education-data.md",
+    "origin": "교육부 나이스와 경기도 주소·좌표, 오산시 공동주택·기존 건물 주소록",
+    "sources": ["https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN19220231012134453534385&infSeq=2", "https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=POQF9EVK5RB8XOPTEH3D21077469&infSeq=1", "https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=M9L8CJ5197ZGJ7G86014712182&infSeq=1", "https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=3NPA52LBMO36CQEQ1GMY28894927&infSeq=1", "https://www.data.go.kr/data/3082160/fileData.do"],
+    "use": "관할과 실제 주소가 달라 경기도 전체를 오산시·화성시 조회와 대조한다. 금액이 공개된 과정과 대표 위치의 종류를 구분한다. 키와 휴대전화, 대표자 이름을 저장하지 않는다.",
+    "files": ["src/lib/live/academy-directory.json"],
+    "routes": ["academies"],
+    "code": ["src/lib/academies.ts", "src/lib/academy-records.ts", "src/lib/live/academy-directory.ts", "scripts/import-academies.mjs"],
+    "tests": ["scripts/check-academy-records.test.mjs", "scripts/check-education-directory.test.mjs", "scripts/check-education.mjs", "scripts/check-education-api.mjs"],
+    "views": ["src/components/Academies.tsx", "src/components/HomeApp.tsx"]
   },
   {
     "id": "city",

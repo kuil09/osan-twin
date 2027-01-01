@@ -1,6 +1,7 @@
 "use client";
 
 import {useMemo, useSyncExternalStore} from "react";
+import type { HomeMarker } from "@/components/CityMap";
 
 const PIN_KEY = "osan-home-pins";
 const change = "osan:pins-change";
@@ -21,6 +22,14 @@ function read() {
 export function placeKey(place:{id:string;kind:string}) {
   return place.kind+":"+place.id;
 }
+// One campus can have two schools. Keep its map id and coordinates while
+// addressing each pinned school by its own public name.
+export function schoolMarker(markers: HomeMarker[], name: string) {
+  const campus=markers.find(m=>m.id.startsWith("civic:school:") && m.label.split(" · ").includes(name));
+  if (!campus || campus.label===name) return campus;
+  return {...campus, lines:[name,...(campus.lines?.slice(1) ?? [])]};
+}
+
 function validId(id:unknown):id is string {
   return typeof id==="string" && /^(stop:\d{9}|(?:site|clinic|pharmacy|library|civic):[^\r\n]{1,180})$/.test(id);
 }

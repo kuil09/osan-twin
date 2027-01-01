@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useMemo, type ReactNode } from "react";
 import { stopDirection, stopName, stopKey, type Platform } from "@/lib/stop-directory";
-import { placeKey } from "@/lib/home-pins";
+import { placeKey, schoolMarker } from "@/lib/home-pins";
 import { HOME_RADIUS_M } from "@/lib/home-range";
 import { distanceText } from "@/lib/place-format";
 import { sites, type Site } from "@/lib/map/sites";
@@ -61,12 +61,14 @@ export function HomePins({pins,home,view,setView,all,places,civics,stopError,ret
     if(site) return siteRow(site);
     const place=places.find(p=>placeKey(p)===key);
     if(place) return placeRow(place);
-    const civic=civics.find(m=>m.id===key);
-    if(civic && key.startsWith("civic:school:")) return <div key={key} className="pin-school">
-      <PinRow id={key} name={civic.label} pins={pins} open={()=>chooseCivic(civic)}>
+    // Keep old shared-campus pins usable alongside new individual pins.
+    const school=key.startsWith("civic:school:") ? key.slice("civic:school:".length) : "";
+    const civic=civics.find(m=>m.id===key) ?? (school && schoolMarker(civics,school));
+    if(civic && school) return <div key={key} className="pin-school">
+      <PinRow id={key} name={school} pins={pins} open={()=>chooseCivic(civic)}>
         <small>{civic.lines?.[1]}</small>
       </PinRow>
-      <SchoolMeals name={civic.label}/>
+      <SchoolMeals name={school}/>
     </div>;
     if(civic) return <PinRow key={key} id={key} name={civic.label} pins={pins} open={()=>chooseCivic(civic)}>
       <small>{civic.lines?.[1]}</small>

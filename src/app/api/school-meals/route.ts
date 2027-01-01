@@ -14,11 +14,13 @@ function neis(school: MealSchool, today: string, key: string) {
       KEY: key, Type: "json", pSize: "100", ATPT_OFCDC_SC_CODE: "J10", SD_SCHUL_CODE: school.code,
       MLSV_FROM_YMD: today.replaceAll("-", ""), MLSV_TO_YMD: through.replaceAll("-", ""),
     }).toString();
-    const response = await fetch(url, {
+    const data = await fetch(url, {
       cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8_000),
-    });
-    if (!response.ok) throw Error("NEIS meals unavailable");
-    return neisMenus(await response.json(), school, today, through);
+    }).then(response => {
+      if (!response.ok) throw Error();
+      return response.json();
+    }).catch(() => { throw Error("NEIS meals unavailable"); });
+    return neisMenus(data, school, today, through);
   });
 }
 
@@ -42,7 +44,7 @@ export async function GET(request: Request) {
   const midnight = Date.parse(plusDays(today, 1) + "T00:00:00+09:00");
   const seconds = Math.max(0, Math.min(600, Math.floor((midnight - Date.now()) / 1000)));
   const headers = { "Cache-Control": `public, max-age=0, s-maxage=${seconds}, must-revalidate` };
-  if (!key || /^sample(?:\s*key)?$/i.test(key)) {
+  if (!key || /^sample(?:[\s_-]*key)?$/i.test(key)) {
     return Response.json({ source: "school-link", date }, { headers });
   }
   try {

@@ -2,7 +2,7 @@
 
 이 파일은 [출처 등록부](source-catalog.json)와 실제 파일에서 생성한다. 변경 절차는 [인수인계 안내](architecture.md)에 있다. 수치와 날짜는 현재 체크아웃한 자료의 메타데이터다. 기관의 최신 게시 여부와 실제 운영 응답은 별도로 확인한다.
 
-정보 묶음 29개 · 데이터 및 점토 에셋 233개 · API 33개 · 파일 다운로드 허용 목록 18개
+정보 묶음 30개 · 데이터 및 점토 에셋 235개 · API 36개 · 파일 다운로드 허용 목록 18개
 
 ## 화면과 자료별 경로
 
@@ -12,8 +12,8 @@
 |---|---|---|---|---|
 | [건물·도로·철도·토지·물·지형](#basemap) | Overture, OSM, TomTom, 건축물대장, Copernicus DEM [1](https://docs.overturemaps.org/attribution/) [2](https://www.openstreetmap.org/copyright) [3](https://www.data.go.kr/data/15044720/fileData.do) [4](https://registry.opendata.aws/copernicus-dem/) | 도시 범위와 서쪽 확장분을 결합한다. 건물 높이의 추정 근거와 지형 단위를 유지하고 다운로드에 레이어별 귀속 문구를 붙인다. | [map-data.md](map-data.md) | `81b52bfb6869e0d6` |
 | [행정동 경계와 동 통계](#boundary) | 행정동 경계 자료, 주민등록 지표, 앱의 동별 집계 [1](https://github.com/vuski/admdongkor) [2](https://jumin.mois.go.kr/) | 지도 경계와 통계 기준을 따로 본다. 법정동과 행정동을 혼합하지 않고 면 경계와 화면 색을 검증한다. | [map-data.md](map-data.md) | `da4c1be9c5315ffb` |
-| [아파트·우리집 주소·근접 거리](#housing) | 오산시 공동주택, 건축물대장, 상가·승강기 자료 [1](https://www.data.go.kr/data/3082160/fileData.do) [2](https://www.data.go.kr/data/15044720/fileData.do) | 단지·도로명·건물번호로 결합한다. 공개 자료는 대표점과 실제 현관을 구분하고 실거래 원행과 내부 집계는 노출하지 않는다. | [map-data.md](map-data.md) | `0106cbfc76e25435` |
-| [학교·어린이집·공원·문화·공공시설](#poi) | 공공데이터포털 전국 표준자료, 어린이집 공시, OSM, 시설별 홈페이지와 원문 [1](https://www.data.go.kr/) [2](https://info.childcare.go.kr/info/oais/openapi/OpenApiInfoSl.jsp?flag=VIEW&svcseq=84&total=42&limit=10) [3](https://www.osan.go.kr/) | 시설 ID·기준일·좌표 정밀도를 보존한다. 사이트별 공지와 연락처를 결합하고 같은 건물 중복 및 축척별 충돌을 검사한다. | [map-data.md](map-data.md) | `c70ff88c2213e189` |
+| [아파트·우리집 주소·근접 거리](#housing) | 오산시 공동주택, 건축물대장, 상가·승강기 자료 [1](https://www.data.go.kr/data/3082160/fileData.do) [2](https://www.data.go.kr/data/15044720/fileData.do) | 단지·도로명·건물번호로 결합한다. 공개 자료는 대표점과 실제 현관을 구분하고 실거래 원행과 내부 집계는 노출하지 않는다. | [map-data.md](map-data.md) | `7fb6ea961b0ee1da` |
+| [학교·어린이집·공원·문화·공공시설](#poi) | 공공데이터포털 전국 표준자료, 어린이집 공시, OSM, 시설별 홈페이지와 원문 [1](https://www.data.go.kr/) [2](https://info.childcare.go.kr/info/oais/openapi/OpenApiInfoSl.jsp?flag=VIEW&svcseq=84&total=42&limit=10) [3](https://www.osan.go.kr/) | 시설 ID·기준일·좌표 정밀도를 보존한다. 사이트별 공지와 연락처를 결합하고 같은 건물 중복 및 축척별 충돌을 검사한다. | [map-data.md](map-data.md) | `39d0c601a7cc0fd0` |
 | [의료기관·약국·동물병원](#health) | 국립중앙의료원 공공 API 저장본과 동물병원별 인허가·기관 안내 [1](https://apis.data.go.kr/B552657/HsptlAsembySearchService/getHsptlMdcncListInfoInqire) [2](https://apis.data.go.kr/B552657/ErmctInsttInfoInqireService/getParmacyListInfoInqire) | 기관별 요일, 공휴일, 자정 경계와 예외를 반영한다. 시간 정보가 없으면 진료 여부를 단정하지 않는다. | [map-data.md](map-data.md) | `427fe6b44e5627df` |
 | [동네 가게·마트·다이소·지점](#retail) | 소상공인시장진흥공단 상가정보, 인허가, 체인 공식 매장과 검토한 안내 [1](https://www.data.go.kr/data/15083033/fileData.do) | 지점·건물·주소를 대조한다. 음식점은 데이터에 남기되 독립 지도 모형을 만들지 않는다. 휴무일이 있으면 평소 영업시간보다 먼저 적용한다. | [map-data.md](map-data.md) | `aae3cc8eeb09d4ae` |
 | [오색시장 내부 골목과 점포](#market) | 온누리 가맹점 CSV, 상가정보 ZIP, 시장 안내도 대조 [1](https://www.data.go.kr/data/3060079/fileData.do) [2](https://www.data.go.kr/data/15083033/fileData.do) | 주소와 건물로 묶고 골목을 연결한다. 안내도와 실제 점포 진입점을 구별한다. 가맹 여부로 영업 상태를 판단하지 않는다. | [map-data.md](map-data.md) | `8bf300050d4a50f5` |
@@ -24,21 +24,22 @@
 | [공개 교통 CCTV](#cameras) | GITS와 ITS 공개 교통 카메라, 모두의 CCTV 공개 재생기 [1](https://gits.gg.go.kr/web/trafficInfo/webMapInfo.do?opt=3) [2](https://www.its.go.kr/opendata/opendataList?service=cctv) [3](https://mylink.kr/cctv/) | 허용한 카메라 ID로 재생 경로를 결정한다. 영상 주소는 유효기간이 있으며 일반 방범 CCTV나 녹화 영상과 구분한다. | [transport-data.md](transport-data.md) | `bb0a6a4862cb5063` |
 | [날씨·대기·수위와 출처 상태](#weather) | 기상청, AirKorea, 한강홍수통제소, Open-Meteo [1](https://apihub.kma.go.kr/) [2](https://www.data.go.kr/data/15073861/openapi.do) [3](https://www.hrfco.go.kr/web/openapiPage/openApi.do) [4](https://open-meteo.com/) | 도시 격자·측정소·수위 관측소 단위로 읽는다. 실황과 모델 추정값을 분리한다. 조회 시각과 관측 시각을 구분하며 표본으로 현재값을 만들지 않는다. | [transport-data.md](transport-data.md) | `a0b413455dabaeb4` |
 | [재난문자와 안전 안내](#safety) | 행정안전부 안전데이터 DSSP-IF-00247과 국민안전24 직접 조회 [1](https://www.safetydata.go.kr/disaster-data/view?dataSn=228) [2](https://www.safekorea.go.kr/safekorea-kor/ctim/cmsg/calamitySms.do?menuSn=34&firstYn=Y) | 승인과 전용 캐시 구성 전에는 공식 조회 링크를 안내한다. 조회 불능을 재난 없음으로 해석하지 않는다. | [transport-data.md](transport-data.md) | `3617b33b553b4499` |
-| [행사·공지·접수·동네 변화](#calendar) | 오산시와 시설별 공식 문서, 게시물별 링크, 검토한 보관본, 나이스 학사일정 [1](https://www.osan.go.kr/portal/bbs/list.do?ptIdx=111&mId=0301010000) [2](https://www.osan.go.kr/portal/saeol/gosi/list.do?mId=0302010000) | 접수·행사와 게시일을 구분하고 출처, 학교 코드, 날짜와 제목으로 중복을 제거한다. 자동으로 갱신되는 부분만 현재 자료로 다룬다. | [community-data.md](community-data.md) | `b7bc6aa54aca5834` |
+| [행사·공지·접수·동네 변화](#calendar) | 오산시와 시설별 공식 문서, 게시물별 링크, 검토한 보관본, 나이스 학사일정 [1](https://www.osan.go.kr/portal/bbs/list.do?ptIdx=111&mId=0301010000) [2](https://www.osan.go.kr/portal/saeol/gosi/list.do?mId=0302010000) | 접수·행사와 게시일을 구분하고 출처, 학교 코드, 날짜와 제목으로 중복을 제거한다. 자동으로 갱신되는 부분만 현재 자료로 다룬다. | [community-data.md](community-data.md) | `7cbf375e9f6d8ecd` |
 | [시청 관련 서비스·주차·폐기물](#catalog) | 시청 연관 사이트 대조표와 담당 기관 안내, 오산도시공사 판매소·주차장 [1](https://www.osan.go.kr/) [2](https://www.osuc.or.kr/brd/board/340/L/menu/214) [3](https://parking.osuc.or.kr/park/introduction) | 주제별 공식 링크를 분류하고 주차장·판매소·수거 권역은 이름과 도로명으로 대조한다. 예약 가능 여부는 추정하지 않는다. | [community-data.md](community-data.md) | `529fcf9c855c5454` |
-| [행정복지센터 강좌·접수 일정](#centers) | 오산 교육포털, 행정복지센터별 공지와 강좌 원문 [1](https://www.osanedu.go.kr/) | 강좌 번호와 회차를 연결한다. 접수 기간과 실제 수업 일자를 별도로 검토한다. | [community-data.md](community-data.md) | `c0cc611f66168ac0` |
+| [행정복지센터 강좌·접수 일정](#centers) | 오산 교육포털, 행정복지센터별 공지와 강좌 원문 [1](https://www.osanedu.go.kr/) | 강좌 번호와 회차를 연결한다. 접수 기간과 실제 수업 일자를 별도로 검토한다. | [community-data.md](community-data.md) | `66b9af55a411b665` |
 | [공공·민간 채용과 근무지](#jobs) | 경기도일자리재단 잡아바 두 정식 API, 배포 파일과 오산시 공고 원문 [1](https://www.data.go.kr/data/15119896/openapi.do) [2](https://www.data.go.kr/data/15059343/openapi.do) | 오산 단일 근무지·기간·기관 및 공고 ID로 걸러낸다. 완전한 공공 응답만 공공 저장본을 대체한다. 신청은 해당 공고 접수처에서 한다. | [community-data.md](community-data.md) | `0d416a48db52ab5c` |
 | [생활 혜택·복지](#benefits) | 정부24 공공서비스 상세, 경기민원24 및 기관·복지로 공개 자료 [1](https://www.data.go.kr/data/15113968/openapi.do) [2](https://gg24.gg.go.kr/svcreqst/selectSvcReqst.do?sch_tab_code=10&svc_seq=803) [3](https://www.data.go.kr/data/15083323/fileData.do) | 검토 목록의 서비스 ID로 구비서류와 수정일을 보강한다. 복지로 전체 안내와 분리하고 소득이나 건강 상태를 수집하지 않는다. | [community-data.md](community-data.md) | `051b5d8e85d4232d` |
 | [공공 대여·공간](#rentals) | 공유누리 자원 번호, 오산시 교육포털 공간별 안내 [1](https://www.eshare.go.kr/) [2](https://www.osanedu.go.kr/) | 자원과 운영 기관을 대조한 안내와 신청 링크를 제공한다. API 승인과 재고 확인은 별도로 다룬다. | [community-data.md](community-data.md) | `fbd61ffd67a5b425` |
 | [오색전 가맹점](#pay) | 경기도 지역화폐 가맹점 공식 API·파일 [1](https://www.data.go.kr/data/15058640/openapi.do) | 상호와 주소 모두 일치할 때 점포별로 결합한다. 중복·누락을 대조한 최소 정보만 저장한다. | [community-data.md](community-data.md) | `dcf7e1613d6c2f10` |
 | [시장·국회의원·시의회 기록과 주변 게시물](#council) | 의회 회의록과 의안, 공식 블로그·개별 공개 계정과 기관 피드 [1](https://www.osancouncil.go.kr/council/assembly/main.do) [2](https://www.osancouncil.go.kr/council/kr/member/name.do) [3](https://blog.naver.com/osan_si) | 발행 주체·게시일·활동일을 나누고 링크와 공개 피드를 구분한다. 지도에는 연결 근거가 있는 지점만 노출한다. | [community-data.md](community-data.md) | `2701b26255e5ee26` |
 | [기관 동영상](#video) | 공식 채널과 YouTube 공개 피드·지원 API [1](https://www.youtube.com/@osan_si) [2](https://developers.google.com/youtube/v3) | 영상 식별자와 게시 주체를 확인하고 장소 단위로 연결한다. 재생 동작과 목록 조회를 분리한다. | [community-data.md](community-data.md) | `deee7577a88efdb3` |
-| [학교·급식·학사일정](#school) | 나이스 학교기본정보와 급식·일정 API, 화성오산교육지원청 학교별 공식 홈페이지 [1](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN17020190531110010104913&infSeq=2) [2](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN17320190722180924242823&infSeq=2) [3](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN17220190722175038389180&infSeq=2) | 경기도 J10과 표준학교코드·학교명을 대조한다. 같은 부지의 학교는 별도로 선택하고 급식 미제공 여부를 빈 응답으로 단정하지 않는다. | [education-data.md](education-data.md) | `368b58b9548c6b17` |
+| [학교·급식·일정·시간표](#school) | 교육부 나이스 학교기본정보·급식·일정·학급·학과·계열·강의실과 학교급별 시간표, 학교 홈페이지 [1](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN17020190531110010104913&infSeq=2) [2](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN17320190722180924242823&infSeq=2) [3](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN17220190722175038389180&infSeq=2) [4](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN15320190408174919197546&infSeq=2) [5](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN13920190311110530306647&infSeq=2) [6](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN14020190311111456561190&infSeq=2) [7](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN14120190311112536362172&infSeq=2) [8](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN15020190408160341416743&infSeq=2) [9](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN15120190408165334348844&infSeq=2) [10](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN18620200826103326268120&infSeq=2) [11](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN18520200826093359591792&infSeq=2) | J10과 학교 코드·명칭·주소·공식 도메인을 대조한다. 학년도는 3월에 바뀌며, 학교 선택과 별개로 학년·반은 기기에서만 고른다. 무자료와 오류를 구분한다. | [education-data.md](education-data.md) | `cc14c155c8d63651` |
+| [학원·교습소와 공개 교습비](#academies) | 교육부 나이스와 경기도 주소·좌표, 오산시 공동주택·기존 건물 주소록 [1](https://open.neis.go.kr/portal/data/service/selectServicePage.do?infId=OPEN19220231012134453534385&infSeq=2) [2](https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=POQF9EVK5RB8XOPTEH3D21077469&infSeq=1) [3](https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=M9L8CJ5197ZGJ7G86014712182&infSeq=1) [4](https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=3NPA52LBMO36CQEQ1GMY28894927&infSeq=1) [5](https://www.data.go.kr/data/3082160/fileData.do) | 관할과 실제 주소가 달라 경기도 전체를 오산시·화성시 조회와 대조한다. 금액이 공개된 과정과 대표 위치의 종류를 구분한다. 키와 휴대전화, 대표자 이름을 저장하지 않는다. | [education-data.md](education-data.md) | `3373d163facf1f46` |
 | [도시 통계와 가정 시나리오](#city) | 공개 지표와 앱 내 기준 자료, 파일별 작성 가정 [1](https://www.osan.go.kr/portal/contents.do?mId=0502010000) | 도시 개황과 침수·교통·세교 시나리오를 분리한다. 모형 결과는 공식 예측에 쓰지 않는다. 원문 없는 수치와 실거래 자료의 공개 범위를 확인한다. | [architecture.md](architecture.md) | `608b7022c4ae80eb` |
 | [한국 날짜·공휴일](#day) | 우주항공청 월력요항과 관공서 공휴일 규정 [1](https://www.kasa.go.kr/prog/plcyBrf/brief/kor/sub01_01_04/view.do?plcyBrfNo=431) [2](https://www.law.go.kr/lsInfoP.do?chrClsCd=010102&lsiSeq=285779&viewCls=lsRvsDocInfoR) | 서울 날짜로 오늘과 내일을 정한다. 공휴일과 별도 휴무, 교통 운행일을 구분한다. | [architecture.md](architecture.md) | `1c8de48dcfa5f4da` |
 | [제보·게시와 검토](#community) | 내부 작성 및 검토 기록  | 운영 플래그와 권한 확인을 거친다. 보류된 자료와 내부 식별자를 공개 응답이나 문서에 복제하지 않는다. | [architecture.md](architecture.md) | `c5e8eec3ecb6675b` |
 | [동의와 이용 집계](#usage) | 앱의 제한된 이벤트와 사용자 선택  | 이용 동의와 광고 설정을 분리한다. 집 주소, 좌표, 검색어나 개인별 이용 이력을 기록하지 않는다. | [architecture.md](architecture.md) | `67187e22f7fd2b00` |
-| [배포·공개 범위·중계기·초기 자료](#system) | 저장소 내부 생성 기록·기술 구성  | manifest는 초기 패키지의 지정 파일만 검증한다. 파일 공개 허용 목록과 서버 전용 자료를 따로 검사한다. pilot과 cleanup은 초기 기획·감사 근거다. | [architecture.md](architecture.md) | `fe84907d19f3f132` |
+| [배포·공개 범위·중계기·초기 자료](#system) | 저장소 내부 생성 기록·기술 구성  | manifest는 초기 패키지의 지정 파일만 검증한다. 파일 공개 허용 목록과 서버 전용 자료를 따로 검사한다. pilot과 cleanup은 초기 기획·감사 근거다. | [architecture.md](architecture.md) | `f38e44b83d119eb8` |
 
 ## API에서 역으로 찾기
 
@@ -46,6 +47,7 @@
 
 | 요청 | 처리 경로 | 묶음 |
 |---|---|---|
+| `GET` | [/api/academies](../src/app/api/academies/route.ts) | [학원·교습소와 공개 교습비](#academies) |
 | `GET` | [/api/arrivals](../src/app/api/arrivals/route.ts) | [정류장·경유 순서·도착·차량 위치](#bus) |
 | `GET` | [/api/benefits](../src/app/api/benefits/route.ts) | [생활 혜택·복지](#benefits) |
 | `GET` | [/api/bus-route](../src/app/api/bus-route/route.ts) | [정류장·경유 순서·도착·차량 위치](#bus) |
@@ -75,7 +77,9 @@
 | `GET · POST · PATCH` | [/api/posts](../src/app/api/posts/route.ts) | [제보·게시와 검토](#community) |
 | `GET · POST` | [/api/reports](../src/app/api/reports/route.ts) | [제보·게시와 검토](#community) |
 | `GET` | [/api/safety](../src/app/api/safety/route.ts) | [재난문자와 안전 안내](#safety) |
-| `GET` | [/api/school-meals](../src/app/api/school-meals/route.ts) | [학교·급식·학사일정](#school) |
+| `GET` | [/api/school-calendar](../src/app/api/school-calendar/route.ts) | [학교·급식·일정·시간표](#school) |
+| `GET` | [/api/school-classes](../src/app/api/school-classes/route.ts) | [학교·급식·일정·시간표](#school) |
+| `GET` | [/api/school-meals](../src/app/api/school-meals/route.ts) | [학교·급식·일정·시간표](#school) |
 | `GET` | [/api/station-times](../src/app/api/station-times/route.ts) | [오산역 전철·일반열차와 환승](#rail) |
 | `GET` | [/api/traffic](../src/app/api/traffic/route.ts) | [도로 소통·돌발 및 공사](#road) |
 | `POST` | [/api/usage](../src/app/api/usage/route.ts) | [동의와 이용 집계](#usage) |
@@ -410,12 +414,29 @@
 
 <a id="school"></a>
 
-### 학교·급식·학사일정
+### 학교·급식·일정·시간표
 
 - 원자료 및 처리 근거는 [education-data.md](education-data.md)에서 확인한다.
-- 화면 [src/components/SchoolMeals.tsx](../src/components/SchoolMeals.tsx) · [src/components/CivicPlacePanel.tsx](../src/components/CivicPlacePanel.tsx) · [src/components/HomePins.tsx](../src/components/HomePins.tsx)
-- 구현 [src/lib/school-meals.ts](../src/lib/school-meals.ts) · [src/lib/live/notice-feed.ts](../src/lib/live/notice-feed.ts) · [src/lib/live/local-refresh.ts](../src/lib/live/local-refresh.ts)
-- 검증 [scripts/check-school-meals.test.mjs](../scripts/check-school-meals.test.mjs) · [scripts/check-notice-feed.test.mjs](../scripts/check-notice-feed.test.mjs)
+- 화면 [src/components/SchoolMeals.tsx](../src/components/SchoolMeals.tsx) · [src/components/CivicPlacePanel.tsx](../src/components/CivicPlacePanel.tsx) · [src/components/HomePins.tsx](../src/components/HomePins.tsx) · [src/components/Schools.tsx](../src/components/Schools.tsx) · [src/components/SchoolClasses.tsx](../src/components/SchoolClasses.tsx) · [src/components/SchoolCalendar.tsx](../src/components/SchoolCalendar.tsx) · [src/components/HomeApp.tsx](../src/components/HomeApp.tsx)
+- 구현 [src/lib/school-meals.ts](../src/lib/school-meals.ts) · [src/lib/live/notice-feed.ts](../src/lib/live/notice-feed.ts) · [src/lib/live/local-refresh.ts](../src/lib/live/local-refresh.ts) · [src/lib/school-classes.ts](../src/lib/school-classes.ts) · [src/lib/live/school-classes.ts](../src/lib/live/school-classes.ts) · [src/lib/school-calendar.ts](../src/lib/school-calendar.ts) · [scripts/import-school-directory.mjs](../scripts/import-school-directory.mjs)
+- 검증 [scripts/check-school-meals.test.mjs](../scripts/check-school-meals.test.mjs) · [scripts/check-notice-feed.test.mjs](../scripts/check-notice-feed.test.mjs) · [scripts/check-education-directory.test.mjs](../scripts/check-education-directory.test.mjs) · [scripts/check-school-calendar.test.mjs](../scripts/check-school-calendar.test.mjs) · [scripts/check-school-classes.test.mjs](../scripts/check-school-classes.test.mjs) · [scripts/check-school-meals.mjs](../scripts/check-school-meals.mjs) · [scripts/check-education.mjs](../scripts/check-education.mjs) · [scripts/check-education-api.mjs](../scripts/check-education-api.mjs)
+
+| 입력 | 공개 경로 | 자료 구조·시점 | 지문 |
+|---|---|---|---|
+| [src/lib/school-directory.json](../src/lib/school-directory.json) | 내부 | schools 48 · asOf 2027-01-01 | `bfa3f71958aa2636` |
+
+<a id="academies"></a>
+
+### 학원·교습소와 공개 교습비
+
+- 원자료 및 처리 근거는 [education-data.md](education-data.md)에서 확인한다.
+- 화면 [src/components/Academies.tsx](../src/components/Academies.tsx) · [src/components/HomeApp.tsx](../src/components/HomeApp.tsx)
+- 구현 [src/lib/academies.ts](../src/lib/academies.ts) · [src/lib/academy-records.ts](../src/lib/academy-records.ts) · [src/lib/live/academy-directory.ts](../src/lib/live/academy-directory.ts) · [scripts/import-academies.mjs](../scripts/import-academies.mjs)
+- 검증 [scripts/check-academy-records.test.mjs](../scripts/check-academy-records.test.mjs) · [scripts/check-education-directory.test.mjs](../scripts/check-education-directory.test.mjs) · [scripts/check-education.mjs](../scripts/check-education.mjs) · [scripts/check-education-api.mjs](../scripts/check-education-api.mjs)
+
+| 입력 | 공개 경로 | 자료 구조·시점 | 지문 |
+|---|---|---|---|
+| [src/lib/live/academy-directory.json](../src/lib/live/academy-directory.json) | 내부 | items 578 · buildings 235 · asOf 2027-01-01 | `0d195ef59934f83a` |
 
 <a id="city"></a>
 
@@ -496,7 +517,7 @@
 | `ESHARE_LIST_API_KEY` | [scripts/refresh-osan-rentals.mjs](../scripts/refresh-osan-rentals.mjs) |
 | `GBIS_API_KEY` | [src/lib/live/keys.ts](../src/lib/live/keys.ts) |
 | `GBIS_CACHE` | [relay/src/index.ts](../relay/src/index.ts) |
-| `GG_OPENAPI_KEY` | [src/lib/live/jobaba.ts](../src/lib/live/jobaba.ts) · [scripts/build-osaek-pay.mjs](../scripts/build-osaek-pay.mjs) |
+| `GG_OPENAPI_KEY` | [src/lib/live/jobaba.ts](../src/lib/live/jobaba.ts) · [scripts/build-osaek-pay.mjs](../scripts/build-osaek-pay.mjs) · [scripts/import-academies.mjs](../scripts/import-academies.mjs) |
 | `HRFCO_API_KEY` | [src/lib/live/keys.ts](../src/lib/live/keys.ts) · [relay/src/hrfco.ts](../relay/src/hrfco.ts) |
 | `HRFCO_CACHE` | [relay/src/hrfco.ts](../relay/src/hrfco.ts) |
 | `ITS_API_KEY` | [src/lib/live/keys.ts](../src/lib/live/keys.ts) · [relay/src/traffic-cameras.ts](../relay/src/traffic-cameras.ts) |
@@ -505,7 +526,7 @@
 | `ITS_CCTV_APPROVED_AT` | [relay/src/traffic-cameras.ts](../relay/src/traffic-cameras.ts) |
 | `KMA_APIHUB_KEY` | [src/lib/live/keys.ts](../src/lib/live/keys.ts) |
 | `KMA_AUTHKEY` | [src/lib/live/keys.ts](../src/lib/live/keys.ts) · [relay/src/index.ts](../relay/src/index.ts) |
-| `NEIS_API_KEY` | [src/app/api/school-meals/route.ts](../src/app/api/school-meals/route.ts) · [src/lib/live/local-refresh.ts](../src/lib/live/local-refresh.ts) |
+| `NEIS_API_KEY` | [src/app/api/academies/route.ts](../src/app/api/academies/route.ts) · [src/app/api/school-calendar/route.ts](../src/app/api/school-calendar/route.ts) · [src/app/api/school-meals/route.ts](../src/app/api/school-meals/route.ts) · [src/lib/live/local-refresh.ts](../src/lib/live/local-refresh.ts) · [src/lib/live/school-classes.ts](../src/lib/live/school-classes.ts) · [scripts/import-academies.mjs](../scripts/import-academies.mjs) · [scripts/import-school-directory.mjs](../scripts/import-school-directory.mjs) |
 | `NEXT_PUBLIC_OSAN_AD_HOSTING` | [src/components/ReviewedAdSlot.tsx](../src/components/ReviewedAdSlot.tsx) |
 | `NEXT_PUBLIC_OSAN_AD_RELEASE` | [src/components/ReviewedAdSlot.tsx](../src/components/ReviewedAdSlot.tsx) |
 | `NEXT_PUBLIC_OSAN_AD_WEATHER` | [src/components/ReviewedAdSlot.tsx](../src/components/ReviewedAdSlot.tsx) |
