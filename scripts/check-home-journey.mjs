@@ -66,7 +66,7 @@ try {
     const official="https://mylink.kr/cctv/17358#cctv-gits-17358";
     await page.route("https://mylink.kr/cctv/**",r=>r.fulfill({contentType:"text/html",body:"<p>Offline camera test</p>"}));
     await page.route("**/api/cameras**",r=>r.fulfill({json:{items:[]}}));
-    await page.locator(".traffic-view").getByRole("button",{name:"교통 CCTV",exact:true}).click();
+    assert.equal(await page.locator(".traffic-controls,.camera-player,.daily-brief:visible,.home-chip:visible").count(),0);
     await page.locator(".camera-list button").first().click();
     await page.locator(".camera-choice b").filter({hasText:"오산IC"}).waitFor();
     assert.equal(await page.locator(".camera-credit a").getAttribute("href"),official);

@@ -144,7 +144,7 @@ export function DailyBrief<E extends Event, P extends Pharmacy>(props: Props<E, 
         </div>
       ) : (
         <button type="button" className="brief-main" onClick={() => onSheet("traffic")}>
-          <b>출근길 교통</b><strong>도로 상황 보기 ›</strong>
+          <b>출근길 교통</b><strong>도로 상황·CCTV ›</strong>
         </button>
       )}
       <div className="brief-links">

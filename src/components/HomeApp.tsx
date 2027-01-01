@@ -181,7 +181,7 @@ function newPayView() {
   return {load:()=>saved,save:(filter:PayFilter)=>{saved=filter}};
 }
 
-const publicRoutes = {pay:"#osaek-pay",benefits:"#benefits",jobs:"#jobs",videos:"#videos",officials:"#civic",pins:"#pins",rentals:"#rentals",schools:"#schools",academies:"#academies"} as const;
+const publicRoutes = {traffic:"#traffic",pay:"#osaek-pay",benefits:"#benefits",jobs:"#jobs",videos:"#videos",officials:"#civic",pins:"#pins",rentals:"#rentals",schools:"#schools",academies:"#academies"} as const;
 type PublicPanel = keyof typeof publicRoutes;
 function publicPanel(id:string|null):id is PublicPanel {
   return !!id && Object.hasOwn(publicRoutes,id);
@@ -437,7 +437,7 @@ export function HomeApp({
   const currentVehicle = selectedVehicle(vehicles,vehicle);
   const [camera, setCamera] = useState<typeof trafficCameras.items[number]>();
   const roadFeed = useTraffic(ready);
-  type Sheet = Section | "merchant" | keyof typeof publicRoutes | "post" | "site" | "weather" | "civic" | "vehicle" | "traffic" | "cameras" | "health" | "place" | "bus" | "life" | "venue" | "venueItem";
+  type Sheet = Section | "merchant" | keyof typeof publicRoutes | "post" | "site" | "weather" | "civic" | "vehicle" | "cameras" | "health" | "place" | "bus" | "life" | "venue" | "venueItem";
   const [civic, setCivic] = useState<HomeMarker | null>(null);
   const [savedVenue, setVenueNews] = useState<(VenueNews & {markerId:string}) | null>(null);
   const [place, setPlace] = useState<NearbyPlace | null>(null);
@@ -510,8 +510,7 @@ export function HomeApp({
     if (next!=="news" || !hash) setLinkedEntry(undefined);
     if (isUsageEvent(next)) recordUsage(next);
     if (next === "site" && mode==="adopt" && hash?.startsWith("#site-osan-station")) recordUsage("station");
-    const route = publicPanel(next) ? publicRoutes[next] : next==="news" ? calendarHash("month") : next==="cameras" ? cameraHash(trafficCameras.items[0]) : undefined;
-    if (next==="cameras" && !hash) setCamera(trafficCameras.items[0]);
+    const route = publicPanel(next) ? publicRoutes[next] : next==="news" ? calendarHash("month") : undefined;
     openPanel(next,hash ?? route,mode);
   }, [openPanel]);
   const site = sheet === "site" ? selectedSite : undefined;
@@ -627,7 +626,7 @@ export function HomeApp({
   // Deep links to a facility and its articles keep the same map centre.
   // The station timetable and campsite booking do not need a calendar fetch.
   const openPost=useCallback((item:MapPost)=>{ selectPost(item);setSheet("post") },[setSheet]);
-  const independent=publicPanel(sheet) || sheet==="merchant" || sheet==="post" || sheet==="bus" || sheet==="place" || sheet==="civic";
+  const independent=(publicPanel(sheet) && sheet!=="traffic") || sheet==="merchant" || sheet==="post" || sheet==="bus" || sheet==="place" || sheet==="civic";
   const trafficOpen=sheet==="cameras" || sheet==="traffic";
   const publicSite=(!home || editing) && (sheet==="site" || sheet==="venueItem") ? selectedSite : undefined;
   const publicOpen=(!home || editing) && (sheet==="news" || sheet==="apply" || sheet==="life" || !!publicSite);
@@ -719,7 +718,9 @@ export function HomeApp({
     // switch paused it. The player key stays stable while it is playing.
     setCamera(next && {...next});
     const route=cameraHash(next);
-    if (ownsEntry() && sheet==="cameras" && location.hash!==route) {
+    if (sheet==="traffic" && next) {
+      setSheet("cameras",route);
+    } else if (ownsEntry() && sheet==="cameras" && location.hash!==route) {
       history.replaceState(history.state,"",location.pathname+location.search+route);
     }
   };
@@ -917,10 +918,13 @@ export function HomeApp({
   const sheetClass=sheet==="pay"?" pay-sheet":sheet==="merchant"?" merchant-sheet":educationSheet?" education-sheet":sheet==="jobs"?" jobs-sheet":sheet==="bus"?" bus-sheet":sheet==="pins"?" pin-sheet":sheet==="officials"?" civic-sheet":"";
   const previousLabel = previous && ({
     pay:"오색전 가맹점", merchant:"가맹점 위치", schools:"오산 학교", academies:"학원·교습소", benefits:"생활 혜택", rentals:"공구·공간 대여", jobs:"오산 일자리", today:"생활편의", site:"시설 안내", weather:"날씨", apply:"일자리·지원", news:"일정·공지", changes:"공사·개발",
-    vehicle:"버스 위치", health:"병의원·약국", bus:"버스", traffic:"도로 상황", venue:"소식 목록", place:"이전 장소",
+    vehicle:"버스 위치", health:"병의원·약국", bus:"버스", traffic:"도로 상황·CCTV", venue:"소식 목록", place:"이전 장소",
     cameras:"CCTV", civic:"시설 안내", life:"이전 소식", venueItem:"소식", pins:"우리집 고정 장소", officials:"시정·의정", videos:"오산 영상", post:post?.video?"동네 영상":"동네 글",
   })[previous];
   const inlineCameraClose = sheet==="cameras" && !previousLabel ? closeSite : undefined;
+  const trafficPanel = trafficOpen && <Traffic feed={roadFeed} cameras={sheet==="cameras"} camera={camera}
+    onCamera={chooseCamera} closeCamera={inlineCameraClose}/>;
+  const trafficHeading = sheet==="traffic" && !previousLabel && <h2>도로 상황·CCTV</h2>;
   const activeMarker = merchant?.labels.length ? "pay:"+merchant.labels.indexOf(merchant.focus) :
     sheet==="bus" && busStop ? stopKey(busStop) :
     sheet==="cameras" && camera ? "camera:"+camera.id :
@@ -964,7 +968,6 @@ export function HomeApp({
   if (!home || editing) {
     const eventPoint=sheet==="life" && life?.kind==="event" && life.lat!=null && life.lon!=null
       ? {lat:life.lat,lon:life.lon} : undefined;
-    const browsingCameras = sheet === "cameras";
     const stopDist = stops.all.find(stop=>!stop.boarding)?.dist_m;
     const clinicDist = pinPlaces.find(p=>p.kind==="clinic")?.dist_m ?? candidate.clinic;
     const libraryDist = pinPlaces.find(p=>p.kind==="library")?.dist_m ?? candidate.library;
@@ -991,12 +994,12 @@ export function HomeApp({
         </span>}
         <CityMap key={mapAttempt} onMapState={setRegisterMap} onMedical={setMedical} roadFeed={roadFeed} variant="register" recenter={recenter} focus={pin} registrationPick={pin.source ? pin : undefined} busMode="off" {...mapWeather}
           localPosts={sheet ? undefined : posts} placeVideos={videos} onPost={openPost}
-          markers={browsingCameras ? [...cameraMarkers,...stops.markers] : registerMarkers}
+          markers={trafficOpen ? [...cameraMarkers,...stops.markers] : registerMarkers}
           onCenterChange={!picking ? undefined : point=>{
             position.cancel();
             if (Math.abs(point.lat-pin.lat)+Math.abs(point.lon-pin.lon)>1e-9) choosePin(point);
           }}
-          preview={registerPreview ?? (trafficOpen ? (browsingCameras && camera) || pin : !picking ? eventPoint ?? pin : undefined)}
+          preview={registerPreview ?? (trafficOpen ? (sheet==="cameras" && camera) || pin : !picking ? eventPoint ?? pin : undefined)}
           activeId={activeMarker ?? (eventPoint ? life?.place : undefined)}
           onMarker={selectPlaceMarker}/>
         </div>
@@ -1023,10 +1026,11 @@ export function HomeApp({
           </section> : trafficOpen ?
           <section className="home-sheet detail-sheet" key={sheet} aria-label="교통 정보">
             {!inlineCameraClose && <div className="panel-actions">
-              {previous === "traffic" && <button className="sheet-back" type="button" onClick={back}>‹ 도로 상황</button>}
+              {trafficHeading}
+              {previousLabel && <button className="sheet-back" type="button" onClick={back}>‹ {previousLabel}</button>}
               <button className="sheet-close" type="button" onClick={() => setSheet(null)}>닫기</button>
             </div>}
-            <Traffic feed={roadFeed} cameras={sheet === "cameras"} onOpen={setSheet} camera={camera} onCamera={chooseCamera} closeCamera={inlineCameraClose} />
+            {trafficPanel}
           </section> :
         <section className="home-sheet register-sheet">
           {registerMap==="failed" ? <p role="alert">지도를 불러오지 못했어요. 지도가 열리면 집 위치를 다시 확인해 주세요.</p> : <>
@@ -1166,7 +1170,7 @@ export function HomeApp({
       .filter(({distance})=>distance <= 2000).sort((a,b)=>a.distance-b.distance).slice(0,4) ?? [];
   return (
     <main className="map-page home-page">
-      {nearHome && !preview && sheet!=="pins" && sheet!=="officials" && <div className="home-top">
+      {nearHome && !trafficOpen && !preview && sheet!=="pins" && sheet!=="officials" && <div className="home-top">
         <div className="home-chip">
           <Image unoptimized width={38} height={38} src={clayIcon("home")} alt="" />
           <span>
@@ -1181,7 +1185,7 @@ export function HomeApp({
           }}>집 위치 변경</button>
         </div>
       </div>}
-      <div hidden={!nearHome || !!preview || sheet==="pins" || sheet==="officials" || sheet==="videos"}><DailyBrief
+      <div hidden={!nearHome || trafficOpen || !!preview || sheet==="pins" || sheet==="officials" || sheet==="videos"}><DailyBrief
         stopNo={mainStop?.station_no} example={mainStop?.directionExamples?.[0]}
         other={otherPlatform(stops.all,mainStop,pins)} onOther={openBus}
         stopAlternatives={stops.all.filter(s=>!s.boarding && s.dist_m<=HOME_RADIUS_M).length}
@@ -1205,7 +1209,7 @@ export function HomeApp({
         {...mapWeather}
         busMode="nearby" onVehicles={setVehicles}
         nearbyRoutes={platformRoutes(busStop)}
-        markers={sheet === "cameras" ? [...cameraMarkers,...stops.markers] : markers}
+        markers={trafficOpen ? [...cameraMarkers,...stops.markers] : markers}
         activeId={activeMarker ?? site?.name ?? (sheet==="venue" ? venueCivic?.id ?? venuePlace?.id ?? savedVenue?.markerId : undefined)}
         onMarker={onMarker}
       />
@@ -1226,7 +1230,7 @@ export function HomeApp({
       {!site && sheet ? (
         <section key={sheet+depth} aria-label="상세 안내" className={`home-sheet detail-sheet${sections.some(({ id }) => id === sheet) ? " dock-sheet" : ""}${sheet === "news" ? " calendar-sheet" : ""}${sheetClass}`}>
           {!inlineCameraClose && <div className="panel-actions">
-            {calendarTabs}
+            {calendarTabs}{trafficHeading}
             {previousLabel && !(sheet==="news" && previous==="news") && <button type="button" className="sheet-back" onClick={back}>‹ {previousLabel}</button>}
             <button className="sheet-close" type="button" onClick={() => setSheet(null)}>닫기</button>
           </div>}
@@ -1240,7 +1244,7 @@ export function HomeApp({
             </div>
           )}
           {civicPanel}{pinPanel}{publications}
-          {(sheet === "traffic" || sheet === "cameras") && <Traffic feed={roadFeed} cameras={sheet === "cameras"} onOpen={setSheet} camera={camera} onCamera={chooseCamera} closeCamera={inlineCameraClose} />}
+          {trafficPanel}
           {sheet === "weather" && <WeatherPanel weather={weather} air={air} tomorrow={weatherDate===seoulDay(new Date(Date.now()+DAY_MS)).date} />}
           {sheet === "health" && <>
             <h2>집 근처 병의원·약국</h2>

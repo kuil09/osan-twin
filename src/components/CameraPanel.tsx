@@ -8,7 +8,19 @@ import sites from "@/lib/map/traffic-cameras.json";
 
 export type CameraProps = {camera?: LocalCamera; closeCamera?: () => void; onCamera?: (camera?: LocalCamera) => void};
 
-const roads = ["시내 교차로", "국도 1호선", "경부고속도로", "수도권제2순환선", "평택화성고속도로"];
+// Keep the directory, the map and the player on the same set of verified points.
+export const cameraGroups = ["시내 교차로","국도 1호선","경부고속도로","수도권제2순환선","평택화성고속도로"].map(road=>({
+  road, points:sites.items.filter(point=>point.road===road),
+}));
+
+export function CameraButtons({points, current, choose}:{
+  points:LocalCamera[]; current?:LocalCamera; choose:(point:LocalCamera)=>void;
+}) {
+  return points.map(point=><button type="button" key={point.id} data-entry={"camera-"+point.slug}
+    aria-pressed={current ? point.id===current.id : undefined} onClick={()=>choose(point)}>
+    <b>{point.name}</b><small>{point.dong}</small>
+  </button>);
+}
 
 function localDetail(point: LocalCamera) {
   const source = point.provider.replace("민자고속도로-", "").replace("경기도교통정보센터-경기도", "경기도교통정보센터");
@@ -136,12 +148,9 @@ export function CameraPanel({camera, onCamera, closeCamera}:CameraProps) {
       extra ? <CameraPlayer key={extra.id+"/"+attempt} camera={extra} retry={again}/> :
       <p role="status">이 주소의 CCTV가 목록에 없어요. 아래에서 지점을 선택해 주세요.</p>}
     <div className="camera-list" role="group" aria-label="오산시 교통 CCTV 지점">
-      {roads.map(road => <div className="camera-road" key={road} role="group" aria-label={road}>
+      {cameraGroups.map(({road,points}) => <div className="camera-road" key={road} role="group" aria-label={road}>
         <h3>{road}</h3>
-        {points.filter(({item}) => item.road === road).map(({item}) => <button key={item.id} type="button"
-          aria-pressed={item.id === camera?.id} onClick={() => choose(item)}>
-          <b>{item.name}</b><small>{item.dong}</small>
-        </button>)}
+        <CameraButtons points={points} current={camera} choose={choose}/>
       </div>)}
       {others.length > 0 && <div className="camera-road" role="group" aria-label="기타 지점">
         <h3>기타 지점</h3>

@@ -102,11 +102,15 @@ try {
     const snap=async s=>{ if(out)await page.screenshot({path:join(out,width+"-"+s+".png"),animations:"disabled"}); };
     try {
       await page.goto(base,{waitUntil:"domcontentloaded"});
-      const menu=page.locator(".traffic-controls").getByRole("button",{name:"교통 CCTV"});
+      const menu=page.locator(".traffic-controls").getByRole("button",{name:"도로 상황·CCTV",exact:true});
       await menu.waitFor();
       assert.deepEqual(requests,[]);
       const directory=page.waitForResponse(r=>r.url()===base+"/api/cameras");
       await click(menu);
+      await page.locator(".traffic-overview").waitFor();
+      assert.deepEqual(requests,[]);
+      assert.equal(await page.locator(".camera-player").count(),0);
+      await click(page.locator(".road-junctions button").first());
       await page.frameLocator(".camera-viewport iframe").getByText("Selected point").waitFor();
       assert.deepEqual(embeds,["/cctv/17358"]);
       assert.equal(page.url(),base+"/#cctv/osan-ic");
@@ -147,6 +151,9 @@ try {
       previous=await video.elementHandle();
       await page.goBack();
       await released(previous);
+      await page.locator(".traffic-overview").waitFor();
+      assert.equal(page.url(),base+"/#traffic");
+      await page.goBack();
       await sheet.waitFor({state:"hidden"});
       nearby=true;
       await page.goto(base+"/#cctv/osan-ic",{waitUntil:"domcontentloaded"});

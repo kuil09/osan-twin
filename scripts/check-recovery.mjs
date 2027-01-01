@@ -34,7 +34,7 @@ try {
     const cameras=async mode=>{
       const stored=await storage();
       const original=mode==="home"?null:await query();
-      await button("교통 CCTV").click();
+      await button("도로 상황·CCTV").click();
       const options=sheet.locator(".camera-list button");
       await options.first().waitFor();
       for (const choice of [options.first(), options.last()]){
@@ -52,7 +52,12 @@ try {
         await page.locator(".home-clay-marker.selected-place").filter({hasText:label}).waitFor();
       }
       await shot(mode);
-      if(mode==="edit")await page.goBack();
+      if(mode==="edit"){
+        await page.goBack();
+        await page.locator(".traffic-overview").waitFor();
+        assert.equal(await sheet.locator("iframe,video").count(),0);
+        await page.goBack();
+      }
       else await close.click();
       await sheet.waitFor({state:"hidden"});
       if(original)assert.equal(await query(),original);

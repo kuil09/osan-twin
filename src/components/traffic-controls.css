@@ -4,25 +4,18 @@
   border:1px solid var(--line); background:var(--floating); border-radius:18px;
   box-shadow:var(--shadow-float); padding:3px;
 }
-.traffic-controls button, .traffic-actions :is(button,a) {
-  display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:38px;
+.traffic-controls button {
+  display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px;
   font-size:.84rem; font-weight:700; background:none; border:0; border-radius:15px;
   padding:0 12px; color:var(--ink); white-space:nowrap;
 }
 .traffic-controls button {color:var(--primary-strong);cursor:pointer}
-.traffic-controls::before {
-  content:""; align-self:center; width:1px; height:20px; background:var(--control-edge); order:1;
-}
-.traffic-controls button:last-child {order:2}
 .traffic-controls button::after {
   content:""; width:5px; height:5px; border:solid currentColor; border-width:2px 2px 0 0;
   transform:rotate(45deg);
 }
 @media (hover:hover) {
   .traffic-controls button:hover {background:var(--primary-hover)}
-}
-.traffic-actions button {
-  background:var(--primary); color: var(--on-primary);
 }
 .traffic-controls button span { font-size:.78rem; font-weight:550; }
 .road-legend,.road-legend span,.road-status b { display:inline-flex; align-items:center; gap:5px; }
@@ -40,8 +33,6 @@
 .health-row strong[data-open=true] {color:var(--open)}
 .traffic-view h2 { margin:.35rem 0; font-size:1.25rem; }
 .traffic-view p {line-height:1.6; word-break:keep-all; margin:10px 0;}
-.traffic-actions {display:flex; align-items:center; gap:5px;}
-.traffic-actions a {background:var(--primary-soft);}
 .traffic-view summary { cursor:pointer; padding:14px 0; font-weight:700; }
 .map-labels .camera-label {
   width:max-content;min-height:44px;justify-content:center;cursor:pointer;
@@ -203,5 +194,34 @@
 .map-feed.with-roads :is(.road-legend,.road-coverage) {flex:0 0 100%; justify-content:center; text-align:center;}
 .map-feed.with-roads .road-legend i {width:12px;}
 .map-feed.with-roads .road-coverage {font-size:.6875rem; white-space:normal; word-break:keep-all;}
-.road-status b {flex:none;}
-.road-status b small {font-weight:500; margin-right:4px; color:var(--muted);}
+
+.home-page .home-sheet .panel-actions h2 {
+  margin:0; padding:4px; font-size:1.08rem; letter-spacing:-.02em;
+}
+.road-summary {
+  margin:10px 0 0; display:grid; gap:2px; padding:10px 12px; border-radius:14px;
+  background:var(--surface-soft); font-size:.86rem; line-height:1.5;
+}
+.road-summary span + span {color:var(--muted); font-size:.8rem}
+.home-page .traffic-overview .road-junctions h3 {margin:12px 0 6px; font-size:.94rem}
+.traffic-overview .camera-road {margin-bottom:12px}
+.traffic-overview .camera-road button {color:var(--primary-strong); background:var(--primary-soft); cursor:pointer}
+.traffic-overview .camera-road button:hover {border-color:var(--primary)}
+.traffic-overview .camera-road b {display:block}
+.road-group {border-bottom:1px solid var(--line)}
+.road-group summary {
+  list-style:none; display:flex; gap:8px; align-items:center; justify-content:space-between;
+  padding:10px 2px; min-height:54px; line-height:1.4; font-size:.94rem;
+}
+.road-group summary::-webkit-details-marker {display:none}
+.road-group summary strong {display:flex; align-items:center; gap:10px; flex:none; color:var(--primary-strong); font-size:.84rem}
+.road-group summary strong::after {
+  content:""; width:6px; height:6px; border:solid currentColor; border-width:0 2px 2px 0;
+  transform:translateY(-2px) rotate(45deg); margin-right:4px;
+}
+.road-group[open] summary strong::after {transform:translateY(2px) rotate(225deg)}
+.road-group summary .road-status {display:flex; justify-content:flex-start; flex-wrap:wrap; gap:4px 10px; padding:0; min-height:0; border:0}
+.road-reading {display:flex; gap:7px; align-items:center; font-variant-numeric:tabular-nums; white-space:nowrap}
+.road-reading small {font-size:.81rem; color:var(--muted); font-weight:500}
+.road-reading b {font-size:.8rem; padding:3px 9px; border-radius:9px;}
+.more-traffic {display:inline-flex; min-height:44px; align-items:center; color:var(--primary-strong); font-size:.89rem; font-weight:bold;}

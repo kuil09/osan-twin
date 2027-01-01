@@ -34,6 +34,8 @@
 
 ## 교통 CCTV
 
+등록 전·후 지도와 출근길 안내는 [도로 상황·CCTV](https://osan-twin.vercel.app/#traffic) 한 곳으로 연결한다. [화면](../src/components/TrafficControls.tsx)은 지점 원장의 도로 단위로만 묶는다. 경기대로는 국도 1호선, 수도권제2순환고속도로는 원장의 수도권제2순환선과 연결한다. 시내 교차로에는 근처 도로 평균을 임의로 붙이지 않는다. 지점 선택 전에는 영상이나 원격 영상 목록을 요청하지 않는다. 선택 후에는 기존 `#cctv/<slug>` 주소만 공개한다. 지점 전환은 해당 기록을 교체하고 뒤로 가면 펼친 도로와 스크롤까지 복원한다. 닫기는 전체 상세를 닫는다. `scripts/check-traffic-ui.mjs <포트>`는 최신·만료·공개 주소·복귀를, `scripts/check-camera-dialog.mjs <포트>`는 재생, 탭 이탈, 해제를 검증한다.
+
 [지점 원장](../src/lib/map/traffic-cameras.json)은 [경기도 교통지도](https://gits.gg.go.kr/web/trafficInfo/webMapInfo.do?opt=3)와 각 제공처를 대조한 19곳이다. `#cctv`는 오산IC, `#cctv/stadium`은 오산운동장사거리로 연결된다. 시내 교차로 2곳은 [공개 플레이어](https://mylink.kr/cctv/region.php?sido=경기도&sigungu=오산시)를 사용하고 나머지 17곳은 ITS 영상부터 시도한다.
 
 - [공식 CCTV 화상자료](https://www.data.go.kr/data/15040466/openapi.do)는 소통 승인과 별도다. [중계](../relay/src/traffic-cameras.ts) `/its/cameras`는 `https://openapi.its.go.kr:9443/cctvInfo`를 `ex`, `its` 순서로 호출한다. XML 요청에 JSON 오류도 판독한다. `cctvType=4` HTTPS HLS를 먼저 쓰며 특정 공급자 장애 뒤 다음 회차에 5번 HTTPS 클립을 시도한다. 2시간 목록, 달력 일수 비례 월 최대 900회, 1회 갱신에 2건 차감이다. 양쪽 모두 일시 장애면 15분, 양쪽 모두 승인 차단이면 24시간 뒤 재검사한다. 승인 변경 처리는 [중계 운영 안내](../relay/README.md)를 따른다.
