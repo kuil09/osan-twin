@@ -9,6 +9,7 @@
 처음 참여하면 [아키텍처와 변경·검증 절차](docs/architecture.md)를 먼저 읽어 주세요. [데이터와 API 찾아보기](docs/data-sources.md)에서 정보별 출처, 제공 범위, 가공 파일, 관련 코드와 테스트를 찾을 수 있습니다.
 
 - [지도·좌표와 시설](docs/map-data.md) · [교통·기상·환경](docs/transport-data.md) · [시민 생활 정보](docs/community-data.md) · [교육 정보](docs/education-data.md)
+- [외부 교차 검증](docs/architecture.md#verify-external)은 `npm run check:sources:portal`로 포털의 공개 배포 정보를, `npm run check:sources:site`로 운영 다운로드와 생활정보를 대조합니다. [원본 CSV 검증](docs/community-data.md#verify-files)은 저장소 밖의 공식 배포 파일을 사용합니다.
 - [출처 등록부](docs/source-catalog.json)는 코드와 함께 관리합니다. `npm run check:sources`는 등록 누락, 문서 링크, 코드와 자료의 지문, 초기 자료의 명단·시각·용량·해시를 대조하며 `npm run build`에서도 실행됩니다.
 - 자료와 처리 방식이 달라졌다면 먼저 근거와 기준일을 확인합니다. 문서를 수정하고 `npm run sources:update`로 목록을 다시 만든 뒤 `npm run test:unit`과 관련 화면 검사를 실행합니다. [기여 가이드](AGENTS.md)
 

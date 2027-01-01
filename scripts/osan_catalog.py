@@ -2,6 +2,7 @@
 
 python3 scripts/osan_catalog.py --cache /tmp/osansrc
 python3 scripts/osan_catalog.py --api --request-budget 20
+python3 scripts/osan_catalog.py --verify-files /tmp/osansrc
 
 API mode uses ODCLOUD_SERVICE_KEY from the environment and refreshes only
 displayable API-backed tables. All other records retain their prior snapshot.
@@ -10,6 +11,7 @@ Only keep allowlisted display fields. Raw files stay outside the repository.
 """
 import argparse
 import csv
+import hashlib
 from datetime import datetime, timedelta, timezone
 import io
 import json
@@ -178,6 +180,97 @@ def display(pk, r):
     return None
 
 
+# One release is missing a label. Do not carry a name down to the next row.
+# Both prices and their common category were independently verified at
+# https://www.osuc.or.kr/brd/board/339/L/menu/211 on 2027-01-01 (품명 카페트).
+def match_carpet_fee(records):
+    blank = ['', '', '1㎡ 미만', '2000', '2026-08-25']
+    large = ['기타', '카페트', '1㎡ 이상', '4000', '2026-08-25']
+    if not any(not r[1] for r in records):
+        return
+    if (records.count(blank) != 1 or records.count(large) != 1
+            or sum(1 for r in records if r[1] == '카페트') != 1):
+        raise ValueError('Review fee names, edition and amounts for 15097803')
+    records[records.index(large)][:2] = ['생활용품', '카페트']
+    records[records.index(blank)][:2] = ['생활용품', '카페트']
+
+
+def csv_rows(pk, raw):
+    encoding = 'utf-8-sig'
+    try:
+        text = raw.decode(encoding)
+    except UnicodeDecodeError:
+        encoding = 'cp949'
+        text = raw.decode(encoding)
+    reader = csv.reader(io.StringIO(text, newline=''))
+    header = [v.strip() for v in next(reader, [])]
+    if len(header) < 2 or (pk in HEADERS and '|'.join(header) != HEADERS[pk]):
+        raise ValueError('Review changed columns for ' + pk)
+    return encoding, header, reader
+
+
+def project_rows(pk, header, reader):
+    records = []
+    count = 0
+    for row in reader:
+        if not any(row):
+            continue
+        count += 1
+        if pk not in HEADERS:
+            continue
+        if len(row) != len(header):
+            raise ValueError('Unaligned columns for ' + pk)
+        records.append([' '.join(v.split()) for v in row])
+    if pk == '15097803':
+        match_carpet_fee(records)
+    rows = []
+    for row in records:
+        entry = display(pk, row)
+        if not entry or not entry[0]:
+            raise ValueError('Review empty display row for ' + pk)
+        rows.append(list(entry))
+    if pk == '15155301':
+        rows.reverse()
+    return count, rows
+
+
+def fingerprint(content):
+    return hashlib.sha256(content).hexdigest()
+
+
+def verify_files(folder, candidate=None):
+    """Rebuild only displayable columns. Never copy raw CSVs into the repository."""
+    checked_on = datetime.now(timezone(timedelta(hours=9))).date().isoformat()
+    saved = json.loads(OUT.read_text(encoding='utf-8'))
+    index = {row['id']: row for row in saved['items'] if row['rows']}
+    if set(index) != set(HEADERS):
+        raise ValueError('Review catalogue membership')
+    records = {}
+    for pk in sorted(HEADERS):
+        item = index[pk]
+        raw = (folder / (pk + '.csv')).read_bytes()
+        encoding, header, reader = csv_rows(pk, raw)
+        count, rows = project_rows(pk, header, reader)
+        if count != item['count'] or rows != item['rows']:
+            raise ValueError('Review source and display rows for ' + pk)
+        output = json.dumps(rows, ensure_ascii=False, separators=(',', ':')).encode()
+        records[pk] = dict(encoding=encoding, bytes=len(raw), sha256=fingerprint(raw),
+                           updated=item['updated'], rows=len(rows), publicSha256=fingerprint(output))
+    evidence = OUT.parents[2] / 'docs' / 'osan-file-audit.json'
+    if candidate is not None:
+        target = candidate.resolve()
+        if (target.suffix != '.json' or OUT.parents[2] in target.parents
+                or target.exists() or candidate.is_symlink()):
+            raise ValueError('Choose a new .json file outside the repository')
+        with target.open('x', encoding='utf-8') as stream:
+            json.dump(dict(checkedOn=checked_on, items=records), stream, ensure_ascii=False, indent=2)
+            stream.write('\n')
+        print('Wrote review candidate. Compare it to docs/osan-file-audit.json before committing.')
+    elif json.loads(evidence.read_text(encoding='utf-8'))['items'] != records:
+        raise ValueError('Review file bytes or date changes against docs/osan-file-audit.json')
+    print(len(records), 'official files,', sum(v['rows'] for v in records.values()), 'display rows match')
+
+
 def build(cache, client=None):
     source = json.loads((cache / 'catalog.json' if cache else OUT).read_text(encoding='utf-8'))
     index = {item['id']: item for item in source['items']}
@@ -192,29 +285,8 @@ def build(cache, client=None):
             reader = client.rows(item)
         else:
             raw = (cache / (pk + '.csv')).read_bytes()
-            try:
-                text = raw.decode('utf-8-sig')
-            except UnicodeDecodeError:
-                text = raw.decode('cp949')
-            reader = csv.reader(io.StringIO(text, newline=''))
-            header = [v.strip() for v in next(reader)]
-            if len(header) < 2 or (pk in HEADERS and '|'.join(header) != HEADERS[pk]):
-                raise ValueError('Review changed columns for ' + pk)
-        rows = []
-        count = 0
-        for row in reader:
-            if not any(row):
-                continue
-            count += 1
-            if pk not in HEADERS:
-                continue
-            if len(row) != len(header):
-                raise ValueError('Unaligned columns for ' + pk)
-            entry = display(pk, [' '.join(v.split()) for v in row])
-            if entry and entry[0]:
-                rows.append(entry)
-        if pk == '15155301':
-            rows.reverse()
+            _, header, reader = csv_rows(pk, raw)
+        count, rows = project_rows(pk, header, reader)
         result.append(dict(id=pk, name=name, provider=item['provider'], url=item['url'],
                            updated=item['updated'], count=count, rows=rows,
                            **({'api': item['api']} if item.get('api') else {})))
@@ -233,10 +305,19 @@ if __name__ == '__main__':
     mode.add_argument('--cache', type=Path)
     mode.add_argument('--api', action='store_true', help='Refresh only public display tables with an API')
     parser.add_argument('--request-budget', type=int, help='Total ODcloud requests allowed across tables (1-150)')
+    mode.add_argument('--verify-files', type=Path, help='Verify the 17 published tables against their official CSVs')
+    parser.add_argument('--evidence-candidate', type=Path, help='Create a separate digest record for review')
     args = parser.parse_args()
+    if args.evidence_candidate and not args.verify_files:
+        parser.error('Use --evidence-candidate with --verify-files')
     if args.api != (args.request_budget is not None):
         parser.error('Use --api and --request-budget together')
     try:
-        build(args.cache, OdCloud(args.request_budget) if args.api else None)
+        if args.verify_files:
+            verify_files(args.verify_files, args.evidence_candidate)
+        else:
+            build(args.cache, OdCloud(args.request_budget) if args.api else None)
+    except (OSError, UnicodeError, csv.Error, json.JSONDecodeError):
+        parser.error('Check file paths, encoding and source formats')
     except ValueError as exc:
         parser.error(str(exc))

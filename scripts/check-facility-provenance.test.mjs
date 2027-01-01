@@ -5,8 +5,9 @@ import { appendProvenance, facilitySections, matchRows, rules } from "./facility
 
 const read=path=>JSON.parse(readFileSync(new URL("../"+path,import.meta.url)));
 const snapshot=()=>({
+  fileAudit:read("docs/osan-file-audit.json"),
   features:read("data/facilities.geojson").features, labels:read("data/manifest.json").ko_labels,
-  catalog:read("src/lib/osan-catalog.json"), proof:read("docs/facility-evidence.json"),
+  catalog:read("src/lib/osan-catalog.json"), releases:read("docs/osan-releases.json"), proof:read("docs/facility-evidence.json"),
 });
 const point=[127.07,37.16];
 const f=(t="factory",add={})=>({type:"Feature",geometry:{type:"Point",coordinates:point},
@@ -88,4 +89,11 @@ test("문서와 실제 대조 결과가 연결되고 지점·기준일·출처 �
     Object.assign(s.catalog.items[0],patch);
     assert.throws(()=>facilitySections(s));
   }
+});
+
+test("열람 자료 한 건이 바뀌어도 가공 결과를 공식 파일과 다시 대조한다",()=>{
+  const sample=snapshot();
+  const charge=sample.catalog.items.find(i=>i.id==="15097803");
+  charge.rows[0][1]="변경된 가격";
+  assert.throws(()=>facilitySections(sample),/15097803 공식 CSV와 가공 행 재대조/);
 });

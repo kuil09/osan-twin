@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { cachedJson } from "@/lib/live/client-cache";
-import { addressGroup, catalogFacet, catalogSections, type CatalogId, type CatalogSection } from "@/lib/catalog-sections";
+import { addressGroup, catalogFacet, catalogSections, groupedFees, type CatalogId, type CatalogSection } from "@/lib/catalog-sections";
 import { haversineM } from "@/lib/format";
 import { roadAddress, distanceText } from "@/lib/place-format";
 import { CatalogPrice, VisitLink } from "./PlaceDetails";
@@ -37,12 +37,49 @@ export function OsanCatalog({home}:{home:Location}) {
           if (category !== id) { selectCategory(id); fail(false); }
         }}>{label}</button>)}
     </div>
-    {section?.id === category ? <Results key={category} item={section} home={home}/> :
+    {section?.id === category ? (
+      category === "15097803" ? <WasteFees item={section}/> : <Results key={category} item={section} home={home}/>
+    ) :
       failed ? <div className="nearby-outage" role="status">
         <span>목록을 불러오지 못했어요.</span>
         <button className="nearby-retry" type="button" onClick={()=>{fail(false);retry(n=>n+1)}}>다시 시도</button>
       </div> : <p role="status">목록을 불러오는 중이에요.</p>}
   </details>;
+}
+
+function WasteFees({item}:{item:CatalogSection}) {
+  const [selected, select] = useState("");
+  const [limit, setLimit] = useState(8);
+  const { groups, date } = useMemo(() => groupedFees(item.rows), [item]);
+  const visible = selected ? groups.filter(group => group.name === selected) : groups.slice(0, limit);
+  return <section className="catalog-body" aria-label={item.name}>
+    <h3>{item.name}</h3>
+    <div className="catalog-sort">
+      <label>품목
+        <select value={selected} onChange={e => { select(e.target.value); setLimit(8); }}>
+          <option value="">전체 {groups.length}개 품목</option>
+          {groups.map(({name}) => <option key={name} value={name}>{name}</option>)}
+        </select>
+      </label>
+    </div>
+    <p className="small" aria-live="polite">
+      {selected ? visible[0].fees.length+"개 규격" : item.rows.length+"개 규격"}
+      {date && " · "+date+" 기준"}
+    </p>
+    {visible.map(({name, fees}) =>
+      <article className="catalog-fee" key={name} aria-label={name}>
+        {!selected && <h4>{name}</h4>}
+        <dl>
+          {fees.map(({spec, amount, asOf}, index) =>
+            <div key={index}>
+              <dt>{spec}{!date && asOf && <small>{asOf} 기준</small>}</dt>
+              <dd>{amount}</dd>
+            </div>)}
+        </dl>
+      </article>)}
+    {!selected && groups.length > limit && <button type="button" className="catalog-more"
+      onClick={() => setLimit(n => n + 8)}>다음 {Math.min(8, groups.length - limit)}개 품목 보기</button>}
+  </section>;
 }
 
 function Results({item,home}:{item:CatalogSection; home:Location}) {
@@ -74,7 +111,7 @@ function Results({item,home}:{item:CatalogSection; home:Location}) {
       order.compare(a.row[0],b.row[0]) || order.compare(a.row[1],b.row[1]));
     return visible;
   },[entries,facet,isBag,sort]);
-  const label=id==="15097803"?"품목":isBag||id==="15127124"?"도로명·지번":"종류";
+  const label=isBag||id==="15127124"?"도로명·지번":"종류";
   return <section className="catalog-body" aria-label={item.name}>
     <h3>{item.name} · {item.rows.length}건</h3>
     {isBag && <>

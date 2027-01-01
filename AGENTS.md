@@ -6,3 +6,4 @@
 4. 실제 변경 내용을 검토한 다음 `npm run sources:update`를 실행하고 생성된 차이를 읽는다. `data/manifest.json`이 추적하는 파일의 내용이 바뀌었을 때만 `npm run sources:update -- --refresh-manifest`를 쓴다. 틀린 등록·코드·경로가 검출되면 그 원인을 수정한다. 누락 검사를 끄지 않는다.
 5. `npm run check:sources`, 해당 출처의 테스트, `npm run test:unit`, `npm run build`를 실행한다. 화면을 바꿨으면 실서버와 분리한 로컬 환경에서 모바일·데스크톱 및 로딩·실패 동작까지 확인한다. 저장소 문서와 코드·검증 파일을 같은 변경에 포함한다.
 6. 키, 쿠키, 환경 파일, 원본 개인 정보, 주소가 포함된 로그는 기록하지 않는다. [운영 절차](docs/production.md)를 먼저 확인하고 승인된 대상에만 배포한다. 앱과 [중계기](relay/README.md)의 배포는 별개다. 실제 반영은 커밋·운영 호스트·API 내용으로 확인한다.
+7. [원본과 운영 결과 확인](docs/architecture.md#verify-external)에 따라 배포 전 `npm run check:sources:portal`, 배포 후 `npm run check:sources:site`와 바뀐 정보의 원본·화면 검사를 수행한다. 변경된 자료는 [공식 CSV 검증](docs/community-data.md#verify-files) 등 해당 출처별 절차를 따른다. 결과와 확인할 수 없었던 항목을 이슈에 남긴다. 단순 재생성으로 조회일·기준일을 올리지 않는다.

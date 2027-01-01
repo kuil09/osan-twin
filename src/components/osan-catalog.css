@@ -36,3 +36,20 @@
 @media (max-width:355px) {
   .catalog :is(.catalog-menu,.district-menu) button {font-size:.78rem;min-height:44px}
 }
+
+.home-page .catalog-fee {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.catalog-fee h4 { margin: 0 0 5px; color: var(--ink); font-size: 1rem; }
+.catalog-fee dl { margin: 0; }
+.catalog-fee dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 12px;
+  padding: 5px 0;
+}
+.catalog-fee dt { color: var(--muted); font-size: .92rem; word-break: keep-all; overflow-wrap: anywhere; }
+.catalog-fee dt small { display: block; }
+.catalog-fee dd { color: var(--primary); margin: 0; font-weight: 750; font-variant-numeric: tabular-nums; }

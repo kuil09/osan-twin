@@ -198,14 +198,14 @@
     "id": "catalog",
     "title": "시청 관련 서비스·주차·폐기물",
     "guide": "community-data.md",
-    "origin": "시청 연관 사이트 대조표와 담당 기관 안내, 오산도시공사 판매소·주차장",
-    "sources": ["https://www.osan.go.kr/", "https://www.osuc.or.kr/brd/board/340/L/menu/214", "https://parking.osuc.or.kr/park/introduction"],
+    "origin": "시청 연관 사이트와 담당 기관 안내, 오산시·도시공사 공식 파일과 판매소·주차장",
+    "sources": ["https://www.osan.go.kr/", "https://www.osuc.or.kr/brd/board/340/L/menu/214", "https://parking.osuc.or.kr/park/introduction", "https://www.data.go.kr/data/15097803/fileData.do", "https://www.data.go.kr/data/15033599/fileData.do", "https://www.osuc.or.kr/brd/board/339/L/menu/211"],
     "use": "주제별 공식 링크를 분류하고 주차장·판매소·수거 권역은 이름과 도로명으로 대조한다. 예약 가능 여부는 추정하지 않는다.",
     "files": ["src/lib/osan-catalog.json", "src/lib/bag-stores.json", "src/lib/map/parking.json", "public/osan-portal-inventory.csv"],
     "routes": ["osan-catalog", "osan-catalog/[category]"],
-    "code": ["src/lib/catalog-sections.ts", "src/lib/waste.ts", "scripts/osan_catalog.py", "scripts/link-bag-stores.py"],
-    "tests": ["scripts/check-portal-inventory.test.mjs", "scripts/check-waste.test.mjs"],
-    "views": ["src/components/OsanCatalog.tsx", "src/components/WasteGuide.tsx", "src/components/BusinessSupport.tsx"]
+    "code": ["src/lib/catalog-sections.ts", "src/lib/waste.ts", "scripts/osan_catalog.py", "scripts/link-bag-stores.py", "scripts/check-portal-releases.mjs", "docs/osan-releases.json", "docs/osan-file-audit.json"],
+    "tests": ["scripts/check-portal-inventory.test.mjs", "scripts/check-waste.test.mjs", "scripts/check-portal-releases.test.mjs", "scripts/check-city-info.mjs"],
+    "views": ["src/components/OsanCatalog.tsx", "src/components/WasteGuide.tsx", "src/components/BusinessSupport.tsx", "src/components/osan-catalog.css"]
   },
   {
     "id": "centers",
@@ -385,8 +385,8 @@
     "use": "manifest는 초기 패키지의 지정 파일만 검증한다. 파일 공개 허용 목록과 서버 전용 자료를 따로 검사한다. pilot과 cleanup은 초기 기획·감사 근거다.",
     "files": ["data/manifest.json", "data/pilot.json", "data/cleanup.json", "public/licenses/pretendard.txt", "public/file.svg", "public/globe.svg", "public/next.svg", "public/vercel.svg", "public/window.svg"],
     "routes": [],
-    "code": ["src/lib/live/cache.ts", "src/lib/live/client-cache.ts", "src/lib/live/proxy.ts", "src/lib/live/service-key.ts", "src/lib/live/sanitize.ts", "src/lib/public-tools.ts", "relay/src/index.ts", "relay/src/xml.ts", "relay/wrangler.jsonc", "scripts/migrate.mjs", "next.config.ts", "vercel.json", "public/llms.txt", "public/webmcp.md", "src/lib/format.ts", "src/lib/labels.ts", "scripts/check-sources.mjs", "package.json"],
-    "tests": ["scripts/check-live-cache.test.mjs", "scripts/check-public-tools.test.mjs", "scripts/check-source-dates.test.mjs", "scripts/check-source-catalog.test.mjs"],
+    "code": ["src/lib/live/cache.ts", "src/lib/live/client-cache.ts", "src/lib/live/proxy.ts", "src/lib/live/service-key.ts", "src/lib/live/sanitize.ts", "src/lib/public-tools.ts", "relay/src/index.ts", "relay/src/xml.ts", "relay/wrangler.jsonc", "scripts/migrate.mjs", "next.config.ts", "vercel.json", "public/llms.txt", "public/webmcp.md", "src/lib/format.ts", "src/lib/labels.ts", "scripts/check-sources.mjs", "package.json", "scripts/check-source-site.mjs"],
+    "tests": ["scripts/check-live-cache.test.mjs", "scripts/check-public-tools.test.mjs", "scripts/check-source-dates.test.mjs", "scripts/check-source-catalog.test.mjs", "scripts/check-source-site.test.mjs"],
     "views": ["src/components/HomeApp.tsx", "src/components/usePanelStack.ts", "src/components/PublicTools.tsx", "src/components/AppShell.tsx", "src/app/layout.tsx", "src/app/page.tsx", "src/app/map/page.tsx", "src/app/search/page.tsx", "src/app/sources/page.tsx"]
   }
 ]

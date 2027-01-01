@@ -63,6 +63,19 @@ test("시설 지도는 OSM 지점과 대조 좌표에만 ODbL을 명시한다",(
   for (const field of ["osm_","matched_osm","나머지 시설"]) assert.ok(info.notice.includes(field));
 });
 
+test("오산시 공장 명부와 경기도의 위치 자료는 제공기관과 이용 조건을 구분한다", () => {
+  const info = dataNotice("facilities.geojson");
+  const release = JSON.parse(read("docs/osan-releases.json")).items["15033599"];
+  assert.equal(release.license, "type1");
+  assert.match(info.attribution, /경기도 오산시 기업체 현황.+2026-06-30/);
+  assert.ok(info.attribution.includes("https://www.data.go.kr/data/15033599/fileData.do"));
+  assert.ok(info.notice.includes("공공누리 제1유형(https://www.kogl.or.kr/info/licenseType1.do)"));
+  const page = read("src/app/sources/page.tsx");
+  assert.match(page, /href=\{typeOneTerms\}/);
+  assert.match(page, /href=\{osanFactorySource\}/);
+  assert.ok(page.includes("15057023/openapi.do"));
+});
+
 test("침수 참고 자료는 강수량 자료와 지형 조건을 구분한다",()=>{
   const file="scenario_flood.json",info=dataNotice(file);
   const field="top_rainfall_days_openmeteo_2020_2026";

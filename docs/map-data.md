@@ -224,3 +224,7 @@ node scripts/check-osaek-pay.mjs "$base"
 ```
 
 마지막으로 오색시장·성호초, 궐리사와 주변 마트, 소리울도서관, 해독한의원 주변을 축소·확대·회전하며 본다. 같은 장소가 두 번 그려지거나 이름 클릭과 건물 클릭이 다른 곳을 열지 않는지, 동 경계와 도로가 서쪽까지 이어지는지, 모바일에서 시장 목록과 상세를 오가며 선택이 보존되는지 확인한다.
+
+### 공장 명부와 위치 출처 구분
+
+[경기도 오산시 기업체 현황](https://www.data.go.kr/data/15033599/fileData.do)은 2026년 6월 30일 기준, [공공누리 제1유형](https://www.kogl.or.kr/info/licenseType1.do)이다. 지도 원장에는 위치가 연결된 공장 212개가 있다. [경기도 공장등록 현황](https://www.data.go.kr/data/15057023/openapi.do)은 별도 좌표 대조 자료다. 출처 화면, [공개 파일 고지](../src/lib/licenses.ts)와 [포털 배포 기록](osan-releases.json)의 기관·자료명·이용 조건을 함께 검토한다. 시설 파일의 ODbL 고지는 명시된 OpenStreetMap 자료와 대조 좌표에 적용한다.

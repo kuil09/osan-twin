@@ -1,5 +1,7 @@
 // Source-specific notices travel with the public file as well as its download link.
 // "license" covers the named layer or field only. Other sources retain their terms.
+export const osanFactorySource = "https://www.data.go.kr/data/15033599/fileData.do";
+export const typeOneTerms = "https://www.kogl.or.kr/info/licenseType1.do";
 export const odbl = "https://opendatacommons.org/licenses/odbl/1-0/";
 export const osm = "https://www.openstreetmap.org/copyright";
 export const overture = "https://docs.overturemaps.org/attribution/";
@@ -37,9 +39,9 @@ export function dataNotice(file: string): DataNotice | undefined {
       return { attribution: `${overtureCredit}, TomTom`, license: odbl, notice: "오산시 도로·철도 구간을 추출하고 길이와 행정동 정보를 추가했습니다." };
     case "facilities.geojson":
       return {
-        attribution: osmCredit,
+        attribution: `${osmCredit}, 경기도 오산시 기업체 현황(공장등록현황) 2026-06-30 (${osanFactorySource})`,
         license: odbl,
-        notice: "시설 중 ds가 osm_으로 시작하는 지점과 cs가 matched_osm인 대조 좌표에 ODbL이 적용됩니다. 오산시 자료에 시설 유형과 행정동을 붙였습니다. 지도용 자료는 행정안전부 도로명주소, 경기도 공장등록 자료와 상가·승강기 주소로 일부 행정동과 위치를 대조했습니다. 나머지 시설은 각 제공기관의 이용 조건을 확인하세요.",
+        notice: `시설 중 ds가 osm_으로 시작하는 지점과 cs가 matched_osm인 대조 좌표에 ODbL이 적용됩니다. 오산시 공장 명부는 공공누리 제1유형(${typeOneTerms})으로 개방된 자료입니다. 시설을 추려 유형과 행정동을 붙였습니다. 지도용 자료는 행정안전부 도로명주소, 경기도 공장등록 자료와 상가·승강기 주소로 일부 행정동과 위치를 대조했습니다. 나머지 시설은 각 제공기관의 이용 조건을 확인하세요.`,
       };
     case "water.geojson":
     case "landuse.geojson":

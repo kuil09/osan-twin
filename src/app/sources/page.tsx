@@ -8,6 +8,7 @@ import {coursePortal,timetables} from "@/lib/center-visit";
 import { shopReferences } from "@/lib/nearby-shops";
 import { checkedDay } from "@/lib/service-day";
 import { formatDateTime } from "@/lib/format";
+import { osanFactorySource, typeOneTerms } from "@/lib/licenses";
 import { DataLicenses } from "@/components/DataLicenses";
 import { PrivacyChoices } from "@/components/PrivacyChoices";
 import { facilities } from "@/lib/map/municipal";
@@ -359,8 +360,10 @@ export default async function SourcesPage() {
           <li>도로명으로 위치를 정한 공장·중개업소·체육시설·실내놀이터·실내공기질 관리시설·착한가격업소는
             {" "}<a href="https://business.juso.go.kr/jst/jstAddressCuration">행정안전부 도로명주소</a> 2026년 11월 자료의 행정동과 대조했습니다.
             지도 경계와 다르면 주소 기준임을 따로 표시합니다.</li>
-          <li><a href="https://www.data.go.kr/data/15057023/openapi.do">경기도 공장등록 현황</a>의 위치 자료는 2025년 12월 31일 기준입니다.
-            공장 명부의 기준일과 다를 수 있습니다. 우리집 주소 검색에 쓰는 <a href="#apartments">상가·승강기 건물 자료</a>도 위치 대조에 이용했습니다.
+          <li>경기도 오산시가 <a href={typeOneTerms}>공공누리 제1유형</a>으로 개방한
+            {" "}<a href={osanFactorySource}>기업체 현황(공장등록현황)</a>에서 위치를 대조한 사업장을 추려 행정동을 붙였습니다.
+            명부는 2026년 6월 30일, 위치 대조에 쓴 <a href="https://www.data.go.kr/data/15057023/openapi.do">경기도 공장등록 현황</a>은 2025년 12월 31일 기준입니다.</li>
+          <li>우리집 주소 검색에 쓰는 <a href="#apartments">상가·승강기 건물 자료</a>도 위치 대조에 이용했습니다.
             주소 대표점은 실제 출입구와 떨어져 있을 수 있어요.</li>
           <li>지도에만 있는 유치원 표식은 어린이집과 중복될 수 있어 동별 집계에서 뺐습니다. 학교와 의료기관의 전용 지도 정보는 별도 명부로 갱신합니다.</li>
         </ul>

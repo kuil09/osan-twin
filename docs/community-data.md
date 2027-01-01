@@ -89,11 +89,26 @@
 - 일~금 밤 20시부터 다음 날 05시 직전까지 문전 배출을 안내한다. 한국 시간 00·05·20시와 탭 복귀 때 재계산한다. 명절 미수거 안내, 단지별 RFID, 대형폐기물과 [폐가전 수거 예약](https://www.15990903.or.kr/portal/reserve/reserve.do)은 분리한다.
 - `wasteContacts`가 주소의 법정동을 명확히 판별할 때만 담당 업체를 먼저 둔다. 행정동만 있거나 주소가 모호하면 전체 업체를 보여 준다. [배출·연락처 대조 기록](waste-guide.md)과 `check-waste`를 참고한다.
 
-**생활정보.** `catalog-sections.ts`가 시민 화면의 아홉 항목을 정한다. `OsanCatalog.tsx`는 펼친 항목 하나만 `/api/osan-catalog/{category}`에서 받아 브라우저와 응답에 1시간씩 캐시한다. 오류가 나면 해당 분류를 다시 요청할 수 있다. 전체 `/api/osan-catalog`는 과거 자료·집계도 포함한다. 항목별 `updated`는 수동으로 관리하는 원천 자료의 기준일이다.
+**생활정보.** `catalog-sections.ts`가 시민 화면의 아홉 항목을 정한다. `OsanCatalog.tsx`는 펼친 항목 하나만 `/api/osan-catalog/{category}`에서 받아 브라우저와 응답에 1시간씩 캐시한다. 오류가 나면 해당 분류를 다시 요청할 수 있다. 전체 `/api/osan-catalog`는 과거 자료·집계도 포함한다. 시 파일의 `updated`는 포털 수정일이다. 판매소·주차포털 목록은 수집일을 사용한다.
 
 1. 일곱 자료는 공공데이터포털의 [대형폐기물 요금](https://www.data.go.kr/data/15097803/fileData.do), [의류수거함](https://www.data.go.kr/data/15127124/fileData.do), [착한가격업소](https://www.data.go.kr/data/3082153/fileData.do), [배변봉투함](https://www.data.go.kr/data/15142404/fileData.do), [복지시설](https://www.data.go.kr/data/3072088/fileData.do), [실내 놀이터](https://www.data.go.kr/data/15128240/fileData.do), [체육시설](https://www.data.go.kr/data/15033610/fileData.do)이다. `osan-catalog.json`에 각 CSV 설명 페이지와 ODcloud API 주소가 있다.
 2. 공식 API 방식은 `python3 scripts/osan_catalog.py --api --request-budget 20`이다. 숫자는 전체 호출 상한 예시다. `HEADERS`와 등록된 API 주소가 모두 있는 표만 조회하고 나머지는 보존한다. 로컬 파일 방식은 `python3 scripts/osan_catalog.py --cache /경로/공식파일폴더`이며 해당 폴더에 `catalog.json`과 전체 대상 `{id}.csv`가 필요하다. UTF-8 BOM·CP949를 지원한다. 원본 열·행 수·휴대전화 포함 여부와 크기 검사를 통과한 가공본만 저장한다. `--api`는 기존 `api` 주소와 `updated`를 재사용하고 `asOf`만 실행일로 바꾼다. `--cache`는 입력 `catalog.json`의 두 날짜를 유지한다. 매번 포털의 데이터셋 버전과 기준일을 대조한 뒤 해당 주소와 날짜를 함께 고친다.
 3. 나머지 두 항목은 [오산도시공사 종량제봉투 판매소](https://www.osuc.or.kr/brd/board/340/L/menu/214) 검토본 `bag-stores.json`과 [주차포털](https://parking.osuc.or.kr/park/introduction) 자료 `map/parking.json`이다. 판매소 좌표는 `python3 scripts/link-bag-stores.py osan.csv --output /경로/review.json`으로 상가정보와 대조한다. 현재 462건 중 상호·주소가 맞는 171건에만 위치를 연결했다. 결과를 검토한 뒤 반영한다.
+
+<a id="verify-files"></a>
+
+### 오산시 배포 파일 교차 검증
+
+[자료 32종](data-sources.md#osan-files) 중 17종은 표시용으로 변환한 행이 있다. 2027-01-01에 포털에서 공식 CSV 17개를 받아 합계 2,480행을 검증했다. [배포 기록](osan-releases.json)의 `published`는 최초 게시일, `modified`는 포털 수정일이다. `edition`은 포털에 실린 배포본명 원문이다. 제목의 날짜, 각 행의 마지막 날짜, `osan-catalog.json`의 `asOf`, [CSV 검증 기록](osan-file-audit.json)의 `checkedOn`은 서로 다른 값이다. 이 검증으로 예전 자료를 최신 자료로 간주하지 않는다. 나머지 15종은 이 절차에서 메타데이터를 비교한다. 일부 자료는 [지도 시설 검증](map-data.md#facility-validation)에서도 원본을 대조한다.
+
+1. `npm run check:sources:portal`을 실행한다. 포털의 공식 파일자료 탭에서 각 CSV 원본을 받아 저장소 밖의 전용 폴더에 `{자료 ID}.csv`로 저장한다. 대상은 [검증 기록](osan-file-audit.json)의 `items` 키 또는 [변환기](../scripts/osan_catalog.py)의 `HEADERS` 키다. 스프레드시트에서 다시 저장하면 인코딩, 선행 0, 줄바꿈이 변할 수 있다. 개인 연락처가 포함될 수 있는 원본은 커밋하거나 작업 로그에 출력하지 않는다.
+2. `python3 scripts/osan_catalog.py --verify-files /공식원본폴더`를 실행한다. 원본의 인코딩과 SHA-256, 바이트 수, 헤더 순서, 공백 정리·가격 표기·호칭 선택을 거친 표시 행 수와 내용·순서, 자료 수정일을 검증한다. 오산역 일별 유동인구만 최신 일자를 먼저 보여 주도록 역순으로 보관한다. `--verify-files`는 원장을 덮어쓰지 않는다.
+3. 발행기관이 새 파일을 올리면 먼저 변경 내용을 검토한다. 앞 절의 승인된 `--api` 또는 검토한 공식 배포본을 사용하는 `--cache`로 자료를 갱신한다. `--cache`는 32종 전체와 카탈로그가 필요하다. API에 필요한 열이 있고 발급 계정에 사용 권한이 있는지 확인한다. 2027-01-01에 대형폐기물 수수료 변환 API는 현재 설정으로 401을 반환했다. 정부24 조회 성공만으로 개별 변환 API 사용 권한을 판단할 수 없다. 서비스는 검증된 저장본을 읽는다.
+4. `python3 scripts/osan_catalog.py --verify-files /공식원본폴더 --evidence-candidate /외부경로/검토본.json`은 17종이 저장본과 일치할 때만 새 파일에 검토용 지문을 만든다. 이전 기록과 대조한 후 검증 기록에 반영한다. `--verify-files`를 다시 실행하고 [저장소와 운영 검사](architecture.md#verify-external)를 마친다. API 버전만 달라져도 입력 열과 소비 화면을 먼저 확인한다.
+
+**검토된 보완 한 건**. [대형폐기물 원자료](https://www.data.go.kr/data/15097803/fileData.do)의 2026-08-25 배포본은 헤더를 제외한 174번째 행에 품목과 분류가 없다. 2027-01-01 [오산도시공사 가격표의 카페트 두 규격](https://www.osuc.or.kr/brd/board/339/L/menu/211?thisPage=1&brdType=&bbIdx=&searchField=title&searchText=%EC%B9%B4%ED%8E%98%ED%8A%B8)을 대조했다. 1㎡ 미만은 2,000원, 1㎡ 이상은 4,000원이다. 두 규격의 분류는 공사가 제공한 ‘생활용품’으로 통일했다. 시 파일의 큰 규격은 ‘기타’였다. `match_carpet_fee`는 날짜·가격·규격·유일성이 모두 맞을 때만 보완한다. 모호한 빈칸은 작업을 중단한다. [요금 표시](../src/lib/catalog-sections.ts)는 두 행을 한 품목 아래 표시하고 날짜가 다른 경우 규격별 날짜를 남긴다.
+
+**자료별 쓰임**. 오산시 병·의원 파일과 공영주차장 파일은 카탈로그 변환 대상이다. 진료시간과 실제 의료시설 배치에는 [의료기관 별도 명부](map-data.md)를 쓴다. 생활정보 주차 탭은 앞서 설명한 주차포털 자료를 쓴다. 2020년 수영장 강습표와 2021년 도로 굴착허가는 보관 자료다. 현재 모집이나 실시간 도로 공사의 근거로 쓰지 않는다.
 
 거리가 필요한 주변 시설은 `/api/neighborhood`의 POST 응답에서 분류별 가까운 다섯 곳을 보여 준다. 공통 시설 원자료만 메모리에 재사용하며 거리 응답은 `private, no-store`다. 분류와 통계는 `check-portal-inventory`, `check-public-stats`, `check-nearby-shops`로 대조한다.
 

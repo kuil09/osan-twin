@@ -2,6 +2,8 @@
 
 2026년 12월 31일 기준으로 공개 화면, 자료 응답, 서비스 이용 조건을 대조했다. 이 기록은 권리자가 부여한 허락의 범위와 남은 확인 사항을 추적하기 위한 것이다. 개별 계약, 모든 이미지의 권리관계, 전체 데이터베이스의 법적 성격에 대한 판단은 남아 있다.
 
+2027년 1월 1일에는 [오산시·도시공사 32종의 배포 정보](data-sources.md#osan-files)를 다시 확인했다. 31종은 포털의 이용허락범위에 제한 없음으로 표시됐다. [경기도 오산시 기업체 현황](https://www.data.go.kr/data/15033599/fileData.do)은 [공공누리 제1유형](https://www.kogl.or.kr/info/licenseType1.do)이므로 제공기관, 원본, 가공 내용, 이용 조건을 [출처 화면](https://osan-twin.vercel.app/sources#facility-districts)과 시설 다운로드에 표시한다. 명부의 조건을 경기도의 별도 좌표 자료나 OSM에 일괄 적용하지 않는다. 배포 전 [조건과 공개 응답을 대조](architecture.md#verify-external)한다.
+
 ## 현재 적용한 조치
 
 | 대상 | 확인한 조건과 적용 |

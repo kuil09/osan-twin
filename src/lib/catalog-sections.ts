@@ -23,3 +23,20 @@ export function catalogFacet(id:CatalogId, row:string[]) {
   if (["15033610","15128240","3082153"].includes(id)) return row[1].split(" · ")[0];
   return "";
 }
+
+// Keep the source's size order. A price is only split out when the value is explicit.
+export function groupedFees(rows: string[][]) {
+  type Fee = {spec:string; amount:string; asOf:string};
+  const byName = new Map<string, Fee[]>();
+  const dates = new Set<string>();
+  for (const [name, detail, asOf] of rows) {
+    const fields = detail.split(" · ");
+    const known = fields.length === 3 && /^[\d,]+원$/.test(fields[1]);
+    const fees = byName.get(name) ?? [];
+    fees.push({spec:known ? fields[0] : detail, amount:known ? fields[1] : "", asOf});
+    byName.set(name, fees);
+    dates.add(asOf);
+  }
+  const groups = Array.from(byName, ([name, fees]) => ({name, fees}));
+  return { groups, date: dates.size === 1 ? rows[0][2] : "" };
+}

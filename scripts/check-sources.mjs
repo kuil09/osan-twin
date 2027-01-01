@@ -1,5 +1,6 @@
 // Offline repository audit. Does not read .env, send requests or change source dates.
 import { districtSections } from "./check-facility-districts.mjs";
+import { evidenceFile } from "./check-portal-releases.mjs";
 import { facilitySections } from "./facility-provenance.mjs";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
@@ -245,7 +246,8 @@ export function generate() {
   if (bundles.has("src/lib/osan-catalog.json") || groups.some(g=>g.id==="poi")) {
     out.push(...facilitySections({
       features:json("data/facilities.geojson").features, catalog:json("src/lib/osan-catalog.json"),
-      labels:json(manifest).ko_labels, proof:json("docs/facility-evidence.json"),
+      labels:json(manifest).ko_labels, proof:json("docs/facility-evidence.json"), releases:json(evidenceFile),
+      fileAudit:json("docs/osan-file-audit.json"),
     }), ...districtSections(read));
   }
   out.push("","## 실행 설정의 참조 위치","","값과 등록 상태는 읽지 않는다. 사용처와 장애 시 동작은 [운영 설명](architecture.md)에서 확인한다.","",
@@ -253,7 +255,8 @@ export function generate() {
   for(const name of [...samples.keys()].sort())out.push("| "+code(name)+" | "+samples.get(name).map(f=>link(f)).join(" · ")+" |");
   const generated=out.join("\n")+"\n";
   const sections=anchors(generated);
-  for(const page of new Set([...guides,"docs/architecture.md","docs/production.md","README.md","AGENTS.md","relay/README.md"]))
+  const notes=[...files("docs"),...src,...files("public")].filter(p=>p.endsWith(".md") && p!==inventory);
+  for(const page of new Set([...notes,...guides,"docs/architecture.md","docs/production.md","README.md","AGENTS.md","relay/README.md"]))
     verifyLinks(page, read(page), sections);
   verifyLinks(inventory, generated, sections);
   return generated;

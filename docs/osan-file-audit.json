@@ -1,0 +1,141 @@
+{
+  "checkedOn": "2027-01-01",
+  "items": {
+    "15004587": {
+      "encoding": "cp949",
+      "bytes": 20375,
+      "sha256": "4097ecf1e7a64be54d6b1aef228305ef95e0bed869f3a31a9c01cfc7b7b00ec6",
+      "updated": "2020-06-11",
+      "rows": 170,
+      "publicSha256": "45996dcda72f25dbdc93bfec8c15ced0f72ff3f3b31c724f7e9eb983ce3198c1"
+    },
+    "15033610": {
+      "encoding": "cp949",
+      "bytes": 35982,
+      "sha256": "57d864374835a0e7c31544f945eaac4f24cd4ddb63b4af378cb635146c5cf45a",
+      "updated": "2026-11-27",
+      "rows": 352,
+      "publicSha256": "768d9b7f3d37c4c77402f73b0e0e2d23083f9b99157a8734533e34876f016a0a"
+    },
+    "15034207": {
+      "encoding": "cp949",
+      "bytes": 2730,
+      "sha256": "879dc543047d429ed223b589bd9cae584e073003d300c1b409db1f722d289bc7",
+      "updated": "2020-06-11",
+      "rows": 19,
+      "publicSha256": "cfc172578ef34339af449ce5097eb653444f15f8f49bd7a4e3bb74287fb26c43"
+    },
+    "15085140": {
+      "encoding": "cp949",
+      "bytes": 1036,
+      "sha256": "2d18ca718542eec4004df06fa134c078f9ce5a4efb2e7e556306577ecb3f8168",
+      "updated": "2025-06-25",
+      "rows": 8,
+      "publicSha256": "6b7f5b2f2356ebf844f6c7097323b793768c4762b2cd3b5ea790c27a0aa8f70c"
+    },
+    "15097803": {
+      "encoding": "cp949",
+      "bytes": 9605,
+      "sha256": "c0899a9c982f12667855c8ad2073dab1ebaf269fa60338bec84ad64436a1a24c",
+      "updated": "2026-09-21",
+      "rows": 220,
+      "publicSha256": "697838898369bfa1990dadf7ca8c546c5fa8af3633341a5862bff047a6d37511"
+    },
+    "15097809": {
+      "encoding": "cp949",
+      "bytes": 647,
+      "sha256": "40f59d2c9c1faac6509a74ded05bf9bc1881b252bd4fdf61b36d326124a2f003",
+      "updated": "2026-09-10",
+      "rows": 5,
+      "publicSha256": "d89230f819b0097ace4dad5da1f4ccb1a5619b45492abbba0fa6d315bd59d729"
+    },
+    "15116967": {
+      "encoding": "cp949",
+      "bytes": 1638,
+      "sha256": "dcb03600f9d7e12eee8be8ef4ef58c352ae8e878f0490df12ee42df2245bc7b7",
+      "updated": "2026-12-01",
+      "rows": 3,
+      "publicSha256": "9b6c97ffa8a8371741211fc2fc06a6d3935014ceaadbc9c529bef780c92b084b"
+    },
+    "15127124": {
+      "encoding": "cp949",
+      "bytes": 114334,
+      "sha256": "c532748235043a2dabd11c9d515583010b1f9f2feadc1145dcb167d0f1bd25a3",
+      "updated": "2025-03-17",
+      "rows": 814,
+      "publicSha256": "bdf23b9e4b467d4fb32f13efe905a4834a6519cb6fa11e838e76c5e0bc0b155a"
+    },
+    "15128240": {
+      "encoding": "cp949",
+      "bytes": 4145,
+      "sha256": "923131a4cff9e81fba9d13bacc73a80eaf7f07a5a2768ce8dbf49f7adb7b9870",
+      "updated": "2026-12-07",
+      "rows": 28,
+      "publicSha256": "2e3bc538365dcf4c5b571818450cb04faad2ee5e7a8d94045cc5a19479cc9e23"
+    },
+    "15131101": {
+      "encoding": "cp949",
+      "bytes": 24910,
+      "sha256": "43d0b50a71b5d59f8113ae5d8df9053deb2a7fe58c59dbf1c03114b89e8db485",
+      "updated": "2026-01-16",
+      "rows": 254,
+      "publicSha256": "36568f4c313c4f21c09dc30b9fed2cb5750f22981bf57718735c01f5161e2bad"
+    },
+    "15139670": {
+      "encoding": "cp949",
+      "bytes": 8307,
+      "sha256": "736412159a211be7a3af6cfccb89b8efa48f9378b576621117a0ad6c05728df4",
+      "updated": "2026-05-06",
+      "rows": 24,
+      "publicSha256": "78f931f24efca5dbdc402af595099f217b9071d25122284c8372e6cbe3dfb328"
+    },
+    "15142404": {
+      "encoding": "cp949",
+      "bytes": 1647,
+      "sha256": "24a9961ce2862d625e00935531cdd638a057ced80f5cf9cc2ad0cc4799f186f8",
+      "updated": "2026-03-13",
+      "rows": 19,
+      "publicSha256": "bedd655919d2036729ca5288bd2e81867b808cb208e315a683cfdec38960a341"
+    },
+    "15152164": {
+      "encoding": "cp949",
+      "bytes": 12744,
+      "sha256": "162ce8e73e660dc8dc23036bb78a85162864f4e0f80330a5fb3e072b59d8fdeb",
+      "updated": "2026-10-28",
+      "rows": 121,
+      "publicSha256": "0b4f3399bff38a27cf66687311758b76ac2a6b4a0333b4aa6850764d5fe6f136"
+    },
+    "15155301": {
+      "encoding": "utf-8-sig",
+      "bytes": 12117,
+      "sha256": "26961df201ca63201f283c21f1921a07f4ef7091a2dd15d5f3bd7d7c2cd41c61",
+      "updated": "2026-10-29",
+      "rows": 294,
+      "publicSha256": "f58278206d29931bb1d7ed74b9494d7e1c45659cbc7b58e74f0e2154e2e2a24f"
+    },
+    "3072088": {
+      "encoding": "cp949",
+      "bytes": 627,
+      "sha256": "b26b3b4a5aeee4096b75ff6454054ac121d5ce8f598702db79ed6a43534e8c97",
+      "updated": "2026-06-02",
+      "rows": 4,
+      "publicSha256": "4d236683a0fb0a450d296c80511d716a5432ddc4f4970952337537b0f1ab0c5c"
+    },
+    "3082153": {
+      "encoding": "cp949",
+      "bytes": 5644,
+      "sha256": "e6222c936378680d3429eb9c57b4653622917ad25986a031fa280de260151dc8",
+      "updated": "2026-10-13",
+      "rows": 35,
+      "publicSha256": "173ed4c417dd8ae53bf0269be96b56b9b62a8f27e26b83da9b84e365b1f38c70"
+    },
+    "3082160": {
+      "encoding": "utf-8-sig",
+      "bytes": 11785,
+      "sha256": "cbf16913fab34189d4970a5bbb512afdca3aeff170a380afdc002209d17bdf2e",
+      "updated": "2026-10-30",
+      "rows": 110,
+      "publicSha256": "90cd41c3b997aeb6587dd8fe5654ecb1c52b2f0f34eeb4a4a84c5a07caf50aee"
+    }
+  }
+}

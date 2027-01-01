@@ -87,7 +87,7 @@ test("a missing importer, new endpoint, unlisted setting, stale snapshot or brok
     writeFileSync(file,typeof body==="string"?body:JSON.stringify(body));
   };
   for (const dir of ["scripts","relay/src","migrations","public"]) mkdirSync(join(base,dir),{recursive:true});
-  for (const name of ["check-sources.mjs","check-facility-districts.mjs","facility-provenance.mjs"])
+  for (const name of ["check-sources.mjs","check-portal-releases.mjs","check-facility-districts.mjs","facility-provenance.mjs"])
     copyFileSync(new URL("./"+name, import.meta.url),join(base,"scripts/"+name));
   for (const file of ["README.md","AGENTS.md","relay/README.md","docs/architecture.md","docs/production.md","src/view.ts","scripts/check-demo.mjs"]) put(file,"");
   put("src/lib/data.ts",'export const DATA_FILES = ["events.json"];');
@@ -101,6 +101,11 @@ test("a missing importer, new endpoint, unlisted setting, stale snapshot or brok
   assert.throws(()=>mod.audit({write:true}),/manifest/);
   mod.audit({write:true,refreshManifest:true});
   assert.equal(mod.audit(),mod.audit());
+  put("docs/field-notes.md","[임시 안내](missing-guide.md)");
+  assert.throws(()=>mod.audit({write:true}),/missing-guide.md/);
+  put("docs/field-notes.md","[실행 순서](architecture.md#missing-heading)");
+  assert.throws(()=>mod.audit({write:true}),/missing-heading/);
+  rmSync(join(base,"docs/field-notes.md"));
   put("data/manifest.json",{...baseline,files:baseline.files.slice(1)});
   assert.throws(()=>mod.audit({write:true,refreshManifest:true}),/초기 20개/);
   put("data/manifest.json",baseline);

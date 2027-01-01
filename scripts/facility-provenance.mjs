@@ -1,4 +1,5 @@
 // Offline inventory and matching rules. Only the explicit import command opens local originals.
+import { evidenceFile, metadataURL, terms, validateReleases } from "./check-portal-releases.mjs";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -240,7 +241,11 @@ function validateProof(proof, byType) {
   }
 }
 
-function catalogRows(catalog) {
+function catalogRows(catalog, releases, fileAudit) {
+  date(fileAudit.checkedOn,"공식 CSV 대조일");
+  ensure(Object.keys(fileAudit.items).length===catalog.items.filter(i => i.rows.length).length,
+    "CSV 대조 목록의 자료 수가 달라졌습니다.");
+  validateReleases(catalog, releases);
   const rows=[];
   const ids=new Set();
   date(catalog.asOf,"카탈로그");
@@ -257,16 +262,26 @@ function catalogRows(catalog) {
       ensure(Array.isArray(row) && row.length===3 && row.every(x=>typeof x==="string") && row[0],id+" 카탈로그 열 확인");
       if (row[2]) date(row[2],id);
     }
+    if (local.length) {
+      const check=fileAudit.items[id];
+      ensure(check?.rows===local.length && check.updated===updated && updated<=fileAudit.checkedOn &&
+        Number.isSafeInteger(check.bytes) && check.bytes>0 && /^[a-f0-9]{64}$/.test(check.sha256) &&
+        ["utf-8-sig","cp949"].includes(check.encoding) &&
+        check.publicSha256===createHash("sha256").update(JSON.stringify(local)).digest("hex"),
+        id+" 공식 CSV와 가공 행 재대조 필요 · scripts/osan_catalog.py --verify-files");
+    }
     const days=local.map(row=>row[2]).filter(Boolean);
-    rows.push("| ["+name+"]("+url+") | "+provider+" | "+id+" | "+updated+" | "+count+" | "+
+    const release=releases.items[id];
+    const license=release.license==="type1" ? "제1유형" : "제한 없음";
+    rows.push("| ["+name+"]("+url+") | "+provider+" | ["+id+"]("+metadataURL(id)+") | "+updated+" | "+count+" | "+
       local.length+" | "+range(days)+(days.length && days.length<local.length ? " · "+days.length+"행" : "")+
-      " | "+(api ? "[경로]("+api+")" : "—")+" |");
+      " | "+(api ? "[경로]("+api+")" : "—")+" | ["+license+"]("+terms[release.license].url+") |");
   }
   return rows;
 }
 
-export function facilitySections({features, catalog, labels, proof}) {
-  const official=catalogRows(catalog);
+export function facilitySections({features, catalog, labels, proof, releases, fileAudit}) {
+  const official=catalogRows(catalog, releases, fileAudit);
   const byType=groupsOf(features);
   validateProof(proof,byType);
   const body=[];
@@ -322,10 +337,15 @@ export function facilitySections({features, catalog, labels, proof}) {
     "[카탈로그](../src/lib/osan-catalog.json)의 "+catalog.asOf+" 저장본. "+
     "원본 "+official.length+"종 중 "+catalog.items.filter(i=>i.rows.length).length+"종이 표시용 행을 담고 있다. "+
     "가공 행 수는 [열 변환](../scripts/osan_catalog.py)을 거친 저장 행 수다. 화면의 필터와 별도로 센다. "+
+    fileAudit.checkedOn+"에 [공식 CSV와 표시 결과](osan-file-audit.json) "+
+    Object.values(fileAudit.items).reduce((n,r)=>n+r.rows,0)+"행을 대조했다. "+
     "수정일은 포털 메타데이터, 행 기준일은 변환 결과의 세 번째 열이다. ‘—’는 비어 있는 값이다. "+
     "API는 포털의 공개 경로이며 발급·승인이나 운영 호출을 뜻하지 않는다.","",
-    "| 자료 | 제공기관 | 자료 ID | 수정일 | 원본 행 | 가공 행 | 행 기준일 | API |",
-    "|---|---|---|---|---:|---:|---|---|",...official];
+    "자료 ID는 포털의 공식 JSON 배포 정보로 연결된다. "+releases.checkedOn+"에 대조한 "+
+    "[배포본명·게시일·열·이용 조건](osan-releases.json)을 따로 보관한다. "+
+    "이용 조건은 자료별 표시이며 API 신청·호출 한도와는 별개다. [다시 확인하는 방법](architecture.md#verify-external).","",
+    "| 자료 | 제공기관 | 자료 ID | 수정일 | 원본 행 | 가공 행 | 행 기준일 | API | 이용 조건 |",
+    "|---|---|---|---|---:|---:|---|---|---|",...official];
 }
 
 // Keep existing geometry literals and key order, including the source's decimal precision.
@@ -362,7 +382,8 @@ function run() {
     {input:JSON.stringify(stopIds),maxBuffer:8*1024*1024,encoding:"utf8"}));
   const {features,proof}=reconcile(old,catalog,raw,day??recorded.checkedOn);
   const changed=appendProvenance(text,features);
-  facilitySections({features,catalog,proof,labels:JSON.parse(read("data/manifest.json")).ko_labels});
+  facilitySections({features,catalog,proof,releases:JSON.parse(read(evidenceFile)),
+    fileAudit:JSON.parse(read("docs/osan-file-audit.json")),labels:JSON.parse(read("data/manifest.json")).ko_labels});
   if (write) {
     writeFileSync(path(file),changed);
     writeFileSync(path(evidence),JSON.stringify(proof,null,2)+"\n");

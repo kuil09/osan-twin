@@ -76,7 +76,14 @@ try {
   await click("헌옷통");
   await page.getByText("서동로 103-14",{exact:true}).first().waitFor();
   await click("폐기물 요금");
-  await page.getByText(/대형폐기물 수수료/).first().waitFor();
+  await body.getByRole("heading",{name:"대형폐기물 수수료"}).waitFor();
+  await body.getByLabel("품목").selectOption({label:"카페트"});
+  assert.equal(await body.locator(".catalog-fee").count(),1);
+  assert.equal(await body.locator(".catalog-fee h4").count(),0);
+  const specs=await body.locator(".catalog-fee dl div").allTextContents();
+  assert.deepEqual(specs,["1㎡ 이상4,000원","1㎡ 미만2,000원"]);
+  assert.ok(await body.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+  if (process.env.SHOT_DIR) await body.screenshot({path:process.env.SHOT_DIR+"/fees.png"});
   await click("착한가격업소");
   await summary("오색전 가맹점");
   assert.equal(await body.locator('a[href*="foodsafetykorea.go.kr"]').count(),3);
