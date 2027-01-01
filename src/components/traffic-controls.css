@@ -43,6 +43,18 @@
 .traffic-actions {display:flex; align-items:center; gap:5px;}
 .traffic-actions a {background:var(--primary-soft);}
 .traffic-view summary { cursor:pointer; padding:14px 0; font-weight:700; }
+.map-labels .camera-label {
+  width:max-content;min-height:44px;justify-content:center;cursor:pointer;
+}
+.map-labels .camera-label span {
+  max-width:116px;padding:6px 9px;font-size:.76rem;border:1px solid var(--control-edge);
+}
+.map-labels button.camera-label.selected-place:not(:focus-visible) {
+  outline:none;
+}
+.map-labels .camera-label.selected-place span {
+  color:var(--on-primary);background:var(--primary-strong);border-color:var(--surface);
+}
 .camera-choice h2 {display:flex; align-items:baseline; flex-wrap:wrap; gap:4px 8px;}
 .camera-choice h2 b {min-width:0; overflow-wrap:anywhere;}
 .camera-choice h2 span {font-size:.84rem; letter-spacing:.03em; color:var(--muted);}

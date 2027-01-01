@@ -72,6 +72,19 @@ try{
       await expectMarker(first);
       await snap("first");
       const level=await page.evaluate(()=>history.length);
+      // A marker can be in the DOM while the video intercepts every tap.
+      // Move both ways without the list, force-clicking or manually panning.
+      const adjacent=points.find(p=>p.slug==="osan");
+      for(const item of [adjacent,first]){
+        await expectMarker(item);
+        const marker=page.getByRole("button",{name:item.name+" CCTV",exact:true});
+        const rect=await marker.boundingBox();
+        assert.ok(rect.height>=44,"손가락으로 누를 수 있는 지도 지점");
+        if (width<800) await marker.tap();
+        else await marker.click();
+        await expectPoint(item);
+        assert.equal(await viewer.locator("iframe").count(),1);
+      }
       for(const item of points){
         await pointsList.getByText(item.name,{exact:true}).click();
         await expectPoint(item);

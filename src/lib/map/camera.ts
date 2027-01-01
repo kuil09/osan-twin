@@ -48,3 +48,28 @@ export function handleMapKey(
   }
   commit();
 }
+
+// Frame a nearby pair of traffic cameras in the part of the map left by
+// the player. Both labels retain their real world anchors. Use the current
+// orbit so that selecting the reverse direction doesn't flip the map.
+export function trafficCameraView(
+  point: {x:number; z:number}, others: {x:number; z:number}[], orbit: Orbit,
+  frame: {width:number; height:number; centerY:number; focal:number},
+) {
+  const nearest = others.map(p => ({x:p.x-point.x,z:p.z-point.z}))
+    .map(p => ({...p, distance:Math.hypot(p.x,p.z)}))
+    .filter(p => p.distance > 0 && p.distance < 2000)
+    .sort((a,b) => a.distance-b.distance)[0];
+  const spaceX = frame.width/2 - 72;
+  const spaceY = Math.min(frame.centerY - 72, frame.height-frame.centerY - 18);
+  if (!nearest || spaceX < 80 || spaceY < 22) return;
+  const {theta,phi} = orbit;
+  const side = Math.abs(nearest.x*Math.cos(theta) - nearest.z*Math.sin(theta))/2;
+  const depth = Math.abs(nearest.x*Math.sin(theta) + nearest.z*Math.cos(theta))/2;
+  // The closer end of the pair projects larger. Allow for ground relief,
+  // the six-metre label lift and a finger-sized target at the panel edge.
+  const radius = Math.max(orbit.radius, depth*Math.sin(phi) + frame.focal *
+    Math.max(side/spaceX, (depth*Math.cos(phi)+16)/spaceY));
+  if (radius > 5600) return;
+  return {x:point.x+nearest.x/2, z:point.z+nearest.z/2, radius};
+}

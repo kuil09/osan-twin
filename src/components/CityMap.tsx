@@ -25,7 +25,7 @@ import { compactHeadline, focusedPost, postIdle, postRadius, postSlot, type MapP
 export type { MapPost } from "@/lib/map/post-label";
 import "./map-post.css";
 import { hostBuildingMask } from "@/lib/map/host-buildings";
-import { handleMapKey, placeMapCamera } from "@/lib/map/camera";
+import { handleMapKey, placeMapCamera, trafficCameraView } from "@/lib/map/camera";
 import { clearStopCentres, layoutFacilities } from "@/lib/map/facility-layout";
 import { hoursBasis, type Activity, type HoursMap } from "@/lib/live/hours";
 import type { NearbyPlace } from "@/lib/nearby";
@@ -1401,6 +1401,8 @@ export function CityMap({
             const placement = isHome ? offsets[0] : choices.find(([dx, dy]) => {
               const x = clampX(rawX + dx);
               const y = rawY + dy;
+              if (cameraSpace && marker.id.startsWith("camera:") &&
+                (x+58 > cameraSpace.width || y+4 > cameraSpace.height)) return false;
               if (y < top || y > bottom || Math.abs(x - rawX) > 52 || coversHome(x,y-(marker.activity?.text || number ? 43 : 29),y)) return false;
               if (variantRef.current === "register" && !previousView && Math.abs(x - width / 2) < 72 && Math.abs(y - height * 0.46) < 63) return false;
               if (!previousView && previouslyNear && variantRef.current === "home" && !mobile && x < 489 && y < 262) return false;
@@ -1423,6 +1425,7 @@ export function CityMap({
               button = document.createElement("button");
               button.type = "button";
               button.className = `home-clay-marker ${marker.kind}${marker.open ? " open" : ""}${marker.closingSoon ? " closing-soon" : ""}`;
+              if (marker.id.startsWith("camera:")) button.classList.add("camera-label");
               button.setAttribute("aria-label", marker.kind==="stop"
                 ? [label,...(marker.lines ?? [])].filter(Boolean).join(" · ") : label || "우리 집");
               if (marker.kind==="stop") {
@@ -2187,15 +2190,25 @@ export function CityMap({
 
     let previousView: {x:number; z:number; radius:number; theta:number; phi:number} | undefined;
     let activeSheet: HTMLElement | null = null;
+    let cameraSpace: {width:number; height:number; centerY:number; focal:number} | undefined;
     // A sheet covers the lower map on a phone and the right edge on a desktop.
     // Shift the camera frustum, not the facility or its geographic coordinates.
     const fitPreview = () => {
       const width = container.clientWidth, height = container.clientHeight;
+      cameraSpace = undefined;
       if (width && height && previousView && activeSheet) {
         const right = width >= 820;
         const dx = right ? Math.min(activeSheet.offsetWidth + 14, width * .47) / 2 : 0;
         const dy = right ? 0 : Math.min(activeSheet.offsetHeight, height * .66) / 2 - 23;
         camera.setViewOffset(width, height, dx, dy, width, height);
+        if (activeSheet.querySelector(".camera-panel")) {
+          cameraSpace = {
+            width: right ? width-activeSheet.offsetWidth-14 : width,
+            height: right ? height : height-activeSheet.offsetHeight,
+            centerY: height/2-dy,
+            focal: height/(2*Math.tan(THREE.MathUtils.degToRad(camera.fov/2))),
+          };
+        }
       } else if (camera.view?.enabled) camera.clearViewOffset();
       requestPresent();
     };
@@ -2546,6 +2559,18 @@ export function CityMap({
           previousView = undefined;
         }
         observePreview(Boolean(point));
+        if (point && cameraSpace && activeRef.current?.startsWith("camera:")) {
+          const map = projector;
+          const others = markersRef.current.filter(m=>m.id.startsWith("camera:") && m.id!==activeRef.current)
+            .map(m=>map.xz(m.lon,m.lat));
+          const pair = trafficCameraView(target,others,orbit,cameraSpace);
+          if (pair) {
+            target.x = pair.x;
+            target.z = pair.z;
+            orbit.radius = pair.radius;
+            clampTarget();
+          }
+        }
         requestPresent(2);
       },
       setLive: (payload) => {

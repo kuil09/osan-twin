@@ -12,7 +12,7 @@ registerHooks({
       ? next("./project.ts", context) : next(specifier, context);
   },
 });
-const { placeMapCamera, handleMapKey } = await import("../src/lib/map/camera.ts");
+const { placeMapCamera, handleMapKey, trafficCameraView } = await import("../src/lib/map/camera.ts");
 const terrain = JSON.parse(readFileSync(new URL("../data/terrain.json", import.meta.url), "utf8"));
 const project = makeProjector(terrain.bounds);
 const point = (lon, lat) => {
@@ -74,4 +74,30 @@ test("키보드로 옮긴 좌표를 매번 전달하고 Home은 최초 좌표로
   press("Enter");
   assert.equal(prevented, 3);
   assert.equal(saved.length, 3);
+});
+
+test("오산IC와 경부선 오산 지점은 재생 패널 밖에서 각각 선택할 수 있다", () => {
+  const [a,b] = JSON.parse(readFileSync(new URL("../src/lib/map/traffic-cameras.json",import.meta.url),"utf8")).items
+    .filter(row=>row.slug==="osan" || row.slug==="osan-ic")
+    .map(({lon,lat})=>point(lon,lat).setY(sampleTerrain(terrain,lon,lat)+6));
+  const orbit={theta:-.42,phi:.74,radius:730};
+  for(const [w,h,panelW,panelH] of [[320,512,0,348],[390,788,0,536],[1280,744,500,0],[820,740,383,0]]){
+    const camera=new THREE.PerspectiveCamera(38,w/h,2,40000);
+    const dy=panelH ? Math.min(panelH,h*.66)/2-23 : 0;
+    camera.setViewOffset(w,h,panelW/2,dy,w,h);
+    const frame={width:w-panelW,height:h-panelH,centerY:h/2-dy,focal:h/(2*Math.tan(THREE.MathUtils.degToRad(19)))};
+    const view=trafficCameraView(a,[{x:9000,z:9000},b],orbit,frame);
+    assert.ok(view);
+    assert.deepEqual(trafficCameraView(b,[a],orbit,frame),view);
+    const center=new THREE.Vector3(view.x,0,view.z);
+    placeMapCamera(camera,center,{...orbit,radius:view.radius},terrain,project);
+    const xs=[a,b].map(p=>{
+      const screen=p.clone().project(camera),x=(screen.x+1)*w/2,y=(1-screen.y)*h/2;
+      assert.ok(x>58 && x<frame.width-58 && y>64 && y<frame.height-4,JSON.stringify({w,x,y,frame}));
+      return x;
+    });
+    assert.ok(Math.abs(xs[0]-xs[1])>137);
+    assert.equal(trafficCameraView(a,[],orbit,frame),undefined);
+    assert.equal(trafficCameraView(a,[{x:9000,z:9000}],orbit,frame),undefined);
+  }
 });

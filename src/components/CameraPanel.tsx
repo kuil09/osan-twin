@@ -108,11 +108,11 @@ export function CameraPanel({camera, onCamera}:CameraProps) {
       <PointPlayer key={camera.slug+"/"+attempt} point={camera} direct={direct} retry={again}/> :
       extra ? <CameraPlayer key={extra.id+"/"+attempt} camera={extra} retry={again}/> :
       <p role="status">이 주소의 CCTV가 목록에 없어요. 아래에서 지점을 선택해 주세요.</p>}
-    <h3>다른 지점</h3>
+    <h3>촬영 지점</h3>
     <div className="camera-list" aria-label="오산시 교통 CCTV 지점">
       {points.map(({item}) => <button key={item.id} type="button"
         aria-pressed={item.id === camera?.id} onClick={() => choose(item)}>
-        <b>{item.name}</b><small>{item.dong}</small>
+        <b>{item.name}</b><small>{item.slug==="osan" ? "경부고속도로 · " : ""}{item.dong}</small>
       </button>)}
       {others.map(item => <button key={item.id} type="button"
         aria-pressed={item.id === extra?.id} onClick={() => choose(undefined,item)}>
