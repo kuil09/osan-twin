@@ -12,13 +12,16 @@ import {
   payCategories, payCategory, payIcon, payKey, type IndexedStore, type PayChoice, type PayFilter,
 } from "@/lib/osaek-search";
 import { DAY_MS, seoulDay } from "@/lib/service-day";
+import { canShareRow, sharedStreet } from "@/lib/share-eligibility";
+import { SharePlace } from "./SharePlace";
 import pay from "./osaek-pay.module.css";
 import styles from "./osaek-directory.module.css";
 
-type Directory = PayFeed & {stale:boolean;archived?:boolean};
+type Directory = PayFeed & {stale:boolean;archived?:boolean;shareThrough?:string};
 type Props = {
   home:{lat:number;lon:number}|null;
   choice?:PayChoice;
+  sharedId?:string;
   view:{load:()=>PayFilter|undefined;save:(filter:PayFilter)=>void};
   linked?:{visit:()=>void; label:string};
   choose:(choice:PayChoice,matcher:typeof findOsaekPay)=>void;
@@ -83,9 +86,11 @@ function Official({shop}:{shop?:RegisteredStore}) {
   </a>;
 }
 
-function Details({choice,rows,open,linked}:{choice:PayChoice;linked?:Props["linked"];rows:IndexedStore[];open:(row:IndexedStore)=>void}) {
+function Details({choice,rows,open,linked,through}:{choice:PayChoice;through?:string;linked?:Props["linked"];rows:IndexedStore[];open:(row:IndexedStore)=>void}) {
   const {shop,distance}=choice.focus;
   const {point}=shop;
+  const current=rows.find(row=>row.shop.name===shop.name && row.shop.address===shop.address);
+  const shareAddress=current && canShareRow(through,current.shop) && sharedStreet(current.shop.address);
   const [copied,copyState]=useState<"done"|"manual">();
   const [all,showAll]=useState(false);
   const street="경기도 오산시 "+shop.address;
@@ -119,6 +124,7 @@ function Details({choice,rows,open,linked}:{choice:PayChoice;linked?:Props["link
       </a>}
       <button type="button" onClick={copy}>{copied==="done" ? "주소 복사 완료" : "주소 복사"}</button>
     </div>
+    {shareAddress && <SharePlace kind="pay" id={payKey(shop)} name={shop.name} address={shareAddress}/>}
     {linked && <button type="button" className={styles.linked} onClick={linked.visit}>{linked.label} ›</button>}
     {copied==="manual" && <label className={styles.manual}>길게 누르거나 선택해서 복사하세요.
       <input aria-label="복사할 주소" readOnly value={street} onFocus={e=>e.target.select()}/>
@@ -178,7 +184,7 @@ function Criteria({home,filter,update,rows}:{home:boolean;filter:PayFilter;updat
   </div>;
 }
 
-export default function OsaekDirectory({home,choice,view,choose,linked}:Props) {
+export default function OsaekDirectory({home,choice,view,choose,linked,sharedId}:Props) {
   const {feed,retry,failed}=useDirectory();
   const [filter,setFilter]=useState<PayFilter>(()=>view.load() ?? initialFilter);
   useEffect(()=>view.save(filter),[view,filter]);
@@ -186,10 +192,32 @@ export default function OsaekDirectory({home,choice,view,choose,linked}:Props) {
   const rows=useMemo(()=>indexStores(feed?.items ?? [],lat!=null && lon!=null ?
     point=>haversineM(lat,lon,point.lat,point.lon) : undefined),[feed,lat,lon]);
   const matches=useMemo(()=>filterStores(rows,filter),[rows,filter]);
+  const [dismissed,dismiss]=useState<string>();
+  const incoming=sharedId && sharedId!==dismissed && !choice;
+  // A shared store may be outside a saved filter or beyond the current page.
+  const target=incoming && feed ? rows.find(row=>
+    payKey(row.shop)===sharedId && canShareRow(feed.shareThrough,row.shop)) : undefined;
+  useEffect(()=>{
+    if (!sharedId || !target || !feed) return;
+    // Consume the link once, even if Back restores the original pay panel.
+    // A discarded Strict Mode mount must not create a second history entry.
+    let active=true;
+    queueMicrotask(()=>{
+      if (!active) return;
+      dismiss(sharedId);
+      choose(chooseStore(target,rows,feed.asOf,haversineM),findOsaekPay);
+    });
+    return ()=>{active=false};
+  },[sharedId,target,feed,rows,choose]);
   const open=(row:IndexedStore)=>{
     if (feed) choose(chooseStore(row,matches,feed.asOf,haversineM),findOsaekPay);
   };
-  if (choice) return <Details key={payKey(choice.focus.shop)} linked={linked} choice={choice} rows={rows} open={open}/>;
+  if (choice) return <Details key={payKey(choice.focus.shop)} linked={linked} choice={choice} rows={rows} open={open} through={feed?.shareThrough}/>;
+  if (incoming && feed) return <section className={styles.directory} aria-label="오색전 가맹점">
+    <h2>오색전 가맹점</h2>
+    <p role="status">{target ? "공유받은 가맹점을 여는 중이에요." : "공유받은 가맹점을 현재 명부에서 확인할 수 없어요."}</p>
+    <button type="button" className={styles.more} onClick={()=>dismiss(sharedId)}>오색전 가맹점 목록으로</button>
+  </section>;
   const narrowed=!!(filter.area || filter.category || filter.text || filter.near);
   const update=(change:Partial<PayFilter>)=>setFilter(prev=>({...prev,...change,limit:pageSize}));
   const ordering=filter.text.trim() ? "이름 일치순" : home ? "집에서 가까운 순 · 직선" : "가나다순";

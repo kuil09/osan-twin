@@ -29,6 +29,7 @@ type PlaceFile = {
 };
 
 export type NearbyPlace = {
+  shareable?:false;
   profile?: LifeRecord["profile"];
   id: string;
   kind: "pharmacy" | "clinic" | "library" | "shop";

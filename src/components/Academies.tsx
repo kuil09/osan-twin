@@ -6,7 +6,11 @@ import type { AcademyFeed } from "@/lib/academies";
 import { clayIcon } from "@/lib/clay-icons";
 import { destinationHref } from "@/lib/format";
 import { invalidateJson, pollJson } from "@/lib/live/client-cache";
+import { canShareRow, sharedStreet } from "@/lib/share-eligibility";
+import { SharePlace } from "./SharePlace";
 import styles from "./academies.module.css";
+
+type DirectoryFeed = AcademyFeed & { shareThrough?: string };
 
 type Academy = AcademyFeed["items"][number];
 const pageSize = 18;
@@ -18,13 +22,15 @@ function choices(items: Academy[], field: "dong" | "category" | "course") {
   return [...new Set(items.map(item => item[field]).filter((v): v is string => Boolean(v)))].sort(byName.compare);
 }
 
-function AcademyRow({ item }: { item: Academy }) {
+function AcademyRow({ item, through, focused = false }: { item: Academy; through?: string; focused?: boolean }) {
+  const [expanded, setExpanded] = useState(focused);
+  const shareAddress = expanded && canShareRow(through, item) && sharedStreet(item.address);
   const fees = item.fees?.filter(fee => fee.name && Number.isSafeInteger(fee.won) && fee.won > 0);
   const phone = item.phone?.replace(/[()\s-]/g, "");
   const subject = item.course || item.category;
   const preview = [item.dong, subject, !item.name.endsWith(item.kind) && item.kind].filter(Boolean).join(" · ");
   return (
-    <details className={styles.row}>
+    <details className={styles.row} open={expanded} onToggle={event => setExpanded(event.currentTarget.open)}>
       <summary>
         <span className={styles.label}>
           <strong>{item.name}</strong>
@@ -44,6 +50,7 @@ function AcademyRow({ item }: { item: Academy }) {
           <a href={"tel:" + phone} aria-label={item.name + " 전화 " + item.phone}>전화 {item.phone}</a>
         )}
         </div>
+        {shareAddress && <SharePlace kind="academy" id={item.id} name={item.name} address={shareAddress}/>}
         {item.loaded && <small className={styles.sourceDay}>나이스 연계일 <time dateTime={item.loaded}>{item.loaded}</time></small>}
         {fees && fees.length > 0 && (
           <div className={styles.fees}>
@@ -61,7 +68,7 @@ function AcademyRow({ item }: { item: Academy }) {
   );
 }
 
-function Directory({ feed }: { feed: AcademyFeed }) {
+function Directory({ feed }: { feed: DirectoryFeed }) {
   const [filters, setFilters] = useState(initial);
   const [limit, setLimit] = useState(pageSize);
   const { dong, kind, category, course, hasFees } = filters;
@@ -119,7 +126,7 @@ function Directory({ feed }: { feed: AcademyFeed }) {
         <p className={styles.message}>{items.length ? "조건에 맞는 곳이 없어요. 동네나 분야를 바꿔 보세요." : "공개된 학원·교습소가 없어요."}</p>
       ) : (
         <div key={JSON.stringify(filters)}>
-          {matches.slice(0, limit).map(item => <AcademyRow item={item} key={item.id}/>)}
+          {matches.slice(0, limit).map(item => <AcademyRow item={item} key={item.id} through={feed.shareThrough}/>)}
           {remaining > 0 && (
             <button type="button" className={styles.more} onClick={() => setLimit(limit + pageSize)}>
               {Math.min(pageSize, remaining)}곳 더 보기 <span>{limit} / {matches.length}곳</span>
@@ -131,23 +138,35 @@ function Directory({ feed }: { feed: AcademyFeed }) {
   );
 }
 
-export function Academies() {
-  const [feed, setFeed] = useState<AcademyFeed | null>(null);
+export function Academies({ sharedId }: { sharedId?: string } = {}) {
+  const [dismissed, dismiss] = useState<string>();
+  const [feed, setFeed] = useState<DirectoryFeed | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    return pollJson<AcademyFeed>("/api/academies", 3600_000, result => {
+    return pollJson<DirectoryFeed>("/api/academies", 3600_000, result => {
       setFeed(result);
       setFailed(!result);
     }, 300_000, data => data.stale,
     data => Date.parse(data.asOf + "T00:00:00+09:00") + 86400_000);
   }, [attempt]);
 
+  const incoming = sharedId && sharedId !== dismissed;
+  const item = incoming && feed?.items.find(row => row.id === sharedId && canShareRow(feed.shareThrough, row));
+
   return (
     <section className={styles.directory} aria-label="오산 학원·교습소">
       <h2><Image unoptimized src={clayIcon("class")} width={32} height={32} alt=""/>오산 학원·교습소</h2>
-      {feed ? <Directory feed={feed}/> : failed ? (
+      {incoming && feed ? <>
+        <button type="button" className={styles.more} onClick={() => dismiss(sharedId)}>학원·교습소 목록으로</button>
+        {item ? <>
+          <small className={styles.sourceDay}>
+            나이스 · <time dateTime={feed.asOf}>{feed.asOf}</time> 조회{feed.stale && " · 마지막으로 저장한 목록"}
+          </small>
+          <AcademyRow key={item.id} item={item} through={feed.shareThrough} focused/>
+        </> : <p className={styles.message} role="status">공유받은 학원·교습소를 현재 명부에서 확인할 수 없어요.</p>}
+      </> : feed ? <Directory feed={feed}/> : failed ? (
         <div className={styles.message}>
           <p role="status">교육청 목록을 불러오지 못했어요.</p>
           <button type="button" className={styles.more} onClick={() => {

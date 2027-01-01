@@ -97,11 +97,11 @@
     "origin": "프로젝트 그림, 생성·가공한 아이콘, Three.js와 claymation",
     "sources": ["https://github.com/fournarin/claymation", "https://github.com/mrdoob/three.js"],
     "use": "에셋과 지도의 입체 모형을 구분한다. 출처와 라이선스는 각 파일 및 이력에서 확인한다.",
-    "files": ["public/clay/*", "public/home/*", "public/licenses/claymation.txt", "public/licenses/three.txt"],
+    "files": ["public/clay/*", "public/home/*", "public/licenses/claymation.txt", "public/licenses/three.txt", "src/app/favicon.ico"],
     "routes": [],
-    "code": ["src/lib/clay-icons.ts", "src/lib/map/miniatures.ts", "src/lib/map/civic-models.ts", "src/lib/map/public-models.ts", "src/lib/map/tilt-shift.ts", "scripts/render-station-icons.mjs"],
+    "code": ["src/lib/clay-icons.ts", "src/lib/map/miniatures.ts", "src/lib/map/civic-models.ts", "src/lib/map/public-models.ts", "src/lib/map/tilt-shift.ts", "scripts/render-station-icons.mjs", "scripts/render-brand.mjs", "scripts/service-icons.mjs"],
     "tests": ["scripts/check-map-silhouettes.test.mjs", "scripts/check-theme.test.mjs"],
-    "views": ["src/components/ClayBits.tsx"]
+    "views": ["src/components/ClayBits.tsx", "src/components/AppShell.tsx", "src/components/brand.css"]
   },
   {
     "id": "bus",
@@ -388,5 +388,31 @@
     "code": ["src/lib/live/cache.ts", "src/lib/live/provider-request.ts", "src/lib/live/client-cache.ts", "src/lib/live/proxy.ts", "src/lib/live/service-key.ts", "src/lib/live/sanitize.ts", "src/lib/public-tools.ts", "relay/src/index.ts", "relay/src/xml.ts", "relay/wrangler.jsonc", "scripts/migrate.mjs", "next.config.ts", "vercel.json", "public/llms.txt", "public/webmcp.md", "src/lib/format.ts", "src/lib/labels.ts", "scripts/check-sources.mjs", "package.json", "scripts/check-source-site.mjs", "scripts/prepare-web-release.py", "relay/src/relay-guard.ts", "src/lib/live/provider-budget.ts", "src/lib/live/public-directory.ts"],
     "tests": ["scripts/check-mobile-navigation.mjs", "scripts/check-detail-journey.mjs", "scripts/check-daily-dates.mjs", "scripts/check-home-finder.mjs", "scripts/check-home-pins.mjs", "scripts/check-weather-ui.mjs", "scripts/check-traffic-ui.mjs", "scripts/check-theme.mjs", "scripts/check-live-cache.test.mjs", "scripts/check-provider-request.test.mjs", "scripts/check-public-tools.test.mjs", "scripts/check-webmcp.mjs", "scripts/check-source-dates.test.mjs", "scripts/check-source-catalog.test.mjs", "scripts/check-source-site.test.mjs", "scripts/check-web-release.test.mjs", "scripts/check-client-requests.test.mjs", "scripts/check-provider-budget.test.mjs", "scripts/check-public-directory.test.mjs"],
     "views": ["src/components/HomeApp.tsx", "src/components/usePanelStack.ts", "src/components/PublicTools.tsx", "src/components/AppShell.tsx", "src/app/layout.tsx", "src/app/page.tsx", "src/app/map/page.tsx", "src/app/search/page.tsx", "src/app/sources/page.tsx"]
+  },
+  {
+    "id": "local-services",
+    "title": "생활시설과 도로 안전",
+    "guide": "local-services.md",
+    "origin": "행정안전부와 오산시 파일·표준데이터",
+    "sources": ["https://www.data.go.kr/data/15076764/fileData.do", "https://www.data.go.kr/data/15044951/fileData.do", "https://www.data.go.kr/data/15034533/standard.do", "https://www.data.go.kr/data/15028207/standard.do", "https://www.data.go.kr/data/15129438/standard.do", "https://www.data.go.kr/data/15021107/standard.do", "https://www.data.go.kr/data/15067396/fileData.do", "https://www.data.go.kr/data/15114125/standard.do", "https://www.data.go.kr/data/15139216/standard.do", "https://www.data.go.kr/data/15028201/standard.do", "https://www.osuc.or.kr/cms/content/view/222", "https://www.gov.kr/portal/onestopSvc/alltowncare", "https://www.car365.go.kr/ccpt/carlife/operate/carInspRsvtView.do?_menuId=M620301000", "https://www.safekorea.go.kr/safekorea-kor/flsm/flsm/facilitiesSafteyMap.do?menuSn=235", "https://www.ggc.go.kr/site/regional/communicate/view/17410", "https://www.osancouncil.go.kr/council/viewer/minutes/2745.do", "https://eminwon.osan.go.kr/emwp/emwpIndex.html", "https://findby.co.kr/details/18119-413703198045-st-69af9b53129ffcf5de6c193b", "https://findby.co.kr/details/18148-413703351514-st-69af9b5e129ffcf5de6c6134"],
+    "use": "오산 자료만 추려 시설별로 묶고 거리순이나 이름순으로 표시한다. 현장 개방·재고·실시간 결빙을 추측하지 않는다.",
+    "files": ["src/lib/local-services/civic.json", "src/lib/local-services/daily.json", "src/lib/local-services/street.json"],
+    "routes": [],
+    "code": ["src/lib/local-services/catalog.ts", "src/lib/local-services/guide.ts", "src/lib/map/local-points.ts", "src/lib/public-tools.ts", "scripts/import-civic-services.py", "scripts/import-daily-services.py", "scripts/import-street-services.py", "src/lib/map/public-models.ts", "src/lib/map/host-buildings.ts", "src/lib/map/landmarks.ts", "src/lib/map/civic-places.ts"],
+    "tests": ["scripts/check-local-points.test.mjs", "scripts/check-public-tools.test.mjs", "scripts/check-webmcp.mjs", "scripts/check-local-services.test.mjs", "scripts/check-local-services.mjs"],
+    "views": ["src/components/ServiceLinks.tsx", "src/components/LocalServices.tsx", "src/components/HomeApp.tsx", "src/components/CityMap.tsx", "src/components/CivicPlacePanel.tsx", "src/components/TrafficControls.tsx", "src/components/DailyBrief.tsx", "src/components/SafetyResources.tsx", "src/components/PlaceDetails.tsx", "src/components/useServices.ts", "src/components/services.module.css", "src/app/sources/page.tsx"]
+  },
+  {
+    "id": "share",
+    "title": "시설 공유와 링크 미리보기",
+    "guide": "sharing.md",
+    "origin": "공개 시설 목록과 직접 제작한 이미지, node-qrcode",
+    "sources": ["https://github.com/soldair/node-qrcode", "https://developer.mozilla.org/en-US/docs/Web/API/Navigator/share"],
+    "use": "등록된 시설만 공개 주소에서 연다. 안내 이미지와 QR은 기기에서 만든다. 집·거리·검색 조건은 공유하지 않는다.",
+    "files": ["public/licenses/qrcode.txt"],
+    "routes": [],
+    "code": ["src/lib/share.ts", "src/lib/share-card.ts", "src/lib/share-directory.ts", "src/lib/share-eligibility.ts", "src/lib/shared-page.ts", "src/lib/live/places.ts"],
+    "tests": ["scripts/check-share-directory.test.mjs", "scripts/check-share-directory.mjs", "scripts/check-share.mjs", "scripts/check-share.test.mjs", "scripts/check-exposure.test.mjs"],
+    "views": ["src/components/SharePlace.tsx", "src/components/CityMap.tsx", "src/components/HomeApp.tsx", "src/components/PlaceDetails.tsx", "src/components/CivicPlacePanel.tsx", "src/components/BusStops.tsx", "src/components/BusPanel.tsx", "src/components/RentalDirectory.tsx", "src/components/OsanRentals.tsx", "src/components/Academies.tsx", "src/components/OsaekDirectory.tsx", "src/components/DataLicenses.tsx", "src/components/useMediaDialog.ts", "src/components/usePanelStack.ts", "src/components/share-place.module.css", "src/app/not-found.tsx", "src/app/page.tsx", "src/app/layout.tsx", "src/app/market/osaek/MarketGuide.tsx", "src/app/market/osaek/useMarketView.ts", "src/app/market/osaek/page.tsx"]
   }
 ]

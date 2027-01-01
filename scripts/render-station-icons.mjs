@@ -3,6 +3,9 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { chromium } from "playwright-core";
 
+// Use --services to bake the public-service models with exactly the same lighting.
+const services=process.argv.includes("--services");
+
 const browser=await chromium.launch({channel:"chrome",args:["--enable-unsafe-swiftshader"]});
 try {
   const page=await browser.newPage();
@@ -14,14 +17,16 @@ try {
   await page.route("**/*",async route=>{
     const name=new URL(route.request().url()).pathname.slice(1);
     if(!name)return route.fulfill({contentType:"text/html",body:'<script type="importmap">{"imports":{"three":"/three.js"}}</script>'});
+    if(services && name==="service-icons.js")return route.fulfill({contentType:"application/javascript",body:await readFile("scripts/service-icons.mjs")});
     if(!library[name])return route.abort();
     await route.fulfill({contentType:"application/javascript",body:await readFile("node_modules/three/"+library[name])});
   });
   await page.goto("http://localhost/");
-  const icons=await page.evaluate(async()=>{
+  const icons=await page.evaluate(async services=>{
     const T=await import("three"),{RoundedBoxGeometry}=await import("/rounded.js");
     const renderer=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
-    renderer.setSize(224,160);
+    const aspect=services ? 1 : 1.4;
+    renderer.setSize(services ? 160 : 224,160);
     renderer.shadowMap.enabled=true;
     renderer.shadowMap.type=T.PCFSoftShadowMap;
     const scene=new T.Scene();
@@ -135,7 +140,10 @@ try {
       box(1.004,.926,0,.102,.123,1.34,.05,ivory);
     }
     const icons={};
-    for(const [name,make,angle,tilt] of [["metro",metro,0,.25],["rail",rail,.87,.33],["coach",bus,1.14,.24]]){
+    const models = services ? (await import("/service-icons.js")).serviceIcons({T,mesh,box,disk,bar}) : [["metro",metro,0,.25],["rail",rail,.87,.33],["coach",bus,1.14,.24]];
+    for(const [name,make,angle,tilt] of models){
+      if(name==="logo" || name==="village")renderer.setSize(640,640);
+      else if(services)renderer.setSize(160,160);
       model=new T.Group();
       make();
       scene.add(model);
@@ -154,20 +162,27 @@ try {
         }
       }
       const {x,y}=bounds.getCenter(new T.Vector3()),size=bounds.getSize(new T.Vector3());
-      const half=Math.max(size.x/1.4,size.y)*.526;
-      Object.assign(camera,{left:x-1.4*half,right:x+1.4*half,top:y+half,bottom:y-half});
+      const half=Math.max(size.x/aspect,size.y)*.526;
+      Object.assign(camera,{left:x-aspect*half,right:x+aspect*half,top:y+half,bottom:y-half});
       camera.updateProjectionMatrix();
       renderer.render(scene,camera);
-      icons[name]=renderer.domElement.toDataURL("image/webp",.96).split(",")[1];
+      icons[name]=renderer.domElement.toDataURL(name==="logo" || name==="village" ? "image/png" : "image/webp",.96).split(",")[1];
       scene.remove(model);
       for(const child of model.children){child.material.dispose();child.geometry.dispose()}
     }
     renderer.dispose();
     return icons;
-  });
+  },services);
   await mkdir("public/clay",{recursive:true});
+  if(services){
+    const {renderBrand}=await import("./render-brand.mjs");
+    await renderBrand(page,icons.logo,icons.village);
+    delete icons.logo;
+    delete icons.village;
+  }
   for(const [name,bytes] of Object.entries(icons)){
-    await writeFile("public/clay/station-"+name+".webp",Buffer.from(bytes,"base64"));
+    if(name==="logo") { await writeFile("public/clay/osan-twin.png",Buffer.from(bytes,"base64"));continue; }
+    await writeFile("public/clay/"+(services ? "service-" : "station-")+name+".webp",Buffer.from(bytes,"base64"));
   }
 }finally{
   await browser.close();

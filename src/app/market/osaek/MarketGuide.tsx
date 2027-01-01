@@ -1,5 +1,6 @@
 "use client";
 
+import { SharePlace } from "@/components/SharePlace";
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
@@ -37,6 +38,7 @@ function VisitDetails({ place }: { place:Facility }) {
       <Directions name={place.name+" "+place.address} point={place}/>
     </div>
     <p>{place.access}</p>
+    <SharePlace kind="visit" id={place.id} name={place.name} address={place.address}/>
     <p>{place.description}</p>
     {place.toilet && <p className={s.wc}><b>화장실</b>{place.toilet}</p>}
     {place.phone && <a className={s.phone} href={"tel:"+place.phone}>센터에 전화하기 · {place.phone}</a>}
@@ -68,6 +70,7 @@ function AddressDetails({ building, shop, choose }: { building:Building; shop?:s
       <Directions name={chosen?.name ?? "오산시 "+building.address} point={building}/>
     </div>
     <p className={s.blockHint}>{streetHint(building)}</p>
+    {chosen && <SharePlace kind="market" id={building.id+"/"+chosen.name} name={chosen.name} address={["오산오색시장",building.address,chosen.unit].filter(Boolean).join(" · ")}/>}
     {chosen && <OsaekPay name={chosen.name} address={[building.address, chosen.unit].filter(Boolean).join(", ")}/>}
     {chosen && others.length>0 && <h3 className={s.others}>같은 건물의 다른 가게 {others.length}곳</h3>}
     {others.length>0 && <ul className={s.tenants}>
@@ -94,8 +97,8 @@ function VisitList({ choose }: { choose:(id:string)=>void }) {
   </>;
 }
 
-export function MarketGuide() {
-  const {view,group,setGroup,large,setLarge,toggleMap,list,navigate,back,backTitle} = useMarketView();
+export function MarketGuide({shared}:{shared?:string}) {
+  const {view,group,setGroup,large,setLarge,toggleMap,list,navigate,back,backTitle} = useMarketView(shared);
   const {area,building,facility,tab,shop} = view;
   const catalog = !building && !facility && (!!area || tab==="shops");
   const matching = useMemo(()=>{

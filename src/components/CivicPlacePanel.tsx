@@ -1,3 +1,5 @@
+import { AroundFacility,type ShowService } from "./ServiceLinks";
+import { SharePlace } from "./SharePlace";
 import { useState } from "react";
 import { PinButton } from "./PinButton";
 import { WorkDetail } from "./WorkGuide";
@@ -14,7 +16,7 @@ const SchoolMeals = dynamic(() => import("./SchoolMeals").then(m=>m.SchoolMeals)
   loading: () => <p role="status">학교 정보를 불러오고 있어요.</p>,
 });
 
-export function CivicPlacePanel({ marker, home, compact, excludeNotices, pins }: { pins:string[]; compact?:boolean; excludeNotices?:{url?:string|null}[]; marker: HomeMarker; home: {lat:number;lon:number}|null }) {
+export function CivicPlacePanel({ showService, marker, home, compact, excludeNotices, pins }: { showService:ShowService; pins:string[]; compact?:boolean; excludeNotices?:{url?:string|null}[]; marker: HomeMarker; home: {lat:number;lon:number}|null }) {
   const [label, address, note] = marker.lines ?? [marker.label, "", ""];
   const school = marker.id.startsWith("civic:school:");
   const choices = school ? label.split(" · ") : [label];
@@ -42,11 +44,14 @@ export function CivicPlacePanel({ marker, home, compact, excludeNotices, pins }:
     {note && (school || !city) && <p className="small">{note}</p>}
     <div className="visit-actions">
       <VisitLink name={name} lat={marker.lat} lon={marker.lon}/>
+      <SharePlace kind={school ? "school" : "office"} id={name} name={name} address={roadAddress(address)}/>
       {links.map(entry=><a key={entry.name} target="_blank" rel="noopener noreferrer" href={entry.url}>
         {links.length>1 ? entry.name : school ? "학교 홈페이지" : "센터 안내"} ↗
       </a>)}
       {links.length===1 && links[0].menu && (!school || links[0].label!=="급식 안내") && <a target="_blank" rel="noopener noreferrer" href={links[0].menu}>{name.endsWith("대학교") ? "학사일정" : links[0].label} ↗</a>}
     </div>
+    <AroundFacility open={showService} point={{name,lat:marker.lat,lon:marker.lon}}
+      kinds={school ? ["yellow","care"] : ["kiosk","charger"]}/>
     {school && <SchoolMeals name={name}/>}
     {city && <FacilityDetails name={name} excludeNotices={excludeNotices}/>}
   </section>;

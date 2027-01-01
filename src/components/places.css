@@ -239,7 +239,7 @@
 .home-page .panel-actions .sheet-close {flex:none}
 .home-page .home-sheet :is(.place-head,.bus-panel-head):has(> .sheet-close) {
   position:sticky;top:-10px;z-index:4;flex-wrap:nowrap;gap:6px;
-  margin:0 -4px 10px;padding:3px 0 5px;background:var(--surface);border-bottom:1px solid var(--line);
+  margin:0 0 10px;padding:3px 0 5px;background:var(--surface);border-bottom:1px solid var(--line);
 }
 .home-page .home-sheet :is(.place-head,.bus-panel-head):has(> .sheet-close) h2 {
   flex-wrap:nowrap;overflow-wrap:anywhere;margin:0;font-size:1.07rem;
@@ -322,4 +322,40 @@
   .service-tile strong {font-size:.89rem}
   .service-tile small {font-size:.78rem}
   .service-tile .sheet-icon {width:24px;height:24px}
+}
+
+/* The initial map remains usable above the two equally accessible choices. */
+.register-actions:has(.visitor-services) {grid-template-columns: minmax(0,1fr) minmax(0,1fr)}
+.register-actions:has(.visitor-services) .visitor-links {grid-column:1/-1}
+.register-actions .visitor-services {display:flex;align-items:center;justify-content:center;
+  background:var(--primary-soft);color:var(--primary-strong);border:1px solid var(--line);
+  font-weight:700;font-size:.95rem;gap:6px;padding:6px 4px;min-height:44px;border-radius:14px;cursor:pointer}
+.register-actions .visitor-services:hover {border-color:var(--primary)}
+.home-shell .home-page .home-sheet.detail-sheet.services-sheet,
+.home-shell .home-page .home-sheet.detail-sheet.services-menu {
+  overscroll-behavior:contain;max-height:calc(100% - 34px);
+  padding-bottom:max(16px,env(safe-area-inset-bottom))
+}
+.home-shell .home-page .home-sheet.detail-sheet.services-sheet:not(.services-map,.services-detail) {
+  height:calc(100% - 34px)
+}
+.home-shell .home-page .home-sheet.detail-sheet.services-sheet.services-detail {max-height:56%}
+.home-shell .home-page .home-sheet.detail-sheet.services-sheet.services-map {max-height:43%}
+@media(min-width:820px) and (min-height:480px) {
+  .home-shell .home-page .home-sheet.detail-sheet:is(.services-sheet,.services-menu):not(.dock-sheet) {
+    position:absolute;inset:16px 16px auto auto;
+    max-height:calc(100% - 32px);width:min(454px,44%);
+    transform:none;border-radius:24px;
+  }
+}
+.map-labels .home-clay-marker[data-service] {
+  width:max-content;max-width:142px;border-radius:13px;min-height:36px
+}
+.map-labels .home-clay-marker[data-service] span {
+  display:block;font-size:.78rem;line-height:1.2;max-width:140px;border-radius:12px;
+  white-space:nowrap;text-overflow:ellipsis;overflow:hidden;border:2px solid var(--primary);
+  color:var(--primary-strong);background:var(--surface);padding:7px 8px;
+}
+.map-labels .home-clay-marker[data-service].selected-place span {
+  color:var(--on-primary);background:var(--primary);border-color:var(--surface)
 }

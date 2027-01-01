@@ -1,5 +1,6 @@
 "use client";
 
+import { serviceRoute } from "@/lib/local-services/guide";
 import { cameraRoute } from "@/lib/camera-link";
 import { calendarRoute, calendarView } from "@/lib/calendar-link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -95,7 +96,8 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
     const state = {...history.state,osanStack:session.current,level:index};
     delete state.osanVideoViewer;
     delete state.osanPageViewer;
-    const url = location.pathname + location.search + hash;
+    // A previous shared place must not become the address of a different panel.
+    const url = location.pathname + (hash.startsWith("?") || new URLSearchParams(location.search).has("place") ? "" : location.search) + hash;
     if (replace || mode==="adopt") history.replaceState(state, "", url);
     else history.pushState(state, "", url);
     const evicted=index-history.length;
@@ -108,7 +110,7 @@ export function usePanelStack<T extends string, D>(current:D, restore:(data:D)=>
 
   useEffect(() => {
     const pop = (event: PopStateEvent) => {
-      if ((location.hash==="#traffic" || location.hash==="#osaek-pay" || location.hash==="#benefits" || location.hash==="#rentals" || location.hash==="#jobs" || location.hash==="#videos" || location.hash==="#civic" || location.hash==="#pins" || location.hash.startsWith("#site-") || calendarView(location.hash) || cameraRoute(location.hash)) && event.state?.osanStack !== session.current) return;
+      if ((serviceRoute(location.hash) || location.hash==="#services" || location.hash==="#traffic" || location.hash==="#osaek-pay" || location.hash==="#benefits" || location.hash==="#rentals" || location.hash==="#jobs" || location.hash==="#videos" || location.hash==="#civic" || location.hash==="#pins" || location.hash.startsWith("#site-") || calendarView(location.hash) || cameraRoute(location.hash)) && event.state?.osanStack !== session.current) return;
       const index = event.state?.osanStack === session.current ? event.state.level : 0;
       // Forward can revisit a viewer history entry after its iframe has
       // been destroyed. Return to the still-open sheet. Never create

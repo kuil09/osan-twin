@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "check:sources": "node scripts/check-sources.mjs",
+    "check:sources:services": "python3 -B scripts/import-civic-services.py --fetch && python3 -B scripts/import-daily-services.py --fetch && python3 -B scripts/import-street-services.py --check",
     "check:sources:portal": "node scripts/check-portal-releases.mjs",
     "check:sources:site": "node --experimental-strip-types scripts/check-source-site.mjs",
     "sources:update": "node scripts/check-sources.mjs --write",
@@ -25,6 +26,7 @@
     "hls.js": "^1.7.5",
     "next": "15.5.31",
     "pg": "^8.23.1",
+    "qrcode": "^1.5.4",
     "react": "19.1.10",
     "react-dom": "19.1.10",
     "three": "^0.181.2"
@@ -34,12 +36,16 @@
     "@types/geojson": "^7946.0.16",
     "@types/node": "^20",
     "@types/pg": "^8.23.1",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "^0.181.0",
     "eslint": "^9",
     "eslint-config-next": "15.5.31",
+    "jsqr": "^1.4.0",
     "playwright-core": "^1.66.1",
+    "pngjs": "^7.0.0",
+    "sharp": "0.34.5",
     "typescript": "^5"
   }
 }

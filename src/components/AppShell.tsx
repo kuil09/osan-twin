@@ -1,6 +1,8 @@
 "use client";
 
 import "./source-nav.css";
+import "./brand.css";
+import Image from "next/image";
 import { UsagePageView, recordUsage } from "./PrivacyChoices";
 import { useHomePins } from "@/lib/home-pins";
 import { PinIcon } from "./PinButton";
@@ -11,12 +13,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const pins = useHomePins();
   const home = pathname === "/";
+  const title = (
+    <strong className="osan-wordmark">
+      <Image unoptimized src="/clay/osan-twin.png" width={36} height={36} alt="" loading="eager" />
+      오산 <span>트윈</span>
+    </strong>
+  );
   return (
     <div className={`shell ${home ? "home-shell" : ""}`}>
       <UsagePageView />
       <header className="topbar">
         <div className="brand-stack">
-          {home ? <strong>오산 트윈</strong> : <Link href="/" className="brand"><strong>오산 트윈</strong></Link>}
+          {home ? title : <Link href="/" className="brand">{title}</Link>}
           {(home || pathname==="/map") && <a className="osm-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>}
         </div>
         <nav className="desktop-nav" aria-label="주요 메뉴">

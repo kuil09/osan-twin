@@ -1,7 +1,9 @@
 "use client";
 
+import { SharePlace } from "./SharePlace";
 import Image from "next/image";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { stopDirection } from "@/lib/stop-directory";
 import { clayIcon } from "@/lib/clay-icons";
 import { formatClock } from "@/lib/format";
 import { DAY_MS, seoulDay } from "@/lib/service-day";
@@ -321,6 +323,8 @@ export function BusPanel({ data, stop, stops = [], onSelect, initialDate, pinCon
         <div className="bus-meta">
           <b>{stop.name} {publicNumber(stop)}</b>
           <a href={`https://map.kakao.com/link/to/${encodeURIComponent(stop.name)},${stop.lat},${stop.lon}`} target="_blank" rel="noopener noreferrer">정류장 길찾기 ↗</a>
+          <SharePlace kind="stop" id={stop.station_id} name={stop.name}
+            address={[publicNumber(stop),stopDirection(stop)].filter(Boolean).join(" · ") || "오산시 버스 정류장"}/>
         </div>
         <RouteBoard showList={showList} key={stop.station_id+":"+date.date}
           stop={stop} routes={routes} arrivals={planning || arrivalStatus!=="ok" ? [] : arrivals} arrivalAt={arrivalAt}

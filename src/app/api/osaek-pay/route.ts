@@ -8,6 +8,7 @@ import { providerJson, providerKey, retryHeaders } from "@/lib/live/provider-req
 import { activeMerchant, readRegister } from "@/lib/live/osaek-register";
 import { type PayFeed, directoryEntry, makeStoreList, reviewDirectory, datedReview } from "@/lib/live/osaek-directory";
 import { DAY_MS, seoulDay } from "@/lib/service-day";
+import { sharingFeed } from "@/lib/share-eligibility";
 
 export const preferredRegion = "icn1";
 export const maxDuration = 60;
@@ -31,7 +32,7 @@ function response(data:PayFeed,day:string,archived=false) {
   const midnight = Date.parse(day+"T00:00:00+09:00")+DAY_MS;
   const stale = data.asOf!==day;
   const seconds = Math.max(0,Math.min(stale ? 300 : 21600,Math.floor((midnight-Date.now())/1000)));
-  return Response.json({...data,stale,archived},{headers:{
+  return Response.json({...data,...sharingFeed("pay",archive,data.items,day),stale,archived},{headers:{
     "Cache-Control":"public, max-age=0, must-revalidate",
     "CDN-Cache-Control":"public, s-maxage="+seconds+", must-revalidate",
   }});

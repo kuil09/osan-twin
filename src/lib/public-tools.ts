@@ -113,6 +113,43 @@ type Rail = {asOf:string; serviceDate:string; type:string; rows:Departure[]};
 type Schedule = {station_id:string; routes:StationRoute[]; schedule_date:string; schedule_day:string;
   schedule_at:string; next_schedule?:NextSchedule};
 
+const serviceKinds=["kiosk","shelter","charger","ice","grit","yellow","care","inspection"];
+
+// Load only the relevant static collection. Return an allowlist of public facts,
+// never the map geometry, local selections or a query-bearing link.
+async function localServices({kind,query}:Input) {
+  function list<T extends {name:string;address:string;asOf:string}>(data:T[], note:string, fields:(item:T)=>Row) {
+    // Joining “오산시 청학로” without its boundary would also match “오산시청”.
+    const street=query?.replace(/^(?:경기도\s+)?오산시(?:\s+|$)/,"");
+    const rows=data.filter(r=>!street || match(r.name,query) || match(r.address.replace(/^경기도 오산시 /,""),street))
+      .map(r=>({name:r.name,address:r.address,asOf:r.asOf,...fields(r)}));
+    return reply(rows,note,"#services/"+kind);
+  }
+  if(kind==="kiosk" || kind==="shelter") {
+    const {default:data}=await import("@/lib/local-services/civic.json");
+    if(kind==="kiosk") return list(data.kiosks,"등기사항증명서 발급 여부와 설치 장소별 운영시간입니다. 빈 시간대는 시설에 문의하세요.",
+      r=>({detail:r.detail,registry:r.documents.registry,hours:r.hours,hoursNote:r.hoursNote,accessibility:r.accessibility}));
+    return list(data.shelters,"민방위 지정 대피시설입니다. 현재 개방 여부와 대피 경로는 재난 안내와 현장 지시를 따르세요.",
+      r=>({detail:r.detail,lookupUrl:r.lookupUrl}));
+  }
+  if(kind==="charger" || kind==="care" || kind==="inspection") {
+    const {default:data}=await import("@/lib/local-services/daily.json");
+    if(kind==="charger") return list(data.chargers,"전동휠체어 충전기 설치 정보입니다. 빈 시간대는 관리기관에 문의하세요. 이동지원 상담과 예약은 안내 화면을 확인하세요.",
+      r=>({detail:r.detail,hours:r.hours,manager:r.manager,phone:r.phone,capacity:r.capacity,air:r.air,mobile:r.mobile}));
+    if(kind==="care") return list(data.care,"지역아동센터 정원입니다. 현재 신청 가능 여부는 센터에 문의하세요.",
+      r=>({capacity:r.capacity,phone:r.phone}));
+    return list(data.inspections,"민간 검사소의 등록 항목입니다. 종합검사 가능 여부와 당일 접수 시간은 검사소에 문의하세요.",
+      r=>({services:r.services,hoursText:r.hoursText,phone:r.phone,guideUrl:r.guideUrl}));
+  }
+  const {default:data}=await import("@/lib/local-services/street.json");
+  if(kind==="ice") return list(data.ice,"상습 결빙 이력이 있는 구간입니다. 현재 결빙 여부는 이 자료로 알 수 없습니다.",
+    r=>({lengthM:r.lengthM,detail:r.detail}));
+  if(kind==="grit") return list(data.grit,"제설함 설치 위치와 개수입니다. 제설제 잔량은 현장에서 확인하세요.",
+    r=>({count:r.count}));
+  return list(data.yellow,"옐로카펫 설치 장소입니다. 횡단보도 위치와 신호는 현장에서 확인하세요.",
+    r=>({detail:r.detail,...(r.crossingCoincident ? {crossingCoincident:true} : {})}));
+}
+
 export function publicTools(read=publicReader()) {
   return [
     define("osan_find_stops","오산에서 탈 수 있는 버스 정류장을 이름 또는 정류장 번호로 조회합니다. 같은 이름도 방향별로 구분합니다.",
@@ -166,6 +203,10 @@ export function publicTools(read=publicReader()) {
           homepage:p.managerUrl,notices:p.noticeUrl,url:app+"#site-"+p.id});
         return reply(rows,"시립 시설과 주요 공원에서 명칭이 일치하는 곳입니다. 시설별 공지에서 임시 휴관 여부를 확인하세요.");
       }),
+    define("osan_local_services","오산시 생활시설과 도로 안전 정보를 분류별로 조회합니다. 시설 이름, 주소, 자료 기준일을 제공합니다.",
+      {kind:{type:"string",enum:serviceKinds,description:"민원발급기 kiosk, 민방위 대피시설 shelter, 전동휠체어 충전기 charger, 상습 결빙구간 ice, 제설함 grit, 옐로카펫 yellow, 지역아동센터 care, 자동차검사소 inspection"},
+       query:{...query,description:"시설명, 도로명 또는 동 이름의 일부. 생략하면 오산 전역. 개인 주소는 입력하지 마세요."}},
+      ["kind"],localServices),
     define("osan_calendar","오늘 이후 날짜의 오산 행사, 신청 마감 또는 장기 일정을 조회합니다. 장기 일정은 해당 날짜의 운영을 보장하지 않습니다.",
       {date:{type:"string",description:"한국 달력 날짜 YYYY-MM-DD. 생략하면 오늘.",pattern:"^20[0-9]{2}-[0-9]{2}-[0-9]{2}$"},
        view:{type:"string",enum:["day","periods"],description:"날짜에 지정된 일정 day 또는 기간 중인 장기 행사 periods"}},[],

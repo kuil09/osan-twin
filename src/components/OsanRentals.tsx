@@ -1,3 +1,8 @@
+"use client";
+
+import { useState } from "react";
+import { rentalId } from "@/lib/share-eligibility";
+import { SharePlace } from "./SharePlace";
 import { rentalCheckedAt, rentalsFor, type RentalPlace } from "@/lib/osan-rentals";
 import { seoulDay } from "@/lib/service-day";
 import styles from "./osan-rentals.module.css";
@@ -8,12 +13,13 @@ const sections = [
   { kind: "device", title: "무료 건강 측정기 이용" },
 ] as const;
 
-function Place({ place, today, single }: { place: RentalPlace; today: string; single: boolean }) {
+function Place({ place, today, single, focused }: { place: RentalPlace; today: string; single: boolean; focused: boolean }) {
+  const [expanded, setExpanded] = useState(focused);
   const { notice, name, kind } = place;
   const count = place.desks.reduce((n, desk) => n + desk.items.length, 0);
   const room = kind === "room";
   return (
-    <details className={styles.place}>
+    <details className={styles.place} open={expanded} onToggle={event => setExpanded(event.currentTarget.open)}>
       <summary>
         <span>
           <strong>{single ? sections.find(s => s.kind === kind)?.title : name}</strong>
@@ -23,6 +29,7 @@ function Place({ place, today, single }: { place: RentalPlace; today: string; si
       </summary>
       <div className={styles.body}>
         <p className={styles.address}>{single && name + " · "}{place.address}</p>
+        {expanded && <SharePlace kind="rental" id={rentalId(place)} name={name} address={place.address}/>}
         {notice && notice.from <= today && today <= notice.through && (
           <aside className={styles.notice}>
             {notice.text}{" "}
@@ -60,8 +67,9 @@ function Place({ place, today, single }: { place: RentalPlace; today: string; si
   );
 }
 
-export function OsanRentals({ placeName, kind }: { placeName?: string; kind?: RentalPlace["kind"] }) {
-  const places = rentalsFor(placeName).filter(site=>!kind || kind===site.kind);
+export function OsanRentals({ placeName, kind, focusedId }: { placeName?: string; kind?: RentalPlace["kind"]; focusedId?: string }) {
+  const places = rentalsFor(placeName).filter(site =>
+    (!kind || kind === site.kind) && (!focusedId || rentalId(site) === focusedId));
   if (!places.length) return null;
   const single = placeName !== undefined;
   const today = seoulDay(new Date()).date;
@@ -73,7 +81,7 @@ export function OsanRentals({ placeName, kind }: { placeName?: string; kind?: Re
         return sites.length > 0 && (
           <div key={kind}>
             {!single && <h3>{title}</h3>}
-            {sites.map(place => <Place key={place.name} place={place} today={today} single={single} />)}
+            {sites.map(place => <Place key={place.name} place={place} today={today} single={single} focused={!!focusedId} />)}
           </div>
         );
       })}

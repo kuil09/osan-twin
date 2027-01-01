@@ -27,6 +27,7 @@ type PlaceFile = {
   collected_at: string;
   open_now_spec: { holidays: string[] };
   items: Place[];
+  publicIndex: Map<string,Place>;
 };
 
 type Library = {
@@ -43,7 +44,9 @@ let refreshedAt = 0;
 let refreshJob: Promise<void> | null = null;
 
 async function readPlaces(file: string) {
-  return JSON.parse(await readFile(path.join(DATA, file), "utf8")) as PlaceFile;
+  const source=JSON.parse(await readFile(path.join(DATA, file), "utf8")) as Omit<PlaceFile,"publicIndex">;
+  // Shared links resolve against the shipped catalog, not today's relay cache.
+  return {...source,publicIndex:new Map(source.items.map(p=>[p.id,p]))};
 }
 
 function xmlItems(text: string) {
@@ -238,7 +241,12 @@ export async function getOpenPlaces(host = "", schedule: Schedule = job => { voi
   // A refresh may succeed for only one directory. Keep the collection
   // timestamp with its own rows, independently of response generation.
   const directory = (file: PlaceFile | null, kind: "pharmacy" | "clinic") =>
-    file ? file.items.map(item => decorate(item, now, kind, file.collected_at)) : [];
+    file ? file.items.map(item => {
+      const row=decorate(item, now, kind, file.collected_at);
+      const known=file.publicIndex.get(item.id);
+      return known && known.name===item.name && known.addr===item.addr
+        ? row : {...row,shareable:false as const};
+    }) : [];
   const pharmacyRows = directory(pharmacies, "pharmacy");
   const clinicRows = directory(clinics, "clinic");
   const libraryRows = events.verified_services.libraries

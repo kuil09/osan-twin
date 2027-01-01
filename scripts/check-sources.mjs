@@ -162,7 +162,7 @@ export function generate() {
   const groups=json("docs/source-catalog.json");
   if (!groups.length || new Set(groups.map(g=>g.id)).size!==groups.length)throw Error("출처 ID가 빠졌거나 중복됩니다.");
   const src=files("src");
-  const data=[...files("data"),...src.filter(p=>/\.(?:json|geojson|csv|tsv|jsonl|bin|sqlite|zip|gz|webp|png|jpe?g|svg|avif|glb|gltf)$/.test(p)),
+  const data=[...files("data"),...src.filter(p=>/\.(?:json|geojson|csv|tsv|jsonl|bin|sqlite|zip|gz|webp|png|ico|jpe?g|svg|avif|glb|gltf)$/.test(p)),
     ...files("public").filter(p=>!["public/llms.txt","public/webmcp.md"].includes(p))];
   const api=src.filter(p=>/^src\/app\/api\/.+\/route\.[tj]sx?$/.test(p));
   const paths=new Map(api.map(p=>[p.slice("src/app/api/".length,p.lastIndexOf("/")),p]));
@@ -237,7 +237,7 @@ export function generate() {
       const multiple=pattern.includes("*");
       const name=multiple?dirname(pattern):pattern;
       const access=published.has(pattern)?"파일 API":name.startsWith("public/")?"정적 공개":
-        /\.(?:webp|png|jpe?g|svg|avif|glb|gltf)$/.test(name)?"화면 에셋":"내부";
+        /\.(?:webp|png|ico|jpe?g|svg|avif|glb|gltf)$/.test(name)?"화면 에셋":"내부";
       const shape=multiple?"파일 "+members.length:/\.((geo)?json)$/.test(name)?sourceShape(name,read(name)):
         name.split(".").pop().toUpperCase()+" · "+statSync(join(base,name)).size+" B";
       out.push("| "+link(name,pattern)+" | "+access+" | "+(shape||"문서·표") + " | "+code(digest(members))+" |");

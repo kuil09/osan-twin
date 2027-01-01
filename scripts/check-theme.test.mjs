@@ -38,6 +38,7 @@ test("기본 배경과 지도 위 패널에서 작은 글자·선택 메뉴의 �
   for(const fg of ["ink","muted","primary","primary-strong"])check(fg,pale);
   check("on-primary",["primary","primary-strong","night","slate","coral"]);
   check("control-edge",pale,3);
+  for(const fg of ["brand","brand-accent"])check(fg,["header"]);
   check("focus",pale,3);
 });
 

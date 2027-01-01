@@ -165,6 +165,10 @@ test("경기 목록의 일치 항목만 시청 검색과 조회일을 표시하�
 // Resolve just the detail component in the Node renderer. The real pages must
 // keep the merchant data out of the initial map and directory bundles.
 const hidden = () => null;
+const sharePlace = load("../src/components/SharePlace.tsx", {
+  "@/lib/share": load("../src/lib/share.ts"), "./useMediaDialog": load("../src/components/useMediaDialog.ts"),
+  "./share-place.module.css": {},
+});
 const viewDeps = {
   "next/image": hidden, "next/link": hidden,
   "next/dynamic": (loader, options) => {
@@ -179,7 +183,7 @@ test("오색시장에서 건물 및 온누리 정보와 선택한 점포의 오�
   const guide = load("../src/app/market/osaek/guide.ts");
   const selected = {};
   const { MarketGuide } = load("../src/app/market/osaek/MarketGuide.tsx", {
-    ...viewDeps, "./guide": guide, "./market.module.css": {}, "./MarketMap": {MarketMap:hidden},
+    ...viewDeps, "@/components/SharePlace": sharePlace, "./guide": guide, "./market.module.css": {}, "./MarketMap": {MarketMap:hidden},
     "./useMarketView": {useMarketView:()=>selected},
   });
   const show = hash => {
@@ -191,20 +195,32 @@ test("오색시장에서 건물 및 온누리 정보와 선택한 점포의 오�
   assert.match(show("#성호새싹길-3/소문난국"), /소문난국 오색전 가맹점/);
   const other = show("#성호새싹길-3/꾸움빵집");
   assert.match(other,/온누리 가맹점/);
+  assert.match(other,/aria-label="꾸움빵집 공유하기"/);
   assert.doesNotMatch(other,/오색전/);
 });
 
 test("생활 가게·병의원·약국 상세에 상호와 도로명이 맞는 배지만 한 번 표시한다", () => {
   const { PlaceDetails } = load("../src/components/PlaceDetails.tsx", {
     ...viewDeps, "./places.css": {}, "./PlaceVideos": {VenueVideos:hidden},
+    "./SharePlace": sharePlace,
+    "./ServiceLinks": load("../src/components/ServiceLinks.tsx", {
+      "./services.module.css": {},
+      "@/lib/local-services/guide": load("../src/lib/local-services/guide.ts", {
+        "@/lib/weather-status": load("../src/lib/weather-status.ts"),
+      }),
+    }),
     "./FacilityDetails": {hasFacilityDetails:()=>false, FacilityDetails:hidden},
     "./OpeningHours": {OpeningHours:hidden}, "@/lib/service-day": {},
     "@/lib/place-format": load("../src/lib/place-format.ts"),
     "@/lib/public-exposure": load("../src/lib/public-exposure.ts"),
   });
-  const show = (kind,name,addr) => renderToStaticMarkup(createElement(PlaceDetails, {
-    place:{id:"test", kind, name, addr, lat:null, lon:null}, icon:"/clay/shop.png",
+  const show = (kind,name,addr,lat=null,lon=null) => renderToStaticMarkup(createElement(PlaceDetails, {
+    place:{id:"test", kind, name, addr, lat, lon}, icon:"/clay/shop.png", showService:()=>{},
   }));
+  const library = show("library", "테스트도서관", "경기도 오산시", 37.15, 127.07);
+  assert.match(library,/aria-label="테스트도서관 공유하기"/);
+  assert.match(library,/data-entry="around-charger"/);
+  assert.doesNotMatch(library,/오색전/);
   for (const [kind,name,addr] of [
     ["shop","동부삼환세탁소","경기도 오산시 경기대로 99-17 (원동, 동부삼환상가 110호)"],
     ["clinic","해독한의원","경기도 오산시 경기대로 107, 1층 (원동)"],

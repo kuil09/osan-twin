@@ -58,6 +58,8 @@ try {
         };
         return {
           names:all.map(t=>t.name),
+          local:await Promise.all([run("local_services",{kind:"charger",query:"오산시청"}),
+            run("local_services",{kind:"yellow",query:"고현초"}),run("local_services",{kind:"shelter"})]),
           safe:all.every(t=>t.annotations.readOnlyHint&&t.annotations.untrustedContentHint&&t.outputSchema),
           results:await Promise.all([run("find_stops",{query:"대우푸르지오"}), run("bus_schedule",{stationId:"223000268",route:"7"}),
             run("station_departures",{line:"train",direction:"down",day:"tomorrow"}),run("public_places",{query:"보건소"}),
@@ -68,6 +70,14 @@ try {
       assert.deepEqual(values.names.sort(),names);
       assert.ok(values.safe);
       assert.doesNotMatch(JSON.stringify(values),/private-test-home/);
+      const [chargers,yellow,shelters]=values.local;
+      assert.equal(chargers.url,"https://osan-twin.vercel.app/#services/charger");
+      assert.deepEqual(chargers.items.map(r=>r.name),["오산시청1","오산시청2"]);
+      assert.ok(chargers.items.every(r=>r.asOf && r.hours.saturday===null));
+      assert.ok(yellow.items.length && yellow.items.every(r=>!("crossingCoincident" in r)));
+      assert.ok(shelters.total>20 && shelters.items.length===20);
+      assert.doesNotMatch(JSON.stringify(values.local),/"lat"|"lon"|"points"|private-test-home/);
+      assert.equal(reads.some(url=>url.includes("/services")),false);
       const [stops,bus,rail,health,calendar,roads,cctv,pay,jobs]=values.results;
       assert.deepEqual(stops.items.map(i=>i.number).sort(),["24379","24380"]);
       assert.equal(bus.items[0].nextStop,"오산마을.한국마트");
@@ -93,7 +103,8 @@ try {
       const summary=await page.evaluate(async()=>{
         const tools=window.draftTools;
         const answer=await tools.find(t=>t.name==="osan_public_places").execute({query:"세교고인돌공원"});
-        return {chrome:(await document.modelContext.getTools()).length,
+        const local=await tools.find(t=>t.name==="osan_local_services").execute({kind:"inspection"});
+        return {chrome:(await document.modelContext.getTools()).length,local,
           safe:tools.every(t=>!t.signal.aborted&&t.naturalLanguageProperties.annotations.effectHint==="none"&&t.naturalLanguageProperties.outputSchema),
           names:tools.map(t=>t.name),park:answer.items[0].name};
       });
@@ -101,6 +112,9 @@ try {
       assert.equal(summary.chrome,0);
       assert.deepEqual(summary.names.sort(),names);
       assert.equal(summary.park,"고인돌공원");
+      assert.ok(summary.local.items.length && summary.local.items.every(r=>r.services.includes("정기검사")));
+      assert.equal(summary.local.url,"https://osan-twin.vercel.app/#services/inspection");
+      assert.deepEqual(reads,["/api/municipal"]);
     }
     assert.deepEqual(errors,[]);
     console.log(mode,"passed");

@@ -84,7 +84,7 @@ function click(camera, pointer, groups, overrides = {}) {
   const context = {
     THREE, selectedMark: "", camera, pointer, setPointer() {}, raycaster: new THREE.Raycaster(),
     mobile: false, groups, layersRef: { current: Object.fromEntries(Object.keys(groups).map(k => [k, true])) },
-    scenery: scene, extras: new Map(), placeLayers, placeRecords, location, onMarkerRef: { current: null },
+    scenery: scene, localLayer: undefined, extras: new Map(), placeLayers, placeRecords, location, onMarkerRef: { current: null },
     gaugeMesh: null, gaugeDetail: null, routeLine: null,
     buildings: null, terrainGrid: null, setDetail: value => { result = value?.title; },
     showLiveDetail: record => { result = record.props.id; }, ...overrides,
@@ -180,6 +180,7 @@ test("축소 시 숨긴 의료시설 아래 10층·4층 건물의 원래 삼각�
     compilerOptions: { target: ts.ScriptTarget.ES2022 },
   }).outputText, {
     THREE, groups, layersRef, terrainGrid: terrain, projector, markersRef: { current: [] },
+    localLayer: undefined, lastLocalId: undefined, lastSurface: undefined, surface: undefined,
     lastLayoutNear: undefined, lastMarkers: undefined, lastPlaces: undefined, lastVariant: "", lastLayers: undefined,
     lastSiteMinute: -1, drawnPlaces: [], variantRef: { current: "city" }, extras: new Map(), stopIds: new Set(), otherLabels: [],
     scenery: { siteRecords: structuredClone(scene.siteRecords), syncSites() {},
@@ -403,6 +404,7 @@ function platformLayer(variant, current) {
   const snippet = syncLayer(ast);
   const context = {
     THREE, groups: {}, layersRef: { current: {} }, terrainGrid: terrain, projector, markersRef: {current},
+    localLayer: undefined, lastLocalId: undefined, lastSurface: undefined, surface: undefined,
     lastLayoutNear: undefined, lastMarkers: undefined, lastPlaces: undefined, lastVariant: "", lastLayers: undefined,
     lastSiteMinute: -1, drawnPlaces: [], variantRef: {current:variant}, extras, stopIds:new Set(), otherLabels:[],
     scenery:{siteRecords:[],syncSites(){},reserveGroves(){}}, facilityById, root, onCenterChangeRef:{},

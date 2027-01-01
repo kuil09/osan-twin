@@ -2,7 +2,7 @@
 
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
-export function useMediaDialog(onClose:()=>void) {
+export function useMediaDialog(onClose:()=>void, keepOnHide=false) {
   const modal = useRef<HTMLDialogElement>(null);
   useLayoutEffect(()=>{
     const dialog = modal.current!;
@@ -13,7 +13,7 @@ export function useMediaDialog(onClose:()=>void) {
       event.stopPropagation();
       onClose();
     };
-    const hide = ()=>{ if (document.hidden) onClose(); };
+    const hide = ()=>{ if (document.hidden && !keepOnHide) onClose(); };
     window.addEventListener("keydown",escape,true);
     window.addEventListener("popstate",onClose);
     window.addEventListener("pagehide",onClose);
@@ -25,7 +25,7 @@ export function useMediaDialog(onClose:()=>void) {
       document.removeEventListener("visibilitychange",hide);
       dialog.close();
     };
-  },[onClose]);
+  },[onClose,keepOnHide]);
   return modal;
 }
 

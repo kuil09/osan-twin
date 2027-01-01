@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { WeatherView } from "@/lib/live/openmeteo";
 import { DAY_MS, seoulDay } from "@/lib/service-day";
 import { weatherBrief, type Dust } from "@/lib/weather-status";
+import { winterShortcut } from "@/lib/local-services/guide";
 import { healthSummary } from "@/lib/home-health";
 import { tomorrowNotice } from "@/lib/home-range";
 import "./daily-brief.css";
@@ -151,6 +152,8 @@ export function DailyBrief<E extends Event, P extends Pharmacy>(props: Props<E, 
           <b>출근길 교통</b><strong>도로 상황·CCTV ›</strong>
         </button>
       )}
+      {!night && winterShortcut(weather,now) &&
+        <a className="brief-winter" href="#services/ice">겨울길 준비 · 결빙 이력과 제설함 ›</a>}
       <div className="brief-links">
         {!night && props.onStops && <button type="button" className="brief-stops" onClick={props.onStops}>
           <strong>정류장 전체 ›</strong>

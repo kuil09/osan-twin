@@ -731,3 +731,7 @@ th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line
   padding:8px 12px;min-height:44px;border-radius:13px;font-size:.88rem;font-weight:700;
 }
 .calendar-copy input {font-size:1rem;min-width:0;max-width:100%;border:1px solid var(--control-edge);padding:8px;border-radius:10px}
+
+.missing-guide {padding:clamp(24px,8vw,80px);margin:auto;max-width:620px;line-height:1.6}
+.missing-guide h1 {font-size:1.55rem}
+.missing-guide a {display:inline-block;padding:12px 18px;color:var(--on-primary);background:var(--primary);border-radius:14px}

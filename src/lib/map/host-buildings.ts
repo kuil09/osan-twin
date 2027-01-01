@@ -14,11 +14,15 @@ type Building = {
 
 // Test the actual projected roof and bevel triangles. A bounding rectangle
 // alone would also hide buildings for markers in courtyards and L-shaped gaps.
-function contains(b: Building, positions: Float32Array, x: number, z: number) {
-  if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) return false;
-  const p = b.saved ?? positions;
-  const end = b.saved ? p.length : b.end;
-  for (let i = b.saved ? 0 : b.start; i < end; i += 9) {
+function inBounds(b: Building, x: number, z: number) {
+  return x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ;
+}
+
+function roofHeight(
+  p: Float32Array, start: number, end: number, x: number, z: number, firstOnly = false,
+) {
+  let top = -Infinity;
+  for (let i = start; i < end; i += 9) {
     const ax = p[i], az = p[i + 2];
     const bx = p[i + 3] - ax, bz = p[i + 5] - az;
     const cx = p[i + 6] - ax, cz = p[i + 8] - az;
@@ -26,9 +30,20 @@ function contains(b: Building, positions: Float32Array, x: number, z: number) {
     if (det === 0) continue;
     const u = ((x - ax) * cz - (z - az) * cx) / det;
     const v = (bx * (z - az) - bz * (x - ax)) / det;
-    if (u >= 0 && v >= 0 && u + v <= 1) return true;
+    if (u < 0 || v < 0 || u + v > 1) continue;
+    // A canopy may have a lower face, and a tower a separate lift room.
+    // Interpolate the visible surface at this point, including bevels.
+    const y = p[i+1] + (p[i+4] - p[i+1]) * u + (p[i+7] - p[i+1]) * v;
+    if (firstOnly) return y;
+    top = Math.max(top, y);
   }
-  return false;
+  return top;
+}
+
+function contains(b: Building, positions: Float32Array, x: number, z: number) {
+  if (!inBounds(b, x, z)) return false;
+  const p = b.saved ?? positions;
+  return roofHeight(p, b.saved ? 0 : b.start, b.saved ? p.length : b.end, x, z, true) > -Infinity;
 }
 
 // buildBuildings emits consecutive, unindexed triangles per pick id.
@@ -136,5 +151,25 @@ export function hostBuildingMask(geometry: THREE.BufferGeometry, pick: Uint32Arr
     const bucket = grid.get(key(Math.floor(x / cell),Math.floor(z / cell)));
     return bucket?.some(b=>contains(b,positions,x,z)) ?? false;
   };
-  return Object.assign(mask,{remainder: cutaway.mesh,coversPoint});
+  // Queries for indoor services must follow the current rendering, unlike
+  // coversPoint. A displaced host or a shop's cut-out leaves no roof there.
+  const roofAt = (x: number, z: number): number | undefined => {
+    const bucket = grid.get(key(Math.floor(x / cell), Math.floor(z / cell)));
+    if (!bucket) return;
+    let top = -Infinity, checkRemainder = false;
+    for (const b of bucket) {
+      if (!inBounds(b, x, z)) continue;
+      if (b.saved) {
+        checkRemainder = true;
+        continue;
+      }
+      top = Math.max(top, roofHeight(positions, b.start, b.end, x, z));
+    }
+    if (checkRemainder && cutaway.mesh.visible) {
+      const parts = cutaway.mesh.geometry.getAttribute("position").array;
+      if (parts instanceof Float32Array) top = Math.max(top, roofHeight(parts, 0, parts.length, x, z));
+    }
+    return Number.isFinite(top) ? top : undefined;
+  };
+  return Object.assign(mask,{remainder: cutaway.mesh,coversPoint,roofAt});
 }

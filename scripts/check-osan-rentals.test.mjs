@@ -10,13 +10,17 @@ import { rentalCheckedAt, rentalPlaces, rentalsFor } from "../src/lib/osan-renta
 
 registerHooks({
   resolve(id, ctx, next) {
+    if (["./SharePlace", "./OsanRentals", "./useMediaDialog"].includes(id)) {
+      return next(new URL(id + (id === "./useMediaDialog" ? ".ts" : ".tsx"), ctx.parentURL).href, ctx);
+    }
+    if (id === "next/image") return next("next/image.js", ctx);
     if (id.endsWith(".module.css")) return { url: "data:text/javascript,export%20default%20%7B%7D", shortCircuit: true };
     if (id.startsWith("@/")) return next(new URL("../src/" + id.slice(2) + ".ts", import.meta.url).href, ctx);
     if (id.endsWith(".json")) return { ...next(id, ctx), importAttributes: { type: "json" } };
     return next(id, ctx);
   },
   load(url, ctx, next) {
-    if (!url.endsWith("/OsanRentals.tsx")) return next(url, ctx);
+    if (!/(?:OsanRentals|RentalDirectory|SharePlace)\.tsx$/.test(url)) return next(url, ctx);
     const source = ts.transpileModule(readFileSync(new URL(url), "utf8"), {
       compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext, jsx: ts.JsxEmit.ReactJSX },
     }).outputText;
@@ -24,8 +28,23 @@ registerHooks({
   },
 });
 const { OsanRentals } = await import("../src/components/OsanRentals.tsx");
+const { RentalDirectory } = await import("../src/components/RentalDirectory.tsx");
+const { rentalId } = await import("../src/lib/share-eligibility.ts");
 const show = placeName => renderToStaticMarkup(createElement(OsanRentals, { placeName }));
 const items = place => place.desks.flatMap(d => d.items);
+
+test("공유한 시설만 펼쳐서 보여 주고 개별 자원 대신 시설 단위로 한 번만 공유한다", () => {
+  for (const place of rentalPlaces) {
+    const html = renderToStaticMarkup(createElement(RentalDirectory, { sharedId: rentalId(place) }));
+    assert.match(html, /대여시설 목록으로/);
+    assert.equal((html.match(/<details\b/g) ?? []).length, 1);
+    assert.match(html, /<details[^>]* open=""/);
+    assert.ok(html.includes('aria-label="' + place.name + ' 공유하기"'));
+    assert.equal((html.match(/aria-haspopup="dialog"/g) ?? []).length, 1);
+    for (const item of items(place)) assert.ok(html.includes(item.name));
+  }
+  assert.equal(renderToStaticMarkup(createElement(OsanRentals, { focusedId: "room/없는 시설" })), "");
+});
 
 test("공유누리 물품과 오산시 교육포털 개별 공간은 중복 없이 각 신청 기관으로 연결된다", () => {
   const all = show();

@@ -14,6 +14,8 @@ registerHooks({
   },
 });
 const {publicTools}=await import("../src/lib/public-tools.ts");
+const {serviceInfo,serviceRoute}=await import("../src/lib/local-services/guide.ts");
+const {shareHref}=await import("../src/lib/share.ts");
 const {GET}=await import("../src/app/api/station-times/route.ts");
 const invoke=tools=>Object.fromEntries(tools.map(t=>[t.name,t.execute]));
 const now=Date.parse("2027-01-01T00:05:00+09:00");
@@ -22,10 +24,14 @@ test("llms index starts with H1 and abstract, using first-party public links",()
   const doc=readFileSync(new URL("../public/llms.txt",import.meta.url),"utf8");
   assert.match(doc,/^# 오산 트윈\n\n> /);
   assert.ok(doc.includes("## 교통"));
+  assert.ok(doc.includes("https://osan-twin.vercel.app/?place=공개코드"));
   const links=Array.from(doc.matchAll(/\]\(([^)]*)\)/g),m=>new URL(m[1]));
   assert.equal(doc.match(/^- \[[^\]\n]+\]\([^)]+\)$/gm)?.length,links.length);
   const allow=[
-    "/", "/#benefits","/#jobs","/#calendar","/#calendar/periods","/#rentals","/#osaek-pay","/market/osaek",
+    "/", "/?place="+new URL(shareHref({kind:"site",id:"osan-station"})).searchParams.get("place"),
+    "/#benefits","/#jobs","/#calendar","/#calendar/periods","/#rentals","/#osaek-pay","/market/osaek",
+    "/#services","/#services/kiosk","/#services/shelter","/#services/charger","/#services/ice",
+    "/#services/grit","/#services/yellow","/#services/care","/#services/inspection",
     "/#schools","/#academies","/#site-osan-station","/#traffic","/#cctv/osan-ic","/#cctv/stadium","/#cctv/unam",
     "/#civic","/#videos","/sources","/webmcp.md","/api/calendar","/api/jobs","/api/municipal","/api/live",
     "/api/osaek-pay","/api/school-meals?school=7679089","/api/school-calendar?school=7679089",
@@ -133,6 +139,75 @@ test("a cached road reading over ten minutes old never produces a free-flow asse
   t.mock.timers.tick(1);
   assert.deepEqual((await traffic({})).items,[]);
   assert.equal((await traffic({})).status,"unavailable");
+});
+
+test("city services query all public rows locally and limit only the response",async t=>{
+  let calls=0;
+  const unexpected=async()=>{calls++;throw Error("unexpected request")};
+  t.mock.method(globalThis,"fetch",unexpected);
+  const tool=publicTools(unexpected).find(t=>t.name==="osan_local_services");
+  const find=tool.execute;
+  assert.deepEqual(tool.inputSchema.required,["kind"]);
+  const groups={kiosk:"kiosks",shelter:"shelters",charger:"chargers",ice:"ice",grit:"grit",
+    yellow:"yellow",care:"care",inspection:"inspections"};
+  assert.deepEqual(tool.inputSchema.properties.kind.enum,Object.keys(groups));
+  assert.deepEqual(Object.keys(serviceInfo).sort(),Object.keys(groups).sort());
+  const datasets=Object.assign({},...["civic","daily","street"].map(file=>
+    JSON.parse(readFileSync(new URL("lib/local-services/"+file+".json",src),"utf8"))));
+  for(const [kind,key] of Object.entries(groups)) {
+    const rows=datasets[key];
+    const result=await find({kind});
+    assert.equal(result.status,"ok",kind);
+    assert.equal(result.total,rows.length);
+    assert.equal(result.items.length,Math.min(20,rows.length));
+    assert.equal(result.url,"https://osan-twin.vercel.app/#services/"+kind);
+    assert.equal(serviceRoute(new URL(result.url).hash),kind);
+    const facts=({name,address,asOf})=>({name,address,asOf});
+    assert.deepEqual(result.items.map(facts),rows.slice(0,20).map(facts));
+    assert.doesNotMatch(JSON.stringify(result),/"(?:id|lat|lon|coordinates|points|roadAngle|home|person|operatorName|crossingNearby|crossingDistanceM)"/);
+    const last=rows.at(-1);
+    const found=await find({kind,query:last.name});
+    assert.ok(found.items.some(r=>r.name===last.name),kind);
+    assert.equal(found.url,result.url);
+  }
+  for(const input of [{},{kind:"mobility"},{kind:"../civic.json"},{kind:"shelter",lat:37},
+    {kind:"care",home:"private"},{kind:"care",query:" "},{kind:"care",query:"a".repeat(49)}])
+    assert.equal((await find(input)).status,"invalid");
+  const empty=await find({kind:"care",query:"private-test-home"});
+  assert.equal(empty.status,"empty");
+  assert.doesNotMatch(JSON.stringify(empty),/private-test-home/);
+  assert.equal(calls,0);
+});
+
+test("service hours, registration and risks keep distinct meanings across the eight categories",async()=>{
+  const {osan_local_services:find}=invoke(publicTools());
+  const kiosk=await find({kind:"kiosk",query:"성호대로 141"});
+  assert.equal(kiosk.total,2);
+  assert.equal(new Set(kiosk.items.map(r=>r.detail)).size,2);
+  assert.ok(kiosk.items.every(r=>r.hours.sunday===null && typeof r.registry==="boolean"));
+  const chargers=await find({kind:"charger",query:"오산 시청"});
+  assert.equal(chargers.total,2);
+  assert.deepEqual((await find({kind:"charger",query:"경기도 오산시 청학로236"})).items.map(r=>r.name),["오산대역"]);
+  assert.ok(chargers.items.every(r=>r.hours.holiday===null && r.hours.saturday===null && r.capacity>0));
+  const shelter=await find({kind:"shelter"});
+  assert.match(shelter.note,/재난 안내/);
+  assert.ok(shelter.items.every(r=>r.lookupUrl.startsWith("https://www.safekorea.go.kr/")));
+  const ice=await find({kind:"ice"});
+  assert.match(ice.note,/이력/);
+  assert.ok(ice.items.every(r=>r.lengthM>0));
+  const grit=await find({kind:"grit"});
+  assert.match(grit.note,/잔량/);
+  assert.ok(grit.items.every(r=>r.count>0));
+  const yellow=await find({kind:"yellow"});
+  assert.equal(yellow.items.find(r=>r.name.includes("가수초")).crossingCoincident,true);
+  assert.equal(yellow.items.find(r=>r.name.includes("고현초")).crossingCoincident,undefined);
+  const care=await find({kind:"care"});
+  assert.match(care.note,/정원/);
+  assert.ok(care.items.every(r=>r.capacity>0 && /^(031|070)-/.test(r.phone)));
+  const inspection=await find({kind:"inspection"});
+  assert.match(inspection.note,/검사소에 문의/);
+  assert.ok(inspection.items.every(r=>r.services.includes("정기검사") &&
+    !r.services.includes("종합검사") && !r.bookingUrl && r.hoursText));
 });
 
 test("CCTV links are stable, public and independent of live traffic or player credentials",async()=>{

@@ -229,3 +229,7 @@ node scripts/check-osaek-pay.mjs "$base"
 ### 공장 명부와 위치 출처 구분
 
 [경기도 오산시 기업체 현황](https://www.data.go.kr/data/15033599/fileData.do)은 2026년 6월 30일 기준, [공공누리 제1유형](https://www.kogl.or.kr/info/licenseType1.do)이다. 지도 원장에는 위치가 연결된 공장 212개가 있다. [경기도 공장등록 현황](https://www.data.go.kr/data/15057023/openapi.do)은 별도 좌표 대조 자료다. 출처 화면, [공개 파일 고지](../src/lib/licenses.ts)와 [포털 배포 기록](osan-releases.json)의 기관·자료명·이용 조건을 함께 검토한다. 시설 파일의 ODbL 고지는 명시된 OpenStreetMap 자료와 대조 좌표에 적용한다.
+
+### 생활시설과 브랜드 에셋
+
+[생활시설](local-services.md)의 좌표와 [모형](../src/lib/map/local-points.ts)은 선택한 종류별로만 그린다. [점토 모형](../scripts/service-icons.mjs)과 [내보내기](../scripts/render-brand.mjs)를 수정한 뒤 한글 글꼴과 Chrome이 있는 제작 환경에서 `rtk proxy node scripts/render-station-icons.mjs --services`를 실행한다. `public/clay/service-*.webp`와 `osan-twin.png`(112px), `osan-touch.png`(180px), `osan-preview.png`(1200×630), `src/app/favicon.ico`(16·32·48·64px)를 검사한다. [장소 공유](sharing.md)의 PNG는 브라우저에서 따로 그린다.

@@ -11,11 +11,11 @@ const src=new URL("../src/",import.meta.url);
 registerHooks({
   resolve(id,ctx,next) {
     if (!ctx.parentURL?.startsWith(src.href)) return next(id,ctx);
-    if (id.endsWith(".css")) return {url:"data:text/javascript,",shortCircuit:true};
+    if (id.endsWith(".css")) return {url:"data:text/javascript,export default {}",shortCircuit:true};
     if (id==="next/image") return {url:"data:text/javascript,export default ()=>null",shortCircuit:true};
     if (id.endsWith(".json")) return {...next(id,ctx),importAttributes:{type:"json"}};
     if (id.startsWith("@/")) return next(new URL(id.slice(2)+".ts",src).href,ctx);
-    if (id.startsWith(".")) return next(id+".ts",ctx);
+    if (id.startsWith(".")) return next(id+(id==="./SharePlace"?".tsx":".ts"),ctx);
     return next(id,ctx);
   },
   load(url,ctx,next) {
@@ -48,6 +48,7 @@ const path=html=>html.match(/<ol class="bus-journey".*?<\/ol><\/div>/)?.[0];
 
 test("노선도는 직전→탑승→다음 순서에 맞추고 숨긴 승차 지점 수와 기점 시각을 밝힌다",()=>{
   const html=render(route);
+  assert.match(html,/aria-label="대우푸르지오 공유하기"/);
   assert.match(path(html),/이전 2곳 보기.*직전.*타는 곳 · 24379.*대우푸르지오.*3분 후.*2정류장 전.*다음역.*경유 1곳 보기.*종점/);
   assert.match(html,/저상버스.*노선도 보기.*3분 후/);
   assert.match(html,/12–23분 간격.*처음 출발.*첫차.*06:20.*막차.*22:35/);

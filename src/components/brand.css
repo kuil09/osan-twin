@@ -1,0 +1,40 @@
+.shell .topbar .brand-stack {
+  flex: 1 1 0;
+  min-inline-size: min-content;
+  gap: 2px;
+}
+
+.shell .topbar .brand-stack .osan-wordmark {
+  display: block;
+  white-space: nowrap;
+  color: var(--brand);
+  text-shadow: 0 1px 0 #fff, 0 2px 1px #0a506013;
+  font-size: clamp(1.025rem, 4.95vw, 1.35rem);
+  font-weight: 900;
+  letter-spacing: -.045em;
+  line-height: 1.15;
+}
+
+.osan-wordmark > img {
+  width: 1.55em;
+  height: 1.55em;
+  margin-inline-end: .28em;
+  vertical-align: middle;
+  object-fit: contain;
+}
+
+.brand-stack .osan-wordmark > span {
+  color: var(--brand-accent);
+  font: inherit;
+}
+
+.shell .brand-stack .osm-credit {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+/* Keep the full title and attribution when large text leaves too little room. */
+.shell .topbar:has(.osan-wordmark) {
+  flex-wrap: wrap;
+}

@@ -15,6 +15,20 @@
 - [오산 날씨 JSON](https://osan-twin.vercel.app/api/live)
 - [공구, 도서관 공간과 측정기 대여](https://osan-twin.vercel.app/#rentals)
 
+## 생활시설과 도로 안전
+
+오산 전역의 시설과 구간 정보를 분류별로 확인합니다. 운영시간의 빈칸을 휴무나 종일 운영으로 해석하지 마세요. 대피시설 개방 여부와 실제 대피 경로는 재난 안내와 현장 지시를 따르세요. 상습 결빙구간은 과거 이력이며 제설제 잔량과 현재 결빙 여부는 제공하지 않습니다. 옐로카펫에서 횡단보도 방향이나 신호 상태를 추정하지 마세요. 지역아동센터 정원과 현재 모집 인원을 구분하고, 차량별 검사와 예약 가능 여부는 검사소에 문의하세요.
+
+- [오산 생활시설 안내](https://osan-twin.vercel.app/#services)
+- [무인민원발급기와 발급 서류](https://osan-twin.vercel.app/#services/kiosk)
+- [민방위 대피시설](https://osan-twin.vercel.app/#services/shelter)
+- [전동휠체어 급속충전기와 교통약자 이동지원](https://osan-twin.vercel.app/#services/charger)
+- [상습 결빙구간](https://osan-twin.vercel.app/#services/ice)
+- [제설함](https://osan-twin.vercel.app/#services/grit)
+- [어린이 보행 안전을 위한 옐로카펫](https://osan-twin.vercel.app/#services/yellow)
+- [지역아동센터](https://osan-twin.vercel.app/#services/care)
+- [민간 자동차검사소](https://osan-twin.vercel.app/#services/inspection)
+
 ## 일자리와 지원
 
 오산 단일 근무지 공고를 비교하고 지원은 개별 공고에서 합니다. `start`와 `end`는 접수 기간입니다. 날짜만 있으면 마감 시각을 추정하지 마세요. `jobaba.date`는 경기 자료 기준일이며 `mode=export`는 공식 배포 파일을 뜻합니다. `partial`이 참이면 일부 채용 공고가 빠질 수 있습니다. 정부24의 혜택 안내만으로 수급 자격을 단정하지 마세요.
@@ -63,7 +77,10 @@
 
 ## 서비스
 
+장소 공유 주소는 `https://osan-twin.vercel.app/?place=공개코드` 형식입니다. 앱의 공유 기능이 발급한 주소를 그대로 사용하세요. 링크에는 공개 장소 코드만 담기며 사용자의 집 주소, 위치나 고정 장소 목록은 포함하지 않습니다.
+
 - [오산 지도](https://osan-twin.vercel.app/)
+- [오산역 장소 공유 예시](https://osan-twin.vercel.app/?place=site-0mo0flt0ui7zr5)
 - [시장, 국회의원과 시의회 소식](https://osan-twin.vercel.app/#civic)
 - [장소별 오산 영상](https://osan-twin.vercel.app/#videos)
 - [데이터 출처와 이용 조건](https://osan-twin.vercel.app/sources)

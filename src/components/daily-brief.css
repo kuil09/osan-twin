@@ -107,3 +107,8 @@
   .daily-brief .brief-platforms {margin:1px 0 2px}
   .daily-brief .brief-platforms button {padding-block:2px}
 }
+
+.daily-brief a.brief-winter {
+  display:flex;align-items:center;justify-content:center;color:var(--night);
+  background:var(--night-soft);min-height:44px;font-weight:700;font-size:.87rem;
+}

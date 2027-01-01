@@ -11,11 +11,12 @@ const src=new URL("../src/",import.meta.url);
 registerHooks({
   resolve(id,ctx,next) {
     if (!ctx.parentURL?.startsWith(src.href)) return next(id,ctx);
-    if (id.endsWith(".css") || id==="next/image")
+    if (id.endsWith(".css")) return {url:"data:text/javascript,export default {}",shortCircuit:true};
+    if (id==="next/image")
       return {url:"data:text/javascript,export default ()=>null",shortCircuit:true};
     if (id.endsWith(".json")) return {...next(id,ctx),importAttributes:{type:"json"}};
     if (id.startsWith("@/")) return next(new URL(id.slice(2)+".ts",src).href,ctx);
-    if (id.startsWith(".")) return next(id+".ts",ctx);
+    if (id.startsWith(".")) return next(id+(id==="./SharePlace"?".tsx":".ts"),ctx);
     return next(id,ctx);
   },
   load(url,ctx,next) {

@@ -19,7 +19,7 @@ function write(hash: string, trail: string[], push = false) {
 
 // The share link identifies a public road address and, optionally, a tenant.
 // Only the current visit keeps directory scroll, filter and focus information.
-export function useMarketView() {
+export function useMarketView(shared?:string) {
   const [{ hash, trail }, setPage] = useState<{hash:string;trail:string[]}>({hash:"",trail:[]});
   const [group,setGroup] = useState("");
   const [large,setLarge] = useState(false);
@@ -47,6 +47,9 @@ export function useMarketView() {
       setPage(current=>current.hash===hash ? current : {hash,trail});
       setLarge(false);
     }
+    if (shared && !location.hash && new URLSearchParams(location.search).has("place")) {
+      history.replaceState(history.state,"",location.pathname+"#"+encodeURIComponent(shared));
+    }
     sync();
     window.addEventListener("popstate",sync);
     window.addEventListener("hashchange",sync);
@@ -54,7 +57,7 @@ export function useMarketView() {
       window.removeEventListener("popstate",sync);
       window.removeEventListener("hashchange",sync);
     };
-  },[]);
+  },[shared]);
 
   const navigate = useCallback((key:string, shop?:string)=>{
     const target = key==="lanes" ? "" : "#"+encodeURIComponent(key)+(shop?"/"+encodeURIComponent(shop):"");

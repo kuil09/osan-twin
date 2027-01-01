@@ -1,0 +1,850 @@
+{
+  "sources": [
+    {
+      "id": "15034533",
+      "title": "전국전동휠체어급속충전기표준데이터",
+      "url": "https://www.data.go.kr/data/15034533/standard.do",
+      "headerSha256": "4d6fac6cda65af4c51865fa2a7a106079901d70d78569d441559a0567ff06af8",
+      "sha256": [
+        "678deac58f2ee32c7f25f8d68f2ef2e7c3d950adac81d057e2bc3b75808dc855"
+      ],
+      "total": 4444,
+      "limit": 50000,
+      "checked": "2027-01-02",
+      "provider": "경기도 오산시",
+      "asOf": "2026-06-30",
+      "local": 24,
+      "license": "이용허락범위 제한 없음"
+    },
+    {
+      "id": "15028207",
+      "title": "전국교통약자이동지원센터정보표준데이터",
+      "url": "https://www.data.go.kr/data/15028207/standard.do",
+      "headerSha256": "626f8ffbdc5b5613985f4cf2070b6a05d362dbdc3ab889217f026ce41ba7886e",
+      "sha256": [
+        "eb69776f45ff9282844db8b2c3713e966b3b8a183e83ff1b210e87e57d1913dc"
+      ],
+      "total": 178,
+      "limit": 50000,
+      "checked": "2027-01-02",
+      "provider": "경기도 오산시",
+      "asOf": "2026-10-28",
+      "local": 1,
+      "license": "이용허락범위 제한 없음",
+      "guideChecked": "2027-01-02",
+      "guideUrl": "https://www.osuc.or.kr/cms/content/view/222"
+    },
+    {
+      "id": "15129438",
+      "title": "전국지역아동센터표준데이터",
+      "url": "https://www.data.go.kr/data/15129438/standard.do",
+      "headerSha256": "f47dd43086410599ce558c16f4e575f2431076a44a3b7494c85b5f132ee0f8c1",
+      "sha256": [
+        "0c12b4c0a00fae8dfb4ae0773db85bd098322d7bc0888998c883c0b93cf8b898"
+      ],
+      "total": 2568,
+      "limit": 50000,
+      "checked": "2027-01-02",
+      "provider": "경기도 오산시",
+      "asOf": "2026-08-20",
+      "local": 9,
+      "license": "저작자표시"
+    },
+    {
+      "id": "15021107",
+      "title": "전국자동차검사소표준데이터",
+      "url": "https://www.data.go.kr/data/15021107/standard.do",
+      "headerSha256": "0f3c9220c6c9fffb1bd24c6057f881ee30130d5947b3e8f2b1ba424b2dc178e9",
+      "sha256": [
+        "c600ed4fa97eed8cda098afe80c6a7421f715e994300273621e362a8c5042ef3"
+      ],
+      "total": 831,
+      "limit": 50000,
+      "checked": "2027-01-02",
+      "provider": "경기도 오산시",
+      "asOf": "2026-11-03",
+      "local": 9,
+      "license": "이용허락범위 제한 없음",
+      "guideChecked": "2027-01-02",
+      "guideUrl": "https://www.car365.go.kr/ccpt/carlife/operate/carInspRsvtView.do?_menuId=M620301000"
+    }
+  ],
+  "chargers": [
+    {
+      "id": "charger-b2a1431688a9f760",
+      "name": "대원1동 행정복지센터",
+      "address": "경기도 오산시 오산로132번길 28",
+      "lat": 37.1386197,
+      "lon": 127.0717165,
+      "asOf": "2026-06-30",
+      "detail": "행정복지센터 출입구 앞",
+      "hours": {
+        "weekday": "09:00–18:00",
+        "saturday": null,
+        "sunday": null,
+        "holiday": null
+      },
+      "manager": "경기도 오산시청",
+      "capacity": 2,
+      "air": false,
+      "mobile": true,
+      "phone": "031-8036-7459"
+    },
+    {
+      "id": "charger-2b695d5899ebb4c6",
+      "name": "세마동 행정복지센터",
+      "address": "경기도 오산시 독산성로 419",
+      "lat": 37.18830037,
+      "lon": 127.0408236,
+      "asOf": "2026-06-30",
+      "detail": "1층 로비",
+      "hours": {
+        "weekday": "09:00–18:00",
+        "saturday": null,
+        "sunday": null,
+        "holiday": null
+      },
+      "manager": "경기도 오산시청",
+      "capacity": 2,
+      "air": false,
+      "mobile": true,
+      "phone": "031-8036-7459"
+    },
+    {
+      "id": "charger-8dc1e16171ba58d5",
+      "name": "세마역",
+      "address": "경기도 오산시 세마역로 88",
+      "lat": 37.1869832,
+      "lon": 127.0430618,
+      "asOf": "2026-06-30",
+      "detail": "1,2번 타는 곳 내부 통로",
+      "hours": {
+        "weekday": "05:00–23:00",
+        "saturday": "05:00–23:00",
+        "sunday": null,
+        "holiday": "05:00–23:00"
+      },
+      "manager": "경기도 오산시청",
+      "capacity": 1,
+      "air": false,
+      "mobile": false,
+      "phone": "031-8036-7459"
+    },
+    {
+      "id": "charger-0553f11af46d9680",
+      "name": "신장1동 행정복지센터",
+      "address": "경기도 오산시 문헌공로 45",
+      "lat": 37.1766424,
+      "lon": 127.054508,
+      "asOf": "2026-06-30",
+      "detail": "1층 카페 옆",
+      "hours": {
+        "weekday": "09:00–18:00",
+        "saturday": null,
+        "sunday": null,
+        "holiday": null
+      },
+      "manager": "경기도 오산시청",
+      "capacity": 2,
+      "air": false,
+      "mobile": true,
+      "phone": "031-8036-7459"
+    },
+    {
+      "id": "charger-59191ffa07820e7f",
+      "name": "오산 실버케어센터",
+      "address": "경기도 오산시 눕새로 48",
+      "lat": 37.13991,
+      "lon": 127.0533061,
+      "asOf": "2026-06-30",
+      "detail": "1층 현관 앞",
+      "hours": {
+        "weekday": "09:00–18:00",
+        "saturday": null,
+        "sunday": null,
+        "holiday": null
+      },
+      "manager": "경기도 오산시청",
+      "capacity": 1,
+      "air": false,
+      "mobile": false,
+      "phone": "031-8036-7459"
+    },
+    {
+      "id": "charger-1e4912f5d0e9cb65",
+      "name": "오산남부종합사회복지관",
+      "address": "경기도 오산시 오산로132번길 28-5",
+      "lat": 37.13856495,
+      "lon": 127.0723256,
+      "asOf": "2026-06-30",
+      "detail": "1층 로비 안내데스크 옆",
+      "hours": {
+        "weekday": "09:00–18:00",
+        "saturday": null,
+        "sunday": null,
+        "holiday": null
+      },
+      "manager": "경기도 오산시청",
+      "capacity": 1,
+      "air": false,
+      "mobile": false,
+      "phone": "031-8036-7459"
+    },
+    {
+      "id": "charger-cd258ef37a69b4c4",
+      "name": "오산대역",
+      "address": "경기도 오산시 청학로 236",
+      "lat": 37.16939144,
+      "lon": 127.0630645,
+      "asOf": "2026-06-30",
+      "detail": "1,2번 출구 좌측 ATM기 옆",
+      "hours": {
+        "weekday": "05:00–23:00",
+        "saturday": "05:00–23:00",
+        "sunday": null,
+        "holiday": "05:00–23:00"
+      },
+      "manager": "경기도 오산시청",
+      "capacity": 1,
+      "air": false,
+      "mobile": false,
+      "phone": "031-8036-7459"
+    },
+    {
+      "id": "charger-6fe8c06515c55f18",
+      "name": "오산문화예술회관",
+      "address": "경기도 오산시 경기동로 41",
+      "lat": 37.15954961,
+      "lon": 127.0768564,
+      "asOf": "2026-06-30",
+      "detail": "중앙 로비",
+      "hours": {
+        "weekday": "09:00–18:00",
+        "saturday": null,
+        "sunday": null,
+        "holiday": null
+      },
+      "manager": "경기도 오산시청",
+      "capacity": 2,
+      "air": false,
+      "mobile": true,
+      "phone": "031-8036-7459"
+    },
+    {
+      "id": "charger-928020502e924674",
+      "name": "오산세교종합복지관",
+      "address": "경기도 오산시 수청로 192",
+      "lat": 37.17775298,
+      "lon": 127.0448358,
+      "asOf": "2026-06-30",
+      "detail": "장애인 전용주차장 쪽 건물 입구 안쪽",
+      "hours": {
+        "weekday": "09:00–18:00",
+        "saturday": null,
+        "sunday": null,
+        "holiday": null
+      },
+      "manager": "경기도 오산시청",
+      "capacity": 1,
+      "air": false,
+      "mobile": false,
+      "phone": "031-8036-7459"
+    },
+    {
+      "id": "charger-5e6a9b4c868f27a4",
+      "name": "오산스포츠센터",
+      "address": "경기도 오산시 경기동로 33",
+      "lat": 37.158695,
+      "lon": 127.075674,
+      "asOf": "2026-06-30",
+      "detail": "1층 로비",
+      "hours": {
+        "weekday": "09:00–18:00",
+        "saturday": null,
+        "sunday": null,
+        "holiday": null
+      },
+      "manager": "경기도 오산시청",
+      "capacity": 2,
+      "air": false,
+      "mobile": true,
+      "phone": "031-8036-7459"
+    },
+    {
+      "id": "charger-34e742cb2cb1db51",
+      "name": "오산시 꿈두레도서관",
+      "address": "경기도 오산시 세마역로 20",
+      "lat": 37.181565,
+      "lon": 127.0454507,
+      "asOf": "2026-06-30",
+      "detail": "1층 키오스크 옆",
+      "hours": {
+        "weekday": "09:00–18:00",
+        "saturday": null,
+        "sunday": null,
+        "holiday": null
+      },
+      "manager": "경기도 오산시청",
+      "capacity": 2,
+      "air": true,
+      "mobile": true,
+      "phone": "031-8036-7459"
+    },
+    {
+      "id": "charger-f326329e174847cb",
+      "name": "오산시 보건소",
+      "address": "경기도 오산시 경기동로 59",
+      "lat": 37.15936876,
+      "lon": 127.0778335,
+      "asOf": "2026-06-30",
+      "detail": "1층 민원실 내부",
+      "hours": {
+        "weekday": "09:00–18:00",
+        "saturday": null,
+        "sunday": null,
+        "holiday": null
+      },
+      "manager": "경기도 오산시청",
+      "capacity": 1,
+      "air": true,
+      "mobile": false,
+      "phone": "031-8036-7459"
+    },
+    {
+      "id": "charger-3cdc6c6bd1c79496",
+      "name": "오산시 오색문화체육센터",
+      "address": "경기도 오산시 오산천로 271",
+      "lat": 37.15604347,
+      "lon": 127.071456,
+      "asOf": "2026-06-30",
+      "detail": "지하1층 주차장 A구역 안",
+      "hours": {
+        "weekday": "09:00–18:00",
+        "saturday": null,
+        "sunday": null,
+        "holiday": null
+      },
+      "manager": "경기도 오산시청",
+      "capacity": 2,
+      "air": true,
+      "mobile": true,
+      "phone": "031-8036-7459"
+    },
+    {
+      "id": "charger-14b8608a07443192",
+      "name": "오산시 종합운동장",
+      "address": "경기도 오산시 경기동로 15",
+      "lat": 37.15685632,
+      "lon": 127.0726163,
+      "asOf": "2026-06-30",
+      "detail": "보장구수리센터 입구 앞",
+      "hours": {
+        "weekday": "09:00–18:00",
+        "saturday": null,
+        "sunday": null,
+        "holiday": null
+      },
+      "manager": "경기도 오산시청",
+      "capacity": 1,
+      "air": true,
+      "mobile": false,
+      "phone": "031-8036-7459"
+    },
+    {
+      "id": "charger-6b14b217f5c35e75",
+      "name": "오산시 중앙도서관",
+      "address": "경기도 오산시 운암로 85",
+      "lat": 37.153836,
+      "lon": 127.0769317,
+      "asOf": "2026-06-30",
+      "detail": "1층 로비 안내데스크 옆",
+      "hours": {
+        "weekday": "09:00–18:00",
+        "saturday": null,
+        "sunday": null,
+        "holiday": null
+      },
+      "manager": "경기도 오산시청",
+      "capacity": 2,
+      "air": false,
+      "mobile": true,
+      "phone": "031-8036-7459"
+    },
+    {
+      "id": "charger-6e280e24880bc8dc",
+      "name": "오산시립쉼터공원",
+      "address": "경기도 오산시 가장산업동로 69-21",
+      "lat": 37.16525805,
+      "lon": 127.0423515,
+      "asOf": "2026-06-30",
+      "detail": "휴게실 입구 앞",
+      "hours": {
+        "weekday": "09:00–18:00",
+        "saturday": null,
+        "sunday": null,
+        "holiday": null
+      },
+      "manager": "경기도 오산시청",
+      "capacity": 1,
+      "air": false,
+      "mobile": false,
+      "phone": "031-8036-7459"
+    },
+    {
+      "id": "charger-1d53656a4fad49cd",
+      "name": "오산시청1",
+      "address": "경기도 오산시 성호대로 141",
+      "lat": 37.14903553,
+      "lon": 127.0776653,
+      "asOf": "2026-06-30",
+      "detail": "1층 노인장애인과 앞",
+      "hours": {
+        "weekday": "09:00–18:00",
+        "saturday": null,
+        "sunday": null,
+        "holiday": null
+      },
+      "manager": "경기도 오산시청",
+      "capacity": 1,
+      "air": false,
+      "mobile": false,
+      "phone": "031-8036-7459"
+    },
+    {
+      "id": "charger-d45e4aedc58277ba",
+      "name": "오산시청2",
+      "address": "경기도 오산시 성호대로 141",
+      "lat": 37.14903553,
+      "lon": 127.0776653,
+      "asOf": "2026-06-30",
+      "detail": "1층 서측 출입구 무인민원발급기 옆",
+      "hours": {
+        "weekday": "09:00–18:00",
+        "saturday": null,
+        "sunday": null,
+        "holiday": null
+      },
+      "manager": "경기도 오산시청",
+      "capacity": 2,
+      "air": false,
+      "mobile": true,
+      "phone": "031-8036-7459"
+    },
+    {
+      "id": "charger-d6c6f05bd06522ae",
+      "name": "오산역",
+      "address": "경기도 오산시 역광장로 59",
+      "lat": 37.14589518,
+      "lon": 127.0668449,
+      "asOf": "2026-06-30",
+      "detail": "대합실 앞",
+      "hours": {
+        "weekday": "05:00–23:00",
+        "saturday": "05:00–23:00",
+        "sunday": null,
+        "holiday": "05:00–23:00"
+      },
+      "manager": "경기도 오산시청",
+      "capacity": 1,
+      "air": false,
+      "mobile": false,
+      "phone": "031-8036-7459"
+    },
+    {
+      "id": "charger-d807d9b7a3d403f4",
+      "name": "오산역 환승센터",
+      "address": "경기도 오산시 역광장로 63-1",
+      "lat": 37.14615024,
+      "lon": 127.0675318,
+      "asOf": "2026-06-30",
+      "detail": "로비 안 ATM기 옆",
+      "hours": {
+        "weekday": "09:00–18:00",
+        "saturday": null,
+        "sunday": null,
+        "holiday": null
+      },
+      "manager": "경기도 오산시청",
+      "capacity": 2,
+      "air": false,
+      "mobile": true,
+      "phone": "031-8036-7459"
+    },
+    {
+      "id": "charger-4084526a506dc2d1",
+      "name": "오산중증장애인센터",
+      "address": "경기도 오산시 대호로 157",
+      "lat": 37.163747,
+      "lon": 127.053719,
+      "asOf": "2026-06-30",
+      "detail": "내부",
+      "hours": {
+        "weekday": "09:00–18:00",
+        "saturday": null,
+        "sunday": null,
+        "holiday": null
+      },
+      "manager": "경기도 오산시청",
+      "capacity": 1,
+      "air": false,
+      "mobile": false,
+      "phone": "031-8036-7459"
+    },
+    {
+      "id": "charger-8e9f6e6406a9bac0",
+      "name": "오색시장 고객지원센터",
+      "address": "경기도 오산시 오산로 272번길 22",
+      "lat": 37.150913,
+      "lon": 127.070838,
+      "asOf": "2026-06-30",
+      "detail": "1층 로비",
+      "hours": {
+        "weekday": "09:00–18:00",
+        "saturday": null,
+        "sunday": null,
+        "holiday": null
+      },
+      "manager": "경기도 오산시청",
+      "capacity": 2,
+      "air": false,
+      "mobile": true,
+      "phone": "031-8036-7459"
+    },
+    {
+      "id": "charger-04c91cf36281630f",
+      "name": "중앙동 행정복지센터",
+      "address": "경기도 오산시 경기대로 307",
+      "lat": 37.152323,
+      "lon": 127.073192,
+      "asOf": "2026-06-30",
+      "detail": "1층 로비 ATM기 옆",
+      "hours": {
+        "weekday": "09:00–18:00",
+        "saturday": null,
+        "sunday": null,
+        "holiday": null
+      },
+      "manager": "경기도 오산시청",
+      "capacity": 2,
+      "air": true,
+      "mobile": true,
+      "phone": "031-8036-7459"
+    },
+    {
+      "id": "charger-2a4d8f58e83f40d5",
+      "name": "초평동 행정복지센터",
+      "address": "경기도 오산시 초평중앙로 77",
+      "lat": 37.140187,
+      "lon": 127.044174,
+      "asOf": "2026-06-30",
+      "detail": "1층 로비 바깥",
+      "hours": {
+        "weekday": "09:00–18:00",
+        "saturday": null,
+        "sunday": null,
+        "holiday": null
+      },
+      "manager": "경기도 오산시청",
+      "capacity": 2,
+      "air": true,
+      "mobile": true,
+      "phone": "031-8036-7459"
+    }
+  ],
+  "mobility": [
+    {
+      "id": "mobility-23f1811e46d3488a",
+      "name": "오산시교통약자이동지원센터",
+      "address": "경기도 오산시 경기동로 15",
+      "lat": 37.156843,
+      "lon": 127.0726163,
+      "asOf": "2026-10-28",
+      "phone": "031-378-7816",
+      "guideUrl": "https://www.osuc.or.kr/cms/content/view/222",
+      "bookingUrl": "https://ggsts.gg.go.kr/",
+      "detail": "처음 이용하려면 회원 등록과 심사가 필요해요. 방문 접수는 오산종합운동장 7번 출입구 안 21호에서 해요.",
+      "fare": "10km까지 1,700원, 이후 5km마다 100원씩 추가돼요. 주차료는 별도예요.",
+      "services": [
+        {
+          "name": "경기도 특별교통수단",
+          "phone": "1666-0420",
+          "hours": "24시간 운행",
+          "booking": "광역센터는 24시간 전화로 접수해요. 홈페이지나 앱으로도 신청할 수 있어요.",
+          "eligibility": "보행상 중증 장애인, 대중교통 이용이 어려워 일시적으로 휠체어를 쓰는 분 등",
+          "detail": "경기도와 서울·인천을 운행해요. 처음에는 광역센터에 가입한 뒤 오산센터에 승인을 요청하세요."
+        },
+        {
+          "name": "오산시 대체수단",
+          "phone": "031-378-7816",
+          "hours": "07:00–21:00 운행",
+          "booking": "7일 전부터 평일 09:00–18:00에 전화로 예약하세요. 당일 호출은 평일 07:00–21:00, 주말·공휴일 08:00–19:00에 받아요.",
+          "eligibility": "대중교통 이용이 어려운 장애인, 국가유공자, 임산부, 65세 이상 어르신 등",
+          "detail": "오산 밖은 경기·서울·인천의 병원 방문 목적으로 이용할 수 있어요."
+        }
+      ]
+    }
+  ],
+  "care": [
+    {
+      "id": "care-a6e101ab34634037",
+      "name": "다솜지역아동센터",
+      "address": "경기도 오산시 성호대로50번길 38",
+      "lat": 37.14753322,
+      "lon": 127.0645518,
+      "asOf": "2026-08-20",
+      "capacity": 29,
+      "operatorType": "개인",
+      "phone": "031-374-8582"
+    },
+    {
+      "id": "care-8dd3b4bba8d08c6a",
+      "name": "대원지역아동센터",
+      "address": "경기도 오산시 경기대로 78-12",
+      "lat": 37.13136493,
+      "lon": 127.0732557,
+      "asOf": "2026-08-20",
+      "capacity": 29,
+      "operatorType": "사회적협동조합",
+      "phone": "031-373-8059"
+    },
+    {
+      "id": "care-c541b026505deaac",
+      "name": "드림지역아동센터",
+      "address": "경기도 오산시 궐리사로59번길 6-3",
+      "lat": 37.15965458,
+      "lon": 127.059838,
+      "asOf": "2026-08-20",
+      "capacity": 29,
+      "operatorType": "법인",
+      "phone": "070-4065-1913"
+    },
+    {
+      "id": "care-f5181cb9f59daf11",
+      "name": "매홀지역아동센터",
+      "address": "경기도 오산시 박동길 28",
+      "lat": 37.16673243,
+      "lon": 127.0696554,
+      "asOf": "2026-08-20",
+      "capacity": 29,
+      "operatorType": "사회적협동조합",
+      "phone": "031-376-8488"
+    },
+    {
+      "id": "care-fd2d6db7cb7afdb0",
+      "name": "양문지역아동센터",
+      "address": "경기도 오산시 눕새로 22",
+      "lat": 37.13946204,
+      "lon": 127.0539705,
+      "asOf": "2026-08-20",
+      "capacity": 29,
+      "operatorType": "사회적협동조합",
+      "phone": "031-375-1259"
+    },
+    {
+      "id": "care-1b687ab9dd2e8f61",
+      "name": "오산시립지역아동센터",
+      "address": "경기도 오산시 성호대로 83",
+      "lat": 37.14922171,
+      "lon": 127.0705727,
+      "asOf": "2026-08-20",
+      "capacity": 45,
+      "operatorType": "법인",
+      "phone": "031-375-2600"
+    },
+    {
+      "id": "care-beec8cf80f313ddc",
+      "name": "오산지역아동센터",
+      "address": "경기도 오산시 세남로14번길 25",
+      "lat": 37.19099283,
+      "lon": 127.0384492,
+      "asOf": "2026-08-20",
+      "capacity": 29,
+      "operatorType": "법인",
+      "phone": "070-4147-6044"
+    },
+    {
+      "id": "care-2fead7fde5b8cd06",
+      "name": "청호지역아동센터",
+      "address": "경기도 오산시 청호로 63",
+      "lat": 37.1315778,
+      "lon": 127.0839331,
+      "asOf": "2026-08-20",
+      "capacity": 45,
+      "operatorType": "개인",
+      "phone": "031-663-0693"
+    },
+    {
+      "id": "care-9c36bdc5a4f561bf",
+      "name": "푸른학교지역아동센터",
+      "address": "경기도 오산시 박동길 8",
+      "lat": 37.16533242,
+      "lon": 127.0692478,
+      "asOf": "2026-08-20",
+      "capacity": 25,
+      "operatorType": "법인",
+      "phone": "031-376-2589"
+    }
+  ],
+  "inspections": [
+    {
+      "id": "inspection-818a5550905485b7",
+      "name": "TH모터스",
+      "address": "경기도 오산시 청학로 108",
+      "lat": 37.15839969,
+      "lon": 127.0649448,
+      "asOf": "2026-11-03",
+      "kind": "민간",
+      "hoursText": "평일 09:00–18:00 · 토요일 09:00–13:00",
+      "services": [
+        "정기검사",
+        "수리검사",
+        "배출가스정밀검사"
+      ],
+      "guideUrl": "https://www.car365.go.kr/ccpt/carlife/operate/carInspRsvtView.do?_menuId=M620301000",
+      "phone": "031-378-4973"
+    },
+    {
+      "id": "inspection-cacc1e24ed5fcf01",
+      "name": "경오자동차㈜",
+      "address": "경기도 오산시 오산로 123-23",
+      "lat": 37.13854672,
+      "lon": 127.0662778,
+      "asOf": "2026-11-03",
+      "kind": "민간",
+      "hoursText": "평일 09:00–18:00 · 토요일 09:00–13:00",
+      "services": [
+        "정기검사",
+        "수리검사",
+        "배출가스정밀검사",
+        "택시미터검정"
+      ],
+      "guideUrl": "https://www.car365.go.kr/ccpt/carlife/operate/carInspRsvtView.do?_menuId=M620301000",
+      "phone": "031-372-8556"
+    },
+    {
+      "id": "inspection-90bdb269b4e418b8",
+      "name": "금성자동차공업사",
+      "address": "경기도 오산시 내삼미로 9",
+      "lat": 37.16391675,
+      "lon": 127.0669802,
+      "asOf": "2026-11-03",
+      "kind": "민간",
+      "hoursText": "평일 09:00–18:00 · 토요일 09:00–13:00",
+      "services": [
+        "정기검사",
+        "수리검사",
+        "배출가스정밀검사",
+        "택시미터검정"
+      ],
+      "guideUrl": "https://www.car365.go.kr/ccpt/carlife/operate/carInspRsvtView.do?_menuId=M620301000",
+      "phone": "031-376-8585"
+    },
+    {
+      "id": "inspection-fa35b2a9e7b469f3",
+      "name": "남부현대서비스",
+      "address": "경기도 오산시 가장로534번길 17, 105동",
+      "lat": 37.15858462,
+      "lon": 127.0395231,
+      "asOf": "2026-11-03",
+      "kind": "민간",
+      "hoursText": "평일 09:00–18:00 · 토요일 09:00–13:00",
+      "services": [
+        "정기검사",
+        "수리검사",
+        "배출가스정밀검사",
+        "택시미터검정"
+      ],
+      "guideUrl": "https://www.car365.go.kr/ccpt/carlife/operate/carInspRsvtView.do?_menuId=M620301000",
+      "phone": "031-373-8572"
+    },
+    {
+      "id": "inspection-60129a30c9bd2291",
+      "name": "대명자동차공업사",
+      "address": "경기도 오산시 두곡로 26",
+      "lat": 37.131733,
+      "lon": 127.047284,
+      "asOf": "2026-11-03",
+      "kind": "민간",
+      "hoursText": "평일 09:00–18:00 · 토요일 09:00–13:00",
+      "services": [
+        "정기검사",
+        "수리검사",
+        "배출가스정밀검사"
+      ],
+      "guideUrl": "https://www.car365.go.kr/ccpt/carlife/operate/carInspRsvtView.do?_menuId=M620301000",
+      "phone": "031-378-8552"
+    },
+    {
+      "id": "inspection-fa44663044065dfa",
+      "name": "마스터자동차공업사",
+      "address": "경기도 오산시 경기동로 138-34",
+      "lat": 37.15727129,
+      "lon": 127.085787,
+      "asOf": "2026-11-03",
+      "kind": "민간",
+      "hoursText": "평일 09:00–18:00 · 토요일 09:00–13:00",
+      "services": [
+        "정기검사",
+        "수리검사",
+        "배출가스정밀검사",
+        "택시미터검정"
+      ],
+      "guideUrl": "https://www.car365.go.kr/ccpt/carlife/operate/carInspRsvtView.do?_menuId=M620301000",
+      "phone": "031-373-9081"
+    },
+    {
+      "id": "inspection-2adc0538b392b633",
+      "name": "삼미자동차공업사",
+      "address": "경기도 오산시 경기대로 677-4",
+      "lat": 37.180112,
+      "lon": 127.052983,
+      "asOf": "2026-11-03",
+      "kind": "민간",
+      "hoursText": "평일 09:00–18:00 · 토요일 09:00–13:00",
+      "services": [
+        "정기검사",
+        "수리검사",
+        "배출가스정밀검사",
+        "택시미터검정"
+      ],
+      "guideUrl": "https://www.car365.go.kr/ccpt/carlife/operate/carInspRsvtView.do?_menuId=M620301000",
+      "phone": "031-375-1996"
+    },
+    {
+      "id": "inspection-31a42ae81b4341b6",
+      "name": "신명자동차공업사",
+      "address": "경기도 오산시 경기대로 138-6",
+      "lat": 37.13679473,
+      "lon": 127.0738342,
+      "asOf": "2026-11-03",
+      "kind": "민간",
+      "hoursText": "평일 09:00–18:00 · 토요일 09:00–13:00",
+      "services": [
+        "정기검사",
+        "수리검사",
+        "배출가스정밀검사",
+        "택시미터검정"
+      ],
+      "guideUrl": "https://www.car365.go.kr/ccpt/carlife/operate/carInspRsvtView.do?_menuId=M620301000",
+      "phone": "031-376-3319"
+    },
+    {
+      "id": "inspection-c5a15a76fa09cfdf",
+      "name": "현대동탄서비스검사소",
+      "address": "경기도 오산시 경기대로 631",
+      "lat": 37.17761168,
+      "lon": 127.0572085,
+      "asOf": "2026-11-03",
+      "kind": "민간",
+      "hoursText": "평일 09:00–18:00 · 토요일 09:00–13:00",
+      "services": [
+        "정기검사",
+        "수리검사",
+        "배출가스정밀검사",
+        "택시미터검정"
+      ],
+      "guideUrl": "https://www.car365.go.kr/ccpt/carlife/operate/carInspRsvtView.do?_menuId=M620301000",
+      "phone": "031-376-7113"
+    }
+  ]
+}

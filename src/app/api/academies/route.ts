@@ -1,4 +1,5 @@
-import type { Academy, AcademyFeed } from "@/lib/academies";
+import type { Academy } from "@/lib/academies";
+import { sharingFeed } from "@/lib/share-eligibility";
 import { academyRecord } from "@/lib/academy-records";
 import { locateAcademies, readAcademies, type Building } from "@/lib/live/academy-directory";
 import directory from "@/lib/live/academy-directory.json";
@@ -12,7 +13,8 @@ const archive = directory as { asOf: string; items: Academy[]; buildings: Buildi
 export const maxDuration = 30;
 
 function respond(items: Academy[], day: string, stale: boolean, seconds: number) {
-  const feed: AcademyFeed = { items: locateAcademies(items,archive.buildings), asOf: day, stale };
+  const list = sharingFeed("academy", archive, locateAcademies(items,archive.buildings), seoulDay(new Date()).date);
+  const feed = { ...list, asOf: day, stale };
   return Response.json(feed, { headers: {
     "Cache-Control": "public, max-age=0, s-maxage=" + Math.max(0, Math.floor(seconds)) + ", must-revalidate",
   } });

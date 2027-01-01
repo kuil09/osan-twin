@@ -11,7 +11,8 @@ registerHooks({
   resolve(id, ctx, next) {
     if (id === "next/image") return { url:"data:text/javascript,export default ()=>null",shortCircuit:true };
     if (id === "next/server") return { url: "data:text/javascript,export const NextResponse=Response", shortCircuit: true };
-    if (["./FamilyVisit","./CityHallGuide","./OsanRentals"].includes(id)) return next(id + ".tsx", ctx);
+    if (id === "./useMediaDialog") return next(id + ".ts", ctx);
+    if (["./FamilyVisit","./CityHallGuide","./OsanRentals","./SharePlace"].includes(id)) return next(id + ".tsx", ctx);
     if (id.endsWith(".module.css")) return {url:"data:text/javascript,export default {}",shortCircuit:true};
     if (id.endsWith(".css")) return { url: "data:text/javascript,", shortCircuit: true };
     if (id.startsWith("@/")) id = new URL("../src/" + id.slice(2) + (id.endsWith(".json") ? "" : ".ts"), import.meta.url).href;

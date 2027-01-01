@@ -1,3 +1,5 @@
+import { AroundFacility,type ShowService } from "./ServiceLinks";
+import { SharePlace } from "./SharePlace";
 import type { PlaceVideo } from "@/lib/map/post-label";
 import { VenueVideos } from "./PlaceVideos";
 import { destinationHref } from "@/lib/format";
@@ -56,8 +58,8 @@ export function MarketDays() {
   </section>;
 }
 
-export function PlaceDetails({place,icon,initialDate,pinControl,videos,news}:{
-  videos?:PlaceVideo[]|null;pinControl?:React.ReactNode;place:NearbyPlace;icon:string;initialDate?:string;
+export function PlaceDetails({showService,place,icon,initialDate,pinControl,videos,news}:{
+  videos?:PlaceVideo[]|null;showService:ShowService;pinControl?:React.ReactNode;place:NearbyPlace;icon:string;initialDate?:string;
   news?:{items:{title:string;url?:string|null}[];content:React.ReactNode};
 }) {
   const {profile} = place;
@@ -79,7 +81,10 @@ export function PlaceDetails({place,icon,initialDate,pinControl,videos,news}:{
     <div className="visit-actions place-actions">
       {place.tel && !city && <a href={"tel:"+place.tel}>전화 {place.tel}</a>}
       <VisitLink name={place.name} lat={place.lat} lon={place.lon}/>
+      {place.shareable!==false && <SharePlace kind={place.kind} id={place.id} name={place.name} address={roadAddress(place.addr)}/>}
     </div>
+    {place.kind==="library" && place.lat!=null && place.lon!=null &&
+      <AroundFacility open={showService} point={{name:place.name,lat:place.lat,lon:place.lon}} kinds={["charger"]}/>}
     {place.addr && <address>{roadAddress(place.addr)}</address>}
     {!city && place.kind!=="library" && place.addr && isLocalShop({title:place.name, category:profile?.category}) &&
       <OsaekPay name={place.name} address={place.addr}/>}

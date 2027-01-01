@@ -311,6 +311,20 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
 
   const meshes: THREE.Mesh[] = [];
   const updates: (() => void)[] = [];
+  // Source parts exist even when the camera culls their rendered instances.
+  // Test only the footprint under an indoor place when its guide opens.
+  const surfaces: ((a:Anchor, ray:THREE.Raycaster, hits:THREE.Intersection[])=>void)[]=[];
+  function siteRoof(x:number,z:number,buildings:boolean,library:boolean) {
+    const hits:THREE.Intersection[]=[];
+    for(const a of anchors){
+      const p=a.record.props;
+      if (a.scale<=0 || !(p.kind==="small_library" ? library : buildings) ||
+          Math.abs(a.x-x)>Number(p.radius)*a.scale || Math.abs(a.z-z)>Number(p.halfDepth)*a.scale) continue;
+      const ray=new THREE.Raycaster(new THREE.Vector3(x,a.y+a.height*a.scale+1,z),new THREE.Vector3(0,-1,0));
+      for(const sample of surfaces) sample(a,ray,hits);
+    }
+    return hits.reduce((top,h)=>Math.max(top,h.point.y),-Infinity);
+  }
   const later = new THREE.Color(0x829bae), closed = new THREE.Color(0x474f5b);
   function batch(parts: Part[], geometry: () => THREE.BufferGeometry, vertexColors = false) {
     if (!parts.length) return;
@@ -341,6 +355,17 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
         p.modelTop = a.height - 3;
       }
     }
+    let probe:THREE.Mesh|undefined;
+    surfaces.push((anchor,ray,hits)=>{
+      probe??=new THREE.Mesh(mesh.geometry,mesh.material);
+      for(const [a,dx,dy,dz,w,h,d,,roll,yaw,pitch] of parts) {
+        if(a!==anchor)continue;
+        const s=a.scale;
+        probe.matrixWorld.makeRotationFromEuler(rotation.set(pitch,yaw,roll))
+          .scale(size.set(w*s,h*s,d*s)).setPosition(a.x+dx*s,a.y+dy*s,a.z+dz*s);
+        probe.raycast(ray,hits);
+      }
+    });
     updates.push(() => {
       let moved = false, recolor = false;
       let count = 0;
@@ -447,5 +472,5 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
     }
   }
   syncSites(new Date());
-  return { meshes, libraryMesh, pins, siteRecords, syncSites, syncSiteView };
+  return { meshes, libraryMesh, pins, siteRecords, syncSites, syncSiteView, siteRoof };
 }

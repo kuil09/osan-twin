@@ -112,7 +112,7 @@ export function DataLicenses() {
         </p>
       </details>
       <details>
-        <summary>3D 지도, 글꼴과 아이콘</summary>
+        <summary>3D 지도, 글꼴, 아이콘과 QR 코드</summary>
         <ul>
           <li>
             점토 재질과 조명 · <a href="https://github.com/fournarin/claymation">claymation</a>
@@ -126,6 +126,10 @@ export function DataLicenses() {
             글꼴 · <a href="https://github.com/orioncactus/pretendard/tree/v1.3.9">Pretendard 1.3.9</a>
             <span>Copyright (c) 2021, Kil Hyung-jin · <a href="/licenses/pretendard.txt">SIL Open Font License 1.1 전문</a></span>
           </li>
+          <li>공유용 QR 코드 · <a href="https://github.com/soldair/node-qrcode">node-qrcode</a>
+            <span>Copyright (c) 2012 Ryan Day · <a href="/licenses/qrcode.txt">MIT 전문</a></span>
+          </li>
+          <li>로고, 링크 미리보기와 생활시설 아이콘은 오산 트윈에서 만든 점토 모형으로 제작했습니다.</li>
           <li>클레이 아이콘 24종은 오산트윈 프로젝트에 제공된 이미지입니다. 위 소프트웨어의 MIT 라이선스는 이 이미지에 적용되지 않습니다.</li>
         </ul>
       </details>

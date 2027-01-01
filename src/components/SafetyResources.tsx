@@ -11,6 +11,10 @@ export function SafetyResources({enabled=false}:{enabled?:boolean}) {
   return (
     <details className="city-list safety-links" onToggle={e=>setOpen(e.currentTarget.open)}>
       <summary>재난문자·대피시설·침수 지도</summary>
+      <a className="today-row" href="#services/shelter">
+        <strong>오산시 민방위 대피소</strong>
+        <span className="small">우리집에서 가까운 지하 대피시설과 위치 보기 ›</span>
+      </a>
       {enabled && open && <SafetyMessages/>}
       <a className="today-row" target="_blank" rel="noreferrer" href={SAFETY_BOARD}>
         <strong>국민안전24 재난문자 조회 ↗</strong>

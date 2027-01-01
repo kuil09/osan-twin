@@ -15,11 +15,11 @@ registerHooks({
     if (id === "node:fs/promises") return mock(
       "import * as fs from 'node:fs/promises'; export const readFile=(p,enc)=>p.startsWith('/tmp/')?JSON.stringify(globalThis.fixture):fs.readFile(p,enc);export const mkdir=()=>{};export const writeFile=()=>{};");
     if (id === "@/lib/live/keys") return mock("export const gbisKey=()=>''");
-    if (id.endsWith(".css")) return mock("");
+    if (id.endsWith(".css")) return mock("export default {}");
     if (id === "next/image") return mock("export default ()=>null");
     if (id.endsWith(".json")) return {...next(id,ctx),importAttributes:{type:"json"}};
     if (id.startsWith("@/")) return next(new URL(id.slice(2)+".ts",src).href,ctx);
-    if (id.startsWith(".")) return next(id+".ts",ctx);
+    if (id.startsWith(".")) return next(id+(id==="./SharePlace"?".tsx":".ts"),ctx);
     return next(id,ctx);
   },
   load(url,ctx,next) {

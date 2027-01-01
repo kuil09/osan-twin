@@ -24,12 +24,33 @@ import { librarySource } from "@/lib/map/libraries";
 import metro from "@/lib/map/osan-metro.json";
 import rail from "@/lib/map/osan-rail.json";
 import civic from "@/lib/civic.json";
+import serviceCivic from "@/lib/local-services/civic.json";
+import serviceDaily from "@/lib/local-services/daily.json";
+import serviceStreet from "@/lib/local-services/street.json";
 import { sites } from "@/lib/map/sites";
 import { readDataJson } from "@/lib/data";
 import { sourceHref } from "@/lib/incoming";
 import { loadNeighborhood, type LifeRecord } from "@/lib/local-data";
 
 type Reference = { title: string; url?: string | null; source?: string; checked_at?: string; reference_date?: string };
+
+// This page is a Server Component. Only the selected public references go into the HTML.
+const serviceTopic = "생활시설과 도로 안전";
+const serviceReferences: Reference[] = [
+  ...serviceCivic.sources.map(s => ({
+    title:s.title, url:s.url, checked_at:s.checked,
+    source:`${s.provider} · 시설별 최종 수정일 ${checkedDay(s.modifiedFrom)}~${checkedDay(s.modifiedTo)}`,
+  })),
+  ...serviceCivic.sources.flatMap(s => (s.buildingChecks ?? []).map(item => ({
+    title:item.name+" · 건물 대표 위치",url:item.url,checked_at:item.checked,source:"주소찾기 · 도로명과 건물명 대조",
+  }))),
+  {title:"발급기 문의 · 오산시청 대표전화",url:"https://eminwon.osan.go.kr/emwp/emwpIndex.html",checked_at:"2027-01-02"},
+  {title:"오산이음라운지 개관 안내 · 부산중앙로 49",url:"https://www.ggc.go.kr/site/regional/communicate/view/17410",checked_at:"2027-01-02"},
+  ...[...serviceDaily.sources, ...serviceStreet.sources].map(s => ({
+    title:s.title.replace("행정안전부_", ""), url:s.url, reference_date:s.asOf, checked_at:s.checked,
+    source:s.provider + (s.license==="저작자표시" ? " · 저작자표시" : ""),
+  })),
+];
 
 function positionSource(name: string, source: string, coordDate?: string): Reference {
   const url = source.match(/https:\/\/\S+/)?.[0];
@@ -58,6 +79,19 @@ export default async function SourcesPage() {
     return catalog && !item.url ? { ...item, url: catalog.url } : item;
   });
   const groups: Array<[string, Reference[]]> = [
+    [serviceTopic, serviceReferences],
+    ["생활시설 이용 절차와 위치 대조", [
+      {title:"국민안전24 안전지도 · 민방위 대피소와 지진옥외 대피소",url:serviceCivic.shelters[0].lookupUrl,checked_at:"2027-01-02"},
+      {title:"오산도시공사 · 이동지원 대상, 요금과 차량별 접수 시간",url:serviceDaily.mobility[0].guideUrl,checked_at:"2027-01-02"},
+      {title:"오산도시공사 · 이동지원센터 방문 위치",url:"https://www.osuc.or.kr/cms/content/view/225",checked_at:"2027-01-02"},
+      {title:"경기도 광역이동지원센터 · 특별교통수단 회원 등록과 신청",url:serviceDaily.mobility[0].bookingUrl,checked_at:"2027-01-02"},
+      {title:"정부24 온동네돌봄 · 지역아동센터 찾기와 신청 절차",url:"https://www.gov.kr/portal/onestopSvc/alltowncare",checked_at:"2027-01-02"},
+      {title:"국가아동권리보장원 · 지역아동센터 이용 신청 안내",url:"https://www.ncrc.or.kr/ncrc/cm/cntnts/cntntsView.do?cntntsId=1152&mi=1062",checked_at:"2027-01-02"},
+      {title:"자동차365 · 자동차검사 안내와 민간 검사소 찾기",url:serviceDaily.inspections[0].guideUrl,checked_at:"2027-01-02"},
+      {title:"소상공인시장진흥공단 상가정보 · 발급기 건물 위치 대조",url:"https://www.data.go.kr/data/15083033/fileData.do",reference_date:"2026-09-30"},
+      {title:"한국승강기안전공단 승강기 설치 건물 · 발급기 건물 위치 대조",url:"https://www.data.go.kr/data/15156424/fileData.do",reference_date:"2025-12-12"},
+      {title:"행정안전부 무료 와이파이 · 차량등록사업소 대표 위치 대조",url:"https://www.data.go.kr/data/15075537/fileData.do",reference_date:"2025-06-25",checked_at:"2027-01-02"},
+    ]],
     ["버스 정류장과 승차 방향", [
       {title:"국토교통부 전국 버스정류장 위치정보 · 2026년 11월 9일 수집한 정류장 번호와 위치",url:"https://www.data.go.kr/data/15067528/fileData.do"},
       {title:"경기버스정보 · 정류장별 경유 노선과 다음 정류장",url:"https://www.gbis.go.kr/gbis2014/schBus.action"},
@@ -280,6 +314,14 @@ export default async function SourcesPage() {
         {groups.map(([title, entries]) => (
           <details key={title}>
             <summary>{title} · {entries.length}건</summary>
+            {title===serviceTopic && <div className="small">
+              <p><Link href="/#services" prefetch={false}>생활시설 안내</Link>는 공공데이터포털에서 오산시 자료를 골라 정리했습니다.
+                같은 위치의 제설함은 묶고, 옐로카펫은 등록 좌표가 같은 횡단보도와만 연결했습니다.</p>
+              <p>여기 표시한 곳은 민방위 대피시설입니다. 지진 옥외대피장소는 국민안전24에서 따로 확인하세요. 대피할 때는 재난 안내와 현장 지시를 따르세요.
+                지도 위치는 출입구와 다를 수 있습니다. 현재 개방 여부, 노면 결빙과 제설제 잔량은 이 자료로 판단할 수 없습니다.</p>
+              <p>발급기는 설치 건물의 대표점으로 표시합니다. 발급기와 충전기의 공휴일 시간은 주말과 다를 수 있습니다. 시간이 비어 있으면 시설에 문의하세요.
+                이동지원은 운행과 접수 시간이 다릅니다. 돌봄 신청과 차량별 검사 가능 여부는 기관에 확인하세요.</p>
+            </div>}
             <ul>
               {entries.map((entry, index) => {
                 const href = sourceHref(entry.url);
@@ -411,6 +453,7 @@ export default async function SourcesPage() {
       <section className="card" style={{ marginTop: 14 }}>
         <h2>자료와 표시 방법</h2>
         <ul>
+          <li>생활시설 아이콘과 앱 아이콘, 장소 공유 이미지에 쓰인 마을과 로고는 오산 트윈이 직접 만든 3D 모형으로 제작했습니다.</li>
           <li>역과 경기장, 문화유산 등 주요 시설 모형은 지도에서 쉽게 찾을 수 있도록 형태와 크기를 조정했습니다. 나무와 차량 장식은 실제 수량이나 위치를 나타내지 않습니다.</li>
           <li>건물 9,108개 중 2,047개를 건축물대장에 연결했습니다. 높이는 건축물대장 기재값 1,297개, Overture/OSM 기재값 854개, 추정값 6,957개입니다. Overture 기재값은 개별 측정 방법을 확인할 수 없습니다. 지도 모형의 창문과 옥상 장식은 실제 층수나 건축 도면을 나타내지 않습니다.</li>
           <li>건물 높이가 없을 때는 건축물대장 또는 Overture 층수에 3.2m를 곱하거나, 주변 28m 이내 상가·실거래 층수로 하한을 추정하거나, 용도별 기본 높이를 씁니다. 주변 층수는 다른 건물의 기록일 수 있습니다.</li>

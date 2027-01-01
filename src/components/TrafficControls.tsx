@@ -75,6 +75,10 @@ export function Traffic({feed, cameras, camera, onCamera, closeCamera}: Pick<Con
         "최근 10분간 도로 소통 자료가 없어요."}</span>
       <span>CCTV 지점을 누르면 영상이 바로 열려요.</span>
     </div>
+    <nav className="street-guides" aria-label="도로 이용 안내">
+      <a href="#services/ice">결빙 이력·제설함</a>
+      <a href="#services/inspection">자동차검사소</a>
+    </nav>
     <div className="camera-list">
       {groups.map(({road,name,points,reading})=>{
         const buttons=<div className="camera-road" role="group" aria-label={road}>

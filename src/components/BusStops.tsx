@@ -1,5 +1,6 @@
 "use client";
 
+import { SharePlace } from "./SharePlace";
 import { useEffect, useMemo, useState } from "react";
 import { invalidateJson, pollJson } from "@/lib/live/client-cache";
 import { GBIS_SEARCH } from "@/lib/live/bus-positions";
@@ -45,6 +46,7 @@ export function StopDetails({data,stop,all,select,home,pins,initialDate,onPin,cl
     <div className="visit-actions">
       <a href={GBIS_SEARCH} rel="noopener noreferrer" target="_blank">경기버스에서 확인 ↗</a>
       <VisitLink name={stop.name} lat={stop.lat} lon={stop.lon}/>
+      <SharePlace kind="stop" id={stop.station_id} name={stop.name} address={[stop.station_no,stopDirection(stop)].filter(Boolean).join(" · ")}/>
     </div>
     {!!near.length && <h3>가까운 승차 정류장</h3>}
     {near.map(s=><button type="button" key={s.station_id} className="today-row" onClick={()=>select(s)}>

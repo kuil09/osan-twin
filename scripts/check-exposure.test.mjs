@@ -352,4 +352,6 @@ test("운영에서 중계를 우회하지 않고 수집 시각이 유효한 완�
   const list=[...updated.pharmacies,...updated.others.filter(p=>p.kind==="pharmacy")];
   assert.equal(list.length,1);
   assert.equal(list[0].checked_at,fetched);
+  assert.equal(list[0].shareable,false,"new relay-only rows must not create broken QR links");
+  assert.ok(!initial.pharmacies.some(row=>row.shareable===false));
 });

@@ -1,3 +1,5 @@
+import { appTitle,appDescription,socialMeta,selectedPublicPlace,sharedMetadata,type SharedQuery } from "@/lib/shared-page";
+import { publicOrigin } from "@/lib/share";
 import apartmentNames from "@/lib/apt-review.json";
 import { safetyEndpoint } from "@/lib/live/safety-relay";
 import { communityEnabled, localReview } from "@/lib/community-mode";
@@ -14,7 +16,7 @@ export const dynamic = "force-dynamic";
 // script avoids requesting a gzip archive in a browser that needs JSON.
 // Share URLs should prioritise their panel, and other pages need no map.
 const preloadBuildingLayer = [
-  'if (location.pathname === "/" && !location.hash && typeof DecompressionStream !== "undefined") {',
+  'if (location.pathname === "/" && !location.hash && !location.search && typeof DecompressionStream !== "undefined") {',
   'const layer = document.createElement("link");',
   'layer.rel="preload";layer.as="fetch";layer.crossOrigin="anonymous";layer.fetchPriority="low";layer.referrerPolicy="no-referrer";',
   `layer.href=${JSON.stringify(mapFileUrl("buildings.geojson", true))};`,
@@ -22,7 +24,13 @@ const preloadBuildingLayer = [
   '}',
 ].join("");
 
-export default async function HomePage() {
+export async function generateMetadata(props:SharedQuery) {
+  const place=await selectedPublicPlace(props);
+  return place ? sharedMetadata(place) : socialMeta(appTitle,appDescription,publicOrigin+"/");
+}
+
+export default async function HomePage(props:SharedQuery) {
+  const shared=await selectedPublicPlace(props);
   const [live, apts, pilot] = await Promise.all([
     getSnapshotWeather(),
     readDataJson<{
@@ -47,6 +55,7 @@ export default async function HomePage() {
   return <>
     <script dangerouslySetInnerHTML={{__html:preloadBuildingLayer}} />
     <HomeApp
+      shared={shared}
       communityEnabled={communityEnabled}
       localReview={localReview}
       safetyEnabled={!!safetyEndpoint()}
