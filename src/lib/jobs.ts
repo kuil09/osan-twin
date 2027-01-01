@@ -12,6 +12,7 @@ export type Job = {
   eligibility?:string;
   work?:string;
   pay?:string;
+  schedule?:string;
   method?:string;
   instructions?:string;
   url:string;

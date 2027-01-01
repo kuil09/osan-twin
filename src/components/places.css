@@ -125,6 +125,8 @@
   background:var(--primary-soft); color:var(--primary-strong); text-align:left; text-decoration:none;
   font-size:1rem; font-weight:700; cursor:pointer;
 }
+.jobs-entry img {flex:none;margin-right:12px}
+.jobs-entry img + span {flex:1}
 .jobs-entry small { display:block; font-size:.86rem; margin-top:3px; font-weight:500; }
 .jobs-entry > span:last-child { font-size:1.4rem; }
 .register-actions .jobs-open {font-size:.92rem}

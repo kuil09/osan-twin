@@ -1,5 +1,7 @@
 "use client";
 
+import Image from "next/image";
+import {jobTiming,deadlineWeek,jobImage} from "@/lib/job-view";
 import {useEffect,useState} from "react";
 import {currentJobs,jobDate,cityHiring,type JobFilter,type CityJobs} from "@/lib/jobs";
 import {verifiedJobs,jobsCheckedAt} from "@/lib/verified-jobs";
@@ -14,20 +16,24 @@ const filters:JobFilter[]=["전체","공공","교육·보육","민간","접수 �
 
 function JobRow({entry,today}:{entry:Row;today:string}) {
   const {job,upcoming}=entry;
-  const endsToday=today===job.end.slice(0,10);
-  const when=upcoming ? jobDate(job.start)+"부터" :
-    endsToday ? "오늘"+(job.end.length>10?" "+job.end.slice(11):"")+" 마감" : jobDate(job.end)+" 마감";
+  const {stage,stamp,label}=jobTiming(entry,today);
   return <details className={styles.row} data-job={job.id}>
     <summary>
-      <span className={styles.top}>
-        <span>{job.employer}</span>
-        <strong data-stage={upcoming?"next":endsToday?"today":"open"}>{when}</strong>
-      </span>
+      <Image className={styles.icon} alt="" src={jobImage(job)} width={42} height={42} unoptimized/>
       <span className={styles.title}>
+        <span>{job.employer}</span>
         <b>{job.title}{job.count ? " · "+job.count+"명" : ""}</b>
-        <span className={styles.arrow} aria-hidden="true">⌄</span>
       </span>
-      {(job.pay || job.method) && <span className={styles.conditions}>{[job.pay,job.method].filter(Boolean).join(" · ")}</span>}
+      <span className={styles.when} data-stage={stage}>
+        <strong aria-label={label.startsWith("D-")?label.slice(2)+"일 뒤 마감":undefined}>{label}</strong>
+        <time dateTime={upcoming?job.start:job.end}>{stamp}</time>
+      </span>
+      <span className={styles.conditions}>
+        {job.pay && <b>{job.pay}</b>}
+        {job.schedule && <span>{job.schedule}</span>}
+        {job.method && <span>{job.method}</span>}
+      </span>
+      <span className={styles.arrow} aria-hidden="true">⌄</span>
     </summary>
     <div className={styles.info}>
       <dl>
@@ -50,9 +56,38 @@ function JobRow({entry,today}:{entry:Row;today:string}) {
   </details>;
 }
 
-export function Jobs({filter,change}:{filter:JobFilter;change:(f:JobFilter)=>void}) {
+type Selection={filter:JobFilter;change:(f:JobFilter)=>void;day:string;chooseDay:(date:string)=>void};
+
+function DeadlineWeek({week,selected,choose}:{
+  week:ReturnType<typeof deadlineWeek>;selected:string;choose:(date:string)=>void;
+}) {
+  const max=Math.max(...week.map(d=>d.count));
+  if (!max) return null;
+  return <section className={styles.week} aria-label="7일간 마감 일정">
+    <div className={styles.legend}>
+      <b>7일간 마감 일정</b>
+      {selected ? <button type="button" onClick={()=>choose("")}>날짜 해제</button> :
+        <span>{week.reduce((n,d)=>n+d.count,0)}건 · 날짜별 보기</span>}
+    </div>
+    <div className={styles.days}>
+      {week.map(({date,month,name,dayOfMonth,count},i)=>
+        <button key={date} type="button" disabled={!count} aria-pressed={date===selected}
+          onClick={()=>choose(selected===date?"":date)}
+          aria-label={month+"월 "+dayOfMonth+"일 "+name+"요일 마감 "+count+"건"}>
+          <span>{i===0?"오늘":name}</span>
+          <b>{i>0 && dayOfMonth===1?month+"/1":dayOfMonth}</b>
+          <span className={styles.meter} aria-hidden="true">
+            <span style={{height:(count/max*100)+"%"}}/>
+          </span>
+          <small>{count?count+"건":"–"}</small>
+        </button>)}
+    </div>
+  </section>;
+}
+
+export function Jobs({filter,change,day,chooseDay}:Selection) {
   const now=useLocalClock();
-  const today=seoulDay(now).date;
+  const {date:today, month, dayOfMonth}=seoulDay(now);
   const [more,setMore]=useState<CityJobs>();
   const [failed,setFailed]=useState(false);
   const [attempt,retry]=useState(0);
@@ -62,31 +97,37 @@ export function Jobs({filter,change}:{filter:JobFilter;change:(f:JobFilter)=>voi
   },5*60_000,value=>value.partial),[attempt]);
   const jobs=currentJobs(verifiedJobs,more?.items??[],now.getTime());
   const matches=(f:JobFilter,row:Row)=>f==="전체" || (f==="접수 예정" ? row.upcoming : row.job.category===f);
-  const shown=jobs.filter(row=>matches(filter,row));
+  const filtered=jobs.filter(row=>matches(filter,row));
+  const week=deadlineWeek(filtered,today);
+  const selected=week.some(d=>d.date===day && d.count) ? day : "";
+  const shown=selected ? filtered.filter(row=>!row.upcoming && row.job.end.startsWith(selected)) : filtered;
+  const selectFilter=(next:JobFilter)=>{chooseDay("");change(next)};
   return <section className={styles.board} aria-label="오산 일자리">
-    <h2>오산 일자리</h2>
+    <div className={styles.head}>
+      <h2><Image src="/clay/briefcase.webp" width={34} height={34} alt="" unoptimized/>오산 일자리</h2>
+      <span className={styles.asOf}>{month}월 {dayOfMonth}일 기준</span>
+    </div>
     {jobs.length>0 && <div className={styles.filters} role="group" aria-label="채용 공고 구분">
       {filters.map(f=>{
         const count=jobs.filter(row=>matches(f,row)).length;
         if(!count && f!==filter && f!=="전체")return null;
-        return <button type="button" key={f} aria-pressed={f===filter} onClick={()=>change(f)}>
+        return <button type="button" key={f} aria-pressed={f===filter} onClick={()=>selectFilter(f)}>
           {f} <b>{count}</b>
         </button>;
       })}
     </div>}
-    {filter==="전체" && <a className={styles.companies} {...external}
-      href="https://job.gg.go.kr/empmn/enterpriseEmployListNew.do?srchLegalCd=4137">
-      오산시 민간기업 채용 <span>잡아바에서 더 보기 ↗</span>
-    </a>}
+    <DeadlineWeek week={week} selected={selected} choose={chooseDay}/>
     {[false,true].map(planned=>{
       const entries=shown.filter(row=>row.upcoming===planned);
       if(!entries.length)return null;
       return <section key={String(planned)} aria-label={planned?"접수 예정":"접수 기간 중"}>
-        <h3>{planned?"접수 예정":"접수 기간 중"}<small>{planned?"시작일순":"마감일순"}</small></h3>
+        <h3 aria-live="polite">{selected?jobDate(selected)+" 마감":planned?"접수 예정":"접수 중"} {entries.length}건
+          {!selected && entries.length>1 && <small>{planned?"시작일순":"마감일순"}</small>}
+        </h3>
         {entries.map(row=><JobRow entry={row} key={row.job.id} today={today}/>)}
       </section>;
     })}
-    {!shown.length && jobs.length>0 && <p role="status">이 조건에 맞는 공고가 없어요. <button className={styles.retry} type="button" onClick={()=>change("전체")}>전체 보기</button></p>}
+    {!shown.length && jobs.length>0 && <p role="status">이 조건에 맞는 공고가 없어요. <button className={styles.retry} type="button" onClick={()=>selectFilter("전체")}>전체 보기</button></p>}
     {!jobs.length && more && !failed && <p role="status">지금 안내할 수 있는 오산 지역 채용 공고가 없어요.</p>}
     {!jobs.length && !failed && more===undefined && <p role="status">시청 채용 공고를 확인하고 있어요.</p>}
     {failed && <p className={styles.failure} role="status">
@@ -95,6 +136,7 @@ export function Jobs({filter,change}:{filter:JobFilter;change:(f:JobFilter)=>voi
     </p>}
     <h3>다른 일자리 찾기</h3>
     <div className={styles.links}>
+      <a {...external} href="https://job.gg.go.kr/empmn/enterpriseEmployListNew.do?srchLegalCd=4137">오산시 민간기업 채용 <span>잡아바에서 더 보기 ↗</span></a>
       {today>="2026-12-22" && today<="2027-04-30" && <a {...external} href="https://job.gg.go.kr/empmn/jobEntDtl.do?seq=14920">씨에스코리아 <span>외국인 생산직 채용 ↗</span></a>}
       <a {...external} href="https://www.work24.go.kr/">고용24 <span>채용정보 → 지역별 → 경기 오산시 ↗</span></a>
       <a {...external} href={cityHiring}>오산시청 <span>채용 공고 전체 ↗</span></a>

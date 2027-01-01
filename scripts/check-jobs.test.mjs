@@ -100,3 +100,26 @@ test("오산시 공고를 묶어 조회하고 수집 오류에도 검증한 공�
     }finally{global.Date=originalDate;assert.equal(Date.now,realNow)}
   }finally{global.fetch=realFetch}
 });
+
+const {deadlineWeek,jobTiming,jobImage}=await import("../src/lib/job-view.ts");
+test("마감 그래프는 서울의 오늘부터 7일, 접수 예정인 공고는 개시일부터 계산한다",()=>{
+  const snapshot=listed("2027-01-01T20:00");
+  const first=deadlineWeek(snapshot,"2027-01-01");
+  assert.deepEqual(first.map(d=>d.count),[0,0,1,3,0,0,1]);
+  assert.equal(first[0].name,"금");
+  assert.equal(first[6].date,"2027-01-07");
+  assert.equal(new Set(snapshot.map(e=>jobImage(e.job))).size>=5,true);
+  const river=snapshot.find(e=>e.job.id==="city-53770");
+  assert.equal(deadlineWeek([river],"2027-01-05").some(d=>d.count),false);
+  assert.equal(jobTiming(river,"2027-01-01").label,"접수 예정");
+  assert.equal(jobTiming(river,"2027-01-05").label,"내일 접수 시작");
+  const end=listed("2027-01-04T18:00");
+  assert.equal(deadlineWeek(end,"2027-01-04")[0].count,0);
+  const across=deadlineWeek(snapshot,"2026-12-31");
+  assert.equal(across[1].date,"2027-01-01");
+  const teacher=snapshot.find(e=>e.job.id==="osan-hs-70564");
+  assert.equal(jobTiming(teacher,"2027-01-06").stamp,"1/7");
+  assert.equal(jobTiming(teacher,"2027-01-07").label,"오늘 마감");
+  assert.equal(jobTiming(teacher,"2027-01-06").label,"내일 마감");
+  assert.equal(deadlineWeek(snapshot,"2027-01-07")[0].count,1);
+});

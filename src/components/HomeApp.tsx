@@ -434,7 +434,8 @@ export function HomeApp({
     return () => {clearTimeout(timer);document.removeEventListener("visibilitychange", visible)};
   }, [nearby,publicSchedule,savedLife,clockTick,weather.observed_at,air?.time]);
   const [jobFilter,setJobFilter]=useState<JobFilter>("전체");
-  const selection = {post,jobFilter,stopId,pinView,selectedSite, life:savedLife, place, civic, venueNews:savedVenue, camera,vehicle,healthKind,healthDate,busDate,weatherDate,placeDate,calendar};
+  const [jobDay,chooseJobDay]=useState("");
+  const selection = {post,jobFilter,jobDay,stopId,pinView,selectedSite, life:savedLife, place, civic, venueNews:savedVenue, camera,vehicle,healthKind,healthDate,busDate,weatherDate,placeDate,calendar};
   const {sheet, setSheet:openPanel, previous, back, depth, ownsEntry, calendarArticle} = usePanelStack<Sheet, typeof selection>(selection, value => {
     selectPost(value.post);
     setStopId(value.stopId);
@@ -453,13 +454,14 @@ export function HomeApp({
     setPlaceDate(value.placeDate);
     setCalendar(value.calendar);
     setJobFilter(value.jobFilter);
+    chooseJobDay(value.jobDay);
   });
   const selectedStop=sheet==="bus" && stopId ? stops.all.find(s=>s.station_id===stopId) : undefined;
   const busStop=sheet==="bus" && stopId ? selectedStop : mainStop;
   const bus=useArrivals(busStop?.boarding ? undefined : busStop?.station_id, sheet === "bus");
   const { arrivals, arrivalAt, arrivalStatus } = bus;
   const setSheet = useCallback((next:Sheet|null,hash?:string,adopt?:boolean) => {
-    if (next==="jobs") setJobFilter("전체");
+    if (next==="jobs") {setJobFilter("전체");chooseJobDay("")}
     if (next!=="news" || !hash) setLinkedEntry(undefined);
     if (isUsageEvent(next)) recordUsage(next);
     if (next === "site" && adopt && hash?.startsWith("#site-osan-station")) recordUsage("station");
@@ -790,7 +792,7 @@ export function HomeApp({
       source:"오산시 도서관 자료실 운영시간",checked_at:branch?.checkedAt ?? "",
     });
   };
-  const publications=sheet==="jobs" ? <Jobs filter={jobFilter} change={setJobFilter}/> : sheet==="videos" ? <VideoIndex videos={videos} section={videoSection} select={setVideoSection} open={openVideoPlace} retry={retryVideos}/> :
+  const publications=sheet==="jobs" ? <Jobs filter={jobFilter} change={setJobFilter} day={jobDay} chooseDay={chooseJobDay}/> : sheet==="videos" ? <VideoIndex videos={videos} section={videoSection} select={setVideoSection} open={openVideoPlace} retry={retryVideos}/> :
     sheet==="officials" ? <CivicFeed/> : sheet==="post" && post ? <LocalPost post={post} posts={posts} videos={videos} retry={retryVideos} open={openVideoPlace} onVideos={()=>setSheet("videos")}/> : null;
   const sheetClass=sheet==="jobs"?" jobs-sheet":sheet==="bus"?" bus-sheet":sheet==="pins"?" pin-sheet":sheet==="officials"?" civic-sheet":"";
   const previousLabel = previous && ({
@@ -1169,7 +1171,7 @@ export function HomeApp({
                 {!!feed.items.length && <h3>개발 계획·아파트 공고·가게 소식</h3>}
               </>}
               {sheet === "apply" && <button className="jobs-entry" type="button" onClick={()=>setSheet("jobs")}>
-                <span><strong>오산 일자리</strong><small>채용 공고와 접수 일정</small></span><span aria-hidden="true">›</span>
+                <Image src="/clay/briefcase.webp" alt="" width={40} height={40} unoptimized/><span><strong>오산 일자리</strong><small>채용 공고 · 마감 달력 · 잡아바 일자리맵</small></span><span aria-hidden="true">›</span>
               </button>}
               {sheet === "apply" && feed.items.length > 0 && <h3>접수 일정</h3>}
               {!nearby && !unavailable && <p>동네 정보를 불러오는 중이에요.</p>}

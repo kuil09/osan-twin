@@ -71,7 +71,8 @@ try {
   const pair=page.locator(".map-sign.shared-shop");
   await pair.nth(1).waitFor();
   const host=pair.filter({hasText:"홈플러스"}),child=pair.filter({hasText:"다이소"});
-  const a=await host.boundingBox(), b=await child.boundingBox();
+  // The map refreshes labels on animation frames. Measure the same frame.
+  const [a,b]=await pair.evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
   assert.ok(a && b && a.x+a.width<b.x);
   await shot("shared");
   await tap(child);
