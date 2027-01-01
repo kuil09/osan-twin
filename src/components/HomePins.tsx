@@ -46,7 +46,7 @@ export function HomePins({pins,home,view,setView,all,places,civics,stopError,ret
     </PinRow>;
   };
   const siteRow=(s:Site)=><PinRow key={s.id} id={"site:"+s.id} name={s.name} pins={pins} open={()=>chooseSite(s)}>
-    <span>{s.id==="osan-station"?"1호선·일반열차 시간표와 예매":s.category}</span>
+    <span>{s.id==="osan-station"?"1호선·일반열차·시외·공항버스":s.category}</span>
   </PinRow>;
   const placeRow=(p:NearbyPlace)=><PinRow key={placeKey(p)} id={placeKey(p)} name={p.name} pins={pins} open={()=>choosePlace(p)}>
     {p.activity?.text && <span>{p.activity.text}</span>}

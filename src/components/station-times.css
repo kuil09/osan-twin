@@ -7,7 +7,42 @@
 .station-calendar { justify-content: space-between; margin: 0 2px 5px; min-height: 36px; color: var(--primary-strong); }
 .station-calendar button { min-height: 36px; border: 0; background: transparent; color: var(--primary-strong); font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .station-week { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.station-modes { grid-template-columns: 1fr .9fr 1.18fr; font-size: clamp(.76rem, 3.4vw, .88rem); }
+.station-modes {
+  grid-template-columns: 1fr 1fr 1.12fr;
+  font-size: clamp(.79rem, 3.7cqi, .95rem);
+}
+.station-modes button {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.35;
+  font-weight: 680;
+  color: var(--ink);
+}
+.station-vehicle { flex: none; width: 56px; height: 40px; object-fit: contain; filter: drop-shadow(0 2px 1px #00152524); }
+.station-modes button > svg { position: absolute; top: 4px; right: 5px; }
+.station-times .station-modes button { min-height: 74px; padding: 6px 3px 8px; }
+.station-modes button[aria-pressed=false]:hover { background: var(--surface); }
+.rail-lead .station-vehicle { display: none; }
+@container station (min-width:260px) {
+  .rail-lead .station-vehicle { display: block; }
+}
+@container station (max-width:320px) {
+  .rail-ticket .rail-lead { gap: 6px 8px; }
+  .rail-lead .station-vehicle { width: 42px; height: 30px; }
+}
+.station-next .station-vehicle { width: 46px; height: 33px; }
+@container station (max-width:315px) {
+  .station-modes { grid-template-columns: 1fr .96fr 1.22fr; font-size: .76rem; }
+  .station-modes .station-vehicle { width: 49px; height: 35px; }
+  .station-modes button > svg { width: 13px; height: 13px; top: 3px; right: 3px; }
+}
+@media (forced-colors:active) {
+  .station-modes button[aria-pressed=true] { outline: 3px solid Highlight; outline-offset: -4px; }
+}
 .station-transfer { margin: 12px 2px; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
 .station-transfer p { margin: 7px 0 10px; font-size: .82rem; }
 .station-transfer .station-links { gap: 5px; font-size: .8rem; }
@@ -70,15 +105,6 @@
 .rail-follow>div { gap:2px 5px; }
 .rail-follow b { font-size:.88rem; }
 .rail-follow>div+div::before { content:""; width:1px; height:12px; margin-right:3px; background:#bbf2f292; }
-.rail-engine { position:relative; display:none; margin:5px 4px 8px 0; border-radius:15px 15px 10px 10px; width:44px; height:49px;
-  background:radial-gradient(circle at 22% 77%,#fff9cf 2px,transparent 3px),radial-gradient(circle at 78% 77%,#fff9cf 2px,transparent 3px),
-    linear-gradient(transparent 65%,#e8785b 65% 88%,transparent 88%),linear-gradient(120deg,#fff,#aed9e0);
-  box-shadow:inset -3px -3px 4px #0842554a,inset 1px 2px 3px white,0 6px 7px #06394777; transform:rotate(6deg); }
-.rail-engine::before,.rail-engine::after { content:""; position:absolute; top:12px; left:5px; width:16px; height:17px; border-radius:6px 3px 3px 3px;
-  background:linear-gradient(130deg,#14425a 37%,#4f889d 38% 55%,#22546c 56%); box-shadow:inset 0 2px 2px #08273788; }
-.rail-engine::after { left:23px; transform:scaleX(-1); }
-.rail-engine i:first-child { position:absolute; width:14px; height:5px; border-radius:4px; top:4px; left:15px; background:#0c5965; }
-.rail-engine i+i { position:absolute; left:9px; bottom:-6px; height:6px; width:28px; border-inline:5px solid #c9e6e9; transform:perspective(12px) rotateX(28deg); }
 .rail-filters { margin:10px 0 6px; gap:5px; }
 .rail-filters>* , .rail-flow-title button { background:var(--surface); border:1px solid var(--line); color:var(--primary-strong); font:inherit; font-size:.8rem; font-weight:700; border-radius:12px; min-height:38px; padding:5px 9px; }
 .rail-filters select { flex:auto; min-width:0; }
@@ -115,7 +141,7 @@
 .rail-stop[aria-current] { background:var(--primary-soft); color:var(--primary-strong); font-weight:700; }
 .rail-stop[aria-current]::before { border-color:var(--primary); background:var(--primary); box-shadow:0 0 0 3px var(--primary-soft); }
 .rail-stop span:last-child { margin-left:auto; }
-@container station (min-width:310px) { .rail-engine { display:block; } }
+
 @container station (max-width:305px) {
   .rail-follow { flex-direction:column; align-items:stretch; }
   .rail-follow>div+div::before { display:none; }

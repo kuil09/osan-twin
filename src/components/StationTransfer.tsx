@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { StationIcon } from "./StationIcon";
 import { terminal, transferDate, transfers } from "@/lib/station-transfer";
 
 export function StationTransfer({ now, tomorrow, selectDate }: {
@@ -21,6 +22,7 @@ export function StationTransfer({ now, tomorrow, selectDate }: {
       <button type="button" onClick={() => selectDate(!tomorrow)}>{tomorrow ? "오늘로 돌아가기" : "내일 보기"}</button>
     </div>
     <div className="station-next" aria-live="polite">
+      <StationIcon mode="coach"/>
       <strong>{item.routes.join(" · ")}번</strong><span>대원고속 · {item.origin === "오산역" ? "오산역 출발" : "오산역 경유"}</span>
       <small>{item.via}</small>
     </div>

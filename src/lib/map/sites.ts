@@ -115,7 +115,7 @@ export const sites: Site[] = [
   },
   {
     id: "osan-station", checkedAt: "2026-12-31", model: "station", name: "오산역", address: "경기도 오산시 역광장로 59",
-    category: "전철 1호선 · 기차 시간표", lat: 37.14547, lon: 127.06671,
+    category: "전철·일반열차·버스 환승", lat: 37.14547, lon: 127.06671,
     phone: "031-374-7788", phoneLabel: "역 유실물 문의",
     note: "", url: stationLostProperty, coordSource: "https://k-raildex.com/stations/stn-osan/",
   },

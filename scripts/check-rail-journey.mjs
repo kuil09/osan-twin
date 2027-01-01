@@ -1,12 +1,13 @@
-// node scripts/check-rail-journey.mjs http://localhost:3000
+// node scripts/check-rail-journey.mjs http://localhost:3000 [--webkit]
 import assert from "node:assert/strict";
-import { chromium } from "playwright-core";
+import { chromium, webkit } from "playwright-core";
 
 const base = process.argv[2] || "http://localhost:3000";
-const browser = await chromium.launch({channel:"chrome",args:["--enable-unsafe-swiftshader"]});
+const mobile = process.argv.includes("--webkit");
+const browser = mobile ? await webkit.launch() : await chromium.launch({channel:"chrome",args:["--enable-unsafe-swiftshader"]});
 try {
   for (const width of [320,390,1280]) {
-    const page = await browser.newPage({viewport:{width,height:820}, timezoneId:"America/Los_Angeles"});
+    const page = await browser.newPage({viewport:{width,height:820}, isMobile:mobile,hasTouch:mobile,timezoneId:"America/Los_Angeles"});
     const errors = [];
     page.setDefaultTimeout(10000);
     page.on("pageerror", error => errors.push(error.message));
@@ -21,6 +22,21 @@ try {
     const fits = async name => {
       const dims = await panel.evaluate(el=>[el.clientWidth,el.scrollWidth]);
       assert.ok(dims[0] >= 170 && dims[1] <= dims[0]+1, name + ": " + dims);
+      const options=panel.getByRole("group",{name:"교통수단"});
+      const active=name==="bus" ? 2 : name==="rail" ? 1 : 0;
+      const sources=["metro","rail","coach"].map(id=>"/clay/station-"+id+".webp");
+      const images=options.locator("img");
+      await images.evaluateAll(els=>Promise.all(els.map(img=>img.decode())));
+      assert.deepEqual(await images.evaluateAll(els=>els.map(img=>img.getAttribute("src"))),sources);
+      const labels=["1호선 전철","일반열차","시외·공항버스"];
+      for(const [i,label] of labels.entries()) {
+        const tab=options.getByRole("button",{name:label,exact:true});
+        assert.equal(await tab.getAttribute("aria-pressed"),String(i===active));
+        assert.equal(await tab.locator('svg[aria-hidden="true"]').count(),Number(i===active));
+        assert.ok(await tab.evaluate(t=>t.offsetHeight>=44 && t.scrollWidth<=t.clientWidth+1));
+      }
+      const vehicle=panel.locator(".rail-ticket img, .station-next img");
+      if(await vehicle.count())assert.equal(await vehicle.getAttribute("src"),sources[active]);
       if (process.env.SHOT_DIR) await page.screenshot({path:process.env.SHOT_DIR+"/rail-"+width+"-"+name+".png"});
     };
     const at = async instant => {
@@ -29,6 +45,7 @@ try {
     };
     try {
       await card.waitFor();
+      await page.evaluate(()=>document.querySelector("nextjs-portal")?.remove());
       assert.match(await panel.innerText(),/신정/);
       assert.match(await card.innerText(),/전날 운행분/);
       assert.match(await card.innerText(),/15분 후/);

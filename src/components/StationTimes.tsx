@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { DAY_MS, seoulDay } from "@/lib/service-day";
 import { days, minutes, stationSchedule, type Day, type Selection } from "@/lib/station-times";
 import { StationTransfer } from "./StationTransfer";
+import { modes, StationIcon, type StationMode } from "./StationIcon";
 import "./station-times.css";
 
 type Schedule = ReturnType<typeof stationSchedule>;
@@ -80,7 +81,7 @@ function DepartureBoard({ schedule, train, up, now }: {
             <span>{featured.destination}행</span>
             <Service row={featured}/>
           </div>
-          <span className="rail-engine" aria-hidden="true"><i/><i/></span>
+          <StationIcon mode={train ? "rail" : "metro"}/>
         </div>
         {featured.destination === "병점" &&
           <div className="rail-note">병점 종착 · 수원역까지 한 번에 갈 수 없어요.</div>}
@@ -163,8 +164,8 @@ function DepartureBoard({ schedule, train, up, now }: {
 }
 export function StationTimes() {
   const [now, setNow] = useState(Date.now);
-  const [train, setTrain] = useState(false);
-  const [transfer, setTransfer] = useState(false);
+  const [mode, setMode] = useState<StationMode>("metro");
+  const train = mode === "rail";
   const [up, setUp] = useState(true);
   const [manual, setManual] = useState<Selection | null>(() =>
     typeof window !== "undefined" && window.location.hash === "#site-osan-station/tomorrow"
@@ -200,11 +201,20 @@ export function StationTimes() {
   return (
     <section className="station-times" aria-label="오산역 출발 시간표">
       <div className="station-options station-modes" role="group" aria-label="교통수단">
-        <button type="button" aria-pressed={!transfer && !train} onClick={() => { setTransfer(false); setTrain(false); }}>1호선 전철</button>
-        <button type="button" aria-pressed={!transfer && train} onClick={() => { setTransfer(false); setTrain(true); if (!tomorrow) setManual(null); }}>일반열차</button>
-        <button type="button" aria-pressed={transfer} onClick={() => { setTransfer(true); if (!tomorrow) setManual(null); }}>시외·공항버스</button>
+        {modes.map(({id,label})=>
+          <button key={id} type="button" aria-pressed={mode===id} onClick={()=>{
+            setMode(id);
+            if (id!=="metro" && !tomorrow) setManual(null);
+          }}>
+            <StationIcon mode={id}/>
+            <span>{label}</span>
+            {mode===id && <svg aria-hidden="true" viewBox="0 0 18 18" width="16" height="16">
+              <circle cx="9" cy="9" r="9" fill="currentColor"/>
+              <path d="m5 9 2.5 2.5L13 6" stroke="var(--primary)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
+            </svg>}
+          </button>)}
       </div>
-      {transfer ? <StationTransfer now={now} tomorrow={tomorrow} selectDate={selectDate}/> : <>
+      {mode==="coach" ? <StationTransfer now={now} tomorrow={tomorrow} selectDate={selectDate}/> : <>
         <div className="station-options rail-direction" role="group" aria-label="운행 방향">
           <button type="button" aria-pressed={up} onClick={() => setUp(true)}>상행 · {train ? "서울·용산" : "수원 방면"}</button>
           <button type="button" aria-pressed={!up} onClick={() => setUp(false)}>하행 · {train ? "부산·목포 등" : "평택 방면"}</button>
