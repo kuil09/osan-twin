@@ -1,3 +1,8 @@
+import { currentJobs, validWhen, type CityJobs } from "@/lib/jobs";
+import { filterStores, indexStores, initialFilter } from "@/lib/osaek-search";
+import type { PayFeed } from "@/lib/live/osaek-directory";
+import cameras from "@/lib/map/traffic-cameras.json";
+import { cameraHash } from "@/lib/camera-link";
 import type { BoardingStop } from "@/lib/boarding-stops";
 import { calendarPath } from "@/lib/calendar-link";
 import { agendaFor, includesPeriodDay } from "@/lib/event-calendar";
@@ -35,19 +40,27 @@ export function publicReader():Client {
   const cache = new Map<string, Entry>();
   return async function read<T>(url:string, seconds:number, signal?:AbortSignal) {
     signal?.throwIfAborted();
-    const now = Date.now();
-    let entry = cache.get(url);
-    if (!entry || entry.until <= now) {
-      const data = fetch(url, { credentials:"omit", redirect:"error", referrerPolicy:"no-referrer",
-        signal: AbortSignal.timeout(12_000) }).then(response => {
-        if (!response.ok) throw new Error("Public feed unavailable");
-        return response.json();
-      });
-      entry = {data, until:now + seconds * 1000};
+    const now=Date.now();
+    let entry=cache.get(url);
+    if (!entry || entry.until<=now) {
       cache.delete(url);
-      if (cache.size >= 24) cache.delete(cache.keys().next().value!);
-      cache.set(url,entry);
-      void data.catch(() => { if (cache.get(url) === entry) cache.delete(url); });
+      for (const [key,row] of cache) if (row.until<=now) cache.delete(key);
+      // Bound in-flight and failed entries too. Changing the timetable key
+      // cannot evict a pending download and start a second copy.
+      if (cache.size>=24) {
+        const old=Array.from(cache).find(([,row])=>Number.isFinite(row.until));
+        if(!old) throw new Error("Busy");
+        cache.delete(old[0]);
+      }
+      const data=fetch(url, {credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",
+        signal:AbortSignal.timeout(12_000)}).then(response=>{
+          if (!response.ok) throw new Error("Public feed unavailable");
+          return response.json();
+        });
+      const next={data,until:Infinity};
+      cache.set(url,next);
+      entry=next;
+      void data.then(()=>{next.until=Date.now()+seconds*1000;},()=>{next.until=Date.now()+30_000;});
     }
     // One cancelled reader must not kill another reader's shared request.
     const value = await entry.data;
@@ -107,7 +120,7 @@ export function publicTools(read=publicReader()) {
         const data = await read<StationList>(directory,3600,signal);
         const rows = data.stops.filter(s=>match(s.name,query) || s.station_no===query).map(s=>({
           name:s.name, stationId:s.station_id, number:s.station_no,
-          nextStop:s.direction, directions:s.directionExamples, routes:s.routes.map(r=>r.route_no),
+          nextStop:s.direction, directions:s.directionExamples?.map(({route_no,next_stop})=>({route_no,next_stop})), routes:s.routes.map(r=>r.route_no),
         }));
         return reply(rows,`${data.collected_at} 기준. 방향과 번호를 확인한 뒤 stationId로 운행표를 조회하세요.`);
       }),
@@ -140,15 +153,16 @@ export function publicTools(read=publicReader()) {
         const date=seoulDay(new Date(now+(day==="tomorrow"?DAY_MS:0))).date;
         if (data.serviceDate!==date) return unavailable();
         const rows=data.rows.filter(r=>Date.parse(r.date+"T"+r.time+":00+09:00")+60_000>now);
-        return reply(rows,`${date} ${data.type} 운행표 · ${data.asOf} 기준 · 출발일과 종착역을 확인하세요.`,
+        return reply(rows.map(({date,time,destination,service,serviceDate})=>({date,time,destination,service,serviceDate})),`${date} ${data.type} 운행표 · ${data.asOf} 기준 · 출발일과 종착역을 확인하세요.`,
           "#site-osan-station"+(day==="tomorrow"?"/tomorrow":""));
       }),
     define("osan_public_places","오산시 공공시설·공원을 명칭으로 조회해 연락처와 공식 안내를 찾습니다.",
       {query},["query"],async ({query},signal)=>{
         const {facilities,parks}=await read<{facilities:Facility[];parks:ParkSite[]}>("/api/municipal",3600,signal);
         const rows:Row[]=facilities.filter(f=>match(f.name,query)).map(f=>({name:f.name,address:f.address,
-          phone:f.phone,phoneLabel:f.phoneLabel,homepage:f.homepage,hours:f.hours,notices:f.noticeUrl,asOf:f.checkedAt}));
-        for (const p of parks) if (match(p.name,query)) rows.push({name:p.name,address:p.address,manager:p.manager,
+          phone:f.phone,phoneLabel:f.phoneLabel,homepage:f.homepage,hours:f.hours,notices:f.noticeUrl,asOf:f.referenceDate ?? f.checkedAt,checkedAt:f.checkedAt}));
+        for (const p of parks) if ([p.name,...(p.aliases ?? [])].some(name=>match(name,query))) rows.push({
+          name:p.name,address:p.address,manager:p.manager,phone:p.phone,asOf:p.referenceDate ?? p.checkedAt,checkedAt:p.checkedAt,
           homepage:p.managerUrl,notices:p.noticeUrl,url:app+"#site-"+p.id});
         return reply(rows,"시립 시설과 주요 공원에서 명칭이 일치하는 곳입니다. 시설별 공지에서 임시 휴관 여부를 확인하세요.");
       }),
@@ -166,18 +180,51 @@ export function publicTools(read=publicReader()) {
         const entries=long ? agenda.periods.filter(item=>includesPeriodDay(item,d)).map(item=>({item,labels:["기간 중"]}))
           : agenda.byDay.get(d) ?? [];
         return reply(entries.map(({item,labels})=>({title:item.title,labels,place:item.place,
-          start:item.start,end:item.end,source:item.source,url:app+calendarPath(state,today,item.id)})),
+          start:item.start,end:item.end,applyFrom:item.apply_from,deadline:item.deadline_at ?? item.deadline,
+          asOf:item.reference_date ?? item.checked_at,checkedAt:item.checked_at,source:item.source,url:app+calendarPath(state,today,item.id)})),
           d+(long?" · 휴관일과 실제 회차는 상세 일정에서 확인하세요.":" · 접수와 행사 날짜를 구분하세요."),calendarPath(state,today));
+      }),
+    define("osan_osaek_pay","오산 오색전 가맹점 명부에서 상호·동·업종을 찾습니다. 영업 여부나 결제 성공을 보장하지 않습니다.",
+      {query:{...query,description:"상호·동 이름·업종의 일부. 집 주소나 위치 정보는 제외하세요."}},["query"],async ({query},signal)=>{
+        const data=await read<PayFeed & {stale:boolean;archived:boolean}>("/api/osaek-pay",300,signal);
+        if (!validWhen(data.asOf) || data.asOf>seoulDay(new Date()).date) return unavailable();
+        const older=data.stale || data.archived || data.asOf<seoulDay(new Date()).date;
+        const found=filterStores(indexStores(data.items),{...initialFilter,text:query});
+        const rows=found.map(({shop:{name,address,industry},category})=>({name,address,industry,category,
+          asOf:data.asOf,stale:older}));
+        return reply(rows,`경기도 오색전 명부 · ${data.asOf} 조회${older?" · 이전 명부":""}. 상호와 주소를 함께 확인하세요. 목록에 없어도 결제 불가로 단정할 수 없습니다.`,"#osaek-pay");
+      }),
+    define("osan_jobs","오산의 채용 공고를 접수 기간과 함께 찾습니다. 접수 중인 공고와 접수 예정 공고를 구분합니다.",
+      {query:{...query,description:"직무나 채용 기관 이름의 일부. 생략하면 전체 공고."},
+        category:{type:"string",enum:["공공","교육·보육","민간"],description:"원하는 채용 분야. 생략하면 전체."}},[],
+      async ({query,category},signal)=>{
+        const data=await read<CityJobs & {reviewedAt?:string}>("/api/jobs",60,signal);
+        const rows=currentJobs([],data.items,Date.now()).filter(({job})=>
+          (!query || match(job.title,query) || match(job.employer,query)) && (!category || category===job.category))
+          .map(({job,upcoming})=>({
+            title:job.title,employer:job.employer,category:job.category,start:job.start,end:job.end,
+            status:upcoming?"접수 예정":"접수 기간",posted:job.posted,jobabaDate:job.jobaba?.date,
+            checkedAt:job.jobaba ? data.checkedAt : data.reviewedAt,url:job.url,
+          }));
+        if (!rows.length && data.partial) return reply([],"일부 채용 자료를 불러오지 못했습니다. 공고 목록을 다시 확인하세요.","#jobs","unavailable");
+        return reply(rows,(data.partial?"일부 공고가 빠질 수 있습니다. ":"")+
+          "게시일과 잡아바 기준일을 구분하세요. 마감 시각과 지원 방법은 개별 공고에서 확인하세요.","#jobs");
+      }),
+    define("osan_cctv","오산에서 볼 수 있는 교통 CCTV 지점을 조회합니다. 지점 주소를 열면 영상 화면으로 연결됩니다.",
+      {query:{...query,description:"도로·교차로·지점명 또는 행정동. 생략하면 모든 공개 지점."}},[],async ({query})=>{
+        const rows=cameras.items.filter(c=>!query || [c.name,c.road,c.dong].some(v=>match(v,query)))
+          .map(c=>({name:c.name,road:c.road,dong:c.dong,provider:c.provider,checkedAt:cameras.checkedAt,url:app+cameraHash(c)}));
+        return reply(rows,`${cameras.checkedAt} 지점 목록 기준. 관측이나 영상의 실시간 재생 여부와는 다릅니다.`,"#traffic");
       }),
     define("osan_traffic","오산의 최근 10분 미만 도로명별 양방향 평균 소통 상태를 조회합니다. 관측이 없으면 상태를 추정하지 않습니다.",
       {road:{...query,description:"도로 이름의 일부. 생략하면 평균 속도가 낮은 도로부터 20곳."}},[],async ({road},signal)=>{
         const traffic=await read<RoadFeed>("/api/traffic",30,signal);
-        if (!isTrafficFresh(traffic)) return reply([],"최근 10분 이내 관측 자료가 없습니다.","#cctv","unavailable");
+        if (!isTrafficFresh(traffic)) return reply([],"최근 10분 미만의 관측 자료가 없습니다. CCTV 지점은 따로 볼 수 있습니다.","#traffic","unavailable");
         const rows=traffic.roads.flatMap(({road:name,speed})=>{
           const status=trafficStyle(name,speed);
           return status && (!road || match(name,road)) ? [{road:name,condition:status.label}] : [];
         });
-        return reply(rows,`국가교통정보센터 · 가장 이른 관측 ${traffic.fetchedAt} · 도로명별 양방향 평균`);
+        return reply(rows,`국가교통정보센터 · 가장 이른 관측 ${traffic.fetchedAt} · 도로명별 양방향 평균`,"#traffic");
       }),
   ];
 }

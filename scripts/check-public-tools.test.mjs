@@ -22,14 +22,37 @@ test("llms index starts with H1 and abstract, using first-party public links",()
   const doc=readFileSync(new URL("../public/llms.txt",import.meta.url),"utf8");
   assert.match(doc,/^# 오산 트윈\n\n> /);
   assert.ok(doc.includes("## 교통"));
-  const links=Array.from(doc.matchAll(/^- \[.*?\]\(([^)]*)\)/gm),m=>new URL(m[1]));
-  assert.ok(links.length>=10);
-  for(const u of links) {
-    assert.equal(u.origin,"https://osan-twin.vercel.app");
-    assert.doesNotMatch(u.href,/pins|nearby|neighbors|location|[?&](lat|lon)=|apiKey|\/players/);
+  const links=Array.from(doc.matchAll(/\]\(([^)]*)\)/g),m=>new URL(m[1]));
+  assert.equal(doc.match(/^- \[[^\]\n]+\]\([^)]+\)$/gm)?.length,links.length);
+  const allow=[
+    "/", "/#benefits","/#jobs","/#calendar","/#calendar/periods","/#rentals","/#osaek-pay","/market/osaek",
+    "/#schools","/#academies","/#site-osan-station","/#traffic","/#cctv/osan-ic","/#cctv/stadium","/#cctv/unam",
+    "/#civic","/#videos","/sources","/webmcp.md","/api/calendar","/api/jobs","/api/municipal","/api/live",
+    "/api/osaek-pay","/api/school-meals?school=7679089","/api/school-calendar?school=7679089",
+    "/api/school-classes?school=7679089&week=0","/api/academies","/api/bus-stops",
+    "/api/arrivals?stationId=223000268&only=timetable","/api/station-times?line=metro&direction=up&day=today",
+    "/api/traffic",
+  ];
+  assert.deepEqual(links.map(u=>u.href).sort(),allow.map(s=>"https://osan-twin.vercel.app"+s).sort());
+  for (const url of links.filter(u=>u.pathname.startsWith("/api/"))) {
+    assert.ok(readFileSync(new URL("app"+url.pathname+"/route.ts",src),"utf8").includes("GET"),url.pathname);
   }
   const help=readFileSync(new URL("../public/webmcp.md",import.meta.url),"utf8");
-  for (const tool of publicTools()) assert.ok(help.includes(tool.name));
+  const examples=[...help.matchAll(/^- `(osan_\w+)`[^\n`]+`(\{[^`]*\})`/gm)];
+  const tools=publicTools();
+  assert.deepEqual(examples.map(m=>m[1]).sort(),tools.map(t=>t.name).sort());
+  for(const [,name,sample] of examples) {
+    const input=JSON.parse(sample);
+    const schema=tools.find(t=>t.name===name).inputSchema;
+    for (const key of schema.required) assert.ok(input[key],name+"."+key);
+    for (const [key,value] of Object.entries(input)) {
+      const field=schema.properties[key];
+      assert.equal(typeof value,field.type);
+      if (field.enum) assert.ok(field.enum.includes(value));
+      if (field.pattern) assert.match(value,new RegExp(field.pattern));
+      if (field.maxLength) assert.ok(value.length<=field.maxLength);
+    }
+  }
 });
 
 test("unknown fields, private context, invalid dates, and URL-shaped IDs cannot make network calls",async()=>{
@@ -110,4 +133,70 @@ test("a cached road reading over ten minutes old never produces a free-flow asse
   t.mock.timers.tick(1);
   assert.deepEqual((await traffic({})).items,[]);
   assert.equal((await traffic({})).status,"unavailable");
+});
+
+test("CCTV links are stable, public and independent of live traffic or player credentials",async()=>{
+  const {osan_cctv:camera}=invoke(publicTools(()=>{throw Error("should not fetch")}));
+  const all=await camera({});
+  const points=JSON.parse(readFileSync(new URL("lib/map/traffic-cameras.json",src),"utf8"));
+  assert.equal(all.total,points.items.length);
+  assert.deepEqual(all.items.map(i=>i.url),points.items.slice(0,20).map(c=>"https://osan-twin.vercel.app/#cctv/"+c.slug));
+  assert.equal((await camera({query:"운암 교차로"})).items[0].url,"https://osan-twin.vercel.app/#cctv/unam");
+  assert.equal((await camera({query:"공개되지 않은 지점"})).status,"empty");
+  assert.doesNotMatch(JSON.stringify(all),/viewer|stream|\.m3u8|lat|lon|mylink/);
+});
+test("pay directory search and job eligibility dates stay local, limited and qualified",async t=>{
+  t.mock.timers.enable({apis:["Date"],now});
+  const calls=[];
+  const job={title:"기술 담당",employer:"시설관리",start:"2026-12-31",end:"2027-01-01T00:07",
+    posted:"2026-12-30",category:"공공",url:"https://www.osan.go.kr/",phone:"private"};
+  const search=invoke(publicTools(async url=>{
+    calls.push(url);
+    if(url==="/api/osaek-pay") return {asOf:"2026-12-31",stale:false,archived:false,
+      items:Array.from({length:21},(_,i)=>({name:"원동맑은약국"+i,industry:"약국",address:"오산로 "+i,legal:"원동",
+        point:{lat:37,lon:127,dong:"대원1동",complex:"private"}}))};
+    if(url==="/api/jobs") return {partial:true,jobaba:{date:"2026-12-29"},items:[
+      {...job,id:"past",end:"2026-12-31"}, {...job,id:"open"}, {...job,id:"open"},
+      {...job,id:"next",start:"2027-01-03",end:"2027-01-07",posted:undefined,jobaba:{date:"2026-12-31"}},
+    ]};
+    throw Error("private");
+  }));
+  const pay=await search.osan_osaek_pay({query:"원동 약국"});
+  assert.equal(pay.total,21);
+  assert.equal(pay.items.length,20);
+  assert.ok(pay.items.every(i=>i.stale && i.asOf==="2026-12-31"));
+  assert.doesNotMatch(JSON.stringify(pay),/private|point|lat|lon/);
+  const jobs=await search.osan_jobs({query:"기술",category:"공공"});
+  assert.equal(jobs.total,2);
+  assert.equal(jobs.items[1].jobabaDate,"2026-12-31");
+  assert.equal(jobs.items[1].posted,undefined);
+  assert.match(jobs.note,/일부/);
+  assert.doesNotMatch(JSON.stringify(jobs),/private|phone/);
+  assert.equal((await search.osan_jobs({category:"기타"})).status,"invalid");
+  t.mock.timers.tick(2*60_000);
+  assert.equal((await search.osan_jobs({})).total,1);
+  assert.equal((await search.osan_jobs({category:"민간"})).status,"unavailable");
+  assert.deepEqual(calls,["/api/osaek-pay","/api/jobs","/api/jobs","/api/jobs"]);
+});
+test("public queries coalesce transient failures for 30 seconds and recover",async t=>{
+  t.mock.timers.enable({apis:["Date"],now});
+  let calls=0;
+  t.mock.method(globalThis,"fetch",async()=>{
+    if(++calls===1) return new Response(null,{status:429});
+    return Response.json({facilities:[],parks:[{id:"goindol-park",name:"고인돌공원",aliases:["세교고인돌공원"],
+      referenceDate:"2026-12-15",checkedAt:"2026-12-31",phone:"공원관리",lon:127}]});
+  });
+  const find=()=>places({query:"세교 고인돌"});
+  const {osan_public_places:places}=invoke(publicTools());
+  assert.ok((await Promise.all(Array.from({length:50},find))).every(v=>v.status==="unavailable"));
+  t.mock.timers.tick(29_999);
+  assert.equal((await find()).status,"unavailable");
+  assert.equal(calls,1);
+  t.mock.timers.tick(1);
+  const [p]=(await find()).items;
+  assert.equal(p.phone,"공원관리");
+  assert.equal(p.asOf,"2026-12-15");
+  assert.equal(p.checkedAt,"2026-12-31");
+  assert.equal(p.lon,undefined);
+  assert.equal(calls,2);
 });
