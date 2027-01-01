@@ -2,6 +2,8 @@
 
 import re
 
+from conditions import RULE
+
 CITY = "경기도 오산시"
 PUBLIC = "오산도시공사"
 SCHOOL = "경기도교육청 경기도화성오산교육지원청"
@@ -135,7 +137,7 @@ def screen(row, standard, is_city):
         note, why = "타지역 보류", "발행처나 제목에 다른 지역이 먼저 표시됨"
     elif HISTORY.search(name) and not is_city:
         note, why = "통계·문헌 검토", "현시점 생활정보인지 별도 판별 필요"
-    elif "비영리" in row["terms"] or "변경금지" in row["terms"]:
+    elif RULE.search((row["terms"] or "") + " " + (row.get("original") or "")):
         note, why = "이용조건 대조", "가공 또는 수익화 전 별도 권리 확인"
     elif standard:
         if standard["local"]:

@@ -16,6 +16,8 @@ from datetime import date
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from conditions import check_terms, provincial, terms
+
 TYPES = {"FILE": "파일데이터", "API": "오픈 API", "STD": "표준데이터셋", "LINKED": "연계데이터"}
 KINDS = {"fileData": "FILE", "openapi": "API", "standard": "STD", "linkedData": "LINKED"}
 GJ = "광주광역시 빅데이터 통합플랫폼"
@@ -560,12 +562,12 @@ def extra_conditions(base):
         }
 
 
-def side_reports(base, dest, live, links, stand, choices, refs, approval):
+def side_reports(base, dest, live, links, stand, choices, refs, approval, reviewed):
     from screen import CITY_NOTES
 
     city = Sheet(
         dest / "14_오산발행36건.csv",
-        "기관 목록키 목록명 목록수정일 제공형태 자료이력 제안 이용허락 포털URL".split(),
+        "기관 목록키 목록명 목록수정일 제공형태 자료이력 제안 이용허락 포털URL 허락표기_검색".split(),
     )
     for i, why in CITY_NOTES.items():
         x = live.execute("select org,name,mod,form,terms from live where id=?", (i,)).fetchone()
@@ -578,8 +580,9 @@ def side_reports(base, dest, live, links, stand, choices, refs, approval):
                 x["form"],
                 refs.get(i, "추가 검토"),
                 why,
-                x["terms"],
+                reviewed[i],
                 portal("FILE", i),
+                x["terms"],
             ]
         )
     assert city.close() == 36
@@ -643,7 +646,7 @@ def side_reports(base, dest, live, links, stand, choices, refs, approval):
     return dict(st)
 
 
-COLUMNS = "자료유형 목록키 비교키 목록명 기관 기관구분 대분류 중분류 목록수정일 키워드 방식 확장자 허락표기 갱신주기_11월 비용_11월 트래픽_11월 지역단서 활용주제 기존근거 검토판정 이유 표준오산행 표준최근기준일 포털URL 제공처URL 심의_11월 허락_11월".split()
+COLUMNS = "자료유형 목록키 비교키 목록명 기관 기관구분 대분류 중분류 목록수정일 키워드 방식 확장자 허락표기 갱신주기_11월 비용_11월 트래픽_11월 지역단서 활용주제 기존근거 검토판정 이유 표준오산행 표준최근기준일 포털URL 제공처URL 심의_11월 허락_11월 권리대조 개별고지".split()
 FILENAMES = {
     "FILE": "01_파일데이터.csv",
     "API": "02_오픈API.csv",
@@ -690,7 +693,7 @@ def all_rows(live, links, manual, stand):
         )
 
 
-def write_inventory(live, links, stand, manual, refs, choices, dest, approval):
+def write_inventory(live, links, stand, manual, refs, choices, dest, approval, reviewed):
     from screen import CITY, CITY_NOTES, PUBLIC, SCHOOL, screen
 
     sheets = {t: Sheet(dest / n, COLUMNS) for t, n in FILENAMES.items()}
@@ -714,6 +717,8 @@ def write_inventory(live, links, stand, manual, refs, choices, dest, approval):
         if city:
             assert i in CITY_NOTES
             seen.add(i)
+        own = reviewed.get(i, "")
+        comparison = terms(t, row["terms"], row.get("original"), own)
         label, reach, note, why = screen(row, st, city)
         prev = refs.get(i, "")
         if i in choices:
@@ -762,6 +767,8 @@ def write_inventory(live, links, stand, manual, refs, choices, dest, approval):
             row["external"],
             approval.get((t, i)),
             row.get("original"),
+            comparison,
+            own,
         ]
         sheets[t].write(data)
         if city or reach.startswith("오산") or i in choices or prev:
@@ -771,6 +778,7 @@ def write_inventory(live, links, stand, manual, refs, choices, dest, approval):
             ("주제", label),
             ("판정", note),
             ("허락", row["terms"] or "원기관 확인"),
+            ("권리 대조", comparison),
         ):
             group[t, field, value] += 1
     assert seen == set(CITY_NOTES)
@@ -851,11 +859,17 @@ def make(base, dest):
     refs = reference_rows(base, live, dest)
     choices = proposals(live, manual, dest)
     approval = extra_conditions(base)
-    stats = side_reports(base, dest, live, links, stand, choices, refs, approval)
+    from screen import CITY_NOTES
+
+    reviewed = check_terms(base, live, refs, choices, CITY_NOTES, dest, portal, save, TYPES)
+    gg = provincial(live, links, manual, dest, portal, safe_url, save)
+    stats = side_reports(base, dest, live, links, stand, choices, refs, approval, reviewed)
     stats.update(provider_comparison(base, dest, stand))
     transfer_evidence(base, dest)
     print("Checked population, existing references, sources and evidence", flush=True)
-    found, focused, flags = write_inventory(live, links, stand, manual, refs, choices, dest, approval)
+    found, focused, flags = write_inventory(
+        live, links, stand, manual, refs, choices, dest, approval, reviewed
+    )
     row_counts = [
         (
             TYPES[t],
@@ -891,6 +905,8 @@ def make(base, dest):
         standard=stats,
         linked=groups,
         linkedPageMatches=len(manual),
+        provincial=gg,
+        rights=dict(sorted(Counter(r["권리대조"] for r in read(dest / "36_권리표기대조.csv")).items())),
         focused=focused,
         decisions=Counter(x["판정"] for x in choices.values()),
         flags=flags,
@@ -898,6 +914,7 @@ def make(base, dest):
         sourceFiles={
             s: digest(base / s)
             for s in [
+                "portal-rights/checks.json",
                 "portal-linked/15062804.csv",
                 "portal-main/15121937.csv",
                 "portal-standard/attachment-1.hwpx",

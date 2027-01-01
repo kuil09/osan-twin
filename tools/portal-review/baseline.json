@@ -1,33 +1,65 @@
 {
   "asOf": "2027-01-02",
-  "decisions": {
-    "교정 반영": 1,
-    "보류": 3,
-    "시범 대조": 9,
-    "우선 검증": 7,
-    "중복": 2,
-    "추가 확인": 3
+  "web": {
+    "FILE": 91212,
+    "API": 12189,
+    "STD": 300,
+    "LINKED": 261436
+  },
+  "webTotal": 377926,
+  "webStandardRows": 13089,
+  "monthly": {
+    "FILE": 91003,
+    "API": 12107,
+    "STD": 300
+  },
+  "service": {
+    "FILE": 91329,
+    "API": 12255,
+    "STD": 301,
+    "LINKED": 269025
+  },
+  "received": {
+    "FILE": 91329,
+    "API": 12255,
+    "STD": 301,
+    "LINKED": 153620
   },
   "delta": {
-    "API": {
-      "11월에만": 41,
-      "검색에만": 189,
-      "명칭 변경": 79,
-      "수정일 차이": 918
-    },
     "FILE": {
-      "11월에만": 117,
+      "수정일 차이": 4440,
       "검색에만": 443,
       "명칭 변경": 172,
-      "수정일 차이": 4440
+      "11월에만": 117
+    },
+    "API": {
+      "수정일 차이": 918,
+      "명칭 변경": 79,
+      "검색에만": 189,
+      "11월에만": 41
     },
     "STD": {
-      "검색에만": 1,
-      "수정일 차이": 144
+      "수정일 차이": 144,
+      "검색에만": 1
     }
   },
-  "flags": {},
-  "focused": 193,
+  "standard": {
+    "headers": 226,
+    "link": 124,
+    "truncated": 18,
+    "empty": 11,
+    "confirmed": 102,
+    "local": 11464,
+    "observed": 2110580,
+    "pointOnly": 63,
+    "providerOnly": 43,
+    "conflicts": 42,
+    "agencyJuly": 12418,
+    "agencyFile": 16226,
+    "agencyBoth": 11463,
+    "agencyCityJuly": 62,
+    "agencyCityFile": 93
+  },
   "linked": [
     [
       "발행처",
@@ -55,34 +87,48 @@
     ]
   ],
   "linkedPageMatches": 15,
-  "monthly": {
-    "API": 12107,
-    "FILE": 91003,
-    "STD": 300
+  "provincial": {
+    "received": 2123,
+    "single": 1301,
+    "multiple": 24,
+    "unmatched": 798
   },
+  "rights": {
+    "11월에 출처 표시": 6,
+    "양쪽 제한 없음 표기": 83,
+    "이용·변경 조건": 1,
+    "제3자 권리": 2,
+    "출처 표시": 7,
+    "표준별 확인": 30
+  },
+  "focused": 193,
+  "decisions": {
+    "우선 검증": 7,
+    "시범 대조": 9,
+    "추가 확인": 3,
+    "보류": 3,
+    "중복": 2,
+    "교정 반영": 1
+  },
+  "flags": {},
   "queries": {
+    "정상": 943,
     "04": 256,
-    "04 (비JSON · 로그만)": 1,
-    "정상": 943
+    "04 (비JSON · 로그만)": 1
   },
-  "received": {
-    "API": 12255,
-    "FILE": 91329,
-    "LINKED": 153620,
-    "STD": 301
-  },
-  "service": {
-    "API": 12255,
-    "FILE": 91329,
-    "LINKED": 269025,
-    "STD": 301
+  "sourceFiles": {
+    "portal-rights/checks.json": "7ea0cd9f707d285e730885bcfd5fca2a7e8ce178e7973f76bb6a72a5d07a8af6",
+    "portal-linked/15062804.csv": "cc049d0c98f98b934bdb1cac130d7856c476996f110dbcbc25a6c16d98b972d1",
+    "portal-main/15121937.csv": "ab3ccec8f646bbc049febe4a35c6a5f0cbdc932af9341a1526199455e4ebd82b",
+    "portal-standard/attachment-1.hwpx": "7c34f3e7d28313bd2e596cfd8eb6b64483297faa081bc90905e3363ddbd3f964",
+    "portal-standard/attachment-2.hwpx": "578406c9b99c78884b8694b8447989ee518cb9cb875647b359a52707551a3cc8"
   },
   "sha256": {
     "00_대조범위.csv": "87b9cd2ce02e96f5ebdb0e0484efb824f7aed69d8b8e1ca0d477af2ef39ccab3",
-    "01_파일데이터.csv": "784e8aa0e0bc03b215e2431de1455db55d9f81eb9792ff02627c8366a837d0e3",
-    "02_오픈API.csv": "7e1bdb96fa790b52ae58b7ae89b3827862e103599c9f5202da83f90a723b7d8b",
-    "03_표준데이터셋.csv": "5567252aa4fb182d029da57346428ee4b3d0dda9be07f476ee4d8b6f4d0dbc76",
-    "04_연계데이터_확보분.csv": "60b063caf12c96fd6be65472281178e838d1e6024d0b1d75f661d0fa56de21b2",
+    "01_파일데이터.csv": "26c24951192ea7b7135f3ae3d79f7f9aae9f0f568b315c1cb3f2fda3a0b4e816",
+    "02_오픈API.csv": "5dcbc18ec876f28979b23d556d2e52c99cd770bae27ccb71511687bcc73ee897",
+    "03_표준데이터셋.csv": "58561228a4502ebf1b99f1dea392b581a1029ba482fd3a69c795c95039e8347b",
+    "04_연계데이터_확보분.csv": "fc754e95937aee07a4e4129f6d0d5490ab420b78bb9b02b2f3dcdb2d44eb1365",
     "05_표준300종.csv": "8f81eb2151657aa2065d254894228b8663e6339bf252490f6b092b5ab3ecdf4d",
     "06_표준기관_20260703.csv": "102f7689ff6110d3a046e542b621a50b549dc398a56bb8c2c81c970fbdcc2e41",
     "07_표준항목_20차.csv": "f8e76df58b21ac810cf386da0962e207a41fe1c0a962c9fe2a04f8395f51a6d5",
@@ -91,12 +137,12 @@
     "10_연계모수_차이.csv": "426eb7ac85524ff1391ce9ca624f3630fe8efb90e1c1e689b469395f965a6473",
     "11_11월목록과차이.csv": "f2a4674f2844a83a5b71af6c16079377c76ca6121487fbcbf3add73a039005a4",
     "12_기존근거78건.csv": "4b3614bb60443c26de01ce593518bc8a1b029bf7d04ac0a2e3b2c05a173aed84",
-    "13_도입판정.csv": "0b84abdae8ee6ac2c3494a4d4d31483fe11cca7d63a7eb5dc9bbcd85d86dfbd8",
-    "14_오산발행36건.csv": "b7902055661d241dc4e2f8b6fb1177e8a6df899c4d8b5439bc3fb016852ddd4a",
+    "13_도입판정.csv": "18cd3d00e3f10f7b00c9ee2333887af35d2ea60d8882cf254e3a4ff5c05ffaf8",
+    "14_오산발행36건.csv": "65df8751a75200e3ca3a7020504b6b2e973df8c6a33141a543916f221a48b0ac",
     "15_후보API_조건.csv": "1a8af7fa96301b5acf5fb67bcbbf334d681973614f9fabf23fb7309965d55918",
     "16_수신기관집계.csv": "7565dc5e45d9841d6fdc8a6cedcc6e1b524cea61f5689775d25276a0c2b079f4",
-    "17_오산지역과단서.csv": "2f8facbf1a52ccd373e65dd6c3e7f9812f4e8937991e02a375546bef8bdda831",
-    "18_일차분류집계.csv": "810ce21c2c6475ff5d355fc470da70831c3af5787fe72298c8bc9eb8f5b64df5",
+    "17_오산지역과단서.csv": "bb18a8dc13f64de97c2e115618f989a9385d5a54ce22b745c50d739204a7bc03",
+    "18_일차분류집계.csv": "b71d85ecf654c1bfa3a27afbfe570450138466eb9b80f74574703cba43a657da",
     "19_표준기관코드대조.csv": "aa3ed93f02239745452557dcea491ef03d6afd6e735142ff0f564945826b284c",
     "20_지역배포5종.csv": "2bdb03aea982c54907adfa10e7c193ccf270efbad25dc98a68cbc10bbecd60a3",
     "21_추가검증7종.csv": "c033738c8824c69d9e6f24ef246971a5864166211c01f8faea229f57dd70f637",
@@ -113,37 +159,8 @@
     "32_표준독립검증.csv": "b5158997408087d65a06dfb7ffbd64155a89e2f4fc9843eb8ddaac2d363ad56d",
     "33_공식조회기록.csv": "c5069886ad57e0f341268170805bb94a36405c1164e6f35a5ff133d40ecaf1a7",
     "34_오산관련성추가확인.csv": "d92a8ac7c84481634ce23426ed351f4b57285188290ed8a50cde2f70cec64806",
-    "35_표준요약과전문.csv": "c99f7e64932cfbdbcf1e464a8732d6d5846be9f4f306f62b0c78d0287cab823d"
-  },
-  "sourceFiles": {
-    "portal-linked/15062804.csv": "cc049d0c98f98b934bdb1cac130d7856c476996f110dbcbc25a6c16d98b972d1",
-    "portal-main/15121937.csv": "ab3ccec8f646bbc049febe4a35c6a5f0cbdc932af9341a1526199455e4ebd82b",
-    "portal-standard/attachment-1.hwpx": "7c34f3e7d28313bd2e596cfd8eb6b64483297faa081bc90905e3363ddbd3f964",
-    "portal-standard/attachment-2.hwpx": "578406c9b99c78884b8694b8447989ee518cb9cb875647b359a52707551a3cc8"
-  },
-  "standard": {
-    "agencyBoth": 11463,
-    "agencyCityFile": 93,
-    "agencyCityJuly": 62,
-    "agencyFile": 16226,
-    "agencyJuly": 12418,
-    "confirmed": 102,
-    "conflicts": 42,
-    "empty": 11,
-    "headers": 226,
-    "link": 124,
-    "local": 11464,
-    "observed": 2110580,
-    "pointOnly": 63,
-    "providerOnly": 43,
-    "truncated": 18
-  },
-  "web": {
-    "API": 12189,
-    "FILE": 91212,
-    "LINKED": 261436,
-    "STD": 300
-  },
-  "webStandardRows": 13089,
-  "webTotal": 377926
+    "35_표준요약과전문.csv": "c99f7e64932cfbdbcf1e464a8732d6d5846be9f4f306f62b0c78d0287cab823d",
+    "36_권리표기대조.csv": "6e44205d1a54529dd89d0bed35adf71ae3f5dc3d4e137f608d6c7a7f0594986e",
+    "37_경기연계명칭대조.csv": "2972a4a2fd569d78cc5a839fb258cc9cc41da69ef11fbf5488630e01055136f0"
+  }
 }

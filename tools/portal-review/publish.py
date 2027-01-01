@@ -11,8 +11,37 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from catalog import COLUMNS, FILENAMES, TYPES, digest, load, read
 
 # Keep the search index compact. The original complete CSV columns remain in the ZIP.
-PROJECT = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 24, 25, 26]
-DICT = {0, 5, 6, 10, 12, 13, 14, 16, 17, 18, 19, 20}
+PROJECT = [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    24,
+    25,
+    26,
+    27,
+    28,
+]
+DICT = {0, 5, 6, 10, 12, 13, 14, 16, 17, 18, 19, 20, 27, 28}
 PAGESIZE = 3000
 TITLE = "오산트윈-공공데이터-"
 SUFFIX = "-20270102"
@@ -54,7 +83,7 @@ def chunks(data):
         assert seen == load(data / "manifest.json")["received"][kind]
     return {
         "labels": list(labels),
-        "fields": sorted(DICT),
+        "fields": sorted(PROJECT.index(i) for i in DICT),
         "chunks": index,
         "columns": [COLUMNS[i] for i in PROJECT],
     }
@@ -67,6 +96,7 @@ def workbook_data(data):
         "scope": "00_대조범위.csv",
         "city": "14_오산발행36건.csv",
         "api": "15_후보API_조건.csv",
+        "rights": "36_권리표기대조.csv",
         "groups": "10_연계모수_차이.csv",
         "manual": "09_연계원문_교차확인.csv",
         "existing": "12_기존근거78건.csv",

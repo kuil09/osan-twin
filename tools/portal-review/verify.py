@@ -93,9 +93,9 @@ def validate_excel(book):
     with ZipFile(book) as z:
         assert z.testzip() is None
         work = ET.fromstring(z.read("xl/workbook.xml"))
-        assert len(work.findall(".//s:sheet", ns)) == 9
+        assert len(work.findall(".//s:sheet", ns)) == 10
         count = 0
-        for i in range(1, 10):
+        for i in range(1, 11):
             root = ET.fromstring(z.read(f"xl/worksheets/sheet{i}.xml"))
             assert root.find(".//s:pane", ns) is not None
             assert root.find('.//s:c[@t="e"]', ns) is None
@@ -153,6 +153,24 @@ def verify(data, out, book):
     assert len(list(read(data / "35_표준요약과전문.csv"))) == 300
     assert Counter(x["기관"] for x in read(data / "14_오산발행36건.csv"))["경기도 오산시"] == 29
     assert len(list(read(data / "12_기존근거78건.csv"))) == 78
+    rights = list(read(data / "36_권리표기대조.csv"))
+    assert len(rights) == len({x["목록키"] for x in rights}) == 129
+    assert all(x["자료유형"] == "표준데이터셋" for x in rights if not x["개별고지"])
+    assert sum(not x["개별고지"] for x in rights) == 24
+    city = list(read(data / "14_오산발행36건.csv"))
+    assert all("제 1유형" in x["이용허락"] for x in city if x["목록키"] == "15033599")
+    assert sum("제 1유형" in x["이용허락"] for x in city) == 1
+    gg = list(read(data / "37_경기연계명칭대조.csv"))
+    assert len(gg) == len({r["비교키"] for r in gg}) == 2123
+    assert sum(int(r["후보수"]) > 0 for r in gg) == 1325
+    assert sum(int(r["후보수"]) > 1 for r in gg) == 24
+    assert next(r["파일_API후보ID"] for r in gg if r["연계원문ID"] == "282126") == "15178764"
+    counts = Counter()
+    for row in read(data / "18_일차분류집계.csv"):
+        if row["관점"] == "권리 대조":
+            counts[row["분류"]] += int(row["건수"])
+    assert counts["11월에 제한 조건"] == 3752 and counts["11월에 출처 표시"] == 6704
+    assert sum(counts.values()) == 257505
     if book:
         validate_excel(book)
     print("OK · all published CSV and offline search rows matched")

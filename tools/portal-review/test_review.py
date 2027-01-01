@@ -23,7 +23,8 @@ from catalog import (
     save,
     xcell,
 )
-from publish import PROJECT
+from conditions import CREDIT, OPEN, RESTRICT, normalized, terms
+from publish import DICT, PROJECT
 from recheck import district
 from replay import link_key
 from screen import CITY_NOTES, screen
@@ -35,7 +36,11 @@ class PortalReview(unittest.TestCase):
         self.assertEqual(sum(MONTHLY.values()), 103410)
         self.assertEqual(sum(SEARCH[t] for t in MONTHLY), 103885)
         self.assertEqual(set(FILENAMES), set(SEARCH))
-        self.assertEqual([COLUMNS[n] for n in PROJECT][-3:], ["제공처URL", "심의_11월", "허락_11월"])
+        self.assertEqual(
+            [COLUMNS[n] for n in PROJECT][-5:],
+            ["제공처URL", "심의_11월", "허락_11월", "권리대조", "개별고지"],
+        )
+        self.assertTrue(DICT.issubset(PROJECT))
         self.assertEqual(len(CITY_NOTES), 36)
 
     def test_public_snapshot(self):
@@ -44,7 +49,7 @@ class PortalReview(unittest.TestCase):
         self.assertEqual(snapshot["monthly"], MONTHLY)
         self.assertEqual(snapshot["webTotal"], WEB_TOTAL)
         self.assertEqual(snapshot["webStandardRows"], WEB_STANDARD_ROWS)
-        self.assertEqual(len(snapshot["sha256"]), 36)
+        self.assertEqual(len(snapshot["sha256"]), 38)
         for file, digest in snapshot["sha256"].items():
             self.assertEqual(Path(file).name, file)
             self.assertTrue(file.endswith(".csv"))
@@ -114,6 +119,18 @@ class PortalReview(unittest.TestCase):
         self.assertEqual(
             {r["대표ID"] for r in rows if r["판정"] == "보류"}, {"15139220", "15114144", "15013110"}
         )
+
+    def test_rights_from_each_source(self):
+        credit = "공공저작물 : 출처표시 (제 1유형)"
+        self.assertEqual(terms("FILE", OPEN, credit), CREDIT)
+        self.assertEqual(terms("FILE", OPEN, "상업적 이용금지"), RESTRICT)
+        self.assertEqual(terms("API", OPEN, OPEN, credit), "출처 표시")
+        self.assertEqual(terms("STD", OPEN, ""), "표준별 확인")
+        self.assertEqual(terms("LINKED", "", None), "원 제공처 확인")
+        self.assertEqual(terms("API", "저작자표시-동일조건변경허락", ""), "이용·변경 조건")
+        self.assertNotEqual(terms("API", OPEN, None), "양쪽 제한 없음 표기")
+        self.assertEqual(normalized("경기도_ 잔여 좌석"), normalized("경기도 잔여좌석"))
+        self.assertNotEqual(normalized("경기도_잔여 좌석 2025"), normalized("경기도 잔여좌석 2026"))
 
     def test_csv(self):
         self.assertEqual(xcell("\t=1+2"), "'=1+2")

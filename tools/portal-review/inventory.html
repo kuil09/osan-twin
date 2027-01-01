@@ -208,7 +208,24 @@
         min-width: min(230px, 100%);
       }
       .tools select {
+        appearance: none;
+        -webkit-appearance: none;
         max-width: 200px;
+        height: 44px;
+        padding-right: 28px;
+        text-overflow: ellipsis;
+        background-image:
+          linear-gradient(45deg, transparent 50%, currentColor 50%),
+          linear-gradient(-45deg, transparent 50%, currentColor 50%);
+        background-size: 5px 5px;
+        background-repeat: no-repeat;
+        background-position: right 16px center, right 11px center;
+      }
+      @media (forced-colors: active) {
+        .tools select {
+          appearance: auto;
+          background-image: none;
+        }
       }
       .tools button {
         color: var(--teal);
@@ -467,7 +484,7 @@
           flex: 1 1 38%;
           max-width: 100%;
           font-size: 14px;
-          padding: 9px 7px;
+          padding: 9px 25px 9px 7px;
         }
         .result {
           padding: 14px 15px 15px;
@@ -572,6 +589,7 @@
           <select id="reach" aria-label="지역 근거"></select>
           <select id="topic" aria-label="활용 주제"></select>
           <select id="status" aria-label="검토 판정"></select>
+          <select id="rights" aria-label="이용 조건 대조"></select>
           <button id="reset">초기화</button>
         </div>
         <div id="count" class="line" aria-live="polite"></div>
@@ -704,6 +722,12 @@
             "2026년 7월 표준 기관별 메타자료는 12,428행입니다. 현재 포털의 기관 행 수와 같은 시점의 완전한 명부는 확보하지 못했습니다.",
           ),
           section(
+            "공식 자료끼리 조건이 다를 때",
+            "검색 응답이 제한 없음이어도 11월 목록에 이용·변경 제한이 적힌 자료가 3,752건입니다. 전국 일람의 이용 조건에서 ‘11월에 제한 조건’을 선택하세요. ‘11월에 출처 표시’ 6,704건은 별도입니다.",
+            "검토 대상 129건의 개별 표기는 ZIP의 36번과 엑셀에서 대조할 수 있습니다. 표준 24종은 메타데이터의 조건명이 비어 있습니다. 제공기관과 배포 파일에 명시된 조건을 확인하세요.",
+            "ZIP 37번은 경기데이터드림으로 연결되는 2,123건과 경기도 등록 자료의 명칭 대조입니다. 1,325건에 제목 후보가 있으나 같은 원본인지 확인하기 전까지 별도로 취급합니다.",
+          ),
+          section(
             "실제 도입 전 확인",
             "우선 검증은 오산 자료의 실체와 주민 필요를 확인한 항목입니다. 시범 대조는 주소·기간·허락 등 확인이 더 필요한 유형입니다. 추가 확인은 원본 접근이나 사용 조건부터 해결해야 합니다.",
             "요금·트래픽의 11월 표기는 2026년 11월 말 공식 목록 기준입니다. 운영 승인과 별도 조건은 각 제공처에서 재확인해야 합니다. 목록 수정일과 실제 자료 기준일을 분리했습니다.",
@@ -716,11 +740,11 @@
           "먼저 검토할 기능",
           "우선 검증 7개 · 시범 대조 9개 · 추가 확인 3개 · 보류·중복 5개 · 교정 반영 1개",
         ],
-        all: ["전국 메타데이터 일람", "도입 검토 대상과 오산 관련 자료가 먼저 나옵니다."],
+        all: ["전국 메타데이터 일람", "이용 조건은 검색 응답, 11월 목록, 개별 원문에서 다를 수 있습니다."],
         std: ["표준 300종의 지역 검증", "주소나 시군구명으로 오산 소재가 확인된 102종을 먼저 보여줍니다."],
         about: ["자료를 어떻게 셌나요", "2027년 1월 2일 한국시간 조회 기준"],
       };
-      const filters = ["kind", "reach", "topic", "status"];
+      const filters = ["kind", "reach", "topic", "status", "rights"];
       const list = by("rows"),
         perPage = 30;
       let mode = "choice",
@@ -746,11 +770,13 @@
         opts("reach", "", "");
         opts("topic", "", "");
         opts("status", "", "");
+        opts("rights", "", "");
         if (mode === "all") {
           for (const [id, k, t] of [
             ["reach", 16, "지역 근거 전체"],
             ["topic", 17, "활용 주제 전체"],
             ["status", 19, "판정 전체"],
+            ["rights", 26, "이용 조건 전체"],
           ]) {
             opts(
               id,
@@ -874,14 +900,18 @@
             ["판정 근거", r[20]],
             ["표준 오산 행", r[21]],
             ["오산 기준일", r[22]],
-            ["이용 조건", r[12] || "원기관에서 별도 확인"],
+            ["권리 대조", r[26]],
+            ["개별 고지", r[27]],
+            ["검색 표기", r[12]],
+            ["이용 조건 · 11월", r[25]],
             ["갱신 주기 · 11월", r[13]],
             ["비용 · 11월", r[14]],
             ["트래픽 · 11월", r[15]],
             ["심의 · 11월", r[24]],
-            ["이용 조건 · 11월", r[25]],
             ["연계 비교키", r[2] ? "L-" + r[2] : ""],
           ]);
+          if (r[26].startsWith("11월에") || r[27] && r[27] !== r[12])
+            box.append(node("p", "검색 응답은 이용 조건을 일부 생략할 수 있습니다. 원문과 배포판의 고지를 먼저 확인하세요.", "hint"));
           if (r[1]) act.append(link("포털 원문", address(r[0], r[1])));
           if (r[23]) act.append(link("제공처 원문", r[23]));
           if (r[2] && !r[1])
@@ -970,7 +1000,7 @@
       function filter() {
         if (mode === "about" || (mode === "all" && !ready)) return;
         const q = by("query").value.trim().split(/\s+/).map(folded).filter(Boolean);
-        const [kind, reach, topic, status] = filters.map((id) => by(id).value);
+        const [kind, reach, topic, status, rights] = filters.map((id) => by(id).value);
         matched = available.filter((r) => {
           if (mode === "choice" && ((kind && kind !== r.자료유형) || (status && status !== r.판정)))
             return false;
@@ -985,6 +1015,7 @@
             ((kind && r[0] !== kind) ||
               (reach && r[16] !== reach) ||
               (topic && r[17] !== topic) ||
+              (rights && r[26] !== rights) ||
               (status && r[19] !== status))
           )
             return false;
