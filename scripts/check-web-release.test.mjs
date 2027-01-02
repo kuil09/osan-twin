@@ -33,10 +33,10 @@ allowed = module["allowed"]
 for path in (".env", ".env.example", "public/.env.prod.json", "src/../token.json", "/docs/guide.md",
              "data/debug.log", "src/.vercel/project.json", "src/private-key.json", "data/a.sqlite",
              "src/cache/temp.ts", "public/cookies.json", "data/credentials.json", "relay/.dev.vars",
-             "relay/package-lock.json", "src/node_modules/a.ts"):
+             "relay/package-lock.json", "relay/unlisted.mjs", "src/node_modules/a.ts"):
     assert not allowed(path), path
 for path in ("src/app/dong/[name]/page.tsx", "public/llms.txt", "docs/osan-file-audit.json",
-             "scripts/check-source-site.test.mjs", "relay/src/tago.ts", "package-lock.json"):
+             "scripts/check-source-site.test.mjs", "relay/src/tago.ts", "relay/test-auth.mjs", "package-lock.json"):
     assert allowed(path), path
 unpack = module["unpack"]
 assert unpack(tar([("x", b"ok")]), {"x"}) == {"x": b"ok"}

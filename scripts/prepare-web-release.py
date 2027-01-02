@@ -23,7 +23,7 @@ RESTORE = ("next.config.ts", "vercel.json", "package.json", "scripts/migrate.mjs
 DIRECT = (*RESTORE, "eslint.config.mjs", "tsconfig.json", "package-lock.json")
 NOTES = ("AGENTS.md", "README.md")
 RELAY = ("relay/README.md", "relay/wrangler.jsonc", "relay/tsconfig.json",
-         "relay/package.json", "relay/generate-allowlist.py")
+         "relay/package.json", "relay/generate-allowlist.py", "relay/test-auth.mjs")
 EXTENSIONS = {
     "src": {".ts", ".tsx", ".json", ".css", ".ico", ".webp", ".md"},
     "data": {".json", ".geojson"},
