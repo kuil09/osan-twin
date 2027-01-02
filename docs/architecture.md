@@ -84,10 +84,11 @@ flowchart TD
 | 범위 | 이름 | 용도와 확인 경로 |
 |---|---|---|
 | 웹 배포 준비 | `PATH` | [임시 폴더에서 복원 검사](production.md#prepare-release)를 실행할 때 설치한 도구를 찾는다. 애플리케이션 인증 설정이 아니다. |
-| 런타임 | `NODE_ENV`, `VERCEL_ENV` | 개발·운영 및 호스트별 기본값. 개발 전용 검토 기능을 인터넷에 공개하지 않는다. |
+| 런타임 | `NODE_ENV`, `VERCEL_ENV`, `VERCEL` | 개발·운영 및 호스트별 기본값. 개발 전용 검토 기능을 인터넷에 공개하지 않는다. |
 | DB | `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `OSAN_DB_VERIFY_ONLY` | 앱은 풀링 연결을 쓴다. 개발 미설정 시 PGlite, 운영 빌드에 원격 DB가 없으면 마이그레이션 생략. 소유자 직접 연결은 별도 배포 절차용이다. 운영 앱은 검증 모드 1을 유지한다. |
 | 제보·통계 | `OSAN_ENABLE_COMMUNITY`, `OSAN_REVIEW_TOKEN` | [권한 조건](../src/lib/community-mode.ts)을 모두 만족해야 원격 제보가 열린다. [사용 집계](../src/app/api/usage/route.ts)는 별도 동의와 고정된 이벤트 어휘만 허용한다. |
 | 광고 | `NEXT_PUBLIC_OSAN_AD_HOSTING`, `NEXT_PUBLIC_OSAN_AD_RELEASE`, `NEXT_PUBLIC_OSAN_AD_WEATHER` | 브라우저에 공개되는 검토 설정이다. [광고 조건](../src/components/ReviewedAdSlot.tsx)과 동의가 충족되기 전에는 광고를 요청하지 않는다. |
+| 서버 간 인증 | `OSAN_RELAY_TOKEN` | Vercel Production과 Worker 양쪽의 비밀 설정에만 둔다. [16개 데이터 경로](../relay/README.md)에서 인증을 먼저 확인한다. `/health`는 공개한다. [방화벽과 호출 한도](traffic-budget.md)를 함께 점검한다. |
 | 공공 중계 | `DATA_PROXY_BASE`, `OSAN_LIVE_BUSES`, `OSAN_DISABLE_LIVE_BUSES` | 주소의 미설정과 명시적인 빈 문자열은 다르다. [proxy.ts](../src/lib/live/proxy.ts)와 [its.ts](../src/lib/live/its.ts)의 운영 호스트 예외를 확인한다. 실시간 버스는 disable 1 또는 live 0으로 끌 수 있다. |
 | 교통·통합키 | `DATA_GO_KR_KEY`, `GBIS_API_KEY`, `ITS_API_KEY`, `ITS_CCTV_API_KEY`, `ITS_CCTV_APPROVED_AT` | 운영 앱은 교통·기상·대기·수위·의료 원본으로 직결하지 않는다. 중계가 없으면 실시간 조회를 중단한다. CCTV는 서비스 승인과 관측 지점 매칭이 필요하다. 중계 승인을 확인할 때는 [Worker 설명](../relay/README.md)을 따른다. |
 | 기상·수위·대기 | `KMA_APIHUB_KEY`, `KMA_AUTHKEY`, `AIRKOREA_API_KEY`, `HRFCO_API_KEY` | [직결 키 선택](../src/lib/live/keys.ts)과 Worker의 설정을 따로 확인한다. 관측 누락을 수위 0이나 맑음으로 치환하지 않는다. |

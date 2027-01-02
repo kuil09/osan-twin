@@ -1,3 +1,4 @@
+import { providerKey } from "./provider-request";
 import { sites } from "../map/sites";
 import type { PlaceVideo } from "../map/post-label";
 import { DAY_MS, seoulDay } from "../service-day";
@@ -78,7 +79,7 @@ export function selectVideos(uploads:Upload[], titles:Map<string,string|null>, l
       url:watchUrl(row.id),date:row.date,time:row.time,through:through??undefined,
       lat:location.lat,lon:location.lon,name:location.name,
       video:{id:row.id,category,caption:review?.caption,site:location.id,alsoAt:review?.alsoAt,
-        libraryAddress:location.id ? undefined : location.address,checkPlayer:Boolean(process.env.YOUTUBE_DATA_API_KEY?.trim())},
+        libraryAddress:location.id ? undefined : location.address,checkPlayer:Boolean(providerKey(process.env.YOUTUBE_DATA_API_KEY))},
     });
   }
   for(const review of selection) {

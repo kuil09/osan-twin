@@ -1,6 +1,8 @@
 # osan-twin-data
 
-[Public read-only proxy](https://osan-twin-data.under-09.workers.dev) for 오산 트윈. See [app data flows and verification](../docs/transport-data.md) for display lifetimes and the offline test commands. A cache interval is the earliest time a request may trigger a refresh. The app checks observation age separately.
+[Production-only read-only relay](https://osan-twin-data.under-09.workers.dev/health) for 오산 트윈. See [app data flows and verification](../docs/transport-data.md) for display lifetimes and the offline test commands. A cache interval is the earliest time a request may trigger a refresh. The app checks observation age separately.
+
+Only `GET /health` reports public status. Each data request requires the private `OSAN_RELAY_TOKEN` in its bearer header. The Worker checks this before its rate limiter, Cache API and Durable Objects. Missing configuration returns 503 and missing or invalid authentication returns 403. An authorized response may use remaining private freshness but cannot populate a shared downstream cache. Keep internal cache keys independent of the credential. The public app continues to serve residents without login.
 
 | Endpoint | Allowed query parameters | Cache TTL |
 |---|---|---|
@@ -61,6 +63,9 @@ The bus endpoints return early in [handle](src/index.ts) and use their own Durab
 
 ## Deploy
 
+Generate 32 random bytes as 64 lowercase hex characters. Provision `OSAN_RELAY_TOKEN` as a [production-only Vercel Secret](https://vercel.com/docs/environment-variables/sensitive-environment-variables) and a [Worker secret](https://developers.cloudflare.com/workers/configuration/secrets/) using protected input. Never copy it to a URL, public variable, browser, repository or log. Only [the server helper](../src/lib/live/proxy.ts) attaches it to the exact HTTPS origin and allowed paths, with redirects disabled. Rotate both together during a maintenance window. A mismatch deliberately stops relay reads. Use Node 24 for Wrangler and preserve other bindings. See [release checks](../docs/production.md) and [the offline contract](check-private-relay.test.mjs).
+
+
 `src/allowlist.ts` is already generated and committed. `generate-allowlist.py` reads `../package/bus_routes.json`, which is not in this repository, so skip regeneration unless that input is available.
 
 ```sh
@@ -68,7 +73,7 @@ cd relay
 npm ci
 npx wrangler types
 npx tsc --noEmit
-npx wrangler deploy
+npx wrangler deploy --keep-vars
 ```
 
 For data.go.kr, pass the existing credential through standard input. The Worker normalizes the encoding.
@@ -125,6 +130,8 @@ Inspect `X-Cache`, `X-Fetched-At`, `X-Age` (seconds), `X-Stale`, `X-Empty` and `
 모의 검증은 저장소 루트에서 `node --experimental-strip-types --test scripts/check-safekorea.test.mjs scripts/check-safety-client.test.mjs`로 실행한다. 화면 검증은 전용 로컬 서버 두 개를 사용한다. 두 번째 서버에만 위 플래그와 `DATA_PROXY_BASE=https://relay.invalid`를 적용한다. `node scripts/check-safety-ui.mjs http://localhost:3000 http://localhost:3001`은 브라우저에서 중계 응답을 대체하며 정부 API를 호출하지 않는다.
 
 ### ITS 도로 소통과 돌발 정보
+
+429·503 응답의 `Retry-After`는 초 단위와 HTTP 날짜를 모두 읽는다. 대기 종료 시각이 한국 시각의 다음 달에 걸쳐도 소통·돌발·카메라별 저장된 대기를 지킨다. 캐시 객체가 다시 시작되더라도 새 월간 한도만으로 일찍 재호출하지 않는다.
 
 - `/its/traffic`, `/its/events`는 각 서비스의 기존 Durable Object와 월간 사용량을 그대로 사용합니다. 요청이 있을 때만 5분 이상 간격으로 갱신하며 실패하면 5분부터 최대 60분까지 대기 시간을 두 배씩 늘립니다. 이전 배포가 기록한 재시도 시각도 존중합니다.
 - 한국시간 월별 서비스당 기본 900회입니다. 소통 `ITS_TRAFFIC_MONTHLY_LIMIT`와 돌발 `ITS_EVENTS_MONTHLY_LIMIT`는 해당 서비스에 승인된 범위 안에서만 설정합니다. 미설정이나 잘못된 형식은 기본값, 0은 호출 중단입니다. `C`는 월 상한(최대 17,856), `I = min(C, 30)`입니다. 각 HTTPS 시도 직전에 `min(C, I + floor((C - I + 1) × 이달 경과시간 / 이달 전체시간))`까지 예약할 수 있습니다. 기본 포트 9443과 대체 포트 443은 따로 차감합니다. 리디렉션을 따라가지 않고, 4xx는 다른 포트로 재시도하지 않습니다. 수요가 많으면 5분보다 갱신이 늦어질 수 있습니다.

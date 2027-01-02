@@ -65,6 +65,7 @@ let gbisHaltDay = "";
 let retryAfterMs = 0;
 const gbisRouteRetry = new Map<string, number>();
 let tagoRetryAfterMs = 0;
+const tagoRouteRetry = new Map<string, number>();
 const refreshJobs = new Map<string, Promise<void>>();
 let saveQueue = Promise.resolve();
 
@@ -235,6 +236,12 @@ function fallbackRefreshSeconds(tago: boolean, selected: boolean) {
   return night() ? 360 : 120;
 }
 
+function refreshInterval(headers: Headers, tago: boolean, selected: boolean) {
+  const value = Number(headerValue(headers, tago ? "X-TAGO-Refresh-Seconds" : "X-GBIS-Refresh-Seconds"));
+  const floor = fallbackRefreshSeconds(tago, selected);
+  return Number.isFinite(value) && value > 0 && (!tago || value <= 86_400) ? Math.max(floor, value) : floor;
+}
+
 function freshnessFrom(headers: Headers, queryTime: string, tago: boolean, selected: boolean): RouteFreshness {
   const fetchedHeader = headerValue(headers, "X-Fetched-At");
   const rawAge = headerValue(headers, "X-Age").trim();
@@ -244,14 +251,8 @@ function freshnessFrom(headers: Headers, queryTime: string, tago: boolean, selec
   const time = Math.min(stamp || Infinity, estimated);
   if (!Number.isFinite(time) || time > Date.now()+30_000) throw new Error("Invalid location timestamp");
   const fetchedAt = new Date(time).toISOString();
-  const refreshHeader = Number(headerValue(headers, tago ? "X-TAGO-Refresh-Seconds" : "X-GBIS-Refresh-Seconds"));
   const stale = headerValue(headers, "X-Stale") === "1" || headers.get("X-Cache") === "STALE" || !currentPosition(fetchedAt);
-  const floor = fallbackRefreshSeconds(tago, selected);
-  return {
-    fetchedAt,
-    stale,
-    refreshSeconds: Number.isFinite(refreshHeader) && refreshHeader > 0 ? Math.max(floor, refreshHeader) : floor,
-  };
+  return { fetchedAt, stale, refreshSeconds: refreshInterval(headers, tago, selected) };
 }
 
 // The shared relay returns a route-scoped 503 when it has no cached position
@@ -377,58 +378,72 @@ async function busesFromTago(route: Route, payload: unknown, fetchedAt: string) 
   return located;
 }
 
-async function fetchTagoRoute(route: Route, base: string, selected: boolean) {
-  if (!route.tago_route_id) return { buses: [] as LiveBus[], freshness: null as RouteFreshness | null };
-  if (Date.now() < tagoRetryAfterMs) throw new Error("retry");
-  const url = base + "/tago/location?routeId=" + encodeURIComponent(route.tago_route_id);
-  const response = await fetchGatewayText(url, 12000);
-  if (response.status === 503) {
-    const retryAfter = Number(headerValue(response.headers, "Retry-After"));
-    tagoRetryAfterMs = Date.now() + (Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 30) * 1000;
-    throw new Error("503");
-  }
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const freshness = freshnessFrom(response.headers, "", true, selected);
-  const payload = JSON.parse(response.text) as unknown;
-  return { buses: await busesFromTago(route, payload, freshness.fetchedAt), freshness };
+function holdTago(headers: Headers) {
+  const now = Date.now();
+  const raw = headerValue(headers, "Retry-After").trim();
+  const until = /^\d+$/.test(raw) ? now + Number(raw) * 1000 :
+    /^[a-z]{3,9},? /i.test(raw) ? Date.parse(raw) : NaN;
+  // The relay uses 60s on empty batches. Ignore invalid values and cap
+  // valid dates at one day, like the relay's own upstream retry guard.
+  const retry = Number.isSafeInteger(until) && until > now ? Math.min(until, now + 86_400_000) : now + 60_000;
+  tagoRetryAfterMs = Math.max(tagoRetryAfterMs, retry);
 }
 
-async function fetchTagoBatch(routes: Route[], base: string, selected: boolean) {
-  if (!routes.length) return;
-  if (Date.now() < tagoRetryAfterMs) throw new Error("retry");
-  const ids = routes.map((route) => route.tago_route_id).filter((id): id is string => Boolean(id)).slice(0, TAGO_BATCH_MAX);
-  const url = base + "/tago/locations?" + new URLSearchParams({routeIds: ids.join(",")});
-  const response = await fetchGatewayText(url, 12000);
-  if (response.status === 503) {
-    const retryAfter = Number(headerValue(response.headers, "Retry-After"));
-    tagoRetryAfterMs = Date.now() + (Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 30) * 1000;
-    throw new Error("503");
-  }
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const payload = JSON.parse(response.text) as {
-    routes?: Array<{
-      routeId?: string;
-      status?: number;
-      fetchedAt?: string;
-      ageSeconds?: number;
-      stale?: boolean;
-      data?: unknown;
-    }>;
-  };
-  const byTago = new Map(routes.map((route) => [route.tago_route_id, route]));
-  for (const item of payload.routes ?? []) {
-    const route = byTago.get(item.routeId ?? "");
-    if (!route || item.status !== 200 || !item.data) continue;
-    const stamp = parseTime(item.fetchedAt ?? "");
-    if (!stamp || stamp > Date.now()+30_000) continue;
-    const ageMs = Math.max((item.ageSeconds ?? 0) * 1000, Date.now()-stamp);
-    if (!Number.isFinite(ageMs)) continue;
-    const fetchedAt = new Date(Math.min(stamp, Date.now()-ageMs)).toISOString();
-    mergeRoute(route.id, await busesFromTago(route, item.data, fetchedAt), {
-      fetchedAt,
-      stale: Boolean(item.stale) || ageMs >= POSITION_TTL,
-      refreshSeconds: fallbackRefreshSeconds(true, selected),
-    });
+type TagoResult = {
+  routeId?: string;
+  status?: number;
+  fetchedAt?: string | null;
+  ageSeconds?: number | null;
+  stale?: boolean | null;
+  data?: unknown;
+};
+
+async function refreshTago(routes: Route[], base: string, selected: boolean) {
+  if (!routes.length || Date.now() < tagoRetryAfterMs) return;
+  const ids = routes.map(route => route.tago_route_id!);
+  const single = routes.length === 1;
+  const url = single ? base + "/tago/location?routeId=" + encodeURIComponent(ids[0])
+    : base + "/tago/locations?" + new URLSearchParams({ routeIds: ids.join(",") });
+  const pending = new Set(routes.map(route => route.id));
+  let seconds = fallbackRefreshSeconds(true, selected);
+  try {
+    const response = await fetchGatewayText(url, 12000);
+    if (response.status === 429 || response.status === 503) {
+      holdTago(response.headers);
+      pending.clear(); // Service-wide Retry-After takes precedence.
+      return;
+    }
+    if (!response.ok) return;
+    seconds = refreshInterval(response.headers, true, selected);
+    const payload = JSON.parse(response.text) as { routes?: TagoResult[] };
+    await Promise.allSettled(routes.map(async route => {
+      let data: unknown = payload;
+      let freshness: RouteFreshness;
+      if (single) {
+        freshness = freshnessFrom(response.headers, "", true, selected);
+      } else {
+        const item = payload.routes?.find(row => row?.routeId === route.tago_route_id);
+        if (item?.status !== 200 || !item.data) return;
+        const stamp = parseTime(item.fetchedAt ?? "");
+        const now = Date.now();
+        if (!stamp || stamp > now + 30_000) return;
+        const ageMs = Math.max((item.ageSeconds ?? 0) * 1000, now - stamp);
+        if (!Number.isFinite(ageMs)) return;
+        data = item.data;
+        freshness = {
+          fetchedAt: new Date(Math.min(stamp, now - ageMs)).toISOString(),
+          stale: Boolean(item.stale) || ageMs >= POSITION_TTL,
+          refreshSeconds: seconds,
+        };
+      }
+      mergeRoute(route.id, await busesFromTago(route, data, freshness.fetchedAt), freshness);
+      if (!freshness.stale) pending.delete(route.id);
+    }));
+  } finally {
+    // HTTP 200 can mean only one route succeeded. Missing, stale and failed
+    // routes have no usable new timestamp, so delay them from this attempt.
+    const until = Date.now() + seconds * 1000;
+    for (const id of pending) tagoRouteRetry.set(id, until);
   }
 }
 
@@ -472,16 +487,8 @@ async function refreshRoutes(routes: Route[], source: TransitSource, selected: b
   const gbis = routes.filter((route) => !route.tago_route_id);
   // A TAGO outage cannot block a village bus served by GBIS, or vice
   // versa. Both loaders maintain their own retry deadlines.
-  const tagoJob = async () => {
-    if (tago.length === 1) {
-      const live = await fetchTagoRoute(tago[0], source.base, selected);
-      mergeRoute(tago[0].id, live.buses, live.freshness);
-    } else if (tago.length > 1) {
-      await fetchTagoBatch(tago.slice(0, TAGO_BATCH_MAX), source.base, selected);
-    }
-  };
   await Promise.allSettled([
-    tagoJob(),
+    refreshTago(tago.slice(0, TAGO_BATCH_MAX), source.base, selected),
     mapPool(gbis, 2, async route => {
       try {
         await refreshGbis(route, source, selected);
@@ -513,7 +520,10 @@ export async function getBusFeed(options: { routeId?: string; village?: boolean;
 
   if (live) {
     const due = routesToRefresh(routes, options).filter((route) => {
-      if (route.tago_route_id && (!live.base || Date.now() < tagoRetryAfterMs)) return false;
+      if (route.tago_route_id) {
+        if (!live.base || Date.now() < Math.max(tagoRetryAfterMs, tagoRouteRetry.get(route.id) ?? 0)) return false;
+        tagoRouteRetry.delete(route.id);
+      }
       if (!route.tago_route_id && (gbisPaused(route.id) || gbisHaltDay === seoulDay())) return false;
       return routeDue(route, selected);
     });

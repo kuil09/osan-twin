@@ -1,3 +1,5 @@
+import { providerFetch } from "@/lib/live/proxy";
+
 export function sanitizeError(message: unknown, ...secrets: string[]) {
   let text = String(message ?? "");
   for (const secret of secrets) {
@@ -12,7 +14,7 @@ export function sanitizeError(message: unknown, ...secrets: string[]) {
 }
 
 export async function fetchText(url: string, timeoutMs = 15000) {
-  const response = await fetch(url, {
+  const response = await providerFetch(url, {
     headers: {
       "User-Agent": "osan-twin/0.1 (independent civic viewer)",
       "Accept-Language": "ko-KR,ko;q=0.9",
@@ -28,7 +30,7 @@ export async function fetchText(url: string, timeoutMs = 15000) {
 
 /** Keep the body on gateway errors so result codes such as 22 and 30 can be read. */
 export async function fetchGatewayText(url: string, timeoutMs = 15000) {
-  const response = await fetch(url, {
+  const response = await providerFetch(url, {
     headers: {
       "User-Agent": "osan-twin/0.1 (independent civic viewer)",
       "Accept-Language": "ko-KR,ko;q=0.9",

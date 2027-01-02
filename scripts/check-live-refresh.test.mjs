@@ -239,7 +239,12 @@ test("#144 돌발 응답은 유효기간을 넘겨 CDN에 남지 않고 해제�
   const stamp=age=>new Date(morning-age).toISOString();
   snapshot={items:[],fetchedAt:stamp(500_000)};
   assert.equal((await load())[0],shared(60));
-  assert.equal((await load("only=events&dong=demo"))[0],"no-store");
+  assert.equal((await load("only=events&dong=세마동"))[0],"no-store");
+  for (const query of ["only=events&dong=demo","only=events&test=retry","only=events&only=events"]) {
+    const res=await GET(new Request("https://example.org/api/its?"+query));
+    assert.equal(res.status,400);
+    assert.equal(res.headers.get("cache-control"),"no-store");
+  }
   assert.equal(trafficCache([stamp(500_000),stamp(595_500)])["Cache-Control"],shared(3));
   snapshot={items:[],fetchedAt:stamp(595_500)};
   const [headers,clear]=await load();
@@ -365,4 +370,25 @@ test("주변 목록 10분 재사용 중에도 자정에는 당일 자료를 다�
   assert.equal(nearbyDelay(at+5_000,at),0);
   assert.equal(nearbyDelay(morning,morning+1),0);
   assert.equal(nearbyDelay(morning,morning-80_000),520_000);
+});
+
+test("주변 요청 제한 대기 시간은 직접 재시도와 탭 복귀에도 유지한다", async t => {
+  let calls = 0, retry, received;
+  const visibility = browser(t, async () => ++calls === 1
+    ? new Response(null,{status:429,headers:{"Retry-After":"90"}})
+    : Response.json({ok:true}));
+  const stop = pollNearby(home, data => { received = data; }, 0, action => { retry = action; });
+  await flush();
+  retry();
+  visibility(true);
+  t.mock.timers.tick(89_999);
+  visibility();
+  retry();
+  await flush();
+  assert.equal(calls,1);
+  t.mock.timers.tick(1);
+  await flush();
+  assert.equal(calls,2);
+  assert.equal(received.ok,true);
+  stop();
 });

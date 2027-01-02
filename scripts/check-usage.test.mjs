@@ -8,6 +8,7 @@ import * as usage from "../src/lib/usage.ts";
 
 registerHooks({
   resolve(id, context, next) {
+    if (id === "@/lib/request-budget") return next(new URL("../src/lib/request-budget.ts", import.meta.url).href, context);
     if (id === "@/lib/usage") return next(new URL("../src/lib/usage.ts", import.meta.url).href, context);
     if (id === "@/lib/db") return { shortCircuit: true, url: "data:text/javascript,export const sql=(...p)=>globalThis.fakeSql(...p)" };
     return next(id, context);

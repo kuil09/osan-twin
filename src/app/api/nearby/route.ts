@@ -1,3 +1,4 @@
+import { overBudget, smallBody } from "@/lib/request-budget";
 import { after, NextResponse } from "next/server";
 import { prepareLocalNotices, kickLocalRefresh } from "@/lib/live/local-refresh";
 import { homeDistrict } from "@/lib/home-candidate";
@@ -13,19 +14,18 @@ function coordinate(params: URLSearchParams, key: "lat" | "lon") {
 }
 
 export async function GET(request: Request) {
-  return responseFor(new URL(request.url).searchParams);
+  return responseFor(request,new URL(request.url).searchParams);
 }
 
 // Keep residential coordinates out of URLs, referrers and ordinary access logs.
 export async function POST(request: Request) {
-  if (new URL(request.url).search || request.headers.get("content-type")?.split(";")[0] !== "application/x-www-form-urlencoded" ||
-      Number(request.headers.get("content-length")) > 128) return new Response(null,{status:400});
-  const body = await request.text();
-  if (body.length > 128) return new Response(null,{status:400});
-  return responseFor(new URLSearchParams(body));
+  if (new URL(request.url).search || request.headers.get("content-type")?.split(";")[0] !== "application/x-www-form-urlencoded") return new Response(null,{status:400});
+  const body = await smallBody(request,128);
+  if (!body) return new Response(null,{status:400});
+  return responseFor(request,new URLSearchParams(body));
 }
 
-async function responseFor(searchParams: URLSearchParams) {
+async function responseFor(request: Request, searchParams: URLSearchParams) {
   const lat = coordinate(searchParams, "lat");
   const lon = coordinate(searchParams, "lon");
   // Older clients sent one district hint. Never use it instead of the coordinates.
@@ -37,6 +37,8 @@ async function responseFor(searchParams: URLSearchParams) {
   }
   const dong = homeDistrict(lon, lat);
   if (!dong) return NextResponse.json({ error: "오산시 안의 위치를 선택해 주세요." }, { status: 400 });
+  const blocked = overBudget(request,"nearby");
+  if (blocked) return blocked;
   after(kickLocalRefresh);
   await prepareLocalNotices();
   const nearby = await nearbyAround(lat, lon, HOME_RADIUS_M, dong, SHOP_RADIUS_M);

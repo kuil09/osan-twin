@@ -2,6 +2,8 @@
 // One Durable Object per service shares observations and charged attempts.
 // 900 is our conservative default, not a published allowance for every ITS key.
 
+import { readBounded, retryDeadline } from "./relay-guard.ts";
+
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const KST = 9 * HOUR;
@@ -53,6 +55,7 @@ type State = {
   month: string;
   calls: number;
   deniedAtLimit?: number;
+  retryAt?: number;
   lastError?: string;
   lastTransport?: string;
 };
@@ -96,7 +99,8 @@ function releaseDenial(st: State) {
   if (st.deniedAtLimit === undefined) return;
   delete st.deniedAtLimit;
   delete st.lastError;
-  st.nextAttemptAt = 0;
+  // A monthly reset or a higher grant never cancels a separate provider hold.
+  st.nextAttemptAt = st.retryAt ?? 0;
   st.failures = 0;
 }
 
@@ -114,7 +118,7 @@ function rollMonth(st: State, now: number) {
 // Rate limits, mixed quota errors and new 5–60 minute timers stay untouched.
 function migrateBackoff(st: State, now: number) {
   const attempt = st.lastAttemptAt;
-  if (attempt == null || !Number.isSafeInteger(attempt) || attempt <= 0 ||
+  if (st.retryAt !== undefined || attempt == null || !Number.isSafeInteger(attempt) || attempt <= 0 ||
       !Number.isSafeInteger(st.nextAttemptAt) || now >= st.nextAttemptAt ||
       !Number.isSafeInteger(st.failures) || st.failures < 2) return;
   const previousDelay = st.failures === 2 ? 2 * HOUR : st.failures === 3 ? 4 * HOUR : 6 * HOUR;
@@ -220,7 +224,7 @@ function denialBody(text: string) {
 
 type FetchOutcome =
   | { ok: true; data: unknown; transport: string }
-  | { ok: false; error: string; transport: string; quota?: boolean };
+  | { ok: false; error: string; transport: string; quota?: boolean; retryAt?: number };
 
 // Each transport consumes budget, even on timeout. Never follow a redirect or
 // copy its Location, response text or exception message into diagnostics.
@@ -229,6 +233,7 @@ async function fetchIts(service: ItsService, key: string, reserve: () => Promise
   const query = new URLSearchParams({ apiKey: key, ...spec.params, ...bboxParams(spec.bbox) });
   const failures: string[] = [];
   let transport = "https:9443";
+  let retryAt: number | undefined;
   for (const port of [9443, 443]) {
     if (!await reserve()) {
       failures.push("monthly upstream call cap reached");
@@ -245,14 +250,13 @@ async function fetchIts(service: ItsService, key: string, reserve: () => Promise
       });
       if (!res.ok) {
         failures.push(transport + " HTTP " + res.status);
-        // Even an unreadable 4xx must never fall through to the second port.
-        if (res.status >= 400 && res.status < 500) {
-          if (Number(res.headers.get("content-length")) > MAX_BODY) {
-            await res.body?.cancel().catch(() => {});
-          } else {
-            const text = await res.text().catch(() => "");
-            if (text.length <= MAX_BODY && denialBody(text.trim())) return quota;
-          }
+        // A provider hold covers both transports, including a 503 with
+        // Retry-After. Never store its raw header or expose the response.
+        const retry = res.status === 429 || res.status === 503 ? res.headers.get("Retry-After") : null;
+        if ((res.status >= 400 && res.status < 500) || retry !== null) {
+          if (retry !== null) retryAt = retryDeadline(retry, Date.now(), 0);
+          const text = await readBounded(res, MAX_BODY).catch(() => "");
+          if (denialBody(text)) return { ...quota, retryAt };
           break;
         }
         await res.body?.cancel();
@@ -289,7 +293,7 @@ async function fetchIts(service: ItsService, key: string, reserve: () => Promise
       failures.push(transport + (timeout ? " timeout" : " connection failed"));
     }
   }
-  return { ok: false, error: failures.join("; "), transport: transport === "https:443" ? "https:9443,443" : transport };
+  return { ok: false, error: failures.join("; "), retryAt, transport: transport === "https:443" ? "https:9443,443" : transport };
 }
 
 export class ItsCache {
@@ -326,6 +330,7 @@ export class ItsCache {
     const configured = approvedLimit(this.env, service);
     const limit = configured ?? DEFAULT_MONTHLY_CAP;
     const previousDeadline = st.nextAttemptAt;
+    const previousDenial = st.deniedAtLimit;
     rollMonth(st, now);
     // An explicitly increased approval may lift a 4001 hold, but must not
     // reset attempts, bypass the five-minute floor or shorten other backoff.
@@ -333,7 +338,9 @@ export class ItsCache {
       releaseDenial(st);
     }
     migrateBackoff(st, now);
-    if (st.nextAttemptAt !== previousDeadline) await this.state.storage.put("state", st);
+    if (st.nextAttemptAt !== previousDeadline || st.deniedAtLimit !== previousDenial) {
+      await this.state.storage.put("state", st);
+    }
     const key = (this.env as unknown as { ITS_API_KEY?: string }).ITS_API_KEY?.trim() ?? "";
     const last = Math.max(st.lastAttemptAt ?? 0, st.lastSuccessAt ?? 0,
       Date.parse(st.snapshot?.fetchedAt ?? "") || 0);
@@ -355,6 +362,8 @@ export class ItsCache {
         });
         st.lastTransport = outcome.transport;
         const completed = Date.now();
+        if (!outcome.ok && outcome.retryAt !== undefined && outcome.retryAt > completed) st.retryAt = outcome.retryAt;
+        else delete st.retryAt;
         const candidate = outcome.ok ? {
           fetchedAt: new Date(completed).toISOString(), upstream: outcome.data, count: itemsOf(outcome.data)!.length,
         } : undefined;
@@ -370,11 +379,12 @@ export class ItsCache {
           // Charge and block the month of the actual transport, even if
           // its HTTP response arrives after midnight in the next month.
           st.deniedAtLimit = limit;
-          st.nextAttemptAt = monthBounds(st.lastAttemptAt ?? now).end;
+          st.nextAttemptAt = Math.max(st.retryAt ?? 0, monthBounds(st.lastAttemptAt ?? now).end);
           st.lastError = outcome.error;
         } else {
           st.failures++;
-          st.nextAttemptAt = completed + Math.min(REFRESH * 2 ** (st.failures - 1), ERROR_BACKOFF_MAX);
+          const backoff = Math.min(REFRESH * 2 ** (st.failures - 1), ERROR_BACKOFF_MAX);
+          st.nextAttemptAt = Math.max(st.retryAt ?? 0, completed + backoff);
           st.lastError = outcome.ok ? "no recent ITS observation" : outcome.error;
         }
         await this.state.storage.put("state", st);

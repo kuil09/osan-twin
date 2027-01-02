@@ -1,5 +1,5 @@
 import { cached } from "./cache";
-import { dataProxyBase } from "./proxy";
+import { dataProxyBase, providerFetch } from "./proxy";
 import { safetyPage } from "./safety-messages";
 
 // Enabling ordinary transit feeds, or supplying an old provider key, must
@@ -43,7 +43,7 @@ export async function readSafety() {
   // provider can be called, for all clients combined.
   const result = await cached("sms:" + endpoint, 45_000, async () => {
     try {
-      const res = await fetch(endpoint, {
+      const res = await providerFetch(endpoint, {
         signal: AbortSignal.timeout(5500), cache: "no-store", redirect: "error",
       });
       return await readReply(res);

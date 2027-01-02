@@ -1,3 +1,4 @@
+import { relayToken, authorized } from "./test-auth.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
@@ -43,12 +44,12 @@ function environment(t, handler, initial = start) {
     },
   };
   const env = {
-    KMA_AUTHKEY: fake, DATA_GO_KR_KEY: encodeURIComponent(fake),
+    OSAN_RELAY_TOKEN:relayToken, KMA_AUTHKEY: fake, DATA_GO_KR_KEY: encodeURIComponent(fake),
     PUBLIC_READINGS_CACHE: ns, RATE_LIMITER: { limit: async () => ({success:true}) },
   };
   const jobs = [];
   const request = async (path, opts = {}) => {
-    const res = await worker.fetch(new Request("https://test.invalid" + path, opts), env, {
+    const res = await worker.fetch(authorized("https://test.invalid" + path, opts), env, {
       waitUntil: job => jobs.push(job),
     });
     await Promise.all(jobs);

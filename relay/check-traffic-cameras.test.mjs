@@ -20,9 +20,10 @@ function setup(t,send,initial){
   });
   const storage={get:async()=>structuredClone(st),put:async(_,v)=>{st=structuredClone(v)}};
   const env={ITS_API_KEY:key};
-  const dir=new TrafficCameraCache({storage},env);
+  let dir=new TrafficCameraCache({storage},env);
   const read=async (params="")=>dir.fetch(new Request("https://camera.invalid/"+params)).then(r=>r.json());
-  return {io,read,env,change:ms=>{now+=ms},state:()=>st};
+  return {io,read,env,storage,change:ms=>{now+=ms},state:()=>st,
+    restart:()=>{dir=new TrafficCameraCache({storage},env)}};
 }
 test("한 번 열린 오산 CCTV 목록은 모든 사용자가 공유하며 스트림을 중계하지 않는다",async t=>{
   const ctx=setup(t,type=>Response.json({response:{header:{resultCode:"00"},body:{items:type==="ex"?[camera]:[]}}}));
@@ -237,4 +238,83 @@ test("ITS 월간 한도 응답은 다음 한국 월까지 중단하고 기존 �
   ctx.change(1);
   assert.equal((await ctx.read()).refresh.calls,2);
   assert.equal(ctx.io.mock.callCount(),4);
+});
+
+const feb=Date.parse("2027-02-01T00:00:00+09:00");
+const mar=Date.parse("2027-03-01T00:00:00+09:00");
+const grantDenied=()=>Response.json({header:{resultCode:"4009",resultMsg:"월간 API 호출 한도를 초과했습니다."}},{status:401});
+
+test("두 도로 유형의 요청 사이에 한국 월이 바뀌면 남은 한 건을 새 달에서 먼저 예약한다",async t=>{
+  const sends=[];
+  const ctx=setup(t,type=>{
+    const {month,calls}=ctx.state();
+    sends.push([type,month,calls]);
+    if(type==="ex")ctx.change(2_000);
+    return Response.json({body:{items:[camera]}});
+  },{month:"2027-01",calls:898,attemptedAt:0,next:0});
+  ctx.change(feb-1_000-Date.now());
+  const [a,b]=await Promise.all([ctx.read(),ctx.read()]);
+  assert.deepEqual(a,b);
+  assert.deepEqual(sends,[["ex","2027-01",900],["its","2027-02",1]]);
+  assert.deepEqual(a.refresh,{month:"2027-02",calls:1,monthlyCap:900});
+  assert.equal(a.items.length,2);
+  ctx.restart();
+  ctx.change(2*3600_000-2_001);
+  assert.equal((await ctx.read()).refresh.calls,1);
+  assert.equal(ctx.io.mock.callCount(),2);
+  ctx.change(1);
+  assert.equal((await ctx.read()).refresh.calls,3);
+  assert.equal(ctx.io.mock.callCount(),4);
+});
+
+test("새 달에 보낸 두 번째 CCTV 요청이 월 한도에 도달하면 그 달 말까지 보류한다",async t=>{
+  const ctx=setup(t,type=>{
+    if(type==="its")return grantDenied();
+    ctx.change(2_000);
+    return Response.json({body:{items:[camera]}});
+  });
+  ctx.change(feb-1_000-Date.now());
+  const result=await ctx.read();
+  assert.equal(result.refresh.calls,1);
+  assert.equal(result.items.length,1);
+  assert.equal(ctx.state().next,mar);
+  ctx.restart();
+  ctx.change(mar-1-Date.now());
+  assert.deepEqual((await ctx.read()).items,[]);
+  assert.equal(ctx.io.mock.callCount(),2);
+  ctx.change(1);
+  assert.equal((await ctx.read()).refresh.calls,2);
+  assert.equal(ctx.io.mock.callCount(),4);
+});
+
+test("전월에 보낸 CCTV 요청의 한도 응답이 자정을 넘더라도 새 달 사용량은 0부터 시작한다",async t=>{
+  let first=true;
+  const ctx=setup(t,()=>{
+    if(first){first=false;ctx.change(2_000);return grantDenied()}
+    return Response.json({body:{items:[]}});
+  });
+  ctx.change(feb-1_000-Date.now());
+  assert.deepEqual((await ctx.read()).refresh,{month:"2027-02",calls:0,monthlyCap:900});
+  assert.equal(ctx.io.mock.callCount(),1);
+  ctx.restart();
+  assert.equal((await ctx.read()).refresh.calls,2);
+  assert.equal(ctx.io.mock.callCount(),3);
+});
+
+test("자정 이후 새 달 예약 저장에 실패하면 둘째 원본은 호출하지 않는다",async t=>{
+  const ctx=setup(t,()=>{
+    ctx.change(2_000);
+    return Response.json({body:{items:[camera]}});
+  });
+  ctx.change(feb-1_000-Date.now());
+  const put=ctx.storage.put;
+  ctx.storage.put=async (name,data)=>{
+    if(data.month==="2027-02")throw Error("storage unavailable");
+    return put(name,data);
+  };
+  await assert.rejects(ctx.read(),/storage unavailable/);
+  assert.equal(ctx.io.mock.callCount(),1);
+  ctx.restart();
+  assert.equal((await ctx.read()).refresh.calls,0);
+  assert.equal(ctx.io.mock.callCount(),1);
 });

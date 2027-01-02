@@ -1,3 +1,4 @@
+import { relayToken, authorized } from "../relay/test-auth.mjs";
 // node --experimental-strip-types --test scripts/check-safekorea.test.mjs
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
@@ -19,7 +20,7 @@ const row = {
 };
 const success = (...body) => Response.json({ header: { resultCode: "00" }, body });
 const request = (env, query = "") =>
-  worker.fetch(new Request("https://relay.invalid/safekorea/sms" + query), env, {});
+  worker.fetch(authorized("https://relay.invalid/safekorea/sms" + query), {...env,OSAN_RELAY_TOKEN:relayToken}, {});
 
 function setup(t, responder) {
   t.mock.timers.enable({ apis: ["Date"], now: Date.parse("2026-12-31T23:45:00+09:00") });

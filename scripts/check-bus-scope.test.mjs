@@ -127,6 +127,121 @@ test("TAGO 점검 중에도 경유 마을버스를 조회하며 서로 다른 �
   assert.equal(hits[3],"241285010");
 });
 
+const [ta,tb,tc,td]=["GGB223000008","GGB223000010","GGB223000099","GGB223000105"];
+const tagoData={response:{header:{resultCode:"00"},body:{items:{item:{gpslati:37.15,gpslong:127.07}}}}};
+const tagoRow=(routeId,ageSeconds=0)=>({routeId,status:200,fetchedAt:at(ageSeconds*1000),ageSeconds,data:tagoData});
+const tagoSingle=(seconds=60)=>Response.json(tagoData,{headers:{"X-Fetched-At":at(0),"X-TAGO-Refresh-Seconds":String(seconds)}});
+
+async function tagoFixture(t,name,reply){
+  const {getBusFeed:feed}=await import("../src/lib/live/buses.ts?tago-"+name);
+  process.env.DATA_PROXY_BASE="https://fixture.invalid";
+  delete process.env.OSAN_DISABLE_LIVE_BUSES;
+  delete process.env.OSAN_LIVE_BUSES;
+  globalThis.fixture={};
+  const start=Date.parse("2027-01-02T08:00:00+09:00");
+  let now=start;
+  t.mock.method(Date,"now",()=>now);
+  const calls=[];
+  t.mock.method(globalThis,"fetch",async url=>{
+    const {hostname,pathname,searchParams}=new URL(url);
+    const ids=searchParams.get("routeIds")??searchParams.get("routeId");
+    calls.push([pathname,ids]);
+    assert.equal(hostname,"fixture.invalid");
+    if(pathname==="/gbis/location")return Response.json({response:{msgHeader:{resultCode:4}}},{headers:{"X-Fetched-At":at(0)}});
+    return reply(ids);
+  });
+  return {calls,clock:ms=>{now=start+ms;},get:ids=>feed({host:"example.org",...(Array.isArray(ids)?{routeIds:ids}:{routeId:ids})})};
+}
+
+test("#191 TAGO 단일·일괄 429와 503은 더 긴 대기를 지키며 GBIS를 막지 않는다",async t=>{
+  const slow=Promise.withResolvers(),started=Promise.withResolvers();
+  let hits=0;
+  const {calls,clock,get}=await tagoFixture(t,"hold",()=>{
+    if(++hits===1){started.resolve();return slow.promise;}
+    if(hits===2)return new Response("",{status:429,headers:{"Retry-After":"145"}});
+    if(hits===3)return new Response("",{status:429,headers:{"Retry-After":new Date(Date.now()+81000).toUTCString()}});
+    if(hits===4)return new Response("",{status:503,headers:{"Retry-After":"not a date"}});
+    return tagoSingle();
+  });
+  const first=get([ta,tb]);
+  await started.promise;
+  await get(tc);
+  slow.resolve(new Response("",{status:503,headers:{"Retry-After":"10"}}));
+  await first;
+  clock(144999);
+  const other=await get([td,H17]);
+  assert.equal(other.routes.find(r=>r.id===H17).running,0);
+  assert.deepEqual(calls,[["/tago/locations",[ta,tb].join(",")],["/tago/location",tc],["/gbis/location",H17.slice(3)]]);
+  clock(145000);
+  await get([ta,tb]);
+  clock(225999);
+  await get(td);
+  assert.equal(hits,3);
+  clock(226000);
+  await get(td);
+  clock(285999);
+  await get(ta);
+  assert.equal(hits,4);
+  clock(286000);
+  const restored=await Promise.all(Array.from({length:8},()=>get(ta)));
+  assert.equal(hits,5);
+  assert.ok(restored.every(feed=>feed.buses[0]?.route_id===ta));
+});
+
+test("#191 같은 승강장의 TAGO가 차단돼도 GBIS의 정상 관측과 갱신은 유지한다",async t=>{
+  const {calls,clock,get}=await tagoFixture(t,"mixed",()=>new Response("",{status:429,headers:{"Retry-After":"900"}}));
+  const first=await get([ta,H17]);
+  assert.equal(first.stale,false);
+  assert.equal(first.routes.find(route=>route.id===H17).running,0);
+  assert.equal(first.routes.find(route=>route.id===ta).running,null);
+  clock(361000);
+  const later=await get([tb,H17]);
+  assert.equal(later.age_seconds,0);
+  assert.deepEqual(calls.map(([path])=>path),["/tago/location","/gbis/location","/gbis/location"]);
+});
+
+test("#191 TAGO 일괄 성공은 관측 시각부터, 누락·실패는 응답부터 중계 갱신 간격을 지킨다",async t=>{
+  const {calls,clock,get}=await tagoFixture(t,"partial",ids=>ids.includes(",")
+    ? Response.json({routes:[{routeId:tb,status:503},tagoRow(ta,31)]},{headers:{"X-TAGO-Refresh-Seconds":"181"}})
+    : tagoSingle(181));
+  const result=await get([ta,tb,tc]);
+  assert.deepEqual(result.buses.map(b=>b.route_id),[ta]);
+  assert.equal(result.age_seconds,31);
+  assert.equal(result.routes.find(r=>r.id===tb).running,null);
+  clock(149999);
+  await get([ta,tb,tc]);
+  await get(tb);
+  assert.equal(calls.length,1);
+  assert.equal((await get(td)).buses[0]?.route_id,td);
+  clock(150000);
+  await get([ta,tb,tc]);
+  clock(180999);
+  await get(tc);
+  assert.deepEqual(calls.slice(1),[["/tago/location",td],["/tago/location",ta]]);
+  clock(181000);
+  await Promise.all([get(tb),get(tc)]);
+  assert.deepEqual(calls.slice(3).map(([,id])=>id).sort(),[tb,tc]);
+});
+
+test("#191 오래된 성공·잘못된 관측 시각·통신 실패도 매 요청마다 중계기를 부르지 않는다",async t=>{
+  const {calls,clock,get}=await tagoFixture(t,"stale",ids=>{
+    if(ids.includes(","))return Response.json({routes:[{...tagoRow(ta,700),stale:true},{...tagoRow(tb),fetchedAt:"invalid"},tagoRow(tc)]});
+    if(ids===td)throw new Error("offline");
+    return tagoSingle();
+  });
+  const feed=await get([ta,tb,tc]);
+  assert.deepEqual(feed.buses.map(b=>b.route_id),[tc]);
+  await get(td);
+  clock(29999);
+  await get(td);
+  clock(59999);
+  await get([ta,tb,tc]);
+  assert.equal(calls.length,2);
+  clock(60000);
+  assert.equal((await get(ta)).buses[0]?.route_id,ta);
+  assert.equal(calls.length,3);
+});
+
 test("#85 GBIS 5번 재시도 대기 중에도 6번은 바로 갱신하며 공통 제한은 유지한다",async t=>{
   const {getBusFeed:feed}=await import("../src/lib/live/buses.ts?backoff");
   process.env.DATA_PROXY_BASE="https://fixture.invalid";

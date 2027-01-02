@@ -52,6 +52,7 @@ function decodedKey(env: Env): string {
 function variants(env: Env): string[] {
   const values = new Set<string>();
   const credentials: string[] = [];
+  if (env.OSAN_RELAY_TOKEN) credentials.push(env.OSAN_RELAY_TOKEN);
   if (env.DATA_GO_KR_KEY) credentials.push(env.DATA_GO_KR_KEY, decodedKey(env));
   if (env.KMA_AUTHKEY) credentials.push(env.KMA_AUTHKEY, env.KMA_AUTHKEY.replace(/\s/g, ""));
   const its = (env as unknown as { ITS_API_KEY?: string }).ITS_API_KEY;
@@ -311,6 +312,19 @@ async function tagoRelay(path: string, url: URL, env: Env): Promise<Response> {
   return new Response(redactString(item.body, keys), { status: 200, headers });
 }
 
+// Authorize before touching the limiter, shared caches and provider budgets.
+// Never accept a URL parameter, cookie, CORS origin or forwarded host as proof.
+function authorize(request: Request, env: Env) {
+  const secret = env.OSAN_RELAY_TOKEN;
+  if (!secret || !/^[0-9a-f]{64}$/.test(secret)) return error(503, "Relay unavailable");
+  const bearer = request.headers.get("Authorization");
+  const encode = new TextEncoder();
+  if (!bearer || !/^Bearer [0-9a-f]{64}$/.test(bearer) ||
+      !crypto.subtle.timingSafeEqual(encode.encode(secret), encode.encode(bearer.slice(7)))) {
+    return error(403, "Forbidden");
+  }
+}
+
 async function handle(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const url = new URL(request.url);
   const path = url.pathname;
@@ -320,6 +334,11 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
     return new Response(null, { status: 204, headers: CORS });
   }
   if (request.method !== "GET") return error(404, "Not found");
+
+  if (path !== "/health") {
+    const denied = authorize(request, env);
+    if (denied) return denied;
+  }
 
   if (path === "/safekorea/sms") {
     if (url.search) return json(safetyFeed(), 400);
@@ -466,7 +485,16 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
 export default {
   async fetch(request, env, ctx): Promise<Response> {
     try {
-      return await handle(request, env, ctx);
+      const response = await handle(request, env, ctx);
+      if (new URL(request.url).pathname === "/health") return response;
+      // Internal shared caches use token-free keys, only after authorization.
+      // A downstream shared cache must never replay an authenticated response.
+      const headers = new Headers(response.headers);
+      const ttl = headers.get("Cache-Control")?.match(/(?:^|,\s*)max-age=(\d+)/);
+      headers.set("Cache-Control", ttl ? `private, max-age=${ttl[1]}, must-revalidate` : "no-store");
+      headers.set("Vary", "Authorization");
+      for (const name of Object.keys(CORS)) headers.delete(name);
+      return new Response(response.body, {status: response.status, headers});
     } catch {
       console.error(JSON.stringify({ message: "unhandled worker error" }));
       return error(500, "Internal server error");

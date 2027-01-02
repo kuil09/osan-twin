@@ -62,6 +62,8 @@ async function shared<T>(name: Directory, day: string, load: () => Promise<T>, p
 
 export function directoryRead<T>(name: Directory, day: string, load: () => Promise<T>, partial?: (data:T) => boolean) {
   if (process.env.VERCEL_ENV !== "production") {
+    // A preview may inherit settings. Keep it on its reviewed snapshot.
+    if (process.env.VERCEL_ENV === "preview" || process.env.VERCEL === "1") return Promise.resolve(null);
     // Job sources already share their own local cache independently.
     return name === "jobs" ? load() : cached("directory-local:"+name+":"+day, limits[name].success * HOUR, load);
   }

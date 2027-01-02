@@ -1,7 +1,7 @@
 function env(name: string) {
-  // Production transit, water, weather and health use the metered relay.
+  // Remote builds never use a direct key, including a preview with inherited settings.
   // A missing relay must never multiply the allowance per server instance.
-  if (process.env.VERCEL_ENV === "production") return "";
+  if (process.env.VERCEL === "1" || ["production","preview"].includes(process.env.VERCEL_ENV ?? "")) return "";
   return (process.env[name] ?? "").trim();
 }
 

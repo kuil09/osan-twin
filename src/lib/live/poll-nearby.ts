@@ -23,10 +23,11 @@ export function pollNearby<T>(
   let stopped = false;
   let lastReceived: string | null = null;
   let failures = 0;
+  let retryAt = 0;
 
   function retry() {
     if (stopped || current || !failures) return;
-    due = Date.now();
+    due = Math.max(Date.now(), retryAt);
     schedule();
   }
 
@@ -48,7 +49,15 @@ export function pollNearby<T>(
       method: "POST", body: new URLSearchParams({lat: String(lat), lon: String(lon)}),
       credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store", signal: request.signal,
     }).then(async response => {
-      if (!response.ok) throw new Error("Nearby lookup failed");
+      if (!response.ok) {
+        if (response.status === 429 || response.status === 503) {
+          const value = response.headers?.get("retry-after")?.trim() ?? "";
+          const at = /^\d+$/.test(value) ? Date.now() + Number(value)*1000 : Date.parse(value);
+          retryAt = Number.isFinite(at) && at > Date.now() ? Math.min(at, Date.now()+3600_000) :
+            response.status === 429 ? Date.now() + 60_000 : 0;
+        }
+        throw new Error("Nearby lookup failed");
+      }
       const data: T = await response.json();
       if (stopped || request.signal.aborted || !isCurrent()) return;
       // checked_at is the pharmacy dataset date, not a request sequence.
@@ -56,11 +65,12 @@ export function pollNearby<T>(
       const at = Date.now();
       due = at + nearbyDelay(at, started);
       failures = 0;
+      retryAt = 0;
       lastReceived = new Date(Date.now()).toISOString();
     }).catch(() => {
       if (stopped) return;
       failures++;
-      due = Date.now() + (failures === 1 ? 10_000 : failures === 2 ? 30_000 : 60_000);
+      due = Math.max(retryAt, Date.now() + (failures === 1 ? 10_000 : failures === 2 ? 30_000 : 60_000));
       onFailure?.(retry, lastReceived);
     }).finally(() => {
       window.clearTimeout(timeout);

@@ -1,11 +1,10 @@
+import { overBudget, smallBody } from "@/lib/request-budget";
 import { isUsageEvent, usageConsent, type UsageEvent } from "@/lib/usage";
 
 const counters = new Map<UsageEvent, number>();
 let currentDay = "";
 let prunedDay = "";
 let pruning = false;
-let period = 0;
-let accepted = 0;
 
 function reply(status: number) {
   return new Response(null, { status, headers: { "Cache-Control": "no-store" } });
@@ -41,14 +40,12 @@ export async function POST(request: Request) {
       headers.has("content-encoding") || headers.get("content-type")?.split(";")[0] !== "text/plain" ||
       !Number.isInteger(length) || length < 1 || length > 12) return reply(400);
 
-  const feature = await request.text().catch(() => null);
+  const feature = await smallBody(request,12);
   if (!isUsageEvent(feature) || feature.length !== length) return reply(400);
 
-  // Coarse per-process write ceiling, never an IP or visitor rate-limit key.
+  const blocked = overBudget(request,"usage");
+  if (blocked) return blocked;
   const now = Date.now();
-  const minute = Math.floor(now / 60_000);
-  if (period !== minute) { period = minute; accepted = 0; }
-  if (++accepted > 600) return reply(429);
   const day = new Date(now + 9 * 3600_000).toISOString().slice(0, 10);
   if (!process.env.DATABASE_URL?.trim()) {
     aggregateLocally(day, feature);

@@ -1,18 +1,46 @@
-import { after, NextResponse } from "next/server";
+import { after } from "next/server";
 import { getOpenPlaces } from "@/lib/live/places";
 
 export const dynamic = "force-dynamic";
 
+const minute = 60_000;
+const productionHost = "osan-twin.vercel.app";
+// Cache only the public city directory, including its serialization. Collapse
+// simultaneous edge misses. Never key by raw host, query, cookies or user data.
+type Snapshot = { until: number; body: Promise<string> };
+const snapshots = new Map<boolean, Snapshot>();
+
+function directory(production: boolean) {
+  const now = Date.now();
+  const last = snapshots.get(production);
+  if (last && now >= last.until - minute && now < last.until) return last;
+  const snapshot = {
+    until: (Math.floor(now / minute) + 1) * minute,
+    body: getOpenPlaces(production ? productionHost : "", job => after(job))
+      .then(places => JSON.stringify(places))
+      .catch(error => {
+        if (snapshots.get(production) === snapshot) snapshots.delete(production);
+        throw error;
+      }),
+  };
+  snapshots.set(production, snapshot);
+  return snapshot;
+}
+
 export async function GET(request: Request) {
-  // Never fan out a cache-busting URL to a provider.
   if (new URL(request.url).search) return new Response(null, {status:400,headers:{"Cache-Control":"no-store"}});
   const host = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
-  const places = await getOpenPlaces(host, job => after(job));
-  // All rows are public, but the derived open/closed flags can change
-  // every KST minute. Never cache across that boundary or for URL variants.
-  const ttl = Math.min(30, Math.floor((60_000 - Date.now() % 60_000) / 1000));
-  const cacheable = ttl > 0;
-  return NextResponse.json(places, { headers: {
-    "Cache-Control": cacheable ? `public, max-age=0, s-maxage=${ttl}, must-revalidate` : "no-store",
+  const production = host.split(",")[0].trim().toLowerCase().replace(/:443$/, "") === productionHost;
+  let snapshot = directory(production);
+  let body = await snapshot.body;
+  // A slow initial read may have crossed a change in opening hours.
+  if (Date.now() >= snapshot.until) {
+    snapshot = directory(production);
+    body = await snapshot.body;
+  }
+  const ttl = Math.min(30, Math.floor((snapshot.until - Date.now()) / 1000));
+  return new Response(body, { headers: {
+    "Content-Type": "application/json; charset=utf-8",
+    "Cache-Control": ttl > 0 ? `public, max-age=0, s-maxage=${ttl}, must-revalidate` : "no-store",
   } });
 }

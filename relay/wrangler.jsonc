@@ -13,7 +13,8 @@
     "required": [
       "DATA_GO_KR_KEY",
       "KMA_AUTHKEY",
-      "HRFCO_API_KEY"
+      "HRFCO_API_KEY",
+      "OSAN_RELAY_TOKEN"
     ]
   },
   "observability": {

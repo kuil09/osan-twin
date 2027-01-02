@@ -14,7 +14,7 @@ function fixture(t, handler, prior, time=start, env={}) {
   const send=t.mock.method(globalThis,"fetch",handler);
   const storage={get:async()=>structuredClone(state),put:async(_,s)=>{state=structuredClone(s)}};
   env.ITS_API_KEY=key;
-  const cache=new ItsCache({storage},env);
+  let cache=new ItsCache({storage},env);
   return {
     read:async(service="traffic")=>{
       const res=await cache.fetch(new Request("https://test.invalid/?service="+service));
@@ -24,6 +24,7 @@ function fixture(t, handler, prior, time=start, env={}) {
       assert.equal(res.status,data.stale ? 503 : 200);
       return data;
     },
+    restart:()=>{cache=new ItsCache({storage},env)},
     advance:ms=>{now+=ms},
     calls:()=>send.mock.callCount(),
     state:()=>structuredClone(state),
@@ -347,4 +348,82 @@ test("대체 포트 4001은 두 시도 모두 차감하고 기존 소통 관측�
   f.advance(5*minute);
   assert.deepEqual((await f.read()).items,[]);
   assert.equal(f.calls(),3);
+});
+
+for(const [status,delay] of [[429,"7200"],[503,new Date(start+120*minute).toUTCString()]]) {
+  test("ITS "+status+" 대기는 재시작·동시 요청·과거 오류 이관 이후에도 두 포트에 적용된다",async t=>{
+    let held=true;
+    const f=fixture(t,()=>held ? new Response(key,{status,headers:{"Retry-After":delay}}) : ok([]),
+      {...prior(1),failures:1});
+    const [a,b]=await Promise.all([f.read("events"),f.read("events")]);
+    assert.deepEqual(a,b);
+    assert.equal(f.calls(),1);
+    assert.equal(f.state().calls,2);
+    assert.equal(f.state().nextAttemptAt,start+120*minute);
+    f.restart();
+    f.advance(120*minute-1);
+    await f.read("events");
+    assert.equal(f.calls(),1);
+    held=false;
+    f.advance(1);
+    assert.equal((await f.read("events")).stale,false);
+    assert.equal(f.calls(),2);
+    assert.equal(f.state().nextAttemptAt,0);
+    assert.equal(f.state().retryAt,undefined);
+  });
+}
+
+test("대체 포트의 429는 두 건만 차감하고 짧은 대기는 지수 백오프를 줄이지 않는다",async t=>{
+  let n=0;
+  const f=fixture(t,()=>++n===1 ? new Response(null,{status:503}) :
+    new Response(null,{status:429,headers:{"Retry-After":"30"}}),{...prior(0),failures:1});
+  await f.read("events");
+  assert.equal(f.calls(),2);
+  assert.equal(f.state().calls,2);
+  assert.equal(f.state().nextAttemptAt,start+10*minute);
+  f.advance(10*minute-1);
+  await f.read("events");
+  assert.equal(f.calls(),2);
+});
+
+test("월 한도와 일시 대기가 겹쳐도 새 달과 승인 변경은 Retry-After를 해제하지 않는다",async t=>{
+  const env=limits(undefined,"900");
+  const when=april-minute;
+  const f=fixture(t,()=>Response.json({header:{resultCode:4001,resultMsg:key}},
+    {status:429,headers:{"Retry-After":"3600"}}),prior(4),when,env);
+  await f.read("events");
+  assert.equal(f.state().deniedAtLimit,900);
+  assert.equal(f.state().nextAttemptAt,when+60*minute);
+  env.ITS_EVENTS_MONTHLY_LIMIT="9000";
+  await f.read("events");
+  assert.equal(f.state().deniedAtLimit,undefined);
+  f.advance(60*minute-1);
+  f.restart();
+  assert.equal((await f.read("events")).refresh.upstreamCallsThisMonth,0);
+  assert.equal(f.calls(),1);
+  f.advance(1);
+  assert.equal((await f.read("events")).refresh.upstreamCallsThisMonth,1);
+  assert.equal(f.state().nextAttemptAt,Date.parse("2027-05-01T00:00:00+09:00"));
+});
+
+test("대기 중에는 10분 지난 관측을 숨기고 너무 긴 지시도 하루로 제한한다",async t=>{
+  let n=0;
+  const f=fixture(t,()=>++n===1 ? ok([speed("20270301000100")]) :
+    new Response(null,{status:503,headers:{"Retry-After":"999999999"}}));
+  await f.read();
+  f.advance(5*minute);
+  assert.equal((await f.read()).count,1);
+  assert.equal(f.state().nextAttemptAt,start+5*minute+86400_000);
+  f.advance(5*minute);
+  assert.equal((await f.read()).stale,true);
+  assert.equal(f.calls(),2);
+});
+
+test("503 본문을 읽을 수 없어도 제공처의 대기 중에는 다른 포트에 요청하지 않는다",async t=>{
+  const f=fixture(t,()=>new Response(key,{status:503,headers:{"Retry-After":"1800","Content-Length":"9000000"}}));
+  await f.read();
+  f.advance(30*minute-1);
+  await f.read();
+  assert.equal(f.calls(),1);
+  assert.equal(f.state().nextAttemptAt,start+30*minute);
 });

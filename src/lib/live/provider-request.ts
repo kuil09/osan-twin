@@ -16,6 +16,7 @@ function lane(provider: Provider): Lane {
 }
 
 export function providerKey(value: string | undefined) {
+  if (process.env.VERCEL_ENV === "preview" || (process.env.VERCEL === "1" && process.env.VERCEL_ENV !== "production")) return;
   const key = value?.trim();
   return key && !/^sample|^(?:test|null|undefined)$/i.test(key) ? key : undefined;
 }
@@ -120,6 +121,9 @@ export async function providerJson<T = unknown>(provider: Provider, service: Ser
   const production = process.env.VERCEL_ENV === "production";
   let funded = false;
   try {
+    if (!production && (process.env.VERCEL_ENV === "preview" || process.env.VERCEL === "1")) {
+      throw new ProviderFailure("unavailable", 503);
+    }
     if (production) {
       // Do not switch to direct, unmetered access when persistence fails.
       if (!process.env.DATABASE_URL?.trim()) pause(state, service, "unavailable", 503, "60");

@@ -1,3 +1,4 @@
+import { relayToken, authorized } from "./test-auth.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import {registerHooks} from "node:module";
@@ -21,7 +22,7 @@ function fixture(t, respond, now=noon) {
     get:async k=>structuredClone(db.get(k)),
     put:async(k,v)=>{writes.push(k); db.set(k,structuredClone(v))},
   };
-  const env={DATA_GO_KR_KEY:"only-for-tests",RATE_LIMITER:{limit:async()=>({success:true})}};
+  const env={OSAN_RELAY_TOKEN:relayToken,DATA_GO_KR_KEY:"only-for-tests",RATE_LIMITER:{limit:async()=>({success:true})}};
   const restore=()=>new TagoCache({storage:store},env);
   let obj=restore();
   env.TAGO_CACHE={idFromName:id=>id,get:id=>{
@@ -37,7 +38,7 @@ function fixture(t, respond, now=noon) {
   const call=(service,keys)=>obj.fetch(new Request("https://tago.invalid/?service="+service+"&ids="+encodeURIComponent(keys.join(","))));
   const read=async (keys,service="location")=>(await call(service,keys)).json();
   return {db,writes,upstream,logs,read,call,restore:()=>obj=restore(),tick:ms=>now+=ms,
-    publicRead:path=>worker.fetch(new Request("https://worker.invalid"+path),env,{})};
+    publicRead:path=>worker.fetch(authorized("https://worker.invalid"+path),env,{})};
 }
 
 for(const status of [429,401,403]){

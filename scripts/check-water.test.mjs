@@ -133,7 +133,7 @@ test("관측과 홍수특보 분리·오래된 값과 관측 시각·미연결 �
 test("공유 수위 중계는 운영 호스트에서만 허용하며 직접 키와 명시적 비활성화를 우선한다",async t=>{
   let now=start+121*min;
   t.mock.method(Date,"now",()=>now);
-  const config=globalThis.waterConfig={VERCEL_ENV:"production"};
+  const config=globalThis.waterConfig={VERCEL:"1",VERCEL_ENV:"production",OSAN_RELAY_TOKEN:"b".repeat(64)};
   t.after(()=>{delete globalThis.waterConfig});
   const calls=[];
   t.mock.method(globalThis,"fetch",async url=>{

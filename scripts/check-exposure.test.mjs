@@ -319,12 +319,14 @@ test("실제 저장본의 민간 기사가 달력과 8개 동의 지역 소식�
 
 
 test("운영에서 중계를 우회하지 않고 수집 시각이 유효한 완전한 의료 목록만 반영한다",async t=>{
-  const env = ["VERCEL_ENV","DATA_GO_KR_KEY","GBIS_API_KEY","ITS_API_KEY","AIRKOREA_API_KEY","KMA_AUTHKEY","HRFCO_API_KEY","DATA_PROXY_BASE"];
+  const env = ["VERCEL","OSAN_RELAY_TOKEN","VERCEL_ENV","DATA_GO_KR_KEY","GBIS_API_KEY","ITS_API_KEY","AIRKOREA_API_KEY","KMA_AUTHKEY","HRFCO_API_KEY","DATA_PROXY_BASE"];
   const before=env.map(key=>process.env[key]);
   t.after(()=>env.forEach((key,i)=>{if(before[i]==null) delete process.env[key];else process.env[key]=before[i]}));
   for(const name of env) process.env[name]="fixture";
   delete process.env.DATA_PROXY_BASE;
   process.env.VERCEL_ENV="production";
+  process.env.VERCEL="1";
+  process.env.OSAN_RELAY_TOKEN="c".repeat(64);
   const keys=await import("../src/lib/live/keys.ts");
   for(const get of Object.values(keys)) assert.equal(get(),"");
   const {getOpenPlaces: read}=await import("../src/lib/live/places.ts?relay-test");

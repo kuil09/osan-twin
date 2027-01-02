@@ -4,7 +4,7 @@ import districts from "../../../data/dong_stats.json";
 import { pointInRing } from "../map/project";
 import { cached } from "./cache";
 import { itsKey } from "./keys";
-import { busProxyBase } from "./proxy";
+import { busProxyBase, providerFetch } from "./proxy";
 
 const provider = "국가교통정보센터";
 const areas = districts.features.flatMap(({ geometry }) =>
@@ -145,7 +145,7 @@ function requestIts(type: "ex" | "its", key: string): Promise<unknown> {
 // The production relay owns the credentials and the global request budget.
 // It receives neither a selected camera ID nor a visitor's home or position.
 async function requestDirectory(base: string): Promise<unknown> {
-  const response = await fetch(base + "/its/cameras", {
+  const response = await providerFetch(base + "/its/cameras", {
     signal: AbortSignal.timeout(13_000), redirect: "error", cache: "no-store",
     headers: { Accept: "application/json" },
   });
@@ -154,7 +154,7 @@ async function requestDirectory(base: string): Promise<unknown> {
   return text.length <= 1_000_000 ? JSON.parse(text) : null;
 }
 
-const cameraKey = () => process.env.VERCEL_ENV === "production" ? "" : process.env.ITS_CCTV_API_KEY?.trim() || itsKey();
+const cameraKey = () => process.env.VERCEL === "1" || ["production","preview"].includes(process.env.VERCEL_ENV ?? "") ? "" : process.env.ITS_CCTV_API_KEY?.trim() || itsKey();
 
 export function cameraService(read = requestIts, credential = cameraKey, relay = requestDirectory) {
   // Two road classes per refresh, at most 744 calls per continuously running instance in 31 days.

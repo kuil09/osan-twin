@@ -152,20 +152,30 @@ function transient(group:Group){
   return outage(group) || status==="timeout" || status==="unavailable" || /^http-5/.test(status);
 }
 
+function budgetPeriod(now:number){
+  const kst=new Date(now+9*HOUR);
+  const end=Date.UTC(kst.getUTCFullYear(),kst.getUTCMonth()+1,1);
+  const days=new Date(end-1).getUTCDate();
+  return {
+    month:kst.toISOString().slice(0,7),
+    end:end-9*HOUR,
+    allowance:Math.min(MAX_CALLS,Math.floor(MAX_CALLS*kst.getUTCDate()/days)),
+  };
+}
+
 export class TrafficCameraCache {
   private state:DurableObjectState;
   private env:Credential;
   private pending?:Promise<Directory>;
   constructor(state:DurableObjectState, env:Credential){ this.state=state;this.env=env; }
   private async refresh(key:string){
-    const now=Date.now(), kst=new Date(now+9*HOUR);
-    const month=kst.toISOString().slice(0,7);
-    const st=await this.state.storage.get<Directory>("osan") ?? {month,calls:0,attemptedAt:0,next:0};
-    if(st.month!==month){st.month=month;st.calls=0;}
+    const saved=await this.state.storage.get<Directory>("osan");
+    const now=Date.now(), {month,allowance}=budgetPeriod(now);
+    const st=saved ?? {month,calls:0,attemptedAt:0,next:0};
+    if(st.month>month)return st;
+    if(st.month<month){st.month=month;st.calls=0;}
     // Two fixed requests per successful two-hour window (744 per 31
     // days). Count failures and bound retry bursts within the same pool.
-    const days=new Date(Date.UTC(kst.getUTCFullYear(),kst.getUTCMonth()+1,0)).getUTCDate();
-    const allowance=Math.min(MAX_CALLS,Math.floor(MAX_CALLS*kst.getUTCDate()/days));
     const dedicated=Boolean(this.env.ITS_CCTV_API_KEY?.trim());
     // A newly provisioned, separate service key must not be held back by
     // the previous service's denial. Never reset the call budget.
@@ -195,12 +205,22 @@ export class TrafficCameraCache {
     // The service disallows overlapping requests on one key.
     st.groups=[];
     for (const [index,type] of classes.entries()) {
+      // The first response or the durable reservation may cross KST
+      // midnight. The old month's reservation cannot pay for a new send.
+      const period=budgetPeriod(Date.now());
+      if(period.month!==st.month){
+        const remaining=classes.length-index;
+        if(period.month<st.month || remaining>period.allowance)break;
+        st.month=period.month;
+        st.calls=remaining;
+        await this.state.storage.put("osan",st);
+      }
       const old=previous?.[index];
       const rendition=old && outage(old) && old.rendition!==CLIP_HTTPS ? CLIP_HTTPS : HLS_HTTPS;
       const group=await read(type,key,rendition);
       if(group.detail==="quota"){
         // Only the provider's explicit monthly-limit message reaches this case.
-        group.retryAt=Date.UTC(kst.getUTCFullYear(),kst.getUTCMonth()+1,1)-9*HOUR;
+        group.retryAt=period.end;
       }
       st.groups.push({...group,rendition});
       if(group.retryAt){
@@ -210,10 +230,12 @@ export class TrafficCameraCache {
         break;
       }
     }
-    if(!st.groups.some(group=>group.retryAt)){
+    if(st.groups.length && !st.groups.some(group=>group.retryAt)){
       if(st.groups.every(blocked)) st.next=now+24*HOUR;
       else if(st.groups.every(transient)) st.next=now+15*60_000;
     }
+    const current=budgetPeriod(Date.now()).month;
+    if(current>st.month){st.month=current;st.calls=0;}
     await this.state.storage.put("osan",st);
     return st;
   }

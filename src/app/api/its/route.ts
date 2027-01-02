@@ -12,6 +12,10 @@ export async function GET(request: Request) {
     const params = new URL(request.url).searchParams;
     const dong = params.get("dong");
     const onlyEvents = params.get("only") === "events";
+    if (params.size !== Number(onlyEvents) + Number(dong !== null) ||
+        (dong !== null && !/^[가-힣0-9]{1,10}동$/.test(dong))) {
+      return new Response(null,{status:400,headers:{"Cache-Control":"no-store"}});
+    }
     const [traffic, events] = await Promise.all([
       onlyEvents ? null : getItsTraffic(host).catch(() => null),
       getItsEvents(host).catch(() => null),

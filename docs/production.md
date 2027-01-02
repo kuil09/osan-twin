@@ -108,6 +108,8 @@ Chrome과 FFmpeg가 설치된 경우 `npm start -- --hostname 127.0.0.1`을 실�
 [트래픽 예산과 검증 절차](traffic-budget.md)에서 방문·요청·원본 호출을 나눠 계산합니다. 배포 전후에는 같은 기간과 범위의 CDN 요청, 활성 CPU, 원본 전송을 함께 확인합니다.
 
 - Vercel Production에서 지정한 버전의 빌드와 DB 검증 성공을 확인합니다. 지도·출처·가까운 정류장·통계 철회와 [커뮤니티 차단](../src/features/community/README.md)을 확인합니다. `OSAN_ENABLE_COMMUNITY`는 끄고 광고는 연결하지 않습니다.
+- [호출 예산과 오차단 점검](traffic-budget.md)을 따른다. 방화벽은 앱 배포와 별개로 적용된다. 같은 주소에서 동시에 접속하는 교실·공공 와이파이에서는 분당 합계에 주의한다.
+- `OSAN_RELAY_TOKEN`은 Vercel Production 전용 Secret과 Worker의 같은 이름에만 둔다. 첫 전환 시 앱을 먼저 배포한 다음 Worker를 배포한다. 운영 앱의 유효한 응답과 미인증 Worker의 403, 공개 `/health`의 200을 함께 확인한다. 장애가 생기면 인증을 지원하는 직전 버전으로 복구한다. 구형 공개 Worker로 되돌리면 제공처 호출을 외부에서 직접 유발할 수 있다.
 - [중계기](../relay/README.md)의 운영 버전과 앱을 따로 확인합니다. `DATA_PROXY_BASE` 미설정 시 기본 경로는 [버스](../src/lib/live/proxy.ts), [교통](../src/lib/live/its.ts), [기상청](../src/lib/live/kma.ts), [오산천 수위](../src/lib/live/water.ts)에서 지정된 운영 호스트에만 적용됩니다. 환경 변수를 빈 문자열로 명시하면 기본 경로를 끕니다. DB와 직접 ITS 키가 있으면 속도 조회는 DB 예약을 우선합니다. 중계와 직접 경로가 같은 외부 한도를 중복 소비하지 않는지 점검합니다.
 - 도로 소통과 돌발은 서비스별로 조회 수요가 있을 때 5분 간격으로 갱신을 시도합니다. 중계는 서비스별 기본 월 900회 안에서 남은 기간을 고려해 호출을 분산합니다. 5분마다 항상 관측값이 들어오지는 않습니다. 소통은 각 도로의 측정 시각, 돌발은 마지막 정상 응답 시각이 10분 이상이면 표시를 중단합니다. 중계의 `refresh`와 앱 `/api/traffic`의 `fetchedAt`, `/api/its?only=events`의 `events`로 확인합니다.
 - `/api/live`에서 기상청 초단기실황을 먼저 확인합니다. 실황이 없거나 만료되면 Open-Meteo의 현재 추정값을 사용합니다. 과거 저장본과 예보만으로 비나 눈을 내리지 않습니다. `/api/feeds?only=water`에서 탑동대교 수위의 `observedAt`과 `stale`을 확인합니다. 현재 설정의 통합 테스트는 `node scripts/check-precipitation.mjs http://localhost:3000`으로 실행합니다. 모의 응답을 쓰며 실제 운영 값을 바꾸지 않습니다.
