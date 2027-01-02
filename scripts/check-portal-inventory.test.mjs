@@ -130,7 +130,7 @@ test("나이스 48개교 중 조사표에 있는 44개교와 대학 2곳의 자�
     }
     assert.ok(names.delete(r["메뉴명"]), r["메뉴명"]);
     assert.match(r["앱 자료 수집"],/^공개 API · 나이스 학사일정·급식 .*정식 인증키 필요/);
-    assert.match(r["갱신 또는 점검 계획"],/2시간마다 4개교.*급식.*30분.*학교 공지는 수동 대조/);
+    assert.match(r["갱신 또는 점검 계획"],/2시간마다 4개교.*5시대 남은 학교 점검.*급식.*30분.*학교 공지는 수동 대조/);
   }
   assert.deepEqual([...names].sort(),["경기오산소프트웨어고등학교","가수중학교","마루초등학교","마루고등학교"].sort());
   for (const name of names) assert.ok(doc.includes(name));

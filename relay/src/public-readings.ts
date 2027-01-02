@@ -100,9 +100,10 @@ const fields: Record<Family, RegExp> = {
   clinic: /^(?:hpid|rnum|duty(?:Name|Addr|Div|DivNam|Emcls|EmclsName|Eryn|Tel[13]|Time[1-8][sc])|wgs84(?:Lat|Lon)|postCdn[12])$/,
 };
 
-type Failure = "quota" | "denied" | "timeout" | "unavailable";
-type Reading = { text: string; observedAt?: number; count?: number };
-type Outcome = Reading | { blockedUntil?: number; retryAt?: number; reason?: Failure };
+type Failure = "quota" | "denied" | "timeout" | "unavailable" | "incomplete";
+type Reading = { text: string; observedAt?: number; count?: number; firstPageValid?: boolean };
+type Rejected = { blockedUntil?: number; retryAt?: number; reason?: Failure; count?: number };
+type Outcome = Reading | Rejected;
 
 // Mirror the app's representative measurement. A forecast issue, an HTTP
 // timestamp or a row containing only missing values is not an observation.
@@ -129,18 +130,39 @@ function observedAt(target: Target, items: Row[]) {
   }
 }
 
-function publicBody(target: Target, data: unknown, code: string): Reading | null {
+// A published first page can still be unusable by fetchPlacePages in
+// src/lib/live/places.ts. Validate only that page, never imply that later
+// pages or opening hours were verified. No identifiers leave this function.
+function validMedicalPage(items: Row[], meta: Row) {
+  const total = Number(meta.totalCount);
+  if (!Number.isSafeInteger(total) || total < 1 || total > 2000 ||
+      items.length !== Math.min(total, 500) || (meta.pageNo !== undefined && Number(meta.pageNo) !== 1)) return false;
+  const ids = new Set<string>();
+  for (const item of items) {
+    const id = String(item.hpid ?? "").trim();
+    const lat = Number(item.wgs84Lat), lon = Number(item.wgs84Lon);
+    if (!id || ids.has(id) || !String(item.dutyName ?? "").trim() ||
+        !(lat > 0 && lat <= 90) || !(lon > 0 && lon <= 180)) return false;
+    ids.add(id);
+  }
+  return true;
+}
+
+function publicBody(target: Target, data: unknown, code: string): Outcome | null {
   const root = obj(data);
   const response = obj(root?.response) ?? root;
   const body = obj(response?.body);
   const weather = target.family === "kma";
   const air = target.family === "air";
+  const firstPage = !weather && !air && target.params.pageNo === "1";
   const empty = !weather && !air && ["03", "3", "04", "4"].includes(code);
   if (!empty && code !== "0" && code !== "00") return null;
   const raw = air ? body?.items : obj(body?.items)?.item;
   const rows = Array.isArray(raw) ? raw : raw == null ? [] : [raw];
-  if (rows.length > Number(target.params.numOfRows) || (empty && rows.length)) return null;
-  if (!rows.length && (weather || air || (!empty && Number(body?.totalCount) !== 0))) return null;
+  if (rows.length > Number(target.params.numOfRows) || (empty && rows.length) ||
+      (!rows.length && (weather || air || (!empty && Number(body?.totalCount) !== 0)))) {
+    return firstPage ? { reason: "incomplete", count: rows.length ? undefined : 0 } : null;
+  }
   const items: Row[] = [];
   for (const entry of rows) {
     const row = obj(entry);
@@ -165,7 +187,7 @@ function publicBody(target: Target, data: unknown, code: string): Reading | null
     }
     items.push(item);
   }
-  if (rows.length && !items.length) return null;
+  if (rows.length && !items.length) return firstPage ? { reason: "incomplete", count: 0 } : null;
   const meta: Row = {};
   for (const field of ["numOfRows", "pageNo", "totalCount"]) {
     const v = body?.[field];
@@ -175,7 +197,8 @@ function publicBody(target: Target, data: unknown, code: string): Reading | null
     header: { resultCode: code.padStart(2, "0") },
     body: { ...meta, items: air ? items : { item: items } },
   } });
-  return { text, observedAt: observedAt(target, items), count: weather || air ? undefined : items.length };
+  return { text, observedAt: observedAt(target, items), count: weather || air ? undefined : items.length,
+    firstPageValid: firstPage ? validMedicalPage(items, meta) : undefined };
 }
 
 function credential(env: Env, family: Family) {
@@ -217,7 +240,8 @@ async function upstream(target: Target, key: string): Promise<Outcome> {
     if (code === "22") return { blockedUntil: retryDeadline(delay, Date.now(), AUTH_COOLDOWN), reason: "quota" };
     if (gateway) return {};
     const reading = publicBody(target, data, code);
-    if (!reading || !safe(reading.text, key) || new TextEncoder().encode(reading.text).byteLength > MAX_BODY) return {};
+    if (!reading || !("text" in reading)) return reading ?? {};
+    if (!safe(reading.text, key) || new TextEncoder().encode(reading.text).byteLength > MAX_BODY) return {};
     return reading;
   } catch (error) {
     // No second attempt, raw exception, response body or credential in diagnostics.
@@ -233,6 +257,8 @@ type RecordState = {
   // Optional metadata for old manifests. No extra writes or body reads.
   attemptedAt?: number;
   successAt?: number;
+  // Old first-page successAt fields meant HTTP delivery only.
+  verifiedMedicalAt?: number;
   observedAt?: number;
   count?: number;
   reason?: Failure;
@@ -354,7 +380,11 @@ export class PublicReadingCache {
       record.failures = 0;
       record.retryAt = 0;
       const measured = target.family === "air" || target.slot === "/kma/ncst:" + MAIN_GRID;
-      if (measured && (!result.observedAt || result.observedAt > now)) {
+      if (result.firstPageValid !== undefined) {
+        record.count = result.count;
+        if (result.firstPageValid) record.verifiedMedicalAt = now;
+        else record.reason = "incomplete";
+      } else if (measured && (!result.observedAt || result.observedAt > now)) {
         record.reason = "unavailable";
       } else {
         record.successAt = now;
@@ -363,6 +393,7 @@ export class PublicReadingCache {
       }
     } else {
       record.reason = result.reason ?? "unavailable";
+      if (record.reason === "incomplete") record.count = result.count;
       record.failures++;
       record.retryAt = Math.max(result.retryAt ?? 0, now + Math.min(15 * MINUTE, MINUTE * 2 ** (record.failures - 1)));
     }
@@ -407,26 +438,26 @@ export class PublicReadingCache {
     const record = data?.records[target.slot];
     const stamp = (n?: number) => n && Number.isSafeInteger(n) && n > 0 && n <= now ? n : undefined;
     const attemptedAt = stamp(record?.attemptedAt);
-    const legacy = medical && record?.parts && record.expires ? stamp(record.expires - target.ttl) : undefined;
-    const successAt = stamp(record?.successAt) ?? legacy;
+    // Do not infer successful validation from a legacy cache expiry.
+    const successAt = stamp(medical ? record?.verifiedMedicalAt : record?.successAt);
     const observed = stamp(record?.observedAt);
     const observedAt = !medical && observed && successAt && observed <= successAt ? observed : undefined;
     const rows = record?.count;
-    const count = medical && successAt && typeof rows === "number" && Number.isSafeInteger(rows) &&
+    const count = medical && typeof rows === "number" && Number.isSafeInteger(rows) &&
       rows >= 0 && rows <= Number(target.params.numOfRows) ? rows : undefined;
     const wait = (n?: number) => n && Number.isSafeInteger(n) && n > now && n <= now + DAY ? n : 0;
     const blocked = wait(data?.blockedUntil);
     const spent = calls[target.bucket] ?? 0;
     const retryAt = Math.max(blocked, wait(record?.retryAt), wait(record?.expires), budgetWait(target,day,spent,now));
-    const interrupted = attemptedAt && attemptedAt > (successAt ?? 0) && now - attemptedAt >= MINUTE;
+    const interrupted = !record?.expires && attemptedAt && attemptedAt > (successAt ?? 0) && now - attemptedAt >= MINUTE;
     let reason = record?.reason;
     if (blocked) reason = data?.blockedReason ?? "unavailable";
     else if (!reason && (record?.failures || interrupted)) reason = "unavailable";
     else if (!reason && spent >= target.cap && !wait(record?.expires)) reason = "quota";
     // Even an older, malformed manifest cannot put a stored string on the wire.
     return { used, limit: target.cap * buckets.length, attemptedAt, successAt, observedAt, count,
-      retryAt: retryAt || undefined, reason: reason === "denied" || reason === "quota" || reason === "timeout"
-        ? reason : reason ? "unavailable" : null };
+      retryAt: retryAt || undefined, reason: reason === "denied" || reason === "quota" || reason === "timeout" ||
+        (medical && reason === "incomplete") ? reason : reason ? "unavailable" : null };
   }
 
   async fetch(request: Request) {

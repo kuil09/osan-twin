@@ -497,12 +497,71 @@ test("병의원과 약국은 오산 첫 쪽 행수와 전체 예약 수를 분�
   await f.request("/nmc/pharmacy");
   f.advance(minute);
   await f.request("/nmc/clinic?pageNo=4");
-  const base = {limit:16,attemptedAt:start,successAt:start,retryAt:start+720*minute,reason:null};
+  const base = {limit:16,attemptedAt:start,retryAt:start+720*minute,reason:"incomplete"};
   assert.deepEqual(await status(f,"clinic"), {...base,count:1,used:2});
   assert.deepEqual(await status(f,"pharmacy"), {...base,count:0,used:1});
   const ledger = f.stores.get("osan-clinic").get("ledger");
   ledger.records["/nmc/clinic:1"] = {parts:1,expires:start+720*minute,retryAt:0,failures:0};
-  assert.deepEqual(await status(f,"clinic"), {limit:16,used:2,successAt:start,retryAt:start+720*minute,reason:null});
+  const legacy = {limit:16,used:2,retryAt:start+720*minute,reason:null};
+  assert.deepEqual(await status(f,"clinic"), legacy);
+  Object.assign(ledger.records["/nmc/clinic:1"], {attemptedAt:start,successAt:start,count:5});
+  assert.deepEqual(await status(f,"clinic"), {...legacy,attemptedAt:start,count:5});
   Object.assign(ledger.records["/nmc/clinic:1"], {reason:fake,count:fake,attemptedAt:fake,observedAt:fake});
-  assert.deepEqual(await status(f,"clinic"), {limit:16,used:2,successAt:start,retryAt:start+720*minute,reason:"unavailable"});
+  assert.deepEqual(await status(f,"clinic"), {...legacy,reason:"unavailable"});
+});
+
+const medicalRow = i => ({
+  hpid:"TEST-" + i, dutyName:"모의병원", dutyAddr:"경기도 오산시", wgs84Lat:"37.15", wgs84Lon:"127.07",
+});
+const medicalReply = (item,totalCount=item.length,pageNo="1") => Response.json({
+  response:{header:{resultCode:"00"},body:{pageNo,totalCount,items:{item}}},
+});
+
+test("의료 명부의 첫 쪽 검증은 공개 응답을 바꾸지 않으며 정상 시각과 최근 수신 건수를 구분한다", async t => {
+  const ok = medicalRow(1);
+  let rows = [ok], total = 1, page = 1;
+  const f = environment(t, () => medicalReply(rows,total,page));
+  await f.request("/nmc/clinic");
+  assert.deepEqual(await status(f,"clinic"), {
+    limit:16, used:1, attemptedAt:start, successAt:start, retryAt:start+720*minute, count:1, reason:null,
+  });
+  for (const [records,reported,pageNo=1] of [
+    [[ok,ok],2], [[{...ok,hpid:" "}],1], [[{...ok,hpid:null}],1],
+    [[{...ok,wgs84Lat:null}],1], [[{...ok,wgs84Lon:""}],1], [[{...ok,wgs84Lon:"NaN"}],1],
+    [[{...ok,wgs84Lat:91}],1], [[{...ok,wgs84Lon:181}],1], [[{...ok,wgs84Lat:0}],1],
+    [[ok],0], [[ok],2001], [[ok],2], [[ok],1,2], [[ok],"bad"], [[],0],
+  ]) {
+    f.advance(720*minute);
+    rows = records;
+    total = reported;
+    page = pageNo;
+    const response = await f.request("/nmc/clinic");
+    assert.equal(response.status,200);
+    assert.deepEqual(response.data.response.body.items.item,rows);
+    assert.equal((await f.request("/nmc/clinic")).headers.get("X-Cache"),"HIT");
+    f.restart();
+    const metric = await status(f,"clinic");
+    assert.equal(metric.reason,"incomplete");
+    assert.equal(metric.count,rows.length);
+    assert.equal(metric.successAt,start);
+    assert.equal(metric.attemptedAt,f.time());
+    assert.equal(metric.retryAt,f.time()+720*minute);
+    assert.doesNotMatch(JSON.stringify(metric),/TEST-|모의병원|경기도|wgs84/);
+  }
+  f.advance(720*minute);
+  rows = Array.from({length:500},(_,i)=>medicalRow(i));
+  total = 501;
+  assert.equal((await f.request("/nmc/clinic")).status,200);
+  assert.deepEqual(await status(f,"clinic"), {
+    used:2,limit:16,attemptedAt:f.time(),successAt:f.time(),retryAt:f.time()+720*minute,count:500,reason:null,
+  });
+});
+
+test("빈 응답으로 거부된 명부는 기존 오류 상태를 유지하고 0건으로 보고한다", async t => {
+  const f = environment(t, () => medicalReply([],2));
+  assert.equal((await f.request("/nmc/pharmacy")).status,503);
+  assert.deepEqual(await status(f,"pharmacy"), {
+    used:1,limit:16,attemptedAt:start,retryAt:start+minute,reason:"incomplete",count:0,
+  });
+  assert.equal(f.calls.mock.callCount(),1);
 });

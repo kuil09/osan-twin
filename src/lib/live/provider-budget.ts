@@ -51,8 +51,7 @@ const reserve = `
           and (current_budget.payload::jsonb->>'used')::integer between 0 and $5::integer - $3::integer))
   returning id`;
 
-async function allocate(provider: Provider, count: number): Promise<Grant> {
-  const now = Date.now();
+async function allocate(provider: Provider, count: number, now=Date.now()): Promise<Grant> {
   const day = dayNumber(now);
   const rows = await sql(reserve, [id(provider), day, count, now, policy[provider]]);
   if (!rows.length) {
@@ -70,10 +69,11 @@ async function allocate(provider: Provider, count: number): Promise<Grant> {
   return { day, left: count, expires: Math.min(now + 20_000, nextSeoulMidnight(now)) };
 }
 
-export async function claimOrigin(provider: Provider, bulk: boolean): Promise<number> {
+export async function claimOrigin(provider: Provider, bulk: boolean, deadline=Infinity): Promise<number> {
   const state = bucket(provider);
   for (;;) {
     const now = Date.now();
+    if (now>=deadline) return 0;
     if (state.until > now) throw new BudgetWait(state.until);
     const grant = state.grant;
     if (grant && grant.day === dayNumber(now) && grant.expires > now && grant.left > 0) {
@@ -82,7 +82,7 @@ export async function claimOrigin(provider: Provider, bulk: boolean): Promise<nu
     }
     if (!state.waiting) {
       const count = provider === "gov24" ? 3 : bulk ? 4 : 1;
-      state.waiting = allocate(provider,count).then(issued => {
+      state.waiting = allocate(provider,count,now).then(issued => {
         if (state.until <= Date.now()) state.grant = issued;
         return issued;
       }).catch((error: unknown) => {

@@ -29,7 +29,7 @@ type Summary = {
   portal?:{total:number; attempted:number; changes:Array<{id:string; kind:string; fields:string[]}>};
   status?:string; count?:number; expires?:number; bodyPresent?:boolean;
   partialCount?:number; partialExpires?:number; reason?:string;
-  used?:number; until?:number; checked?:number; successful?:number;
+  used?:number; until?:number; coverageDay?:string; checked?:number; successful?:number;
 };
 export type FreshnessRow = { id:string; metrics:Summary };
 type Relay = { allowed?:number; used?:number; limit?:number; reason?:string; blocked?:string;
@@ -119,14 +119,14 @@ function roadItem(id:"traffic"|"events", row:Relay|null|undefined, now:number, b
   budgets.push({name,used:row.used!,limit:row.limit!,period:"월"});
   const observation = time(row.observedAt);
   const valid = observation && observation<=now && now-observation<TRAFFIC_MAX_AGE;
-  const times = {observedAt:valid?observation:undefined,successAt:time(row.successAt),attemptedAt:time(row.attemptedAt),
+  const times = {observedAt:valid && id==="traffic"?observation:undefined,successAt:time(row.successAt),attemptedAt:time(row.attemptedAt),
     retryAt:(row.retryAt??0)>now ? time(row.retryAt) : undefined};
   const reason = lookup(failure,row.reason);
   const note = row.blocked==="pacing" ? "월 한도를 나눠 현재까지 "+row.allowed+"회만 허용합니다." :
     row.blocked==="quota" ? "월 한도를 확인하세요." : row.blocked==="disabled" ? "중계기 설정을 확인하세요." : "";
   const hold = row.blocked==="quota" || row.blocked==="disabled";
   if (valid) return {...base,...times,count:count(row.count),state:reason||hold?"attention":"ok",
-    status:"10분 이내 관측",detail:[id==="traffic"?"자료 수는 관측한 도로 구간 수입니다.":"자료 수는 확인된 돌발·공사 내역 수입니다.",reason,note].filter(Boolean).join(" ")};
+    status:id==="events"?"10분 이내 목록 확인":"10분 이내 관측",detail:[id==="traffic"?"자료 수는 관측한 도로 구간 수입니다.":"자료 수는 받아온 돌발·공사 내역 수입니다. 위치와 내용이 있는 항목만 지도에 표시합니다.",reason,note].filter(Boolean).join(" ")};
   return {...base,...times,state:hold||reason?"error":"waiting",
     status:hold?"수집 중단":reason?"최근 관측 없음":row.blocked==="pacing"?"다음 배정 대기":"새 관측 대기",
     detail:[reason,note,"10분이 지난 관측은 지도에서 숨깁니다."].filter(Boolean).join(" ")};
@@ -135,7 +135,7 @@ function roadItem(id:"traffic"|"events", row:Relay|null|undefined, now:number, b
 const serviceNames = {
   gbisArrival:"경기버스 도착", gbisLocation:"경기버스 위치", tagoLocation:"국토부 버스 위치", tagoRoutes:"국토부 버스 노선",
   cameras:"교통 CCTV 목록", weather:"기상청 실황", air:"오산동 대기", water:"탑동대교 수위",
-  clinic:"병의원 운영시간", pharmacy:"약국 운영시간",
+  clinic:"병의원 명부 첫 쪽", pharmacy:"약국 명부 첫 쪽",
 };
 type Service = keyof typeof serviceNames;
 export type ServiceStats = Partial<Record<Service,Relay|null>>;
@@ -154,24 +154,26 @@ function serviceItem(key:Service, row:Relay|null|undefined, now:number, budgets:
   const retryAt = (row.retryAt??0)>now ? time(row.retryAt) : undefined;
   const spent = key!=="water" && used!+(camera?2:1)>limit!;
   const paced = (bus||camera) && !spent && used!+(camera?2:1)>allowed!;
-  const reason = spent ? (camera?"월":"일")+" 한도에 도달했습니다." : paced && row.reason==="quota"
-    ? "다음 배정부터 다시 요청할 수 있습니다." : lookup(problem,row.reason);
+  const pacingOnly = bus && paced && row.reason==="quota";
+  const reason = pacingOnly ? "" : lookup(problem,row.reason);
+  const note = [reason,spent ? (camera?"월":"일")+" 한도에 도달했습니다." :
+    paced ? "다음 배정부터 다시 요청할 수 있습니다." : ""].filter(Boolean).join(" ");
   if (bus) {
     // The service budgets contain no stop or vehicle history. Calls do not imply success.
-    const blocked = spent || (!!reason && (!paced || row.reason!=="quota"));
+    const blocked = spent || !!reason;
     return {...base,retryAt,state:blocked?"error":paced||!used?"waiting":"ok",
       status:blocked?"추가 호출 보류":paced?"다음 배정 대기":!used?"오늘 호출 전":"호출량 집계",
-      detail:[reason,"일일 호출량만 집계합니다. 정류장별 도착·운행 여부는 포함하지 않습니다."].filter(Boolean).join(" ")};
+      detail:[note,"일일 호출량만 집계합니다. 정류장별 도착·운행 여부는 포함하지 않습니다."].filter(Boolean).join(" ")};
   }
   const attemptedAt = time(row.attemptedAt);
   if (camera) {
     const recent = attemptedAt && attemptedAt<=now && now-attemptedAt<2*HOUR;
     const available = recent ? count(row.count) : undefined;
-    const blocked = spent || (!!reason && (!paced || row.reason!=="quota"));
+    const blocked = spent || !!reason;
     return {...base,attemptedAt,retryAt,count:available,
       state:blocked?(available?"attention":"error"):available?"ok":recent?"attention":"waiting",
       status:available?"재생 후보 있음":blocked?"목록 조회 중단":recent?"재생 후보 없음":paced?"다음 배정 대기":"목록 갱신 대기",
-      detail:[reason,"최근 두 시간 이내에 수신한 후보 수입니다. 영상 재생 여부는 해당 CCTV를 열 때 확인합니다."].filter(Boolean).join(" ")};
+      detail:[note,"최근 두 시간 이내에 수신한 후보 수입니다. 영상 재생 여부는 해당 CCTV를 열 때 확인합니다."].filter(Boolean).join(" ")};
   }
   const past = (n?:number) => n && n<=now ? time(n) : undefined;
   const successAt = past(row.successAt);
@@ -180,18 +182,26 @@ function serviceItem(key:Service, row:Relay|null|undefined, now:number, budgets:
   const medical = key==="clinic" || key==="pharmacy";
   const age = now-((medical?successAt:observedAt)??0);
   const ageLimit = (medical?12:key==="weather"?2:key==="air"?3:1)*HOUR;
-  const expired = age>=ageLimit;
+  const local = seoulDay(new Date(now));
+  const outdatedWeather = key==="weather" && observedAt && local.minute>=40 &&
+    seoulDay(new Date(observedAt)).date!==local.date;
+  const expired = age>=ageLimit || outdatedWeather;
   const late = key==="water" && !expired && (age>=20*60_000 || !successAt || now-successAt>=10*60_000);
-  const detail = medical?"조회 시각과 건수는 오산 주소로 확인한 첫 쪽 기준입니다. 한도는 네 쪽을 합산하고 자료는 12시간 보관합니다.":
+  if (medical && (row.reason==="incomplete" || count(row.count)===0)) {
+    return {...base,...times,count:count(row.count),state:"attention",
+      status:row.count===0?"첫 쪽 0건":"명부 일부 누락",
+      detail:"오산시 전체 명부를 갱신할 수 없습니다. 첫 쪽 수신 건수와 제공처의 총건수, 기관 코드, 좌표를 대조하세요."};
+  }
+  const detail = medical?"수신 건수는 오산 주소로 확인한 첫 쪽 기준입니다. 전체 명부와 개별 운영시간 반영은 별도로 검증합니다. 한도는 네 쪽의 합계입니다.":
     key==="water"?"관측이 20분 지나면 지연으로 표시하고 1시간 지나면 숨깁니다. 건수는 저장된 수위 표본 수입니다.":
-    key==="weather"?"오산시청 격자 실황을 기준으로 2시간이 지난 관측을 점검합니다. 한도는 예보를 포함한 일곱 격자 합계입니다.":
+    key==="weather"?"오산시청 실황은 2시간이 지나거나 전날 자료가 0시 40분을 넘기면 제외합니다. 한도는 예보를 포함한 일곱 격자 합계입니다.":
     "오산동 측정소에서 미세먼지나 초미세먼지 농도를 제공한 시각입니다. 3시간이 지나면 점검합니다.";
   const hasStamp = medical?successAt:observedAt;
-  return {...base,...times,count:successAt && (medical||key==="water")?count(row.count):undefined,
-    state:reason?(expired?"error":"attention"):!hasStamp?"waiting":expired?(medical?"waiting":"attention"):late?"attention":"ok",
-    status:reason?(expired?"갱신 실패":"직전 자료 보유"):!hasStamp?(successAt?"관측 시각 대기":"첫 조회 대기"):
-      expired?(medical?"보관 기간 지남":"지난 관측"):late?"수위 갱신 지연":medical?"첫 쪽 확인":"최근 관측",
-    detail:[reason,detail].filter(Boolean).join(" ")};
+  return {...base,...times,count:medical || (successAt && key==="water")?count(row.count):undefined,
+    state:note?(expired?"error":"attention"):!hasStamp?"waiting":expired?(medical?"waiting":"attention"):late?"attention":"ok",
+    status:note?(expired?"갱신 실패":"직전 자료 보유"):!hasStamp?(successAt?"관측 시각 대기":"조회 기록 대기"):
+      expired?(medical?"보관 기간 지남":"지난 관측"):late?"수위 갱신 지연":medical?"첫 쪽 수신":"최근 관측",
+    detail:[note,detail].filter(Boolean).join(" ")};
 }
 
 function reviewItems(day:string):Item[] {
@@ -249,7 +259,7 @@ export function freshnessView(now:number, rows:FreshnessRow[]|null, relay:RelayS
       !current?"오늘 점검 대기":running?"진행 중":check.partial?"일부 점검 미완료":"점검 완료",
     detail:current && !running && check.partial && pending.length ?
       "점검 당시 "+pending.join(" · ")+" 확인을 마치지 못했습니다. 이후 갱신 여부는 각 항목에서 확인하세요." :
-      "하루 한 번 네 목록과 학사일정을 점검하고, 포털 배포 정보를 대조합니다. 최근 성공은 해당 순번의 학사일정까지 모두 확인한 시각입니다.",
+      "하루 한 번 네 목록과 학사일정을 점검하고, 포털 배포 정보를 대조합니다. 최근 성공은 전체 학교의 일정까지 모두 확인한 시각입니다.",
   },{
     id:"releases",group,name:"공공데이터포털 배포 정보",successAt:time(check.portalSuccessAt),attemptedAt:last,
     state:failed||overdue?"error":changed?"attention":missed||running||!current?"waiting":"ok",
@@ -265,14 +275,21 @@ export function freshnessView(now:number, rows:FreshnessRow[]|null, relay:RelayS
     const checked = count(calendar.checked)??0, successful = count(calendar.successful)??0;
     const stamp = time(calendar.saved);
     const elapsed = stamp ? now-stamp : Infinity;
-    const all = checked===4 && successful===4;
+    const all = checked===48 && successful===48 && !!calendar.coverageDay;
+    const legacy = !calendar.coverageDay;
+    const former = !legacy && calendar.coverageDay!==day;
+    const pending = !former && !legacy && checked<48 && (running || (!current && !due));
     items.push({
-      id:"schools",group:"생활 정보",name:"나이스 학사일정",attemptedAt:stamp,
+      id:"schools",group:"생활 정보",name:"나이스 학사일정",attemptedAt:checked?stamp:undefined,
       successAt:all ? stamp : undefined,
-      state:elapsed>=48*HOUR || !successful?"error":!all?"attention":elapsed>=2*HOUR?"waiting":"ok",
-      status:elapsed>=48*HOUR?"유효한 조회 없음":!successful?"조회 실패":!all?"일부 학교 조회 실패":
-        elapsed>=2*HOUR?"다음 순번 대기":"최근 순번 확인",
-      detail:"두 시간마다 최대 네 학교를 순서대로 확인합니다. 최근 순번 네 곳 중 "+checked+"곳을 조회해 "+successful+"곳을 확인했습니다. 48시간 지난 일정은 숨깁니다.",
+      state:elapsed>=48*HOUR || (!successful && !pending)?"error":former?(due?"error":"waiting"):
+        successful<checked?"attention":pending?"waiting":all?"ok":"attention",
+      status:elapsed>=48*HOUR?"유효한 조회 없음":former?"오늘 점검 대기":!successful&&checked?"조회 실패":
+        !checked&&!pending?"조회 기록 없음":legacy?"직전 순번만 기록":successful<checked?"일부 학교 조회 실패":pending?"나머지 학교 점검 대기":
+        all?"48개교 확인":"일부 학교 점검 누락",
+      count:successful,
+      detail:(legacy?"직전 순번":former?"지난 점검":"오늘 48개교")+
+        " 중 "+checked+"곳을 조회해 "+successful+"곳을 확인했습니다. 48시간 지난 일정은 숨깁니다.",
     });
     for (const id of Object.keys(policy) as Array<keyof typeof policy>) {
       const row = info("origin-budget-v1-"+id);

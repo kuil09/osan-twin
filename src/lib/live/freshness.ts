@@ -18,8 +18,11 @@ export async function summaries() {
         'startedAt',p->'startedAt','finishedAt',p->'finishedAt','partial',p->'partial',
         'directories',p->'directories','calendar',p->'calendar','portal',p->'portal','portalSuccessAt',p->'portalSuccessAt')
       when id='neis-school-calendar-v1' then
-        (select jsonb_build_object('checked',count(*),'successful',count(*) filter (where value->>'status'='ok'))
-         from jsonb_each(p->'sources'))
+        case when p->'progress'->>'day' is not null then
+          jsonb_build_object('coverageDay',p->'progress'->'day','checked',p->'progress'->'checked',
+            'successful',p->'progress'->'successful')
+        else (select jsonb_build_object('checked',count(*),'successful',count(*) filter (where value->>'status'='ok'))
+         from jsonb_each(p->'sources')) end
       when id like 'origin-budget-%' then jsonb_build_object('used',p->'used','until',p->'until')
       else jsonb_build_object(
         'status',p->'status','attemptedAt',p->'attemptedAt','retryAt',p->'retryAt',

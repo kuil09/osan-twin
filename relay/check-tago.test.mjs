@@ -161,6 +161,12 @@ test("TAGO 상태는 개별 노선·페이지를 읽지 않고 위치 및 노선
     location:{used:0,limit:8500,allowed:500,retryAt:midnight+2000,reason:"unavailable"},
     routes:{used:10,limit:40,allowed:10,retryAt:midnight+36*minute,reason:"quota"},
   });
+  rows.set("svc:location",row("2027-01-03",500,midnight+60*minute));
+  rows.set("svc:routes",row("2027-01-03",10,midnight+minute));
+  assert.deepEqual(await (await status()).json(),{
+    location:{used:500,limit:8500,allowed:500,retryAt:midnight+60*minute,reason:"unavailable"},
+    routes:{used:10,limit:40,allowed:10,retryAt:midnight+36*minute,reason:"unavailable"},
+  });
   now+=36*minute;
   rows.set("svc:location",row("2027-01-03","private"));
   assert.deepEqual(await (await status()).json(),{
@@ -168,7 +174,7 @@ test("TAGO 상태는 개별 노선·페이지를 읽지 않고 위치 및 노선
   });
   assert.equal((await status("?service=location&ids="+ids[0])).status,400);
   assert.equal((await status("","POST")).status,400);
-  assert.deepEqual(reads,["svc:location","svc:routes","svc:location","svc:routes"]);
+  assert.deepEqual(reads,Array(3).fill(["svc:location","svc:routes"]).flat());
   assert.equal(put.mock.callCount(),0);
   assert.equal(upstream.mock.callCount(),0);
 });

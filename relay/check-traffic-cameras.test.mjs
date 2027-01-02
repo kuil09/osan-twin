@@ -344,7 +344,7 @@ test("CCTV 상태는 목록·주소를 노출하지 않고 월 경계와 두 종
   now=attempt+2*3600_000;
   saved={month:"2027-02",calls:31,next:now,attemptedAt:attempt,groups:[ok]};
   assert.deepEqual(await (await status()).json(),{cameras:{
-    used:31,limit:900,allowed:32,retryAt:feb+24*3600_000,attemptedAt:attempt,count:0,reason:"quota",
+    used:31,limit:900,allowed:32,retryAt:feb+24*3600_000,attemptedAt:attempt,count:0,reason:null,
   }});
   assert.equal((await status("?type=its")).status,400);
   assert.equal((await status("/")).status,400);
@@ -368,6 +368,12 @@ test("CCTV 운영 상태는 제공기관 거절과 연계 오류를 구분하고
   ]){
     saved={month:"2027-02",calls:2,next:now+1000,attemptedAt:now,groups:[{status,detail,rows:[],raw:key}]};
     assert.deepEqual(await read(),{cameras:{used:2,limit:900,allowed:64,attemptedAt:now,retryAt:now+1000,count:0,reason}});
+    // The second daily tranche is fully allocated, and a provider hold
+    // extends beyond midnight. Neither condition masks the other.
+    saved={...saved,calls:64,next:now+24*3600_000};
+    assert.deepEqual(await read(),{cameras:{used:64,limit:900,allowed:64,attemptedAt:now,retryAt:saved.next,count:0,reason}});
+    saved.next=now+1000;
+    assert.equal((await read()).cameras.retryAt,now+12*3600_000);
   }
   assert.equal(upstream.mock.callCount(),0);
 });

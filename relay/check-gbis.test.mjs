@@ -241,9 +241,19 @@ test("GBIS 상태는 서비스 예산만 읽고 한국 자정 뒤에도 살아 �
     arrival:{used:0,limit:850,allowed:150,retryAt:midnight+5000,reason:"unavailable"},
     location:{used:0,limit:850,allowed:150,retryAt:null,reason:null},
   });
+  // Hitting the issuance limit cannot suppress a longer provider hold.
+  rows.set("svc:arrival",{budget:{day:"2027-01-03",calls:150,blockedUntil:midnight+600_000}});
+  rows.set("svc:location",{budget:{day:"2027-01-03",calls:150,blockedUntil:midnight+5_000}});
+  const paced=midnight+Math.ceil(86400000/850);
+  assert.deepEqual(await (await status()).json(),{
+    arrival:{used:150,limit:850,allowed:150,retryAt:midnight+600_000,reason:"unavailable"},
+    location:{used:150,limit:850,allowed:150,retryAt:paced,reason:"unavailable"},
+  });
+  now+=5_000;
+  assert.equal((await (await status()).json()).location.reason,"quota");
   assert.equal((await status("?service=arrival&id="+stops[0])).status,400);
   assert.equal((await status("","POST")).status,400);
-  assert.deepEqual(reads,["svc:arrival","svc:location","svc:arrival","svc:location"]);
+  assert.deepEqual(reads,Array(4).fill(["svc:arrival","svc:location"]).flat());
   storage.get = async () => { throw Error("internal storage detail"); };
   const failed = await status();
   assert.equal(failed.status,503);

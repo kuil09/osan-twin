@@ -153,7 +153,7 @@ async function extraStatus(env: Env) {
           if (typeof n==="number" && Number.isSafeInteger(n) && n>=0 && n<1e14) values[field]=n;
         }
         const reason=raw.reason;
-        if (typeof reason==="string" && ["quota","denied","timeout","unavailable"].includes(reason)) values.reason=reason;
+        if (typeof reason==="string" && ["quota","denied","timeout","unavailable","incomplete"].includes(reason)) values.reason=reason;
         result[name]=values;
       }
     } catch { /* Fail just this group without exposing internal errors. */ }

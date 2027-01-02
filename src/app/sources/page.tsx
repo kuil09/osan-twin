@@ -312,6 +312,7 @@ export default async function SourcesPage() {
       <section className="card source-groups" id="topics">
         <h2>주제별 자료</h2>
         <p className="small">매일 오전 5시대에 일자리·학원·오색전·정부24 혜택을 점검합니다.
+          오산 48개교의 학사일정도 당일에 확인한 학교를 제외하고 네 곳씩 조회합니다.
           유효한 목록은 그대로 쓰고, 공공데이터포털의 배포 정보가 바뀌면 검토 후 반영합니다.
           자료마다 기준일은 다를 수 있습니다.</p>
         {groups.map(([title, entries]) => (

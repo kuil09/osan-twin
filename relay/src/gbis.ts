@@ -93,11 +93,11 @@ export function busBudgetMetric(row: Pick<ServiceState, "budget"> | undefined, n
   const used = budget.day === today ? budget.calls : 0;
   const next = used >= limit ? kstDayStart(now) + DAY
     : used >= allowed ? kstDayStart(now) + Math.ceil((used + 1 - burst) * DAY / limit) : 0;
-  // An HTTP hold can cross midnight. The record does not distinguish a
-  // provider quota from a credential denial, so do not guess which it was.
+  // A provider hold outranks routine pacing, even across midnight. The
+  // record cannot distinguish a provider quota from a credential denial.
   const retryAt = Math.max(next, budget.blockedUntil);
   return { used, limit, allowed, retryAt: retryAt > now ? retryAt : null,
-    reason: next > now ? "quota" : budget.blockedUntil > now ? "unavailable" : null };
+    reason: budget.blockedUntil > now ? "unavailable" : next > now ? "quota" : null };
 }
 
 // Per-key refresh interval: spread the daily budget over the keys requested recently.

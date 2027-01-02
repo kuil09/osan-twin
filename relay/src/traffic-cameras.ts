@@ -182,8 +182,11 @@ function cameraMetric(st:Directory|undefined,now:number){
   const next=limited ? (used+classes.length>MAX_CALLS ? end : midnight) : 0;
   const retryAt=Math.max(next,st && Number.isSafeInteger(st.next) ? st.next : 0);
   const failed=groups.filter(g=>g.status!=="ok" && (g.retryAt===undefined || g.retryAt>now));
-  const reason=limited || failed.some(g=>g.detail==="quota" || g.status==="http-429") ? "quota"
-    : failed.some(g=>blocked(g) || g.status==="denied" || (!outage(g) && /^http-40[13](?:-|$)/.test(g.status))) ? "denied"
+  // A day's local allocation is not a provider denial. Consumers can
+  // infer pacing from used + 2 > allowed, even when a real failure overlaps.
+  const reason=failed.some(g=>g.detail!=="quota" &&
+    (blocked(g) || g.status==="denied" || (!outage(g) && /^http-40[13](?:-|$)/.test(g.status)))) ? "denied"
+    : failed.some(g=>g.detail==="quota" || g.status==="http-429") ? "quota"
     : failed.some(g=>g.status==="timeout") ? "timeout" : failed.length ? "unavailable" : null;
   return {used,limit:MAX_CALLS,allowed,attemptedAt,retryAt:retryAt>now ? retryAt : null,count,reason};
 }

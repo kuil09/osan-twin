@@ -92,20 +92,24 @@ test("완전한 API 결과로 해당 학교만 교체하며 오류 때는 유효
   process.env.NEIS_API_KEY="unit-test";
   t.after(()=>{if(key===undefined)delete process.env.NEIS_API_KEY;else process.env.NEIS_API_KEY=key;});
   t.mock.timers.enable({apis:["Date"],now:+now});
-  let phase="fresh";
+  let phase="fresh",withdrawn;
   t.mock.method(globalThis,"fetch",async input=>{
     const s=mealSchools.find(x=>x.code===input.searchParams.get("SD_SCHUL_CODE"));
     if(phase==="denied")return new Response(null,{status:403});
     if(phase==="restricted")return Response.json({RESULT:{CODE:"INFO-300"}});
     if(phase==="offline")throw Error("offline");
-    if(phase==="empty" && s.code===school.code)return Response.json({RESULT:{CODE:"INFO-200"}});
+    if(phase==="fresh" && !withdrawn)withdrawn=s;
+    if(phase==="empty" && s.code===withdrawn.code)return Response.json({RESULT:{CODE:"INFO-200"}});
     return Response.json(payload([row(s,"공개수업")]));
   });
   const seed={version:"neis-school-calendar-v1",turn:11,items:[],sources:{},refreshed_at:now.toISOString()};
   const fresh=await collectNotices(seed,now);
   assert.equal(fresh.items.length,4);
   for(const item of fresh.items){
-    const point=civicPlaces.find(([kind,name])=>kind==="school"&&name===item.place);
+    // The two schools at 청학로 43 share a map building, but are separate
+    // API schools. Use the exact same membership rule as the map registry.
+    const point=civicPlaces.find(([kind,name])=>kind==="school"&&name.split(" · ").includes(item.place));
+    assert.ok(point,item.place);
     assert.deepEqual([item.lon,item.lat],point.slice(3,5));
     assert.equal(item.dong,homeDistrict(item.lon,item.lat));
   }
@@ -117,7 +121,8 @@ test("완전한 API 결과로 해당 학교만 교체하며 오류 때는 유효
   phase="empty";
   const cleared=await collectNotices(previous,new Date(+now+3600000));
   assert.equal(cleared.items.length,3);
-  assert.equal(cleared.items.find(item=>item.place===school.name),undefined);
+  assert.ok(fresh.items.some(item=>item.place===withdrawn.name));
+  assert.equal(cleared.items.find(item=>item.place===withdrawn.name),undefined);
   for(phase of ["denied","restricted"]){
     t.mock.timers.tick(15*60_000);
     const blocked=await collectNotices(previous,new Date(+now+3600000));

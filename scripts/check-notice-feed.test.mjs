@@ -1,6 +1,8 @@
 // node --experimental-strip-types --test scripts/check-notice-feed.test.mjs
 import { registerHooks } from "node:module";
 import { test } from "node:test";
+import { readFile } from "node:fs/promises";
+import { PGlite } from "@electric-sql/pglite";
 import assert from "node:assert/strict";
 
 const src = new URL("../src/",import.meta.url);
@@ -17,7 +19,7 @@ registerHooks({
   },
 });
 const {noticeKey, scheduleNotices} = await import("../src/lib/live/notice-feed.ts");
-const {collectNotices,kickLocalRefresh,prepareLocalNotices,refreshedNotices,refreshHealth}=await import("../src/lib/live/local-refresh.ts");
+const {collectNotices,kickLocalRefresh,prepareLocalNotices,refreshedNotices,refreshHealth,sweepCalendar,calendarRoster}=await import("../src/lib/live/local-refresh.ts");
 const {mealSchools}=await import("../src/lib/school-meals.ts");
 const {GET:lifeRoute}=await import("../src/app/api/life/route.ts");
 const GET=()=>lifeRoute(new Request("https://example.invalid/api/life"));
@@ -252,7 +254,7 @@ test("동시 방문을 합치고 DB 실행권을 받은 인스턴스만 자격 �
   const queries=[];
   globalThis.fakeNoticeSql=async (query,args)=>{
     queries.push([query,args]);
-    return query.includes("neis-calendar-lease-v1") ? [{id:"neis-calendar-lease-v1"}] : [];
+    return query.includes("neis-calendar-lease-v1") ? [{id:"neis-calendar-lease-v1",round:1}] : [];
   };
   t.after(()=>{
     if(old===undefined) delete process.env.DATABASE_URL;
@@ -268,9 +270,9 @@ test("동시 방문을 합치고 DB 실행권을 받은 인스턴스만 자격 �
   await Promise.all([kickLocalRefresh(),kickLocalRefresh()]);
   await kickLocalRefresh();
   assert.equal(fetch.mock.callCount(),4);
-  assert.equal(queries.length,3);
+  assert.equal(queries.length,4);
   assert.match(queries[1][0],/interval '2 hours'/);
-  assert.equal(queries[2][1][0],"neis-school-calendar-v1");
+  assert.equal(queries[3][1][0],"neis-school-calendar-v1");
   assert.doesNotMatch(JSON.stringify(queries),/unit-test-secret/);
 });
 
@@ -282,4 +284,159 @@ test("직접 원문에서 학교·게시판 식별자를 구분하고 추적 파
   const info="https://unam-e.goehs.kr/unam-e/na/ntt/selectNttInfo.do?mi=6381&bbsId=3178&nttSn=1352493";
   assert.equal(noticeKey(info+"&page=1"),noticeKey(info));
   assert.notEqual(noticeKey(info),noticeKey(info.replaceAll("unam-e","uncheon-e")));
+});
+
+test("동네 학사일정은 앞서 조회한 네 곳을 포함해 하루 48개교만 확인하고 실패·빈 목록을 구별한다",async t=>{
+  const pg=new PGlite();
+  const env=process.env;
+  process.env={DATABASE_URL:"fixture",VERCEL_ENV:"production",VERCEL:"1",NEIS_API_KEY:"fixture-secret"};
+  const reset=()=>{
+    for (const k of ["osanNextNoticeCheck","osanNoticeState","osanLeaseMisses","osanNoticeRead","osanNoticeJob"]) delete globalThis[k];
+  };
+  reset();
+  t.after(async()=>{
+    await pg.close();
+    process.env=env;
+    delete globalThis.fakeNoticeSql;
+    delete globalThis.osanOriginLanes;
+    reset();
+  });
+  await pg.exec(await readFile(new URL("../migrations/002_local_refresh.sql",import.meta.url),"utf8"));
+  const sql=globalThis.fakeNoticeSql=async(text,values)=>(await pg.query(text,values)).rows;
+  const [{day}]=await sql("select (now() at time zone 'Asia/Seoul')::date::text as day");
+  const read=async id=>(await sql("select payload::jsonb as p from local_refresh where id=$1",[id]))[0]?.p;
+  const calendar=()=>read("neis-school-calendar-v1");
+  const origin=()=>read("origin-budget-v1-neis");
+  const admissions=()=>read("neis-calendar-lease-v1");
+  const who=[];
+  let active=0,max=0;
+  const fetch=t.mock.method(globalThis,"fetch",async input=>{
+    const url=new URL(input);
+    const code=url.searchParams.get("SD_SCHUL_CODE");
+    const school=mealSchools.find(item=>item.code===code);
+    who.push(code);
+    const index=who.length;
+    max=Math.max(max,++active);
+    await new Promise(r=>setTimeout(r,2));
+    active--;
+    if(index===5)return Response.json({RESULT:{CODE:"INFO-200"}});
+    if(index===6)return Response.json({SchoolSchedule:[]});
+    return Response.json(reply(school,url.searchParams.get("AA_FROM_YMD")));
+  });
+  await Promise.all(Array.from({length:40},()=>kickLocalRefresh()));
+  assert.deepEqual((await calendar()).progress,{day,round:1,checked:4,successful:4});
+  assert.equal(fetch.mock.callCount(),4);
+  reset();
+  await kickLocalRefresh();
+  assert.equal(fetch.mock.callCount(),4);
+  // Unlike the visitor path, a scheduled pass can finish the remaining
+  // batches even when the first group was just read. Duplicate passes
+  // are additionally prevented by the outer daily claim.
+  await sweepCalendar(day);
+  const completed=await calendar();
+  assert.deepEqual(completed.progress,{day,round:12,checked:48,successful:47});
+  assert.equal(completed.items.length,46);
+  assert.equal(fetch.mock.callCount(),48);
+  assert.deepEqual(new Set(who),new Set(mealSchools.map(x=>x.code)));
+  assert.ok(max<=4 && max>0);
+  assert.equal((await origin()).used,48);
+  assert.deepEqual(await admissions(),{day,round:12,busy:false,roster:calendarRoster});
+  assert.doesNotMatch(JSON.stringify(completed),/fixture-secret|비공개 상세 내용/);
+  reset();
+  await sweepCalendar(day);
+  await sweepCalendar("2000-01-01");
+  await kickLocalRefresh();
+  assert.equal(fetch.mock.callCount(),48);
+  assert.equal((await origin()).used,48);
+
+  // A changed roster cannot continue the old day, even while slots remain.
+  await sql("update local_refresh set payload=$1,updated_at=now()-interval '4 hours' where id='neis-calendar-lease-v1'",
+    [JSON.stringify({day,round:1,busy:false,roster:"wrong"})]);
+  await sweepCalendar(day);
+  assert.equal(fetch.mock.callCount(),48);
+
+  // An interrupted group remains spent. Only the remaining group may be
+  // admitted, and missing coverage cannot be reported as a full success.
+  reset();
+  await sql("delete from local_refresh where id='neis-school-calendar-v1'");
+  await sql("update local_refresh set payload=$1,updated_at=now()-interval '4 minutes' where id='neis-calendar-lease-v1'",
+    [JSON.stringify({day,round:11,busy:true,roster:calendarRoster})]);
+  await sweepCalendar(day);
+  assert.deepEqual((await calendar()).progress,{day,round:12,checked:4,successful:4});
+  assert.equal(fetch.mock.callCount(),52);
+
+  // On a quiet day a single scheduled pass, with no browser request, is
+  // enough for every school. The previous KST day does not consume a slot.
+  reset();
+  await sql("delete from local_refresh where id='neis-school-calendar-v1'");
+  await sql("update local_refresh set payload=$1 where id='neis-calendar-lease-v1'",
+    [JSON.stringify({day:"2000-01-01",round:12,busy:false})]);
+  await sweepCalendar(day);
+  assert.equal(fetch.mock.callCount(),100);
+  assert.deepEqual((await calendar()).progress,{day,round:12,checked:48,successful:48});
+  assert.equal((await calendar()).items.length,48);
+  // A provider hold can reject four queued requests without dispatching
+  // any of them. No school in that group counts as queried.
+  reset();
+  await sql("delete from local_refresh where id in ('neis-school-calendar-v1','neis-calendar-lease-v1')");
+  await sql("update local_refresh set payload=jsonb_set(payload::jsonb,'{used}','900')::text where id='origin-budget-v1-neis'");
+  await sweepCalendar(day);
+  assert.equal(fetch.mock.callCount(),100);
+  assert.deepEqual((await calendar()).progress,{day,round:1,checked:0,successful:0});
+});
+
+test("두 번째 예약 경합 직후 방문 작업이 완료되면 정기 확인이 마지막 묶음을 이어받는다", async t=>{
+  configure(t,"fixture-secret");
+  t.mock.timers.enable({apis:["Date"],now:+now});
+  const db=process.env.DATABASE_URL;
+  process.env.DATABASE_URL="fixture";
+  t.after(()=>{
+    if(db===undefined)delete process.env.DATABASE_URL;else process.env.DATABASE_URL=db;
+    for(const key of ["fakeNoticeSql","osanNoticeState","osanNextNoticeCheck"])delete globalThis[key];
+  });
+  let claims=0,checks=0;
+  globalThis.fakeNoticeSql=async text=>{
+    if(text.startsWith("insert into local_refresh as lease")) return ++claims<3?[]:[{round:12}];
+    if(text.includes("as busy"))return [{busy:++checks===1,round:11}];
+    if(text.startsWith("select payload"))return [];
+    if(text.startsWith("with owner"))return [{id:"ok"}];
+    throw Error("unexpected SQL");
+  };
+  const send=t.mock.method(globalThis,"fetch",async()=>Response.json({RESULT:{CODE:"INFO-200"}}));
+  await sweepCalendar(today);
+  assert.deepEqual([claims,checks,send.mock.callCount()],[3,2,4]);
+});
+
+test("DB와 제공처 대기로 자정·점검 기한을 넘긴 요청은 다음 날의 허용량을 쓰지 않는다",async t=>{
+  configure(t,"fixture-secret");
+  t.mock.timers.enable({apis:["Date"],now:+now});
+  const db=process.env.DATABASE_URL;
+  process.env.DATABASE_URL="fixture";
+  t.after(()=>{
+    if(db===undefined)delete process.env.DATABASE_URL;else process.env.DATABASE_URL=db;
+    delete globalThis.fakeNoticeSql;
+  });
+  let claims=0;
+  globalThis.fakeNoticeSql=async text=>{
+    if(text.startsWith("insert into local_refresh as lease")){
+      claims++;
+      t.mock.timers.tick(118000);
+      return [{round:1}];
+    }
+    if(text.startsWith("select payload")){ t.mock.timers.tick(3500);return []; }
+    throw Error("unexpected SQL");
+  };
+  const send=t.mock.method(globalThis,"fetch",()=>assert.fail("no late requests"));
+  await sweepCalendar(today);
+  assert.equal(claims,1);
+  const midnight=Date.parse(today+"T00:00:00+09:00")+24*hr;
+  t.mock.timers.setTime(midnight-1);
+  // A slow file-system read crosses the deadline before provider admission.
+  const pending=collectNotices(undefined,new Date(),1,midnight);
+  t.mock.timers.tick(2);
+  await assert.rejects(pending,/Calendar deadline/);
+  const {providerJson}=await import("../src/lib/live/provider-request.ts");
+  await assert.rejects(providerJson("neis","SchoolSchedule","https://example.invalid",{},undefined,
+      {deadline:midnight,sent:()=>assert.fail("unfunded")}),/unavailable/);
+  assert.equal(send.mock.callCount(),0);
 });

@@ -93,7 +93,8 @@ function waitForSlot(ready: Promise<void>, signal?: AbortSignal | null) {
 }
 
 export async function providerJson<T = unknown>(provider: Provider, service: Service,
-  url: URL | string, init: RequestInit, read: (response: Response) => Promise<T> = response => response.json()): Promise<T> {
+  url: URL | string, init: RequestInit, read: (response: Response) => Promise<T> = response => response.json(),
+  dispatch?:{deadline:number; sent:()=>void}): Promise<T> {
   const state = lane(provider);
   const { active, pauses } = state;
   const scopes = ["*", service];
@@ -101,7 +102,7 @@ export async function providerJson<T = unknown>(provider: Provider, service: Ser
   // Keep the original operation's deadline while queued. At expiry one
   // attempt probes the blocked scope. Waiters re-check the result before I/O.
   for (;;) {
-    if (init.signal?.aborted) throw new ProviderFailure("unavailable");
+    if (init.signal?.aborted || (dispatch && Date.now()>=dispatch.deadline)) throw new ProviderFailure("unavailable");
     const pending = scopes.map(k => pauses.get(k));
     const stop = pending.find(p => p && p.until > Date.now());
     if (stop) throw new ProviderFailure(stop.reason);
@@ -130,7 +131,7 @@ export async function providerJson<T = unknown>(provider: Provider, service: Ser
       const budget = await import("./provider-budget");
       let expires: number;
       try {
-        expires = await budget.claimOrigin(provider, provider === "gg" || service === "acaInsTiInfo");
+        expires = await budget.claimOrigin(provider, provider === "gg" || service === "acaInsTiInfo",dispatch?.deadline);
       } catch (error) {
         const until = error instanceof budget.BudgetWait ? error.until : Date.now() + 60_000;
         return pause(state, service, "quota", 503, String(Math.max(1,Math.ceil((until-Date.now())/1000))));
@@ -139,6 +140,12 @@ export async function providerJson<T = unknown>(provider: Provider, service: Ser
         throw new ProviderFailure("unavailable");
       }
       funded = true;
+    }
+    // A request queued before midnight may no longer belong to this day.
+    // Count school coverage only at dispatch, never on a rejected allowance.
+    if (dispatch) {
+      if (Date.now()>=dispatch.deadline || init.signal?.aborted) throw new ProviderFailure("unavailable");
+      dispatch.sent();
     }
     const response = await fetch(url, init);
     if (!response.ok) {

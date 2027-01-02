@@ -2,7 +2,7 @@ import { sql } from "@/lib/db";
 import { seoulDay } from "@/lib/service-day";
 import { refreshDirectories } from "@/lib/live/daily-directories";
 import { refreshBenefits } from "@/lib/live/benefits";
-import { kickLocalRefresh } from "@/lib/live/local-refresh";
+import { calendarCapacity, sweepCalendar } from "@/lib/live/local-refresh";
 import catalog from "@/lib/osan-catalog.json";
 import evidence from "../../../docs/osan-releases.json";
 import { inspectReleases } from "../../../scripts/portal-release-core.mjs";
@@ -10,15 +10,15 @@ import { inspectReleases } from "../../../scripts/portal-release-core.mjs";
 const id = "daily-data-check-v1";
 type Portal = Awaited<ReturnType<typeof inspectReleases>>;
 
-// kickLocalRefresh deliberately tolerates upstream failures for public pages.
-// Verify the published batch, not merely that the background promise settled.
-async function calendarStatus() {
-  await kickLocalRefresh();
+// The scheduled check covers schools already read today and the remaining
+// groups. A single healthy four-school group does not prove citywide coverage.
+async function calendarStatus(day:string) {
+  await sweepCalendar(day);
   const [batch] = await sql<{good:boolean}>(`select
-    updated_at > now() - interval '2 hours' and
-    (select count(*)=4 and count(*) filter(where value->>'status'='ok')=4
-      from jsonb_each(payload::jsonb->'sources')) as good
-    from local_refresh where id='neis-school-calendar-v1'`);
+    payload::jsonb->'progress'->>'day'=$1::text and
+    (payload::jsonb->'progress'->>'checked')::int=$2::int and
+    (payload::jsonb->'progress'->>'successful')::int=$2::int as good
+    from local_refresh where id='neis-school-calendar-v1'`,[day,calendarCapacity]);
   return Boolean(batch?.good);
 }
 
@@ -40,8 +40,7 @@ export async function dailyCheck() {
   const [lists, benefits, calendar, portal] = await Promise.all([
     refreshDirectories(startedAt).catch(() => ({ jobs:"error", pay:"error", academies:"error" } as const)),
     refreshBenefits(day).catch(()=>"error" as const),
-    // The existing 2-hour lease and 4-school rotation remain authoritative.
-    calendarStatus().catch(()=>false),
+    calendarStatus(day).catch(()=>false),
     inspectReleases(catalog,evidence,day).catch(() => ({
       total:catalog.items.length, attempted:0,
       changes:catalog.items.map(({id})=>({id,kind:"failed",fields:[] as string[]})),

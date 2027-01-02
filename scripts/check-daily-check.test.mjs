@@ -16,7 +16,7 @@ registerHooks({resolve(id,ctx,next) {
   if (!ctx.parentURL?.startsWith(src.href)) return next(id,ctx);
   if (id==="@/lib/db") return stub("export const sql=(...args)=>globalThis.mockSql(...args)");
   if (id==="@/lib/live/daily-directories") return stub("export const refreshDirectories=async()=>globalThis.lists()");
-  if (id==="@/lib/live/local-refresh") return stub("export const kickLocalRefresh=async()=>globalThis.school()");
+  if (id==="@/lib/live/local-refresh") return stub("export const calendarCapacity=48;export const sweepCalendar=async()=>globalThis.school()");
   if (id==="@/lib/live/benefits") return stub("export const refreshBenefits=async()=>globalThis.gov()");
   if (!id.startsWith("@/") && !id.startsWith(".")) return next(id,ctx);
   const url = id.startsWith("@/") ? new URL(id.slice(2),src) : new URL(id,ctx.parentURL);
@@ -195,6 +195,25 @@ test("동시 실행 중 한 건만 원본에 접근한다. 운영자 조회는 �
   assert.equal(extended.items.find(x=>x.id==="gbis-arrival").attemptedAt,undefined);
   assert.equal(relay,3);
   for(const word of [token,key,read,"never-export","changed-data","partialBody","payload"])assert.ok(!JSON.stringify(extended).includes(word));
+  // Only a whole city check belongs in the daily success timestamp. These
+  // are isolated in-memory fixtures, never an override of a production lease.
+  globalThis.lists=()=>({jobs:"ok",academies:"ok",pay:"ok"});
+  globalThis.fetch.mock.mockImplementation(async url=>url.endsWith("/its/status")
+    ? Response.json({traffic:row}) : dataset(url.split("/")[4]));
+  const savedGets=gets;
+  for (const [coverageDay,checked,successful,complete] of [
+    [day,4,4,false],[day,48,47,false],[yesterday,48,48,false],[day,48,48,true],
+  ]) {
+    await pg.exec("delete from local_refresh where id in ('daily-data-check-v1','neis-school-calendar-v1')");
+    await seed("neis-school-calendar-v1",{progress:{day:coverageDay,checked,successful}});
+    const record=await (await call()).json();
+    assert.equal(record.calendar,complete);
+    assert.equal(record.state,complete?"complete":"partial");
+    const rows=await summaries();
+    const progress=rows.find(r=>r.id==="neis-school-calendar-v1").metrics;
+    assert.deepEqual([progress.coverageDay,progress.checked,progress.successful],[coverageDay,checked,successful]);
+  }
+  assert.equal(gets,savedGets);
   globalThis.mockSql=()=>Promise.reject(Error("private"));
   const unhealthy=await freshness();
   assert.equal(unhealthy.items.find(x=>x.id==="daily").state,"error");
@@ -245,7 +264,7 @@ test("교통·공공 원본 관측과 단순 호출 기록은 구분하고 시�
   });
   const item=id=>view.items.find(r=>r.id===id);
   for(const [id,state] of Object.entries({"gbis-arrival":"waiting","gbis-location":"error","tago-routes":"waiting",
-    "tago-location":"error",water:"attention",cameras:"waiting",weather:"attention",clinic:"ok",pharmacy:"waiting",air:"waiting"}))
+    "tago-location":"error",water:"attention",cameras:"waiting",weather:"attention",clinic:"attention",pharmacy:"waiting",air:"waiting"}))
     assert.equal(item(id).state,state,id);
   assert.equal(item("gbis-arrival").successAt,undefined);
   assert.equal(item("gbis-arrival").count,undefined);
@@ -255,4 +274,37 @@ test("교통·공공 원본 관측과 단순 호출 기록은 구분하고 시�
   assert.equal(item("weather").observedAt,now-2*h);
   const missing=freshnessView(now,[],null,null);
   assert.equal(missing.items.filter(x=>x.status==="중계기 상태 조회 실패").length,12);
+});
+
+test("정기 점검은 48개교 실적을 분리하고, 돌발 조회와 전날 기상·의료·CCTV를 정상으로 오인하지 않는다",()=>{
+  const day="2027-01-03", start=Date.parse(day+"T00:00:00+09:00");
+  const provider={used:1,limit:900,allowed:5};
+  const items=(now,checked=48,successful=checked,coverageDay=day)=>freshnessView(now,[
+    {id:"neis-school-calendar-v1",metrics:{coverageDay,checked,successful,saved:start}},
+  ],{events:{...provider,observedAt:start,successAt:start,count:0}},{
+    weather:{...provider,observedAt:start-3600000,successAt:start},
+    cameras:{...provider,allowed:1,reason:"denied"},
+    gbisArrival:{...provider,allowed:1,reason:"unavailable"},
+    clinic:{...provider,attemptedAt:start,count:55,reason:"incomplete"},
+    pharmacy:{...provider,attemptedAt:start,count:65,successAt:start},
+  }).items;
+  const row=(id,...args)=>items(...args).find(x=>x.id===id);
+  assert.equal(row("weather",start+40*60000-1).state,"ok");
+  assert.equal(row("weather",start+40*60000).state,"attention");
+  assert.equal(row("events",start).observedAt,undefined);
+  assert.equal(row("events",start).successAt,start);
+  assert.equal(row("events",start).count,0);
+  assert.equal(row("cameras",start).state,"error");
+  assert.equal(row("gbis-arrival",start).state,"error");
+  assert.equal(row("clinic",start).count,55);
+  assert.equal(row("clinic",start).state,"attention");
+  assert.equal(row("pharmacy",start).state,"ok");
+  assert.equal(row("schools",start).state,"ok");
+  assert.equal(row("schools",start).count,48);
+  assert.equal(row("schools",start,4).state,"waiting");
+  assert.equal(row("schools",start,48,47).successAt,undefined);
+  assert.equal(row("schools",start,48,47).state,"attention");
+  assert.equal(row("schools",start+7*3600000,4).state,"attention");
+  assert.equal(row("schools",start+7*3600000,0).attemptedAt,undefined);
+  assert.equal(row("schools",start+7*3600000,48,48,"2027-01-02").state,"error");
 });
