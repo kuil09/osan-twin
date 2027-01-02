@@ -212,3 +212,43 @@ test("일찍 끝나거나 취소된 공고는 보관본에서도 제외한다. �
   assert.ok(ids.includes("jobaba-94152"));
   assert.ok(ids.length>5);
 });
+
+test("제목을 다듬기 전에 철회·조기마감 표시를 읽고 조건부 문구는 살린다",async()=>{
+  const {default:archive}=await import("../src/lib/live/jobaba-open.json",{with:{type:"json"}});
+  const row=archive[table][0];
+  const parse=title=>jobabaJob(table,{...row,PBANC_CONT:title},archive.date);
+  assert.ok(parse(row.PBANC_CONT));
+  for(const status of ["[공고 철회]","[채용 취 소]","[접수 조기마감]","[모집 종료]","【채용마감】","(마감)"])
+    assert.equal(parse(status+row.PBANC_CONT),undefined,status);
+  assert.equal(parse(row.PBANC_CONT+" 접수 종료되었습니다."),undefined);
+  for(const condition of ["채용 시 마감","조기 마감 가능","[채용시마감]","[마감 임박]"])
+    assert.ok(parse(row.PBANC_CONT+" "+condition),condition);
+});
+
+test("동일 번호의 마감일이 역순으로 오거나 철회된 경우 보관본으로 되살리지 않는다",async t=>{
+  const {default:archive}=await import("../src/lib/live/jobaba-open.json",{with:{type:"json"}});
+  const day="2027-01-02", at=Date.parse(day+"T16:00:00+09:00");
+  t.mock.timers.enable({apis:["Date"],now:at});
+  const env=process.env;
+  process.env={GG_OPENAPI_KEY:"fixture-jobs"};
+  delete globalThis.osanOriginLanes;
+  t.after(()=>{process.env=env;delete globalThis.osanOriginLanes});
+  const [one,two,three]=archive[table];
+  const changed=row=>({...row,RCPT_END_DE:"20270102"});
+  const row=[changed(one),one,two,changed(two),three,{...three,PBANC_CONT:"[공고 철회] "+three.PBANC_CONT}];
+  const expired=[one,two,three].map(r=>jobabaJob(table,r,day).id);
+  // Use independent reviewed inputs and skip the production quota backend.
+  const mock=t.mock.method(globalThis,"fetch",async input=>new URL(input).pathname.slice(1)===table ?
+    Response.json({[table]:[{head:[{list_total_count:row.length},{RESULT:{CODE:"INFO-000"}}]},{row}]}):
+    Response.json({RESULT:{CODE:"INFO-200"}}));
+  const review={edition:archive.date,excluded:[]};
+  const data=await jobabaFeed(at,false,review);
+  assert.equal(mock.mock.callCount(),2);
+  const fallback=await jobabaFeed(at+86400_000,true,review);
+  for (const id of expired) {
+    assert.ok(!data.items.some(j=>j.id===id));
+    assert.ok(!fallback.items.some(j=>j.id===id));
+    assert.ok(review.excluded.includes(id));
+  }
+  assert.ok(data.items.length>0 && fallback.items.length>0);
+});

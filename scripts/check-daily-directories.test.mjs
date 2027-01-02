@@ -172,6 +172,15 @@ test("일일 점검과 사용자 요청이 같은 예약·예산을 쓰고 잡�
   assert.equal(entry.retryAt,now+10*hour);
   assert.equal(entry.partialBody,undefined);
   assert.equal(entry.partialCount,undefined);
+  // Do not assume an empty withdrawal journal on a missing secret or DB.
+  for(const key of ["GG_OPENAPI_KEY","DATABASE_URL"]){
+    const original=process.env[key];
+    delete process.env[key];
+    const missing=await jobs();
+    assert.equal(missing.partial,true);
+    assert.equal(missing.items.some(job=>job.jobaba),false);
+    process.env[key]=original;
+  }
   // An outage fallback still expires when the provider can be tried again.
   t.mock.timers.tick(2*hour-15000);
   await assertRemaining(15);

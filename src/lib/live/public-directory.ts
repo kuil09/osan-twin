@@ -69,11 +69,12 @@ function usable<T>(value:T,until:number) {
   return value;
 }
 
-type Local = { day: string; until: number; pending: Promise<unknown>; jobReview?:JobReview; failedUntil?:number };
+type Local = { day: string; until: number; pending: Promise<unknown>; jobReview?:JobReview; reviewRead?:boolean; failedUntil?:number };
 const recent = new Map<Directory, Local>();
 
-export function currentJobReview() {
-  return recent.get("jobs")?.jobReview;
+export function currentJobReview(day?:string) {
+  const state=recent.get("jobs");
+  return state?.reviewRead && (!day || state.day===day) ? state.jobReview : undefined;
 }
 
 // A reviewed response is constructed outside shared(), so it has no body
@@ -95,11 +96,18 @@ async function shared<T>(name: Directory, state: Local, midnight: number, load: 
   async function read(): Promise<Entry | undefined> {
     const [row] = await sql<Row>(`select payload, floor(extract(epoch from updated_at)*1000)::bigint as saved
         from local_refresh where id=$1`, [id]);
-    if (!row) return;
+    if (!row) {
+      state.reviewRead=true;
+      return;
+    }
     const item = JSON.parse(row.payload) as Entry;
     if (item.day > day) return;
-    if (state.jobReview && item.jobReview?.edition===state.jobReview.edition &&
-        Array.isArray(item.jobReview.excluded)) state.jobReview.excluded=item.jobReview.excluded;
+    if (state.jobReview && item.jobReview?.edition===state.jobReview.edition) {
+      const excluded=item.jobReview.excluded;
+      if (!Array.isArray(excluded) || excluded.some(id=>typeof id!=="string")) throw Error("Invalid job review");
+      state.jobReview.excluded=excluded;
+    }
+    state.reviewRead=true;
     if (!item.status && item.body && (item.day !== day || item.expires <= Date.now())) {
       // Legacy jobs used body for partial results too. Inspect only at
       // renewal so a normal hit still needs just one decompression.

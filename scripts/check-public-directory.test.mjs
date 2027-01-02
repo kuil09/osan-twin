@@ -285,6 +285,17 @@ test("검토본에서 폐기된 공고 번호만 이전하고 원본 장애와 �
   const newer={edition:"2027-01-02",excluded:[]};
   assert.equal(await c.directoryRead("jobs",day,()=>assert.fail(),partial,newer),null);
   assert.deepEqual(c.currentJobReview().excluded,[]);
+  assert.equal(c.currentJobReview("2099-02-01"),undefined);
   assert.equal(c.jobFallbackExpiry(day,Date.now()),(await row("jobs")).retryAt);
   assert.equal(c.jobFallbackExpiry("2099-02-01",Date.now()),Infinity);
+});
+
+test("철회 목록을 읽지 못하면 빈 검토본을 신뢰하지 않는다",async t=>{
+  const {day}=await fixture(t);
+  const a=await fresh("missing-journal");
+  globalThis.sqlSpy=async()=>{throw Error("unavailable")};
+  const task=a.directoryRead("jobs",day,()=>assert.fail(),partial,{edition:"2027-01-01",excluded:[]});
+  assert.equal(a.currentJobReview(day),undefined);
+  await assert.rejects(task,/Public directory unavailable/);
+  assert.equal(a.currentJobReview(day),undefined);
 });

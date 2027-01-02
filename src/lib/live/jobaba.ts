@@ -89,11 +89,21 @@ function destination(link:unknown,government:boolean,company:string) {
   if(keyword.length>=2)return {id,url:region+"&schTxt="+encodeURIComponent(keyword),viaSearch:true};
 }
 
+// Inspect the provider title before replacing it with an edited one. Some
+// listings keep their original ID and dates after a withdrawal. Conditions
+// such as "채용 시 마감" and "조기 마감 가능" do not indicate a closure.
+function closedPosting(title:string) {
+  const compact=title.normalize("NFKC").replace(/[\s\u200b-\u200d\ufeff]/g,"");
+  return /취소|철회/.test(compact) ||
+    /(?:^|[([【<「〈《])(?:공고|모집|접수|채용|지원|신청|전형|채용공고|원서접수)?(?:조기)?(?:마감|종료)(?:완료|됨)?(?:[)\]】>」〉》]|$)/.test(compact) ||
+    /(?:접수|모집|채용|지원|신청|전형|채용공고)(?:조기)?(?:마감|종료)(?:완료|됨|되었습니다|됐습니다)?[.!]?$/.test(compact);
+}
+
 export function jobabaJob(table:Table,row:Row,asOf:string):Job|undefined {
   const gov=table==="JobFndtnPublJob";
   const original=clean(gov?row.PBLANC_TITLE:row.PBANC_CONT);
   const employer=clean(gov?row.INST_NM:row.ENTRPRS_NM,80);
-  if(!original || !employer || /취소|채용취소|합격자|전형결과|재공고\s*취소|개인정보|참가자|수강생|교육생/.test(original))return;
+  if(!original || !employer || closedPosting(original) || /합격자|전형결과|개인정보|참가자|수강생|교육생/.test(original))return;
   if(gov ? !/^\[오산시\]/.test(original) :
     String(row.WORK_REGION_CD_CONT)!=="4137" || row.WORK_REGION_CONT!=="오산시")return;
   if(/(?:화성|용인|평택|수원|안성|동탄|서울)(?:시|공장|지점|근무|[)】\]])/.test(original))return;
@@ -143,7 +153,10 @@ function selection(table:Table,rows:Row[],day:string,complete:boolean) {
     const id="jobaba-"+dest.id;
     seen.add(id);
     const job=jobabaJob(table,row,day);
-    if (!job) {
+    const prior=items.get(id);
+    // There is no row revision or guaranteed ordering. Conflicting windows
+    // for one ID cannot tell us whether residents can still apply.
+    if (!job || (prior && (prior.start!==job.start || prior.end!==job.end))) {
       invalid.add(id);
       items.delete(id);
     } else if (!invalid.has(id)) items.set(id,job);
@@ -208,8 +221,12 @@ const baseline=tables.map(table=>selection(table,file[table],file.date,true).ite
 export async function jobabaFeed(now:number, reviewedOnly=false, review?:JobReview) {
   const today=seoulDay(new Date(now)).date;
   const key=reviewedOnly ? undefined : providerKey(process.env.GG_OPENAPI_KEY);
-  const usable=file.date<=today && Date.parse(today)-Date.parse(file.date)<jobsArchiveDays*DAY_MS;
-  const prior=review ?? (reviewedOnly ? currentJobReview() : undefined);
+  const prior=review ?? (reviewedOnly ? currentJobReview(today) : undefined);
+  // A cold process cannot assume that no postings were withdrawn. If the
+  // production journal is unavailable, keep the independent city listings.
+  const trusted=process.env.VERCEL_ENV!=="production" ||
+    (!!providerKey(process.env.GG_OPENAPI_KEY) && !!process.env.DATABASE_URL?.trim() && prior?.edition===file.date);
+  const usable=trusted && file.date<=today && Date.parse(today)-Date.parse(file.date)<jobsArchiveDays*DAY_MS;
   const omitted=new Set(prior?.edition===file.date ? prior.excluded : []);
   const failures:unknown[]=[];
   const sources=await Promise.all(tables.map(async(table,i)=>{
