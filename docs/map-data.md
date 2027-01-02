@@ -166,6 +166,10 @@ npm run check:sources
 
 [sites.ts](../src/lib/map/sites.ts)의 `Site` 129개는 후보 목록이다. 공사 7개는 `works.ts`의 `reviewBy`, 다이소 6개 중 입점형 2개는 `daiso.ts`의 `hostId`로 별도 모형 여부를 판단한다. `marts.json` 6개, `local-groceries.json` 21개, `branches.json` 5개, `vets.json` 19개 등도 이 경로에 합쳐진다.
 
+[대형마트 모형](../src/lib/map/mart-model.ts)은 `model=mart`인 지점의 식별자로 입구와 처마를 구분한다. 이마트의 노란 사각 입구, 롯데마트의 빨간 아치, 홈플러스의 청록색 유리문 틀과 입점한 다이소의 쇼핑백은 지도에서 구별하기 위한 점토 모형이다. 실제 도면이나 출입구 좌표를 뜻하지 않는다. 지붕 위 카트는 기존 상자와 구 인스턴스를 사용한다.
+
+[모형의 화면 경계](../src/lib/map/public-models.ts)는 배치 조정 후 개별 부품을 화면에 투영해 구한다. 매장을 선택하면 [카메라](../src/lib/map/camera.ts)가 상세창 바깥에 이름표와 카트가 들어올 자리를 남기고, 학교 깃발에 가려지는 낮은 시점을 제한한다. 지도를 직접 끌어 이동하면 이 제한이 풀린다. 간판이나 지붕의 높이를 바꾸면 바퀴와 지붕의 접점, 선택 시점에서의 바퀴 노출, 건물과 주변 시설의 겹침을 [실루엣](../scripts/check-map-silhouettes.test.mjs)과 [지도 배치](../scripts/check-landmarks.test.mjs)에서 검사한다.
+
 `site-directory.ts`, `municipal-sites.ts`와 `municipal.ts`가 `municipal-*.json`의 전화·홈페이지·공지·이용 동선을 잇는다. `id`는 공유 주소와 선택에 쓰므로 이름이 바뀌어도 유지한다. `aliases`, `coordSource`, `coordDate`, `referenceDate`, `checkedAt`을 구분한다. 129개 중 89개는 `coordDate`가 없다.
 
 [parks.ts](../src/lib/map/parks.ts)는 [전국 도시공원 표준데이터](https://www.data.go.kr/data/15012890/standard.do) 2026-12-15 오산 110곳 중 1ha 이상 31곳을 선별했다. 죽미령은 기념시설 모형을 사용한다. 고인돌공원과 맑음터공원은 원본과 대조한 OSM 도형 468587337·1317056367 중심점을 쓰고 원래 좌표는 `sourceLat, sourceLon`으로 보존한다. 맑음터공원 캠핑장은 내부의 공중화장실 지점(2020-03-10 자료)을 2026-12-31에 대조한 별도 안내 위치다.

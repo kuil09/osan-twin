@@ -76,6 +76,40 @@ export function trafficCameraView(
 
 type Overlay = { left:number; top:number; right:number; bottom:number };
 
+// Measure after collision layout. The cart can be off-centre and the
+// storefront can move several metres from its geographic anchor. Change
+// only the camera, and leave a row for the two-line opening-hours label.
+export function fitMartCamera(
+  camera: PerspectiveCamera, orbit: Orbit,
+  { name, width, height }: { name:string; width:number; height:number },
+  bounds: (name:string, camera:PerspectiveCamera, width:number, height:number) => Overlay | undefined,
+  placeCamera: () => void,
+) {
+  const view = camera.view;
+  if (!view?.enabled) return;
+  const { fullWidth, fullHeight, offsetX, offsetY } = view;
+  // Keep the sightline above foreground rooftops and the school flag
+  // south of E-Mart. Panning away releases this limit with the framing.
+  if (orbit.phi > 1) {
+    orbit.phi = 1;
+    placeCamera();
+  }
+  const label = 54, pad = 8;
+  let rect = bounds(name,camera,fullWidth,fullHeight);
+  if (!rect || width<=2*pad || height<=label+2*pad) return;
+  const factor = Math.max((rect.right-rect.left)/(width-2*pad), (rect.bottom-rect.top)/(height-label-2*pad));
+  if (factor>1.001) {
+    orbit.radius = Math.min(16000, orbit.radius*factor);
+    placeCamera();
+    rect = bounds(name,camera,fullWidth,fullHeight);
+    if (!rect) return;
+  }
+  const dx = (rect.left+rect.right-width)/2;
+  const dy = (rect.top+rect.bottom-height-label)/2;
+  if (Math.abs(dx)+Math.abs(dy)>.1)
+    camera.setViewOffset(fullWidth,fullHeight,offsetX+dx,offsetY+dy,fullWidth,fullHeight);
+}
+
 // The bouncing home marker is anchored at its foot. Find the nearest clear
 // projection for that point, including the shadow and top of the jump.
 export function homeViewOffset(width:number, height:number, panels:Overlay[]) {

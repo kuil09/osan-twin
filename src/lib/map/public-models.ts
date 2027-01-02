@@ -1,5 +1,6 @@
 import { daisoTenants } from "./daiso";
 import { daisoModel, daisoSign } from "./daiso-model";
+import { martModel } from "./mart-model";
 import { workModel } from "./work-model";
 import { isWorkSite, workAt } from "./works";
 import { seoulDay } from "../service-day";
@@ -53,6 +54,7 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
   const cream = 0xfff1cb, navy = 0x203a56, sky = 0x83dbea, blue = 0x2673bf;
   const red = 0xe94435, gold = 0xffba2e, teal = 0x0a958c, pine = 0x237750, grass = 0x83c957;
   const anchors: Anchor[] = [];
+  const marts = new Map<string, { anchor: Anchor; parts: THREE.Box3[] }>();
   const siteRecords: MarkerRecord[] = [];
   const today=seoulDay(new Date()).date;
   for (const site of sites) {
@@ -97,6 +99,13 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
     }
     if (work) { workModel(model==="roadwork",work.planned,box,bead,add(cones)); continue; }
     if (site.daiso) { daisoModel(site.daiso.floors,box,bead); continue; }
+    if (model === "mart") {
+      marts.set(name, { anchor, parts: [] });
+      const tenant = daisoTenants.has(id);
+      martModel(id, box, bead, tenant);
+      if (tenant) daisoSign(54, 100, 6, 43, box, bead);
+      continue;
+    }
     if (model === "station") { station(box, bead); continue; }
     if (model === "shrine" || model === "fortress" || model === "dolmen") { heritage(model, box, bead); continue; }
     if (model === "park") { parkModel(site, box, bead, add(cones)); continue; }
@@ -156,7 +165,7 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
       continue;
     }
     const paint = model === "playroom" ? 0xd86265 : model === "miniature" ? 0x2886a8 :
-      model === "mart" ? 0xec6233 : model === "grocery" ? 0x499c3b :
+      model === "grocery" ? 0x499c3b :
       model === "vet" ? 0x0a9d99 : model === "health" ? teal : model === "post" ? red :
       model === "education" ? blue : model === "sports" ? 0x514bb8 :
       model==="welfare" ? 0x358b80 : 0xb95b37;
@@ -183,14 +192,11 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
       tree(s * 73, 48, 33, pine);
     }
     if (daisoTenants.has(id)) daisoSign(52, 130, -12, 43, box, bead);
-    if (model === "mart" || model === "grocery") {
-      // Keep the returns inside the plinth and below the existing roof.
-      // A long display band for the hypermarket, paired panes for the grocer.
-      const large = model === "mart";
+    if (model === "grocery") {
       for (const s of sides) {
-        box(s*74, 64, -11, 6, large ? 20 : 29, large ? 66 : 41, sky);
-        box(s*76, large ? 79 : 48, -11, 9, 7, large ? 71 : 48, paint);
-        box(s*31, 65, -56, large ? 56 : 32, large ? 20 : 29, 6, sky);
+        box(s*74, 64, -11, 6, 29, 41, sky);
+        box(s*76, 48, -11, 9, 7, 48, paint);
+        box(s*31, 65, -56, 32, 29, 6, sky);
       }
     }
     if (model === "playroom") {
@@ -234,15 +240,6 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
         box(34*s,82,53,26,6,8,gold);
       }
       for(const dx of [-27,0,27]) bead(dx,135,39,13,14,12,gold);
-    } else if (model === "mart") {
-      // Raised enamel sign with a shopping trolley and two round wheels.
-      box(0, 120, 27, 98, 57, 16, navy);
-      box(0, 120, 35, 89, 49, 7, gold);
-      box(-23, 125, 40, 6, 31, 6, navy, .31);
-      box(-33, 138, 40, 15, 6, 6, navy);
-      box(3, 122, 40, 47, 21, 7, navy);
-      for (const dx of [-13, 0, 13]) box(dx, 123, 44, 6, 11, 4, gold);
-      for (const dx of [-13, 17]) bead(dx, 105, 40, 12, 12, 7, navy);
     } else if (model === "grocery") {
       // Striped shop awning, slatted fruit crates and a rooftop apple.
       for (let i = -4; i <= 4; i++) {
@@ -346,6 +343,7 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
       matrix.makeRotationFromEuler(rotation.set(pitch, yaw, roll)).scale(size.set(w,h,d)).setPosition(dx,dy,dz);
       local.copy(mesh.geometry.boundingBox!).applyMatrix4(matrix);
       const p = a.record.props;
+      if (p.kind === "mart") marts.get(a.site.name)!.parts.push(local.clone());
       p.radius = Math.max(Number(p.radius), -local.min.x, local.max.x);
       p.halfDepth = Math.max(Number(p.halfDepth), -local.min.z, local.max.z);
       a.height = Math.max(a.height, local.max.y + 3);
@@ -441,6 +439,26 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
     if (changed) for (const update of updates) update();
   }
 
+  // The high point of the cart is off-centre. Project the same part bounds
+  // used for layout, not the empty space above the four corners of the lot.
+  const localToClip = new THREE.Matrix4(), pose = new THREE.Matrix4();
+  const projected = new THREE.Box3(), part = new THREE.Box3();
+  function martBounds(name: string, camera: THREE.Camera, width: number, height: number) {
+    const shop = marts.get(name);
+    if (!shop || !shop.anchor.scale) return;
+    const { x,y,z,scale } = shop.anchor;
+    pose.makeScale(scale,scale,scale).setPosition(x,y,z);
+    localToClip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(pose);
+    projected.makeEmpty();
+    for (const bounds of shop.parts) projected.union(part.copy(bounds).applyMatrix4(localToClip));
+    const { min, max } = projected;
+    if (max.z > 1 || min.z < -1) return;
+    return {
+      left:(1+min.x)*width/2, right:(1+max.x)*width/2,
+      top:(1-max.y)*height/2, bottom:(1-min.y)*height/2,
+    };
+  }
+
   function syncSites(at: Date) {
     const day=seoulDay(at).date;
     let dirty = false;
@@ -472,5 +490,5 @@ export function publicModels(terrain: TerrainGrid, project: Projector, sites: Re
     }
   }
   syncSites(new Date());
-  return { meshes, libraryMesh, pins, siteRecords, syncSites, syncSiteView, siteRoof };
+  return { meshes, libraryMesh, pins, siteRecords, syncSites, syncSiteView, siteRoof, martBounds };
 }

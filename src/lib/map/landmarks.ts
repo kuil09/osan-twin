@@ -127,7 +127,7 @@ export function miniatureScene(
   const models = [...additions.meshes, sports.mesh];
   return {
     pins, props, groves: groves.meshes, models, libraryMesh: additions.libraryMesh,
-    syncSiteView: additions.syncSiteView, siteRoof: additions.siteRoof,
+    syncSiteView: additions.syncSiteView, siteRoof: additions.siteRoof, martBounds: additions.martBounds,
     reserveGroves: groves.reserve, syncGroves: groves.update,
     siteRecords: [...additions.siteRecords, sports.record],
     syncSites(now: Date) { additions.syncSites(now); sports.sync(); },

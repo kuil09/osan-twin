@@ -33,7 +33,7 @@ import { compactHeadline, focusedPost, postIdle, postRadius, postSlot, type MapP
 export type { MapPost } from "@/lib/map/post-label";
 import "./map-post.css";
 import { hostBuildingMask } from "@/lib/map/host-buildings";
-import { handleMapKey, homeViewOffset, placeMapCamera, trafficCameraView } from "@/lib/map/camera";
+import { handleMapKey, homeViewOffset, fitMartCamera, placeMapCamera, trafficCameraView } from "@/lib/map/camera";
 import { clearStopCentres, layoutFacilities } from "@/lib/map/facility-layout";
 import { hoursBasis, type Activity, type HoursMap } from "@/lib/live/hours";
 import type { NearbyPlace } from "@/lib/nearby";
@@ -1409,9 +1409,6 @@ export function CityMap({
     let homeButton: HTMLButtonElement | undefined;
     let scenery: ReturnType<typeof miniatureScene> | undefined;
     let homePanels:{left:number;top:number;right:number;bottom:number}[]=[];
-    const obstructed=(x:number, half:number, top:number, bottom:number)=>
-      !previousView && variantRef.current!=="city" &&
-      homePanels.some(box=>x+half>box.left && x-half<box.right && top<box.bottom && bottom>box.top);
     const drawLabels = () => {
       if (!detailRef.current) selectedMark = "";
       const width = container.clientWidth;
@@ -1433,6 +1430,11 @@ export function CityMap({
       const today = seoulDay(new Date()).date;
       if (today !== badgeDay) { counts.clear(); badgeDay = today; }
       const selected = activeRef.current ? siteByName.get(activeRef.current) : undefined;
+      const shopName = selectedMart();
+      const reserved = shopName && scenery?.martBounds(shopName,camera,width,height);
+      const panels = reserved ? [reserved] : !previousView && variantRef.current!=="city" ? homePanels : [];
+      const obstructed=(x:number, half:number, top:number, bottom:number)=>
+        panels.some(box=>x+half>box.left && x-half<box.right && top<box.bottom && bottom>box.top);
       const serviceMode=!!markersRef.current[0]?.service;
       const drawSigns = (stationsOnly = false, priority = false, selectedOnly = false) => {
         if (!scenery || serviceMode) return;
@@ -1455,20 +1457,28 @@ export function CityMap({
           const v = pin.point.clone().project(camera);
           if (Math.abs(v.z) > 1) continue;
           const x = (1 + v.x) * width / 2;
-          const y = (1 - v.y) * height / 2 - 13;
+          if (x < 18 || x > width-18) continue;
+          const store = building?.model === "mart" && (pin.name === shopName ? reserved :
+            scenery.martBounds(pin.name,camera,width,height));
+          // A shared pair is only 36px tall. Leave the narrow space between
+          // the home brief and the cart available for those two tap targets.
+          const shared = tenant && building && selected !== site;
+          const clearance = shared ? 20 : 26;
+          const y = store ? store.top - (shared ? 22 : 31) : (1 - v.y) * height / 2 - 13;
           if (site?.model === "vet" && !inNeighborhood()) continue;
           if (priority && !tenant && (!site || ["vet","grocery","post","education"].includes(site.model))) continue;
           const stationFocus = stationSpace && pin.kind === "station" && pin.name === activeRef.current;
           const ceiling = stationFocus ? 19 : previousView ? 24 : variant === "home" ? 26 : minTop;
           if (stationSpace && x+65 > stationSpace.width) continue;
-          if (x < 18 || x > width-18 || y < ceiling-42 || y > bottom+10) continue;
+          if (y < ceiling-42 || y > bottom+10) continue;
           const signX = THREE.MathUtils.clamp(x, 70, width-70);
-          const anchorY = stationFocus ? Math.max(ceiling,y-25) : work || tenant || site?.daiso ? y-18 : y;
-          const signY = [0,-25,-47,23].map(delta=>anchorY+delta).find(cy=>cy>=ceiling && cy<=bottom && !coversHome(signX,cy-23,cy+23) &&
-            !obstructed(signX,81,cy-26,cy+26) &&
+          const anchorY = store ? y : stationFocus ? Math.max(ceiling,y-25) : work || tenant || site?.daiso ? y-18 : y;
+          const choices = store ? [0,-25,-47,-64] : [0,-25,-47,23];
+          const signY = choices.map(delta=>anchorY+delta).find(cy=>cy>=ceiling && cy<=bottom && !coversHome(signX,cy-23,cy+23) &&
+            !obstructed(signX,81,cy-clearance,cy+clearance) &&
             !occupied.some(o=>Math.abs(o.x-signX)<138 && Math.abs(o.y-cy)<52));
           if (signY == null) continue;
-          if (tenant && building && selected !== site) {
+          if (shared) {
             nodes.push(sharedShopButton(building,signX-34,signY,selectSite), sharedShopButton(tenant,signX+34,signY,selectSite));
             occupied.push({x:signX,y:signY});
             displayedNames.add(building.name);
@@ -1518,7 +1528,7 @@ export function CityMap({
       };
       const padX = Math.min(72, width * 0.18);
       // Reserve the selected shop before nearby landmarks can use its slot.
-      if (selected && (selected.daiso || daisoTenants.has(selected.id))) drawSigns(false,false,true);
+      if (selected && (shopName || selected.daiso || daisoTenants.has(selected.id))) drawSigns(false,false,true);
       if (variantRef.current === "city") drawSigns(true);
       if (variantRef.current !== "city" || markersRef.current.length) {
         if (!projector || !terrainGrid) {
@@ -1948,6 +1958,7 @@ export function CityMap({
       placeCamera();
       const near = inNeighborhood();
       syncExtras(near);
+      if (martSpace && scenery) fitMartCamera(camera, orbit, martSpace, scenery.martBounds, placeCamera);
       syncStreetPads();
       const stops=extras.get("stop");
       if (stops?.visible) {
@@ -2451,6 +2462,14 @@ export function CityMap({
     let previousView: {x:number; z:number; radius:number; theta:number; phi:number} | undefined;
     let activeSheet: HTMLElement | null = null;
     let autoFramePreview = false;
+    const selectedMart = () => {
+      if (!activeRef.current || !layersRef.current.buildings) return;
+      const site = siteByName.get(activeRef.current);
+      const host = site?.daiso?.hostId;
+      const building = host ? sites.find(s=>s.id===host) : site;
+      return building?.model === "mart" ? building.name : undefined;
+    };
+    let martSpace: {name:string; width:number; height:number} | undefined;
     let stationSpace: {width:number; height:number} | undefined;
     let cameraSpace: {width:number; height:number; centerY:number; focal:number} | undefined;
     // A sheet covers the lower map on a phone and the right edge on a desktop.
@@ -2468,6 +2487,9 @@ export function CityMap({
         const dx = !right ? 0 : (hasPlayer || station ? width-activeSheet.offsetLeft :
           Math.min(activeSheet.offsetWidth + 14, width * .47)) / 2;
         const visibleHeight = right ? height : Math.max(1,height-activeSheet.offsetHeight);
+        const mart = selectedMart();
+        martSpace = mart && (autoFramePreview || martSpace) && visibleHeight>82 ?
+          {name:mart, width:width-2*dx, height:visibleHeight} : undefined;
         const dy = right ? 0 : station ? activeSheet.offsetHeight / 2 - Math.min(16,visibleHeight * .08) :
           Math.min(activeSheet.offsetHeight, height * .66) / 2 - 23;
         if (station) {
@@ -2617,8 +2639,9 @@ export function CityMap({
         if (!gesture.anchor) gesture.anchor = groundAt(mid.x, mid.y);
         if (Math.hypot(mid.x - gesture.startMid.x, mid.y - gesture.startMid.y) > 14) gesture.pinchPan = true;
         if (gesture.pinchPan) {
+          martSpace = undefined;
           panByGrab(mid.x, mid.y);
-        } else if (gesture.anchor && gesture.startMid) {
+        } else if (!martSpace && gesture.anchor && gesture.startMid) {
           placeCamera();
           const now = groundAt(gesture.startMid.x, gesture.startMid.y);
           if (now) {
@@ -2637,12 +2660,14 @@ export function CityMap({
       if (gesture.mode === "rotate") {
         orbit.theta -= dx * 0.005;
         orbit.phi = THREE.MathUtils.clamp(orbit.phi + dy * 0.004, 0.28, 1.25);
-      } else if (gesture.anchor) {
-        panByGrab(event.clientX, event.clientY);
       } else {
-        target.x -= dx * orbit.radius * 0.0012;
-        target.z -= dy * orbit.radius * 0.0012;
-        clampTarget();
+        martSpace = undefined;
+        if (gesture.anchor) panByGrab(event.clientX, event.clientY);
+        else {
+          target.x -= dx * orbit.radius * 0.0012;
+          target.z -= dy * orbit.radius * 0.0012;
+          clampTarget();
+        }
       }
       requestPresent(1);
     };
@@ -2655,7 +2680,7 @@ export function CityMap({
       orbit.radius = THREE.MathUtils.clamp(orbit.radius * factor, 180, 16000);
       placeCamera();
       const after = groundAt(clientX, clientY);
-      if (before && after) {
+      if (!martSpace && before && after) {
         target.x += before.x - after.x;
         target.z += before.z - after.z;
         clampTarget();
@@ -2709,6 +2734,7 @@ export function CityMap({
     const onKey = (event: KeyboardEvent) => {
       if (!projector) return;
       handleMapKey(event, target, orbit, resetView, () => {
+        martSpace = undefined;
         markMoving();
         clampTarget();
         publishCenter();
@@ -2884,6 +2910,7 @@ export function CityMap({
           target.x=at.x;
           target.z=at.z;
         }
+        martSpace = undefined;
         autoFramePreview = !!point;
         observePreview(Boolean(point));
         requestPresent(2);

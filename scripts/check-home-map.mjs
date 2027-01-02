@@ -43,7 +43,7 @@ try {
   await page.emulateMedia({reducedMotion:"reduce"});
   assert.equal(await home.evaluate(el=>getComputedStyle(el).animationName),"none");
   await badge.locator(".news-badge").click();
-  const panel = page.locator(".detail-sheet");
+  const panel = page.getByRole("region",{name:"오산문화예술회관",exact:true});
   await panel.locator("button.today-row").first().waitFor();
   assert.equal(count,await panel.locator("button.today-row,.facility-notices:not(.facility-archive .facility-notices) li").count());
   await panel.locator("button.today-row").first().click();

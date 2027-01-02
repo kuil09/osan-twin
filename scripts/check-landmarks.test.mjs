@@ -19,7 +19,7 @@ registerHooks({
 });
 
 const { drapeFacilities, miniatureScene } = await import("../src/lib/map/landmarks.ts");
-const { placeMapCamera } = await import("../src/lib/map/camera.ts");
+const { placeMapCamera, fitMartCamera } = await import("../src/lib/map/camera.ts");
 const { sampleTerrain } = await import("../src/lib/map/project.ts");
 const { layoutFacilities } = await import("../src/lib/map/facility-layout.ts");
 const { hostBuildingMask } = await import("../src/lib/map/host-buildings.ts");
@@ -133,7 +133,9 @@ for (const mobile of [false, true]) {
       assert.ok(Math.abs(((props.drawY ?? y) - to) - (y - from)) < 1e-6, props.name);
     }
     scene.syncSites(new Date("2026-12-31T12:00:00+09:00"));
-    const { boxes, parts } = measure([...scene.models, ...markerMeshes(markers, mobile)]);
+    const landmarks = markerMeshes(markers, mobile);
+    const { boxes, parts } = measure([...scene.models, ...landmarks]);
+    checkMartFrames(scene,mobile,landmarks);
     checkGroves(scene,records,boxes,mobile,t);
     checkSiteView(scene,boxes,mobile,t);
     checkStoreCuts(records, boxes, t);
@@ -268,6 +270,43 @@ function checkGroves(scene, records, facilities, mobile, t) {
   scene.reserveGroves(records);
   scene.syncGroves(entire,height,20000);
   assert.deepEqual(new Set(readTrees().keys()),new Set(unblocked.keys()));
+}
+
+function checkMartFrames(scene, mobile, landmarks) {
+  const stores = scene.siteRecords.filter(r => r.props.kind === "mart");
+  assert.equal(stores.length,3);
+  // Use the real instance layout and the original, unshifted preview target.
+  // Both axes must fit above a phone sheet and left of a desktop sheet.
+  const [w,h,freeW,freeH] = mobile ? [320,504,320,173] : [1280,744,810,744];
+  for (const {x,y,z,props} of stores) {
+    for (const [theta,phi] of [[-.42,.74],[.72,.39],[Math.PI,1.12],[0,1.25]]) {
+      const camera = new THREE.PerspectiveCamera(38,w/h,2,40000);
+      camera.setViewOffset(w,h,(w-freeW)/2,(h-freeH)/2,w,h);
+      const orbit = {theta,phi,radius:180};
+      const target = new THREE.Vector3(x,0,z);
+      const place = () => placeMapCamera(camera,target,orbit,terrain,projector);
+      place();
+      fitMartCamera(camera,orbit,{name:props.name,width:freeW,height:freeH},scene.martBounds,place);
+      const {left,right,top,bottom} = scene.martBounds(props.name,camera,w,h);
+      assert.ok(right>left && bottom>top);
+      assert.ok(left>0 && right<freeW && top>55 && bottom<freeH,
+        JSON.stringify({name:props.name,theta,phi,left,right,top,bottom}));
+      assert.equal(x,target.x);
+      assert.equal(z,target.z);
+      // At street level the flag on the neighbouring school used to cover
+      // the trolley. Cast through both front wheels, stopping at the roof.
+      if (props.id==="emart-osan" && theta===0) {
+        for (const wheelX of [-18,28]) {
+          const wheel = new THREE.Vector3(wheelX,90.5,27).multiplyScalar(.30*props.layoutScale)
+            .add(new THREE.Vector3(props.drawX,props.drawY??y,props.drawZ));
+          const direction = wheel.sub(camera.position);
+          const ray = new THREE.Raycaster(camera.position,direction.clone().normalize(),0,direction.length());
+          const hit = ray.intersectObjects(landmarks,false)[0];
+          assert.ok(!hit,hit && hit.object.userData.siteIds[hit.instanceId]+" 카트 가림");
+        }
+      }
+    }
+  }
 }
 
 function checkStoreCuts(records, boxes, t) {
