@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { chromium, webkit } from "playwright-core";
 
 const base = new URL(process.argv[2] || "http://localhost:3000");
-const { checkedOn } = JSON.parse(readFileSync(new URL("../src/lib/osaek-pay-data.json", import.meta.url), "utf8"));
+const { asOf:checkedOn } = JSON.parse(readFileSync(new URL("../src/lib/live/osaek-reviewed.json", import.meta.url), "utf8"));
 const browser = process.argv.includes("--webkit") ? await webkit.launch() :
   await chromium.launch({channel:"chrome", args:["--enable-unsafe-swiftshader"]});
 try {
@@ -12,6 +12,11 @@ try {
     locale:"ko-KR", timezoneId:"Asia/Seoul", reducedMotion:"reduce", serviceWorkers:"block"});
   page.setDefaultTimeout(25000);
   const errors = [], leaked = [];
+  let proof;
+  const isProjection = url=>url.pathname==="/api/osaek-pay" && url.search==="?view=badges";
+  page.on("response",response=>{
+    if (isProjection(new URL(response.url()))) proof ??= response.json().catch(()=>null);
+  });
   page.on("pageerror", error => errors.push(error.message));
   await page.route("**/*", route => {
     const url = new URL(route.request().url());
@@ -26,10 +31,10 @@ try {
     name:"공개 위치", lat:37.134397, lon:127.072197, dong:"대원1동", address:"경기대로 107",
   })));
 
-  const badge = page.getByRole("link", {name:/오색전 가맹점/});
+  const badge = page.getByRole("link", {name:/오색전 가맹/});
   const check = async (panel, name) => {
     await panel.getByRole("heading", {name, exact:true}).waitFor();
-    const link = panel.getByRole("link", {name:new RegExp("^" + name + " 오색전 가맹점")});
+    const link = panel.getByRole("link", {name:new RegExp("^" + name + " 오색전 가맹")});
     await link.waitFor();
     assert.equal(await badge.count(), 1);
     const href = new URL(await link.getAttribute("href"));
@@ -84,9 +89,35 @@ try {
   await check(detail,"해독한의원");
   await page.goto(new URL("/#site-vet-osan",base).href,{waitUntil:"domcontentloaded"});
   await check(page.locator(".site-panel"),"오산동물병원");
+  // A tab can stay open across midnight. The current sample first moves to
+  // the previously checked list and then disappears on removal by the provider.
+  const template = await proof;
+  assert.ok(template?.revision && template.flags.includes("1"));
+  const start = Date.parse(checkedOn + "T23:59:00+09:00");
+  const tomorrow = new Date(start + 86400000).toISOString().slice(0,10);
+  await page.clock.install({time:new Date(start)});
+  let round = 0;
+  await page.route(isProjection,route=>{
+    round++;
+    return route.fulfill({json:{
+      ...template, asOf:round<3 ? checkedOn : tomorrow, stale:round===2,
+      validUntil:start + [0,60000,180000,600000][Math.min(round,3)],
+      flags:round<3 ? template.flags : template.flags.replaceAll("1","0"),
+    }});
+  });
+  await page.goto(new URL("/market/osaek#성호새싹길-3/소문난국",base).href,{waitUntil:"domcontentloaded"});
+  await badge.filter({hasText:"오색전 가맹점"}).waitFor();
+  await page.clock.fastForward(120000);
+  await badge.filter({hasText:"가맹 이력"}).waitFor();
+  const removed = page.waitForResponse(response=>isProjection(new URL(response.url())));
+  await page.clock.fastForward(120000);
+  await (await removed).finished();
+  await badge.waitFor({state:"detached"});
+  await directory.getByRole("heading",{name:"소문난국",exact:true}).waitFor();
+  assert.equal(round,3);
   assert.deepEqual(leaked, []);
   assert.deepEqual(errors, []);
-  console.log("오색전 · 같은 건물 점포 전환, 뒤로가기, 동네 가게, 병의원, 동물병원, 외부 자동 조회 없음 OK");
+  console.log("오색전 · 같은 건물 점포 전환, 뒤로가기, 동네 가게, 병의원, 동물병원, 자정 갱신·삭제, 외부 자동 조회 없음 OK");
 } finally {
   await browser.close();
 }

@@ -1,3 +1,6 @@
+export const ACADEMY_REVIEW_DAYS = 90;
+export const ACADEMY_FEE_DAYS = 14;
+
 export type Academy = {
   id: string;
   name: string;

@@ -7,6 +7,8 @@ import catalog from "@/lib/osan-catalog.json";
 import jobs from "@/lib/live/jobaba-open.json";
 import pay from "@/lib/live/osaek-reviewed.json";
 import academies from "@/lib/live/academy-directory.json";
+import { ACADEMY_FEE_DAYS, ACADEMY_REVIEW_DAYS } from "@/lib/academies";
+import { PAY_REVIEW_DAYS } from "@/lib/live/osaek-directory";
 import marts from "@/lib/map/marts.json";
 import metro from "@/lib/map/osan-metro.json";
 import rail from "@/lib/map/osan-rail.json";
@@ -75,11 +77,11 @@ function changesFor(report?:Summary["portal"]):Change[] {
 
 function fallback(name:Directory, day:string) {
   if (name==="benefits") return niceDate(benefitsCheckedOn)+"에 검토한 혜택 "+benefits.length+"종의 기본 안내를 사용합니다.";
-  const [date,days] = name==="pay" ? [pay.asOf,31] : name==="jobs" ? [jobs.date,14] : [academies.asOf,91];
+  const [date,days] = name==="pay" ? [pay.asOf,PAY_REVIEW_DAYS+1] : name==="jobs" ? [jobs.date,14] : [academies.asOf,ACADEMY_REVIEW_DAYS+1];
   const age = (Date.parse(day)-Date.parse(date))/DAY_MS;
   if (age<0 || age>=days) return "대체 자료의 사용 기간이 지났습니다.";
   return niceDate(date)+" 검토본을 사용할 수 있습니다." +
-    (name==="academies" && age>14 ? " 교습비와 휴원 정보는 제외합니다." : "");
+    (name!=="academies" || age===0 ? "" : age>ACADEMY_FEE_DAYS ? " 교습비와 휴원 정보는 제외합니다." : " 휴원 정보는 제외합니다.");
 }
 
 function directoryItem(id:Directory, row:Summary, outcome:string|undefined, day:string, now:number):Item {
@@ -214,24 +216,41 @@ function serviceItem(key:Service, row:Relay|null|undefined, now:number, budgets:
     detail:[note,detail].filter(Boolean).join(" ")};
 }
 
+// Use the first excluded Seoul day. Upstream success alone cannot renew
+// the reviewed fallback files or extend existing share links.
+function archiveItem(day:string, id:"jobs"|"pay"|"academy", name:string, reviewed:string, days:number):Item {
+  const cutoff = (n:number)=>niceDate(new Date(Date.parse(reviewed)+n*DAY_MS).toISOString().slice(0,10));
+  const age = (Date.parse(day)-Date.parse(reviewed))/DAY_MS;
+  const left = days-age;
+  const late = left<=0 || age<0;
+  const fees = id==="academy" && age>=ACADEMY_FEE_DAYS+1-3;
+  const notice = id==="academy" ?
+    " 휴원 정보는 검토 당일만, 교습비는 "+cutoff(ACADEMY_FEE_DAYS+1)+" 0시 전까지만 예비 목록에 포함합니다." : "";
+  const end = id==="jobs" ? "대체 자료로 사용하지 않습니다." :
+    "예비 목록과 공유 링크를 중단합니다. 원본 조회는 계속됩니다.";
+  return {
+    id:id+"-archive",group:"수동 검토",name,
+    state:late?"error":left<=3 || fees?"attention":"ok",
+    status:age<0?"검토일 오류":late?"사용 기한 지남":left<=3?"교체 임박":
+      fees?(age>ACADEMY_FEE_DAYS?"교습비 제외":"교습비 제외 임박"):"사용 가능",
+    detail:niceDate(reviewed)+" 검토본입니다. "+cutoff(days)+" 0시부터 "+end+notice,
+  };
+}
+
 function reviewItems(day:string):Item[] {
   const month = day.slice(0,7);
   const shops = marts.filter(m=>m.closedWednesdays?.length);
   const absent = shops.filter(m=>!Object.hasOwn(m.closureCalendar??{},month));
-  const jobExpires = Date.parse(jobs.date)+14*DAY_MS;
-  const left = (jobExpires-Date.parse(day))/DAY_MS;
-  const expires = new Date(jobExpires).toISOString().slice(0,10);
   return [{
     id:"mart-calendar",group:"수동 검토",name:"대형마트 월별 휴점일",
     state:absent.length?"attention":"ok",status:absent.length?"공식 일정 대조 필요":"이번 달 확인",
     detail:absent.length ? absent.map(m=>m.name).join(" · ")+"은 "+month+" 월별 공지 확인 전입니다. 정기 휴무는 예정으로 표시합니다." :
       month+" 월별 공지와 대조했습니다.",
-  },{
-    id:"jobs-archive",group:"수동 검토",name:"잡아바 예비 목록",
-    state:left<=0?"error":left<=3?"attention":"ok",
-    status:left<=0?"사용 기한 지남":left<=3?"교체 임박":"사용 가능",
-    detail:niceDate(jobs.date)+" 검토본입니다. "+niceDate(expires)+" 0시부터 대체 자료로 사용하지 않습니다.",
-  },{
+  },
+  archiveItem(day,"jobs","잡아바 예비 목록",jobs.date,14),
+  archiveItem(day,"pay","오색전 예비 목록·공유",pay.asOf,PAY_REVIEW_DAYS+1),
+  archiveItem(day,"academy","학원 예비 목록·공유",academies.asOf,ACADEMY_REVIEW_DAYS+1),
+  {
     id:"station-calendar",group:"수동 검토",name:"오산역 시간표",
     state:[metro,rail].some(data=>Date.parse(day)-Date.parse(data.asOf)>=90*DAY_MS)?"attention":"ok",
     status:"운행 개정 공지 대조",detail:"전철 "+niceDate(metro.asOf)+" · 일반열차 "+niceDate(rail.asOf)+

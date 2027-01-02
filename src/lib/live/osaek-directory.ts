@@ -1,5 +1,7 @@
 import type { GgMerchant } from "./osaek-register";
 
+export const PAY_REVIEW_DAYS = 30;
+
 type Point = { lat:number; lon:number };
 export type PayAddress = Point & { road:string; lot:string };
 type Building = Point & { dong:string; complex?:string };
@@ -155,5 +157,5 @@ export function reviewDirectory(feed:PayFeed, complexes:readonly Complex[], dist
 
 export function datedReview(archive:PayFeed, day:string) {
   const age=(Date.parse(day)-Date.parse(archive.asOf))/86400000;
-  return age>=0 && age<=30 ? archive : undefined;
+  return age>=0 && age<=PAY_REVIEW_DAYS ? archive : undefined;
 }

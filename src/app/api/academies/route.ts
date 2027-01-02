@@ -1,4 +1,4 @@
-import type { Academy } from "@/lib/academies";
+import { ACADEMY_FEE_DAYS, ACADEMY_REVIEW_DAYS, type Academy } from "@/lib/academies";
 import { sharingFeed } from "@/lib/share-eligibility";
 import { academyDirectory } from "@/lib/live/academy-feed";
 import { locateAcademies, type Building } from "@/lib/live/academy-directory";
@@ -14,7 +14,7 @@ export const maxDuration = 30;
 
 function reviewAge(day: string) {
   const age = (Date.parse(day)-Date.parse(archive.asOf))/DAY_MS;
-  return age>=0 && age<=90 ? age : null;
+  return age>=0 && age<=ACADEMY_REVIEW_DAYS ? age : null;
 }
 
 function respond(items: Academy[], day: string, stale: boolean, validUntil: number) {
@@ -46,7 +46,7 @@ export async function GET(request: Request) {
   const items = archive.items.map(row=>{
     const item={...row};
     if (age>0) delete item.paused;
-    if (age>14) delete item.fees;
+    if (age>ACADEMY_FEE_DAYS) delete item.fees;
     return item;
   });
   const midnight = Date.parse(today+"T00:00:00+09:00")+DAY_MS;

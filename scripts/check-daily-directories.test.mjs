@@ -91,6 +91,13 @@ test("일일 점검과 사용자 요청이 같은 예약·예산을 쓰고 잡�
   const academies=await api("academies");
   assert.ok(!loaded.has("osaek-reviewed.json"));
   const pay=await api("osaek-pay");
+  const {GET:payRead}=await import("../src/app/api/osaek-pay/route.ts");
+  const projection=(query="?view=badges")=>payRead(new Request("https://example.invalid/api/osaek-pay"+query));
+  for(const args of ["?view=badges&store=test","?view=badges&view=badges","?view=all"]) {
+    const blocked=await projection(args);
+    assert.equal(blocked.status,400);
+    assert.equal(blocked.headers.get("cache-control"),"no-store");
+  }
 
   assert.deepEqual(await run(),{jobs:"missing",academies:"missing",pay:"missing"});
   globalThis.payReview.asOf=day;
@@ -149,7 +156,13 @@ test("일일 점검과 사용자 요청이 같은 예약·예산을 쓰고 잡�
   assert.equal(fetch.mock.callCount(),10);
   // Expiry triggers exactly one five-page scan, even with a simultaneous tap.
   t.mock.timers.tick(hour);
-  const [fresh,current]=await Promise.all([run(),pay()]);
+  const [fresh,current,summary]=await Promise.all([run(),pay(),projection().then(r=>r.json())]);
+  assert.deepEqual(Object.keys(summary).sort(),["asOf","flags","revision","stale","validUntil"]);
+  assert.equal(summary.validUntil,current.validUntil);
+  assert.equal(summary.asOf,current.asOf);
+  assert.equal(summary.stale,false);
+  assert.match(summary.flags,/^0+$/);
+  assert.ok(JSON.stringify(summary).length<1024);
   assert.equal(fresh.pay,"ok");
   assert.equal(current.items.length,5000);
   assert.doesNotMatch(JSON.stringify(current),/fixture-|FRCS_NO/);

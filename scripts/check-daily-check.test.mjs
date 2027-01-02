@@ -353,3 +353,26 @@ test("수위 조회 시간 초과는 승인된 형식과 단계만 운영자에�
   assert.doesNotMatch(item("unknown-value").detail,/unknown-value/);
   assert.equal(item("latest-headers").state,"error");
 });
+
+test("정상 조회 중에도 검토본의 교습비·공유 만료 3일 전부터 알리고 서울 자정에 구분한다",async()=>{
+  const archive=async path=>JSON.parse(await readFile(new URL("../src/lib/live/"+path+".json",import.meta.url),"utf8")).asOf;
+  const pay=await archive("osaek-reviewed"), academy=await archive("academy-directory");
+  function row(id,day,n,offset=0) {
+    const at=Date.parse(day+"T00:00:00+09:00")+n*86400000+offset;
+    const view=freshnessView(at,[],null,{});
+    assert.ok(view.items.length<=32);
+    return view.items.find(item=>item.id===id+"-archive");
+  }
+  for(const [id,day,n] of [["pay",pay,31],["academy",academy,91]]) {
+    assert.equal(row(id,day,0).state,"ok");
+    assert.equal(row(id,day,n-3).status,"교체 임박");
+    assert.equal(row(id,day,n,-1).state,"attention");
+    assert.equal(row(id,day,n).state,"error");
+    assert.match(row(id,day,n).detail,/공유 링크/);
+  }
+  assert.equal(row("pay",pay,27).state,"ok");
+  assert.equal(row("academy",academy,12,-1).state,"ok");
+  assert.equal(row("academy",academy,12).status,"교습비 제외 임박");
+  assert.equal(row("academy",academy,15,-1).status,"교습비 제외 임박");
+  assert.equal(row("academy",academy,15).status,"교습비 제외");
+});

@@ -21,10 +21,20 @@ function load(path, dependencies = {}) {
   return exports;
 }
 const pay = load("../src/lib/osaek-pay.ts");
-const { OsaekPay } = load("../src/components/OsaekPay.tsx", {
-  "@/lib/osaek-pay": pay, "./osaek-pay.module.css": {},
+const badges = load("../src/lib/osaek-badges.ts",{
+  "./osaek-pay":pay,"./share":load("../src/lib/share.ts"),
 });
-const render = (name, address) => renderToStaticMarkup(createElement(OsaekPay, { name, address }));
+const { MerchantBadge } = load("../src/components/OsaekPay.tsx", {
+  "@/lib/osaek-pay": pay, "@/lib/osaek-badges":badges,
+  "@/lib/live/client-cache":{}, "./osaek-pay.module.css": {},
+});
+const archive = JSON.parse(readFileSync(new URL("../src/lib/live/osaek-reviewed.json",import.meta.url),"utf8"));
+const feed = {...badges.badgeFlags(archive.items),asOf:archive.asOf,stale:false,validUntil:Date.now()+60000};
+function OsaekPay({name,address,data=feed}) {
+  const merchant = pay.findOsaekPay(name,address);
+  return merchant && createElement(MerchantBadge,{merchant,feed:data});
+}
+const render=(name,address,data)=>renderToStaticMarkup(createElement(OsaekPay,{name,address,data}));
 
 test("가맹점명의 공백만 허용하고 지점명·도로·본번·부번·층·호가 다르면 숨긴다", () => {
   const row = {name:"오색 약국 오산점", address:"경기 오산시 시장길 20-1, 2층 203호 (오산동)"};
@@ -154,7 +164,7 @@ test("경기 목록의 일치 항목만 시청 검색과 조회일을 표시하�
   const html = render(name,address);
   assert.match(html,/오색전 가맹점/);
   assert.match(html,/경기도 목록/);
-  assert.ok(html.includes(pay.osaekPayCheckedOn));
+  assert.ok(html.includes(feed.asOf));
   const merchant = pay.findOsaekPay(name,address);
   assert.ok(html.includes("https://www.osan.go.kr/money/front/member/search.do?keyword=" + encodeURIComponent(merchant.name)));
   assert.doesNotMatch(html,/온누리|카드 결제|모바일 결제|미확인|실시간/);
@@ -231,4 +241,21 @@ test("생활 가게·병의원·약국 상세에 상호와 도로명이 맞는 �
     assert.doesNotMatch(show(kind,name,"경기도 오산시 시장길 9999"),/오색전/);
     assert.doesNotMatch(show("library",name,addr),/오색전/);
   }
+});
+
+test("명부 날짜·중복·다른 배포·자정 만료를 반영하고 상호나 주소를 응답에 싣지 않는다", () => {
+  const {name,address}=localPlaces().find(p=>p.group==="시장" && render(p.name,p.address));
+  const merchant=pay.findOsaekPay(name,address);
+  assert.ok(render(name,address).includes(archive.asOf));
+  assert.ok(JSON.stringify(feed).length<1024);
+  assert.doesNotMatch(JSON.stringify(feed),/가맹|시장길|address|name|lat|lon|items/);
+  for (const rows of [[],[{...merchant,multiple:true}],[merchant,merchant],[{...merchant,address:"평택시 시장길 4"}]]) {
+    assert.equal(render(name,address,{...feed,...badges.badgeFlags(rows)}),"");
+  }
+  for (const override of [{revision:"old"},{flags:"1"},{validUntil:Date.now()},{validUntil:undefined}])
+    assert.equal(render(name,address,{...feed,...override}),"");
+  assert.equal(render(name,address,null),"");
+  const historical=render(name,address,{...feed,stale:true});
+  assert.match(historical,/오색전 가맹 이력/);
+  assert.doesNotMatch(historical,/오색전 가맹점/);
 });

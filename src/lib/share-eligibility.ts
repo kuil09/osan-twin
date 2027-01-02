@@ -1,5 +1,5 @@
-import type { Academy } from "@/lib/academies";
-import type { RegisteredStore } from "@/lib/live/osaek-directory";
+import { ACADEMY_REVIEW_DAYS, type Academy } from "@/lib/academies";
+import { PAY_REVIEW_DAYS, type RegisteredStore } from "@/lib/live/osaek-directory";
 import { payKey } from "@/lib/osaek-search";
 import { DAY_MS, seoulDay } from "@/lib/service-day";
 import { shareCode, type SharedPlace } from "@/lib/share";
@@ -42,7 +42,7 @@ function index(kind: Kind, archive: Archive) {
 
 function validThrough(kind: Kind, archive: Archive, today: string) {
   const start = Date.parse(archive.asOf);
-  const end = start + (kind === "pay" ? 30 : 90) * DAY_MS;
+  const end = start + (kind === "pay" ? PAY_REVIEW_DAYS : ACADEMY_REVIEW_DAYS) * DAY_MS;
   const day = Date.parse(today);
   if (day >= start && day <= end) return new Date(end).toISOString().slice(0, 10);
 }

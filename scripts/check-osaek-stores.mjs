@@ -18,7 +18,7 @@ async function setup(width,height,home=false) {
   page.on("pageerror",e=>errors.push(e.message.split("\n")[0].slice(0,100)));
   page.on("request",req=>{
     const u=new URL(req.url());
-    if (u.pathname==="/api/osaek-pay") requests.push(req);
+    if (u.pathname==="/api/osaek-pay" && u.search!=="?view=badges") requests.push(req);
     if (u.pathname.includes("RegionMnyFacltStus") || u.pathname.includes("osaek-reviewed.json") ||
       u.pathname.startsWith("/money/") || /해독|대원1동|원당로|test-private/i.test(decodeURIComponent(u.search)))
       errors.push("외부 조회 또는 검색어 노출");

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { clayIcon } from "@/lib/clay-icons";
 import { destinationHref, haversineM } from "@/lib/format";
 import { invalidateJson, pollJson } from "@/lib/live/client-cache";
-import type { PayFeed, RegisteredStore } from "@/lib/live/osaek-directory";
+import { PAY_REVIEW_DAYS, type PayFeed, type RegisteredStore } from "@/lib/live/osaek-directory";
 import { findOsaekPay, osaekPayDirectory, osaekPayUrl } from "@/lib/osaek-pay";
 import {
   chooseStore, filterStores, indexStores, industryLabel, initialFilter, pageSize,
@@ -36,7 +36,7 @@ function usable(feed?:Directory|null):feed is Directory {
   if (!feed || !Array.isArray(feed.items) || !feed.items.length) return false;
   if (feed.validUntil!=null && feed.validUntil<=Date.now()) return false;
   const age=(Date.parse(seoulDay(new Date()).date)-Date.parse(feed.asOf))/DAY_MS;
-  return age>=0 && age<=30;
+  return age>=0 && age<=PAY_REVIEW_DAYS;
 }
 
 function useDirectory() {
