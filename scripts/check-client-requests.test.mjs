@@ -146,7 +146,7 @@ test("429와 503의 Retry-After는 초·HTTP 날짜를 따르고 숨긴 동안 �
   assert.deepEqual(rows.at(-1), {ok:true});
 });
 
-test("같은 정류장 재구독·다른 화면·숨김 중 진행 요청을 합치고 원래 30초 주기로 갱신한다", async t => {
+test("같은 정류장 재구독·다른 화면·숨김 중 진행 요청을 합치고 집에서는 예측 분이 바뀔 때 갱신한다", async t => {
   const pending = [], id = "230001100";
   const visible = browser(t, (url, options) => new Promise(resolve => pending.push({url, options, resolve})));
   const old = mount(t,id);
@@ -164,7 +164,7 @@ test("같은 정류장 재구독·다른 화면·숨김 중 진행 요청을 합
   assert.equal(current.read("230001101").arrivals.length, 0);
   current.stop();
   other.stop();
-  t.mock.timers.tick(29_999);
+  t.mock.timers.tick(59_999);
   const reopened = mount(t,id);
   await flush();
   assert.equal(reopened.read().arrivals.length, 1);
@@ -322,4 +322,21 @@ test("짧은 TTL 소비자는 먼저 연 화면의 더 긴 TTL을 물려받지 �
   assert.deepEqual(await cachedJson(url,300_000), {count:1});
   t.mock.timers.tick(30_000);
   assert.deepEqual(await cachedJson(url,30_000), {count:2});
+});
+
+test("집 앞 버스는 분 경계, 상세는 30초, 원본 유효시간은 양쪽에서 우선한다",async t=>{
+  const seen=[];
+  browser(t,async url=>{
+    const id=new URL(url,"https://example.invalid").searchParams.get("stationId");
+    if (url.includes("&only=")) return live(id,{routes:[{name:"53"}],schedule_date:"2027-01-02"});
+    seen.push([id, Date.now()-morning]);
+    return live(id,{checked_at:stamp(-10_000)});
+  });
+  mount(t,"230001151");
+  mount(t,"230001152",true);
+  await flush();
+  t.mock.timers.tick(30_000);await flush();
+  assert.deepEqual(seen,[["230001151",0],["230001152",0],["230001152",30_000]]);
+  t.mock.timers.tick(20_000);await flush();
+  assert.deepEqual(seen.at(-1),["230001151",50_000]);
 });

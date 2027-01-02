@@ -16,9 +16,32 @@ export const INCOMING_FILES = [
 
 export type IncomingFile = (typeof INCOMING_FILES)[number];
 
+// These fixed, shipped JSON inputs do not change within one deployment.
+// Do not store coordinates, derived results or remote observations here.
+type ShippedFile = IncomingFile | "pharmacies.json" | "clinics.json" | "events.json";
+const inputs = new Map<ShippedFile, Promise<unknown>>();
+
+function freezeInput(value:unknown):unknown {
+  if (value && typeof value==="object") {
+    for (const child of Object.values(value)) freezeInput(child);
+    Object.freeze(value);
+  }
+  return value;
+}
+
+export function readShipped<T>(file:ShippedFile):Promise<T> {
+  const hit = inputs.get(file);
+  if (hit) return hit as Promise<T>;
+  const pending = readFile(path.join(DATA,file),"utf8")
+    .then(text => freezeInput(JSON.parse(text)) as T)
+    .catch(error => { inputs.delete(file); throw error; });
+  if (process.env.NODE_ENV !== "development") inputs.set(file,pending);
+  return pending;
+}
+
 export async function readIncoming<T>(file: IncomingFile): Promise<T | null> {
   try {
-    return JSON.parse(await readFile(path.join(DATA, file), "utf8")) as T;
+    return await readShipped<T>(file);
   } catch {
     return null;
   }

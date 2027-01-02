@@ -1,9 +1,9 @@
+import { nearbyHighlights } from "@/lib/live/schedule-clock";
 import { HOME_RADIUS_M, homeDistance, shopListing } from "./home-range";
 import { isLocalShop } from "@/lib/public-exposure";
 import schedules from "@/lib/live/restaurant-hours.json";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
-import { readDataJson, type EventsFile } from "@/lib/data";
+import { readShipped } from "@/lib/incoming";
+import type { EventsFile } from "@/lib/data";
 import { haversineM } from "@/lib/format";
 import { regionalNews, loadNeighborhood, type LifeRecord } from "@/lib/local-data";
 import { libraryHours, medicalHours, openState, activity, type Activity, type HoursMap } from "@/lib/live/hours";
@@ -58,9 +58,9 @@ export type NearbyStop = BoardingStop & { dist_m: number };
 
 export async function nearbyAround(lat: number, lon: number, radiusM = HOME_RADIUS_M, dong = "", shopRadiusM = radiusM) {
   const [pharmacies, clinics, events, relayStops, neighborhood] = await Promise.all([
-    readFile(path.join(process.cwd(), "data", "pharmacies.json"), "utf8").then(text => JSON.parse(text) as PlaceFile),
-    readFile(path.join(process.cwd(), "data", "clinics.json"), "utf8").then(text => JSON.parse(text) as PlaceFile),
-    readDataJson<EventsFile>("events.json"),
+    readShipped<PlaceFile>("pharmacies.json"),
+    readShipped<PlaceFile>("clinics.json"),
+    readShipped<EventsFile>("events.json"),
     loadBoardingStops(),
     loadNeighborhood(undefined, refreshedNotices()),
   ]);
@@ -163,12 +163,7 @@ export async function nearbyAround(lat: number, lon: number, radiusM = HOME_RADI
 
   // Label and highlight budgets belong to the map, not the health directory.
   // Keep every local schedule when a separate public map feed is unavailable.
-  const openPlaces = places.filter(place => place.open);
-  const highlights = openPlaces.slice(0, 12);
-  for (const kind of ["pharmacy", "shop"] as const) {
-    const closest = openPlaces.find(place => place.kind === kind);
-    if (closest && !highlights.includes(closest)) highlights.push(closest);
-  }
+  const highlights = nearbyHighlights(places);
   const localEvents = neighborhood.events;
   const lifePlacesOut = lifePlaces.sort((a,b) => (a.dist_m ?? Infinity) - (b.dist_m ?? Infinity));
 

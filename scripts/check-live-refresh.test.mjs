@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test, after } from "node:test";
 import { registerHooks } from "node:module";
-import { pollNearby } from "../src/lib/live/poll-nearby.ts";
+import { nearbyDelay, pollNearby } from "../src/lib/live/poll-nearby.ts";
 import { pollJson } from "../src/lib/live/client-cache.ts";
 
 
@@ -65,14 +65,16 @@ test("#44 집 주변 POST는 대기 중인 응답과 탭 복귀를 합치며 숨
   requests[0].resolve(Response.json(1));
   await flush();
   visibility();
-  t.mock.timers.tick(61_000);
+  t.mock.timers.tick(599_999);
+  assert.equal(requests.length,1);
+  t.mock.timers.tick(1);
   visibility(true);
   visibility();
   assert.equal(requests.length, 2);
   requests[1].resolve(Response.json(2));
   await flush();
   visibility(true);
-  t.mock.timers.tick(120_000);
+  t.mock.timers.tick(600_000);
   assert.equal(requests.length, 2);
   visibility();
   assert.equal(requests.length, 3);
@@ -174,7 +176,7 @@ test("#49 실패한 최초 요청은 즉시 재시도하고 마지막 정상 시
   calls[1].resolve(Response.json("fresh"));await flush();
   errors[0].retry();
   assert.equal(calls.length,2);
-  t.mock.timers.tick(60_000);
+  t.mock.timers.tick(600_000);
   calls[2].resolve(new Response("{broken"));await flush();
   assert.deepEqual(received,["fresh"]);
   assert.equal(errors[1].last,new Date(morning).toISOString());
@@ -355,4 +357,12 @@ test("#144 도로 API는 관측이 2초 남은 구간에서 CDN 1초만 허용�
   assert.deepEqual(await response.json(),{roads:items,fetchedAt,unavailable:false,stale:false});
   t.mock.timers.tick(1);
   assert.equal((await read()).headers.get("cache-control"),"no-store");
+});
+
+test("주변 목록 10분 재사용 중에도 자정에는 당일 자료를 다시 읽는다", () => {
+  const at=Date.parse("2027-01-01T23:59:55+09:00");
+  assert.equal(nearbyDelay(at,at-20_000),5_000);
+  assert.equal(nearbyDelay(at+5_000,at),0);
+  assert.equal(nearbyDelay(morning,morning+1),0);
+  assert.equal(nearbyDelay(morning,morning-80_000),520_000);
 });

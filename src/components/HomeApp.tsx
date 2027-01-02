@@ -57,7 +57,8 @@ import { todayWeatherLabel, weatherTime } from "@/lib/weather-status";
 import { HealthList, type HealthKind } from "./HealthList";
 import { homeHealth, type MedicalBatch } from "@/lib/home-health";
 import { DailyBrief } from "./DailyBrief";
-import { pollNearby } from "@/lib/live/poll-nearby";
+import { atLocalMinute, nearbyHighlights, onScheduleMinute } from "@/lib/live/schedule-clock";
+import { nearbyDelay, pollNearby } from "@/lib/live/poll-nearby";
 import { Traffic, TrafficBar, useTraffic, IncidentRows } from "./Traffic";
 import { courseTitle, milestoneTime, applicationTiming, eventSessions, waitlistFor, changeIsCurrent, eventDates as lifeWhen, referenceLabel, type DatedNotice, type ApplicationDates } from "@/lib/life-timing";
 import { currentArticle, currentEvents, currentVenue } from "@/lib/current-articles";
@@ -473,6 +474,19 @@ export function HomeApp({
   const [civic, setCivic] = useState<HomeMarker | null>(null);
   const [savedVenue, setVenueNews] = useState<(VenueNews & {markerId:string}) | null>(null);
   const [place, setPlace] = useState<NearbyPlace | null>(null);
+  const hasNearby = !!snapshot;
+  useEffect(() => {
+    if (!home || editing || unavailable || !hasNearby) return;
+    return onScheduleMinute(now => {
+      setNearby(last => {
+        if (!last) return last;
+        const places=last.places.map(p=>atLocalMinute(p,now));
+        return {...last, places, open_places:nearbyHighlights(places),
+          life_places:last.life_places.map(p=>atLocalMinute(p,now))};
+      });
+      setPlace(last=>last ? atLocalMinute(last,now) : null);
+    });
+  }, [home, editing, unavailable, hasNearby]);
   const [savedLife, setLife] = useState<LifeItem | null>(null);
   const [clockTick, updateClock] = useState(0);
   useEffect(() => {
@@ -727,9 +741,9 @@ export function HomeApp({
     if (!wantsSchedule) return;
     // A draft pin stays in this browser. The schedule and map directories
     // are citywide feeds that work before any home has been saved.
-    return pollJson<PublicSchedule>("/api/calendar",60_000,result=>{
+    return pollJson<PublicSchedule>("/api/calendar",5*60_000,result=>{
       setPublicSchedule(previous=>Array.isArray(result?.local_events) ? result : previous ?? null);
-    });
+    },60_000);
   },[wantsSchedule,publicRetry]);
 
   // A direct guide or shared-place visit can work entirely from the public
@@ -741,9 +755,9 @@ export function HomeApp({
   useEffect(() => {
     if (!home || editing || guideOpen || publicLanding || serviceRoute(location.hash) || location.hash==="#services") return;
     const recent=lastNearby.current;
-    const delay=recent?.home===home ? Math.max(0,60_000-(performance.now()-recent.time)) : 0;
+    const delay=recent?.home===home ? nearbyDelay(Date.now(),recent.time) : 0;
     return pollNearby<NearbyPayload>(home, payload => {
-      lastNearby.current={home,time:performance.now()};
+      lastNearby.current={home,time:Date.now()};
       setFailure(undefined);
       setNearby(payload);
       setPlace(previous => previous && ([...payload.places, ...payload.open_places, ...payload.life_places].find(item => item.id === previous.id) ?? previous));
@@ -1346,7 +1360,7 @@ export function HomeApp({
         roadFeed={roadFeed}
         focus={home}
         {...mapWeather}
-        busMode={servicing ? "off" : "nearby"} onVehicles={setVehicles}
+        busMode={sheet && sheet!=="vehicle" && sheet!=="bus" ? "off" : "nearby"} onVehicles={setVehicles}
         nearbyRoutes={platformRoutes(busStop)}
         markers={servicing ? services.markers : trafficOpen ? [...cameraMarkers,...stops.markers] : markers}
         activeId={activeMarker ?? site?.name ?? (sheet==="venue" ? venueCivic?.id ?? venuePlace?.id ?? savedVenue?.markerId : undefined)}

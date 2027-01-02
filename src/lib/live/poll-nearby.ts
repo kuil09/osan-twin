@@ -1,3 +1,14 @@
+// Nearby lists contain local schedules; only their reference data and
+// notices need the network. Business clocks advance separately on device.
+export const NEARBY_PERIOD = 10 * 60_000;
+export function nearbyDelay(now:number, receivedAt:number) {
+  const elapsed = now - receivedAt;
+  // Local events and notices have a KST day boundary.
+  const midnight = Math.floor((now + 9*3600_000) / 86_400_000) * 86_400_000 - 9*3600_000;
+  return elapsed < 0 || receivedAt < midnight ? 0
+    : Math.max(0, Math.min(NEARBY_PERIOD - elapsed, midnight + 86_400_000 - now));
+}
+
 // One subscription per position. Never put the coordinates or result in the
 // public feed cache. A hidden tab resumes the existing deadline, not a new poll.
 export function pollNearby<T>(
@@ -5,7 +16,6 @@ export function pollNearby<T>(
   onFailure?: (retry: () => void, lastReceived: string | null) => void,
   isCurrent: () => boolean = () => true,
 ) {
-  const period = 60_000;
   let due = Date.now() + debounceMs;
   let timer = 0;
   let timeout = 0;
@@ -32,7 +42,7 @@ export function pollNearby<T>(
     if (!isCurrent()) return;
     const request = new AbortController();
     current = request;
-    due = Date.now() + period;
+    const started = Date.now();
     timeout = window.setTimeout(() => request.abort(), 20_000);
     void fetch("/api/nearby", {
       method: "POST", body: new URLSearchParams({lat: String(lat), lon: String(lon)}),
@@ -43,12 +53,14 @@ export function pollNearby<T>(
       if (stopped || request.signal.aborted || !isCurrent()) return;
       // checked_at is the pharmacy dataset date, not a request sequence.
       receive(data);
+      const at = Date.now();
+      due = at + nearbyDelay(at, started);
       failures = 0;
       lastReceived = new Date(Date.now()).toISOString();
     }).catch(() => {
       if (stopped) return;
       failures++;
-      due = Date.now() + (failures === 1 ? 10_000 : failures === 2 ? 30_000 : period);
+      due = Date.now() + (failures === 1 ? 10_000 : failures === 2 ? 30_000 : 60_000);
       onFailure?.(retry, lastReceived);
     }).finally(() => {
       window.clearTimeout(timeout);

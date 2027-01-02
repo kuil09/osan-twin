@@ -44,7 +44,7 @@
 3. `loadNeighborhood`가 `noticeKey`로 중복 원문을 정리하고 검증한 공지와 기관 일정을 합친다. `live/local-refresh.ts`가 추가하는 나이스 일정의 권한·저장·누락 대응은 [동네 공지와 학교 일정](local-notices.md)을 따른다. 교육 API가 중단돼도 수동 확인분을 보존한다.
 4. `event-calendar.ts`는 시작과 끝의 차이가 2일 이상인 행사와 월별 강좌를 기간 목록으로 분리한다. `life-timing.ts`에서 접수·대기·행사 회차·휴관·후속 일정을 구분한다. `current-articles.ts`는 마감 뒤 열린 화면도 다시 판정한다. 선착순 공지에 임의의 마감 시각을 넣지 않는다. 공유 링크는 `calendar-link.ts`가 날짜·분류·공개 ID만 사용한다.
 
-집 등록 전에는 일정·지원·세부 공지 화면을 열었을 때 공개 일정 `/api/calendar`를 60초마다 조회한다. 응답 캐시는 브라우저 30초·공유 60초이며 오류 시 직전 공개 일정이 있으면 유지한다. 등록 후 `live/poll-nearby.ts`가 집 좌표를 `/api/nearby`의 POST 본문으로 전송한다. 응답은 `no-store`이며 평소 60초, 제한 시간 20초, 실패 시 10초→30초→60초 간격으로 재시도한다. 이전 자료의 수신 시각과 재시도 동작을 확인한다. 전체 생활 자료와 일정 갱신 상태는 `/api/life`의 `events`와 `refresh`에서 점검한다. `readIncoming`으로 읽는 개별 파일이 없거나 파싱에 실패하면 관련 목록이 비어 보일 수 있다.
+집 등록 전에는 일정·지원·세부 공지 화면을 열었을 때 공개 일정 `/api/calendar`를 5분마다 조회한다. 응답 캐시는 브라우저 30초·공유 60초이며 오류 시 직전 공개 일정이 있으면 유지한다. 등록 후 `live/poll-nearby.ts`가 집 좌표를 `/api/nearby`의 POST 본문으로 전송한다. 개인별 응답은 `no-store`이며 평소 10분마다 새로 읽고, 한국 날짜가 바뀌면 일찍 다시 읽는다. 제한 시간은 20초이며 실패 시 10초→30초→60초 간격으로 재시도한다. 이전 자료의 수신 시각과 재시도 동작을 확인한다. 전체 생활 자료와 일정 갱신 상태는 `/api/life`의 `events`와 `refresh`에서 점검한다. 같은 배포 인스턴스에서 `readShipped`는 고정된 공개 입력만 한 번 읽고 동결한다. 실패한 파일은 다음 요청에서 다시 읽는다. `readIncoming`으로 읽는 개별 파일이 없거나 파싱에 실패하면 관련 목록이 비어 보일 수 있다.
 
 검증은 `check-notice-feed`, `check-notice-closures`, `check-dong-notices`, `check-event-calendar`, `check-calendar-applications`, `check-municipal-calendar` 테스트를 사용한다. 실제 화면에서는 같은 행사의 신청일·방문일·휴관일을 각각 열어 비교한다. [행정동별 대조 방법](dong-coverage.md)도 참고한다.
 

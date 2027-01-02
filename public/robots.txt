@@ -1,0 +1,7 @@
+User-agent: *
+Disallow: /api/nearby
+Disallow: /api/usage
+Disallow: /api/reports
+Disallow: /api/posts
+Disallow: /api/place-videos/players
+Disallow: /shared-place

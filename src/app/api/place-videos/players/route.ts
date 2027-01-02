@@ -1,6 +1,8 @@
 import { eligiblePlayers } from "@/lib/live/place-videos";
 
-export async function GET() {
+export async function GET(request: Request) {
+  // Never fan out a cache-busting URL to a provider.
+  if (new URL(request.url).search) return new Response(null, {status:400,headers:{"Cache-Control":"no-store"}});
   const key=process.env.YOUTUBE_DATA_API_KEY?.trim();
   try {
     const ids=key ? await eligiblePlayers(key) : [];

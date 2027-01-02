@@ -89,7 +89,7 @@
 
 1. [도착 API](../src/app/api/arrivals/route.ts) `/api/arrivals?stationId=…`는 숫자 6~12자리와 승차 가능한 정류장 여부를 먼저 확인한다. [경기도 도착정보](https://www.data.go.kr/data/15080346/openapi.do) `https://apis.data.go.kr/6410000/busarrivalservice/v2/getBusArrivalListv2`를 `/gbis/arrival` 중계로만 조회한다. `format=json`, `response.msgBody.busArrivalList`를 사용한다. `localhost`나 `127.0.0.1` 등 `localHost`가 분류한 호스트에서만 기본적으로 꺼진다. 이 경우 도착은 `OSAN_LIVE_BUSES=1`과 중계를 사용해야 조회한다. 개발 모드만으로 외부 호출을 막지는 않는다. GBIS 위치에는 직접 키 경로도 있다. `OSAN_DISABLE_LIVE_BUSES=1` 또는 `OSAN_LIVE_BUSES=0`이면 도착·위치의 외부 갱신을 중지한다.
 2. [서버](../src/lib/live/arrivals.ts)는 `X-Fetched-At`·`X-Age`를 대조하고 `X-Stale`·중계 만료·120초 경과 시 예측을 숨긴다. `4/04`는 정상 빈 결과다. 다른 정류장·`STOP`·`WAIT`·종착 전용 노선을 제외하고 경과 분을 뺀 첫 유효 예측을 선택한다. 1번이 지나갔으면 2번의 잔여 정류장 수와 차량 특성까지 함께 쓴다. 번호·ID가 일치한 노선만 방향에 연결하고 도착순 최대 8건을 반환한다.
-3. [화면](../src/lib/live/use-arrivals.ts)은 기본 30초 간격에 숨긴 탭에서는 멈춘다. `stale`·`limited`면 `refresh_at`에 맞춰 각각 최대 90초·10분 대기한다. 일량을 모두 쓴 경우 서버는 자정까지 외부 요청을 막는다. 실시간 응답은 `no-store`다. 1.5초 이상 기다리거나 실패하면 해당 정류장의 `only=timetable`을 별도로 읽는다. 이 경로는 외부 호출 없이 경유 순서·배차·내일 변경분을 주고 브라우저 최대 5분, CDN 최대 1시간, 모두 자정 전에 만료한다. `day`는 클라이언트 캐시 구분용이며 응답 기준일은 서버의 한국 날짜다.
+3. [화면](../src/lib/live/use-arrivals.ts)은 정류장 상세에서 30초, 집 앞 요약에서는 예측의 다음 분 경계까지 기다린다. 제공처 만료나 2분 표시 제한이 더 빠르면 먼저 갱신한다. 숨긴 탭에서는 멈춘다. `stale`·`limited`면 `refresh_at`에 맞춰 각각 최대 90초·10분 대기한다. 일량을 모두 쓴 경우 서버는 자정까지 외부 요청을 막는다. 실시간 응답은 `no-store`다. 1.5초 이상 기다리거나 실패하면 해당 정류장의 `only=timetable`을 별도로 읽는다. 이 경로는 외부 호출 없이 경유 순서·배차·내일 변경분을 주고 브라우저 최대 5분, CDN 최대 1시간, 모두 자정 전에 만료한다. `day`는 클라이언트 캐시 구분용이며 응답 기준일은 서버의 한국 날짜다.
 4. [운행표](../src/lib/live/bus-schedule.ts)는 공휴일을 먼저 확인하고 일요일·토요일·평일을 구분한다. 공휴일 자료가 없으면 첫차·막차를 비워 둔다. 배차 간격은 양쪽 값이 모두 유효해야 한다. 회차점과 승강장 방문 순서가 모호하면 방향을 추정하지 않는다. 첫차·막차는 출발지 또는 회차지의 **출발 시각**이다. 정류장 도착으로 환산하지 않는다.
 
 ### 차량 위치와 비용
@@ -98,7 +98,7 @@
 - [차량 조합부](../src/lib/live/buses.ts)에서 TAGO 연결 노선은 `/tago/location` 또는 `/tago/locations`를 쓴다. 국토교통부 `https://apis.data.go.kr/1613000`의 [TAGO 위치](https://www.data.go.kr/data/15098533/openapi.do) `/BusLcInfo/GetRouteAcctoBusLcList`는 [노선 인허가 도시 코드](../relay/src/tago-routes.ts), [TAGO 노선 목록](https://www.data.go.kr/data/15098529/openapi.do) `/BusRouteInfo/GetRouteNoList`는 오산 `31140`으로 요청한다. `_type=json`의 `gpslati`·`gpslong`을 정류장에 맞춘다. 40m 이내 후보와 이전 순번을 우선하고 후보가 없으면 가장 가까운 정류장을 쓴다. 모형은 위치 참고용이다.
 - 나머지 노선의 [경기도 위치정보](https://www.data.go.kr/data/15080648/openapi.do) `https://apis.data.go.kr/6410000/buslocationservice/v2/getBusLocationListv2`는 `/gbis/location` 또는 단독 서버의 직접 경로로 JSON을 받는다. `stationSeq`와 `stationId`, 동일 정류장, 보조 위치표 순으로 맞춘다. TAGO 실패 시 다른 공급자로 같은 노선을 재조회하지 않는다. GBIS 직접 경로의 일 850회 제한은 프로세스 단위다.
 - [GBIS 중계](../relay/src/gbis.ts)는 위치·도착 각각 한국 날짜당 최대 850회다. 위치는 최근 30분, 도착은 최근 2분의 활성 대상 수로 간격을 조정한다. 도착의 현재 허용 여유가 45회보다 크면 90초다. [TAGO 중계](../relay/src/tago.ts)는 위치 일 8,500회·최소 30초, 노선 목록 일 40회·12시간이다. 한도·오류 대기와 헤더 해석은 [중계 설명](../relay/README.md)을 따른다.
-- 앱은 같은 노선의 동시 요청을 합친다. 갱신 하한은 TAGO 단일 선택 30초·그 외 60초, GBIS 120초·23~05시대 360초다. 중계가 더 긴 간격을 요구하면 그 값을 따른다. 지도는 선택 TAGO 30초, 나머지 60초마다 확인한다. [표시 필터](../src/lib/live/bus-positions.ts)는 노선·차량 시각을 각각 검사하고 오래됨·10분 경과·30초 초과 미래 값을 제거한다. 위치가 없는 노선을 운행 종료로 단정하지 않는다.
+- 앱은 같은 노선의 동시 요청을 합친다. 갱신 하한은 TAGO 단일 선택 30초·그 외 60초, GBIS 120초·23~05시대 360초다. 중계가 더 긴 간격을 요구하면 그 값을 따른다. 지도는 선택 TAGO 30초, 나머지 60초마다 확인한다. 집 지도 위에 버스·차량 외의 상세창을 열면 자동 위치 조회를 멈춘다. [표시 필터](../src/lib/live/bus-positions.ts)는 노선·차량 시각을 각각 검사하고 오래됨·10분 경과·30초 초과 미래 값을 제거한다. 위치가 없는 노선을 운행 종료로 단정하지 않는다.
 
 ## 오산역 전철·일반열차·환승
 

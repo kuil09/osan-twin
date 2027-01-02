@@ -37,14 +37,20 @@ function currentFeed(feed: Feed) {
   return feed.arrivals.length ? { ...feed, arrivals: [] } : feed;
 }
 
-function predictions(id: string) {
+function predictions(id: string, detail:boolean) {
   return cachedRequest<Feed>("/api/arrivals?stationId=" + encodeURIComponent(id), 600_000, {
     cache: "no-store", timeoutMs: 12_000, retryMs: interval,
     expiresAt(next, now) {
       if (next.station_id !== id || !Array.isArray(next.arrivals) ||
           !["ok", "limited", "unavailable", "stale"].includes(next.status)) throw new Error("Invalid arrival feed");
       const valid = validThrough(next, now);
-      if (valid > now) return Math.min(now + interval, valid);
+      if (valid > now) {
+        // The home brief needs a new number at the next prediction minute,
+        // never beyond a publisher deadline. Keep the detail view at 30 s.
+        const elapsed = Math.max(0, now-Date.parse(next.checked_at!));
+        const nextMinute = now + (60_000 - elapsed%60_000);
+        return Math.min(detail ? now+interval : nextMinute, valid);
+      }
       const refresh = Date.parse(next.refresh_at ?? "");
       if ((next.status === "limited" || next.status === "stale") && Number.isFinite(refresh)) {
         const max = next.status === "limited" ? 600_000 : 90_000;
@@ -124,7 +130,7 @@ export function useArrivals(stationId?: string, showJourney = false) {
     const load = async () => {
       if (document.hidden) return;
       const token = ++generation;
-      const entry = predictions(id);
+      const entry = predictions(id, showJourney);
       fallback = window.setTimeout(localTimetable, 1500);
       try {
         const next = await entry.pending;
@@ -182,7 +188,7 @@ export function useArrivals(stationId?: string, showJourney = false) {
       window.clearTimeout(expiry);
       document.removeEventListener("visibilitychange", visibility);
     };
-  }, [stationId]);
+  }, [stationId, showJourney]);
 
   // During a platform switch React renders before effect cleanup.
   const current = feed && feed.station_id === stationId ? currentFeed(feed) : undefined;

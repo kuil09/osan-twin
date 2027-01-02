@@ -19,6 +19,7 @@ import { useTraffic, type RoadFeed } from "./Traffic";
 import { RoadMapLegend } from "./TrafficControls";
 import { isTrafficFresh } from "@/lib/map/traffic-lines";
 import { pollJson } from "@/lib/live/client-cache";
+import { atLocalMinute, DIRECTORY_PERIOD, onScheduleMinute } from "@/lib/live/schedule-clock";
 import { GBIS_SEARCH, positionView, selectedVehicle, type MapVehicle, type PositionFeed, type RouteInfo } from "@/lib/live/bus-positions";
 export type { MapVehicle } from "@/lib/live/bus-positions";
 import { siteActivity } from "@/lib/map/site-status";
@@ -3155,11 +3156,12 @@ export function CityMap({
 
   useEffect(() => {
     type Places = Partial<Record<PlaceLayer | "others", OpenPlace[]>> & {generated_at?:string};
-    const stopPlaces = pollJson<Places>("/api/places", 60_000, places => {
+    let snapshot:Places|null = null;
+    const display = (places:Places|null, now:Date) => {
       const current = places ? [
         ...placeLayers.flatMap(kind => places[kind] ?? []),
         ...(places.others ?? []).filter(p => Object.values(placeIcons).includes(p.kind)),
-      ] : null;
+      ].map(p=>atLocalMinute(p,now)) : null;
       // Keep addresses and geometry if the endpoint is temporarily unavailable.
       // Never carry opening status or countdowns across a failed observation.
       const list = current ?? (livePayloadRef.current?.places ?? []).map((p): OpenPlace => ({
@@ -3175,7 +3177,12 @@ export function CityMap({
         const match = list.find(place => place.id === previous.placeId);
         return match ? livePlaceDetail(match) : {...previous, tag:undefined, activityText:undefined};
       });
-    });
+    };
+    const stopPlaces = pollJson<Places>("/api/places", DIRECTORY_PERIOD, places => {
+      snapshot = places;
+      display(places, new Date());
+    }, 60_000);
+    const stopClock = onScheduleMinute(now => { if (snapshot) display(snapshot,now); });
     const stopWater = watchWater(view => {
       setWaterView(view);
       const {reading} = view;
@@ -3189,6 +3196,7 @@ export function CityMap({
       apiRef.current?.setGauge(next);
     });
     return () => {
+      stopClock();
       stopPlaces();
       stopWater();
     };

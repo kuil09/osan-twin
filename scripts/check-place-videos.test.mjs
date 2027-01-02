@@ -18,8 +18,10 @@ registerHooks({
 const {channels,parseUploads,reviewedTitle,videoAccess,watchUrl}=await import("../src/lib/live/youtube.ts");
 const {selectVideos}=await import("../src/lib/live/place-videos.ts");
 const {focusedPost}=await import("../src/lib/map/post-label.ts");
-const {GET:list}=await import("../src/app/api/place-videos/route.ts");
-const {GET:players}=await import("../src/app/api/place-videos/players/route.ts");
+const {GET:listRoute}=await import("../src/app/api/place-videos/route.ts");
+const {GET:playerRoute}=await import("../src/app/api/place-videos/players/route.ts");
+const list=()=>listRoute(new Request("https://example.invalid/api/place-videos"));
+const players=()=>playerRoute(new Request("https://example.invalid/api/place-videos/players"));
 const now=new Date("2027-01-01T00:02:00+09:00");
 const account=channels.city;
 const videoId="a23b56c89_d";

@@ -19,8 +19,10 @@ function waterFeed(feed: FeedState): FeedState {
 }
 
 export async function GET(request: Request) {
+  const query = new URL(request.url).search;
+  if (query && query !== "?only=water") return new Response(null, {status:400,headers:{"Cache-Control":"no-store"}});
   const host = request.headers.get("x-forwarded-host") || request.headers.get("host") || "";
-  const feeds = await getKeyedFeeds(new URL(request.url).searchParams.get("only") === "water", host);
+  const feeds = await getKeyedFeeds(query === "?only=water", host);
   return NextResponse.json({
     generated_at_kst: new Date().toISOString(),
     feeds: feeds.map(waterFeed).map((feed) => ({

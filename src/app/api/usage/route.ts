@@ -2,6 +2,8 @@ import { isUsageEvent, usageConsent, type UsageEvent } from "@/lib/usage";
 
 const counters = new Map<UsageEvent, number>();
 let currentDay = "";
+let prunedDay = "";
+let pruning = false;
 let period = 0;
 let accepted = 0;
 
@@ -52,17 +54,24 @@ export async function POST(request: Request) {
     aggregateLocally(day, feature);
     return reply(204);
   }
+  // Run the retention pass once per active process and KST day, in the
+  // same statement as its increment. Failed writes do not mark it done.
+  const prune = !pruning && day > prunedDay;
+  if (prune) pruning = true;
   try {
     const { sql } = await import("@/lib/db");
+    const cleanup = prune ? "with expired as (delete from usage_daily where day < $1::date - 89) " : "";
     await sql(
-      `with expired as (delete from usage_daily where day < $1::date - 89)
-       insert into usage_daily(day, feature, total) values ($1::date, $2, 1)
+      cleanup + `insert into usage_daily(day, feature, total) values ($1::date, $2, 1)
        on conflict(day, feature) do update set total = usage_daily.total + 1`,
       [day, feature],
     );
+    if (prune) prunedDay = day;
     return reply(204);
   } catch {
     // No event-level logging or secondary delivery on failure.
     return reply(503);
+  } finally {
+    if (prune) pruning = false;
   }
 }

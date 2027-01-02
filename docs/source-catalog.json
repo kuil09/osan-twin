@@ -60,8 +60,8 @@
     "use": "기관별 요일, 공휴일, 자정 경계와 예외를 반영한다. 시간 정보가 없으면 진료 여부를 단정하지 않는다.",
     "files": ["data/clinics.json", "data/pharmacies.json", "src/lib/map/vets.json"],
     "routes": ["places"],
-    "code": ["src/lib/live/places.ts", "src/lib/live/hours.ts", "src/lib/home-health.ts", "src/lib/map/services.ts", "src/lib/map/site-status.ts", "relay/src/public-readings.ts"],
-    "tests": ["scripts/check-service-day.test.mjs", "scripts/check-family-visit.test.mjs", "relay/check-public-readings.test.mjs"],
+    "code": ["src/lib/live/schedule-clock.ts", "src/lib/live/places.ts", "src/lib/live/hours.ts", "src/lib/home-health.ts", "src/lib/map/services.ts", "src/lib/map/site-status.ts", "relay/src/public-readings.ts"],
+    "tests": ["scripts/check-traffic-cost.test.mjs", "scripts/check-service-day.test.mjs", "scripts/check-family-visit.test.mjs", "relay/check-public-readings.test.mjs"],
     "views": ["src/components/HealthList.tsx", "src/components/OpeningHours.tsx"]
   },
   {
@@ -383,11 +383,11 @@
     "origin": "저장소 내부 생성 기록·기술 구성",
     "sources": [],
     "use": "manifest는 초기 패키지의 지정 파일만 검증한다. 파일 공개 허용 목록과 서버 전용 자료를 따로 검사한다. pilot과 cleanup은 초기 기획·감사 근거다.",
-    "files": ["data/manifest.json", "data/pilot.json", "data/cleanup.json", "public/licenses/pretendard.txt", "public/file.svg", "public/globe.svg", "public/next.svg", "public/vercel.svg", "public/window.svg"],
+    "files": ["public/robots.txt", "data/manifest.json", "data/pilot.json", "data/cleanup.json", "public/licenses/pretendard.txt", "public/file.svg", "public/globe.svg", "public/next.svg", "public/vercel.svg", "public/window.svg"],
     "routes": [],
     "code": ["src/lib/live/cache.ts", "src/lib/live/provider-request.ts", "src/lib/live/client-cache.ts", "src/lib/live/proxy.ts", "src/lib/live/service-key.ts", "src/lib/live/sanitize.ts", "src/lib/public-tools.ts", "relay/src/index.ts", "relay/src/xml.ts", "relay/wrangler.jsonc", "scripts/migrate.mjs", "next.config.ts", "vercel.json", "public/llms.txt", "public/webmcp.md", "src/lib/format.ts", "src/lib/labels.ts", "scripts/check-sources.mjs", "package.json", "scripts/check-source-site.mjs", "scripts/prepare-web-release.py", "relay/src/relay-guard.ts", "src/lib/live/provider-budget.ts", "src/lib/live/public-directory.ts"],
-    "tests": ["scripts/check-mobile-navigation.mjs", "scripts/check-detail-journey.mjs", "scripts/check-daily-dates.mjs", "scripts/check-home-finder.mjs", "scripts/check-home-pins.mjs", "scripts/check-weather-ui.mjs", "scripts/check-traffic-ui.mjs", "scripts/check-theme.mjs", "scripts/check-live-cache.test.mjs", "scripts/check-provider-request.test.mjs", "scripts/check-public-tools.test.mjs", "scripts/check-webmcp.mjs", "scripts/check-source-dates.test.mjs", "scripts/check-source-catalog.test.mjs", "scripts/check-source-site.test.mjs", "scripts/check-web-release.test.mjs", "scripts/check-client-requests.test.mjs", "scripts/check-provider-budget.test.mjs", "scripts/check-public-directory.test.mjs"],
-    "views": ["src/components/HomeApp.tsx", "src/components/usePanelStack.ts", "src/components/PublicTools.tsx", "src/components/AppShell.tsx", "src/app/layout.tsx", "src/app/page.tsx", "src/app/map/page.tsx", "src/app/search/page.tsx", "src/app/sources/page.tsx"]
+    "tests": ["scripts/check-traffic-cost.test.mjs", "scripts/check-mobile-navigation.mjs", "scripts/check-detail-journey.mjs", "scripts/check-daily-dates.mjs", "scripts/check-home-finder.mjs", "scripts/check-home-pins.mjs", "scripts/check-weather-ui.mjs", "scripts/check-traffic-ui.mjs", "scripts/check-theme.mjs", "scripts/check-live-cache.test.mjs", "scripts/check-provider-request.test.mjs", "scripts/check-public-tools.test.mjs", "scripts/check-webmcp.mjs", "scripts/check-source-dates.test.mjs", "scripts/check-source-catalog.test.mjs", "scripts/check-source-site.test.mjs", "scripts/check-web-release.test.mjs", "scripts/check-client-requests.test.mjs", "scripts/check-provider-budget.test.mjs", "scripts/check-public-directory.test.mjs"],
+    "views": ["src/components/MapPage.tsx", "src/components/HomeApp.tsx", "src/components/usePanelStack.ts", "src/components/PublicTools.tsx", "src/components/AppShell.tsx", "src/app/layout.tsx", "src/app/page.tsx", "src/app/map/page.tsx", "src/app/search/page.tsx", "src/app/sources/page.tsx"]
   },
   {
     "id": "local-services",
@@ -413,6 +413,6 @@
     "routes": [],
     "code": ["src/lib/share.ts", "src/lib/share-card.ts", "src/lib/share-directory.ts", "src/lib/share-eligibility.ts", "src/lib/shared-page.ts", "src/lib/live/places.ts"],
     "tests": ["scripts/check-share-directory.test.mjs", "scripts/check-share-directory.mjs", "scripts/check-share.mjs", "scripts/check-share.test.mjs", "scripts/check-exposure.test.mjs"],
-    "views": ["src/components/SharePlace.tsx", "src/components/CityMap.tsx", "src/components/HomeApp.tsx", "src/components/PlaceDetails.tsx", "src/components/CivicPlacePanel.tsx", "src/components/BusStops.tsx", "src/components/BusPanel.tsx", "src/components/RentalDirectory.tsx", "src/components/OsanRentals.tsx", "src/components/Academies.tsx", "src/components/OsaekDirectory.tsx", "src/components/DataLicenses.tsx", "src/components/useMediaDialog.ts", "src/components/usePanelStack.ts", "src/components/share-place.module.css", "src/app/not-found.tsx", "src/app/page.tsx", "src/app/layout.tsx", "src/app/market/osaek/MarketGuide.tsx", "src/app/market/osaek/useMarketView.ts", "src/app/market/osaek/page.tsx"]
+    "views": ["src/app/shared-place/page.tsx", "src/components/MapPage.tsx", "src/components/SharePlace.tsx", "src/components/CityMap.tsx", "src/components/HomeApp.tsx", "src/components/PlaceDetails.tsx", "src/components/CivicPlacePanel.tsx", "src/components/BusStops.tsx", "src/components/BusPanel.tsx", "src/components/RentalDirectory.tsx", "src/components/OsanRentals.tsx", "src/components/Academies.tsx", "src/components/OsaekDirectory.tsx", "src/components/DataLicenses.tsx", "src/components/useMediaDialog.ts", "src/components/usePanelStack.ts", "src/components/share-place.module.css", "src/app/not-found.tsx", "src/app/page.tsx", "src/app/layout.tsx", "src/app/market/osaek/MarketGuide.tsx", "src/app/market/osaek/useMarketView.ts", "src/app/market/osaek/page.tsx"]
   }
 ]

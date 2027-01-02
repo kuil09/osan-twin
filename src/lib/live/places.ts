@@ -1,7 +1,6 @@
 import schedules from "./restaurant-hours.json";
 import { loadNeighborhood } from "@/lib/local-data";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
+import { readShipped } from "@/lib/incoming";
 import { fetchGatewayText, sanitizeError } from "@/lib/live/sanitize";
 import { dataGoKrKey } from "@/lib/live/keys";
 import { busProxyBase } from "@/lib/live/proxy";
@@ -9,7 +8,6 @@ import { dataGoKrUrl, gatewayCode } from "@/lib/live/service-key";
 import { libraryHours, medicalHours, openState, activity, type HoursMap } from "@/lib/live/hours";
 import branches from "../map/municipal-libraries.json";
 
-const DATA = path.join(process.cwd(), "data");
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 type Place = {
@@ -40,11 +38,13 @@ type Library = {
 
 let pharmacies: PlaceFile | null = null;
 let clinics: PlaceFile | null = null;
-let refreshedAt = 0;
+const retry = () => ({due:0, failures:0});
+const clinicRefresh = retry();
+const pharmacyRefresh = retry();
 let refreshJob: Promise<void> | null = null;
 
-async function readPlaces(file: string) {
-  const source=JSON.parse(await readFile(path.join(DATA, file), "utf8")) as Omit<PlaceFile,"publicIndex">;
+async function readPlaces(file: "pharmacies.json" | "clinics.json") {
+  const source=await readShipped<Omit<PlaceFile,"publicIndex">>(file);
   // Shared links resolve against the shipped catalog, not today's relay cache.
   return {...source,publicIndex:new Map(source.items.map(p=>[p.id,p]))};
 }
@@ -166,31 +166,40 @@ async function fetchPlacePages(base: string, apiKey: string, clinic: boolean, re
 
 async function refreshPlaces(relay: string, apiKey: string) {
   async function directory(clinic: boolean, existing: PlaceFile) {
+    const state = clinic ? clinicRefresh : pharmacyRefresh;
+    if (Date.now() < state.due) return existing;
     try {
       const fresh = await fetchPlacePages(
         clinic ? "https://apis.data.go.kr/B552657/HsptlAsembySearchService/getHsptlMdcncListInfoInqire"
           : "https://apis.data.go.kr/B552657/ErmctInsttInfoInqireService/getParmacyListInfoInqire",
         apiKey, clinic, relay,
       );
-      if (Date.parse(fresh.collected_at) < Date.parse(existing.collected_at)) return existing;
+      if (Date.parse(fresh.collected_at) < Date.parse(existing.collected_at)) throw new Error("older directory");
+      state.failures = 0;
+      state.due = Date.now() + DAY_MS;
       return { ...existing, ...fresh };
     } catch (error) {
+      // The other provider may have succeeded. Retry only this directory
+      // after 15, 30, 60, … minutes (up to six hours).
+      state.due = Date.now() + Math.min(6*3600_000, 900_000 * 2 ** Math.min(state.failures++,5));
       sanitizeError(error, apiKey);
       return existing;
     }
   }
   if (!clinics || !pharmacies) return;
   [pharmacies, clinics] = await Promise.all([directory(false, pharmacies), directory(true, clinics)]);
-  refreshedAt = Date.now();
 }
 
 type Schedule = (job: () => Promise<void>) => void;
 async function ensurePlaces(host: string, schedule: Schedule) {
-  if (!pharmacies) pharmacies = await readPlaces("pharmacies.json");
-  if (!clinics) clinics = await readPlaces("clinics.json");
+  if (!pharmacies || !clinics) {
+    const [p,c] = await Promise.all([readPlaces("pharmacies.json"),readPlaces("clinics.json")]);
+    pharmacies ??= p;
+    clinics ??= c;
+  }
   const relay = busProxyBase(host);
   const apiKey = relay ? "" : dataGoKrKey();
-  if ((!relay && !apiKey) || Date.now() - refreshedAt < DAY_MS || refreshJob) return;
+  if ((!relay && !apiKey) || Date.now() < Math.min(clinicRefresh.due, pharmacyRefresh.due) || refreshJob) return;
   // Keep slow source calls out of time-to-first-render. Next's after()
   // keeps this work alive after the response in serverless production.
   const job = refreshPlaces(relay, apiKey).finally(() => { refreshJob = null; });
@@ -222,9 +231,7 @@ function decorate(place: Place, now: Date, kind: "pharmacy" | "clinic", collecte
 export async function getOpenPlaces(host = "", schedule: Schedule = job => { void job(); }) {
   await ensurePlaces(host, schedule);
   const now = new Date();
-  const events = JSON.parse(await readFile(path.join(DATA, "events.json"), "utf8")) as {
-    verified_services: { libraries: Library[] };
-  };
+  const events = await readShipped<{ verified_services: { libraries: Library[] } }>("events.json");
   const { places } = await loadNeighborhood();
   const restaurants = schedules.flatMap(schedule => {
     const item = places.find(place => place.id === schedule.id);

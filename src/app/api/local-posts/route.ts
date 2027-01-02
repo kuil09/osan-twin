@@ -4,7 +4,9 @@ import { mapPosts, safeDuringOutage } from "@/lib/live/map-posts";
 
 export const dynamic="force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
+  // Never fan out a cache-busting URL to a provider.
+  if (new URL(request.url).search) return new Response(null, {status:400,headers:{"Cache-Control":"no-store"}});
   const [city,mayor,libraries]=await Promise.all([
     cityFeed().catch(()=>null),
     mayorFeed().catch(()=>null),

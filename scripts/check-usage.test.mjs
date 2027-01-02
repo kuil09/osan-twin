@@ -73,9 +73,9 @@ test("DB에는 날짜, 기능 코드만 바인딩하고 오류 때 개별 요청
     assert.ok(migration.includes("'" + feature + "'"));
     assert.equal((await POST(request(feature))).status, 204);
   }
+  assert.equal(calls.filter(([sql])=>/delete from usage_daily/i.test(sql)).length,1);
   for (const [sql, params] of calls) {
     assert.match(sql, /on conflict\(day, feature\) do update/i);
-    assert.match(sql, /delete from usage_daily/i);
     assert.equal(params.length, 2);
     assert.match(params[0], /^\d{4}-\d{2}-\d{2}$/);
     assert.ok(usage.isUsageEvent(params[1]));
@@ -167,4 +167,23 @@ test("광고는 승인 배포·CMP·마케팅 모두 필요하며 테스트 스�
   assert.equal(scripts[0].referrerPolicy,"no-referrer");
   scripts[0].onload();
   assert.deepEqual(window.adsbygoogle,[{}]);
+});
+
+test("한국 날짜가 바뀐 첫 쓰기에서만 90일 이전 집계를 지우고 실패 시 재시도한다",async t=>{
+  process.env.DATABASE_URL="test-double";
+  t.mock.timers.enable({apis:["Date"], now:Date.parse("2030-01-01T23:59:59+09:00")});
+  const queries=[];
+  globalThis.fakeSql=async sql=>{
+    queries.push(sql);
+    if(queries.length===1)throw Error("temporary");
+  };
+  t.after(()=>{delete process.env.DATABASE_URL;delete globalThis.fakeSql;});
+  assert.equal((await POST(request("bus"))).status,503);
+  const batch=()=>Promise.all(Array.from({length:20},()=>POST(request("map"))));
+  for (const res of await batch()) assert.equal(res.status,204);
+  assert.equal(queries.filter(q=>q.includes("delete from usage_daily")).length,2);
+  t.mock.timers.tick(1000);
+  await batch();
+  assert.equal(queries.filter(q=>q.includes("delete from usage_daily")).length,3);
+  assert.equal(queries.filter(q=>q.includes("insert into usage_daily")).length,41);
 });
