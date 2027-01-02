@@ -36,11 +36,12 @@ export function CatalogPrice({text,date}:{text:string;date?:string}) {
   </>;
 }
 
-export function VisitLink({name,lat,lon,children="길찾기"}:{
-  name:string;lat:number|null;lon:number|null;children?:string;
+export function VisitLink({name,lat,lon,address,precision,children="길찾기"}:{
+  name:string;lat:number|null;lon:number|null;address?:string;precision?:string;children?:string;
 }) {
   if (lat == null || lon == null) return null;
-  return <a target="_blank" rel="noopener noreferrer" href={destinationHref(name,lat,lon)}>{children} ↗</a>;
+  return <a data-directions="" aria-haspopup="dialog" data-address={address} data-precision={precision}
+    target="_blank" rel="noopener noreferrer" href={destinationHref(name,lat,lon)}>{children} ↗</a>;
 }
 
 export function MarketDays() {
@@ -80,7 +81,7 @@ export function PlaceDetails({showService,place,icon,initialDate,pinControl,vide
       showClass={!news?.items.some(item=>item.title.replace(/\s/g,"").includes("겨울독서문화교실"))} />
     <div className="visit-actions place-actions">
       {place.tel && !city && <a href={"tel:"+place.tel}>전화 {place.tel}</a>}
-      <VisitLink name={place.name} lat={place.lat} lon={place.lon}/>
+      <VisitLink name={place.name} lat={place.lat} lon={place.lon} address={roadAddress(place.addr)}/>
       {place.shareable!==false && <SharePlace kind={place.kind} id={place.id} name={place.name} address={roadAddress(place.addr)}/>}
     </div>
     {place.kind==="library" && place.lat!=null && place.lon!=null &&

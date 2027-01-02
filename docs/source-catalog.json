@@ -414,5 +414,18 @@
     "code": ["src/lib/share.ts", "src/lib/share-card.ts", "src/lib/share-directory.ts", "src/lib/share-eligibility.ts", "src/lib/shared-page.ts", "src/lib/live/places.ts"],
     "tests": ["scripts/check-share-directory.test.mjs", "scripts/check-share-directory.mjs", "scripts/check-share.mjs", "scripts/check-share.test.mjs", "scripts/check-exposure.test.mjs"],
     "views": ["src/app/shared-place/page.tsx", "src/components/MapPage.tsx", "src/components/SharePlace.tsx", "src/components/CityMap.tsx", "src/components/HomeApp.tsx", "src/components/PlaceDetails.tsx", "src/components/CivicPlacePanel.tsx", "src/components/BusStops.tsx", "src/components/BusPanel.tsx", "src/components/RentalDirectory.tsx", "src/components/OsanRentals.tsx", "src/components/Academies.tsx", "src/components/OsaekDirectory.tsx", "src/components/DataLicenses.tsx", "src/components/useMediaDialog.ts", "src/components/usePanelStack.ts", "src/components/share-place.module.css", "src/app/not-found.tsx", "src/app/page.tsx", "src/app/layout.tsx", "src/app/market/osaek/MarketGuide.tsx", "src/app/market/osaek/useMarketView.ts", "src/app/market/osaek/page.tsx"]
+  },
+  {
+    "id": "directions",
+    "title": "지도 앱과 길찾기",
+    "guide": "sharing.md",
+    "origin": "시설별 공개 좌표와 주소, 지도 서비스 공식 연동 문서",
+    "sources": ["https://guide.ncloud-docs.com/docs/application-maps-url-scheme-vpc", "https://apis.map.kakao.com/web/guide/", "https://developers.kakao.com/docs/ko/kakaonavi/js", "https://developers.google.com/maps/documentation/urls/get-started", "https://developer.apple.com/library/archive/featuredarticles/iPhoneURLScheme_Reference/MapLinks/MapLinks.html"],
+    "use": "목적지만 전달한다. 주소 검색과 단지·건물 대표 위치는 별도 표시한다. SDK는 카카오내비 선택 시에만 불러온다.",
+    "files": [],
+    "routes": [],
+    "code": ["src/lib/directions.ts", "src/lib/kakao-navi.ts", "src/lib/format.ts"],
+    "tests": ["scripts/check-directions.test.mjs", "scripts/check-directions.mjs"],
+    "views": ["src/components/AppShell.tsx", "src/components/Directions.tsx", "src/components/DirectionOptions.tsx", "src/components/directions.module.css", "src/components/useMediaDialog.ts", "src/app/market/osaek/MarketGuide.tsx", "src/app/market/osaek/useMarketView.ts"]
   }
 ]

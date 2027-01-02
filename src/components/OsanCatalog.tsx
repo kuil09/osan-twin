@@ -166,7 +166,7 @@ function Results({item,home}:{item:CatalogSection; home:Location}) {
         {isBag && (Number.isFinite(distance) ?
           <>
             {road && !address.includes(road.replace(/^경기도 오산시 /,"")) && <small>{road}</small>}
-            <VisitLink name={title} lat={Number(lat)} lon={Number(lon)}>{distanceText(distance)+" · 길찾기"}</VisitLink>
+            <VisitLink name={title} address={road || address} precision="건물 대표 위치" lat={Number(lat)} lon={Number(lon)}>{distanceText(distance)+" · 길찾기"}</VisitLink>
           </> :
           <a href={"https://map.kakao.com/link/search/"+encodeURIComponent(/오산시/.test(detail)?detail:"오산시 "+detail)} target="_blank" rel="noopener noreferrer">주소로 지도 보기 ↗</a>)}
         {date && id!=="3082153" && <small>{date} 기준</small>}

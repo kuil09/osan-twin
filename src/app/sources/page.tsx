@@ -379,6 +379,16 @@ export default async function SourcesPage() {
           개인정보 보호 강화 모드에서도 광고가 표시될 수 있습니다. 재생기를 닫으면 이 페이지의 연결이 종료됩니다.
           자세한 내용은 <a href="https://policies.google.com/privacy?hl=ko">Google 개인정보처리방침</a>을 확인하세요.</p>
       </section>
+      <section id="directions" className="card" style={{scrollMarginTop:84}}>
+        <h2>외부 지도로 길찾기</h2>
+        <p>시설 화면에서 지도를 고르면 해당 서비스에 목적지 이름과 좌표 또는 주소를 보냅니다.
+          오산 트윈에 저장한 집 위치는 보내지 않습니다. 현재 위치 사용 여부는 선택한 지도에서 정할 수 있습니다.</p>
+        <p>네이버 지도 앱, 카카오맵, Google 지도는 길찾기를 지원합니다. 네이버 지도 웹은 주소나 장소를 검색하고 Apple 지도는 목적지를 표시합니다.
+          단지나 건물 대표 위치는 실제 출입구와 다를 수 있습니다.</p>
+        <p>모바일에서 카카오내비를 눌렀을 때만 카카오의 실행 도구를 불러옵니다.
+          이때 카카오에 접속 기기와 IP 주소, 사이트 주소 등 연결 정보가 전달될 수 있습니다.
+          앱 설치 여부에 따라 설치 화면이 열릴 수 있습니다.</p>
+      </section>
       <section id="jobs" className="card" style={{scrollMarginTop:84}}>
         <h2>오산 일자리와 근무지</h2>
         <p>경기도일자리재단의 <a href="https://data.gg.go.kr/portal/data/service/selectServicePage.do?infId=BF99Q5LCFU0G5XMU9B8L31468278&infSeq=1">채용정보</a>와

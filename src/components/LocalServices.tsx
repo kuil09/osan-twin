@@ -191,7 +191,7 @@ function ServiceDetail({view,result,change,day}:Props & {day:VisitDay}) {
     <div className={s.actions}>
       <Call phone={row.phone} label={row.service==="charger" ? "관리 문의" : "전화"}/>
       {mapped && !["ice","grit","yellow","shelter"].includes(view.kind) &&
-        <VisitLink name={group.title} lat={row.lat} lon={row.lon}>{isKiosk ? "건물 길찾기" : "길찾기"}</VisitLink>}
+        <VisitLink name={group.title} address={roadAddress(row.address)} precision={isKiosk ? "건물 대표 위치" : undefined} lat={row.lat} lon={row.lon}>{isKiosk ? "건물 길찾기" : "길찾기"}</VisitLink>}
       <SharePlace kind={row.service} id={endpoint?.id ?? row.id}
         name={endpoint ? row.name+" · "+endpoint.label : row.name}
         address={[address,location].filter(Boolean).join(" · ")}/>

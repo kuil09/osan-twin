@@ -23,8 +23,9 @@ function ViewIcon({list}:{list:boolean}) {
   </svg>;
 }
 
-function Directions({ name, point }: {name:string;point:Location}) {
-  return <a className={s.directions} href={destinationHref(name,point.lat,point.lon)}
+function Directions({ name, point, building }: {name:string;point:Location & {address:string};building?:boolean}) {
+  return <a className={s.directions} data-directions="" aria-haspopup="dialog" data-address={"경기도 오산시 "+point.address}
+    data-precision={building ? "건물 위치" : undefined} href={destinationHref(name,point.lat,point.lon)}
     target="_blank" rel="noopener noreferrer">길찾기 ↗</a>;
 }
 
@@ -35,7 +36,7 @@ function VisitDetails({ place }: { place:Facility }) {
         <h2>{place.name}</h2>
         <span>{place.address}</span>
       </div>
-      <Directions name={place.name+" "+place.address} point={place}/>
+      <Directions name={place.name} point={place}/>
     </div>
     <p>{place.access}</p>
     <SharePlace kind="visit" id={place.id} name={place.name} address={place.address}/>
@@ -67,7 +68,7 @@ function AddressDetails({ building, shop, choose }: { building:Building; shop?:s
           <span><b>{building.address}</b>{chosen.unit && " · "+chosen.unit} · {chosen.item}</span> :
           <span>온누리 가맹점 {others.length}곳 · 건물 위치 기준</span>}
       </div>
-      <Directions name={chosen?.name ?? "오산시 "+building.address} point={building}/>
+      <Directions name={chosen?.name ?? "오산시 "+building.address} point={building} building/>
     </div>
     <p className={s.blockHint}>{streetHint(building)}</p>
     {chosen && <SharePlace kind="market" id={building.id+"/"+chosen.name} name={chosen.name} address={["오산오색시장",building.address,chosen.unit].filter(Boolean).join(" · ")}/>}

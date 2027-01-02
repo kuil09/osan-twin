@@ -87,6 +87,7 @@ flowchart TD
 | 런타임 | `NODE_ENV`, `VERCEL_ENV`, `VERCEL` | 개발·운영 및 호스트별 기본값. 개발 전용 검토 기능을 인터넷에 공개하지 않는다. |
 | DB | `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `OSAN_DB_VERIFY_ONLY` | 앱은 풀링 연결을 쓴다. 개발 미설정 시 PGlite, 운영 빌드에 원격 DB가 없으면 마이그레이션 생략. 소유자 직접 연결은 별도 배포 절차용이다. 운영 앱은 검증 모드 1을 유지한다. |
 | 제보·통계 | `OSAN_ENABLE_COMMUNITY`, `OSAN_REVIEW_TOKEN` | [권한 조건](../src/lib/community-mode.ts)을 모두 만족해야 원격 제보가 열린다. [사용 집계](../src/app/api/usage/route.ts)는 별도 동의와 고정된 이벤트 어휘만 허용한다. |
+| 길찾기 | `NEXT_PUBLIC_KAKAO_JAVASCRIPT_KEY` | [카카오내비](sharing.md) 전용 브라우저 공개 키다. 운영 도메인만 등록하고 Production 빌드에 넣는다. 미설정 시 앱 실행 버튼만 생략한다. |
 | 광고 | `NEXT_PUBLIC_OSAN_AD_HOSTING`, `NEXT_PUBLIC_OSAN_AD_RELEASE`, `NEXT_PUBLIC_OSAN_AD_WEATHER` | 브라우저에 공개되는 검토 설정이다. [광고 조건](../src/components/ReviewedAdSlot.tsx)과 동의가 충족되기 전에는 광고를 요청하지 않는다. |
 | 서버 간 인증 | `OSAN_RELAY_TOKEN` | Vercel Production과 Worker 양쪽의 비밀 설정에만 둔다. [16개 데이터 경로](../relay/README.md)에서 인증을 먼저 확인한다. `/health`는 공개한다. [방화벽과 호출 한도](traffic-budget.md)를 함께 점검한다. |
 | 공공 중계 | `DATA_PROXY_BASE`, `OSAN_LIVE_BUSES`, `OSAN_DISABLE_LIVE_BUSES` | 주소의 미설정과 명시적인 빈 문자열은 다르다. [proxy.ts](../src/lib/live/proxy.ts)와 [its.ts](../src/lib/live/its.ts)의 운영 호스트 예외를 확인한다. 실시간 버스는 disable 1 또는 live 0으로 끌 수 있다. |

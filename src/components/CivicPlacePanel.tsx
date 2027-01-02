@@ -43,7 +43,7 @@ export function CivicPlacePanel({ showService, marker, home, compact, excludeNot
     {school && !compact && <WorkDetail name={name}/>}
     {note && (school || !city) && <p className="small">{note}</p>}
     <div className="visit-actions">
-      <VisitLink name={name} lat={marker.lat} lon={marker.lon}/>
+      <VisitLink name={name} address={roadAddress(address)} lat={marker.lat} lon={marker.lon}/>
       <SharePlace kind={school ? "school" : "office"} id={name} name={name} address={roadAddress(address)}/>
       {links.map(entry=><a key={entry.name} target="_blank" rel="noopener noreferrer" href={entry.url}>
         {links.length>1 ? entry.name : school ? "학교 홈페이지" : "센터 안내"} ↗

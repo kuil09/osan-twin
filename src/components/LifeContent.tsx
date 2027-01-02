@@ -83,7 +83,7 @@ function CenterCourses({ table, item, visit }:{table:Timetable;item:Content;visi
     {office && <div className="small">
       <small>주관 센터 · {office.name}<br/>{office.address}</small>
       <div><a target="_blank" rel="noreferrer" aria-label={office.name+" 길찾기"}
-        href={destinationHref(office.name,office.lat,office.lon)}>센터 길찾기 ↗</a></div>
+        data-directions="" aria-haspopup="dialog" data-address={office.address} href={destinationHref(office.name,office.lat,office.lon)}>센터 길찾기 ↗</a></div>
     </div>}
     {offsite && <p className="small muted">하모니카와 노래교실은 외부 교육장에서 열려요. 각 반의 길찾기를 확인하세요.</p>}
     {day && <button type="button" aria-pressed={!!selected} onClick={()=>setChoice("선택일")}
@@ -107,7 +107,7 @@ function CenterCourses({ table, item, visit }:{table:Timetable;item:Content;visi
         {row.venue && <>
           <small>{row.venue.address}</small>
           <a target="_blank" rel="noreferrer" aria-label={row.name+" · "+row.room+" 길찾기"}
-            href={destinationHref(row.room,row.venue.lat,row.venue.lon)}>{row.room} 길찾기 ↗</a>
+            data-directions="" aria-haspopup="dialog" data-address={row.venue.address} href={destinationHref(row.room,row.venue.lat,row.venue.lon)}>{row.room} 길찾기 ↗</a>
         </>}
         {row.tip && <small>{row.tip}</small>}
         {row.lessons && <LessonDates days={row.lessons} session={row.session}/>}

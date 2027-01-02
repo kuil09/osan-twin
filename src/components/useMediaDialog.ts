@@ -31,9 +31,9 @@ export function useMediaDialog(onClose:()=>void, keepOnHide=false) {
 
 // Keep the viewer separate from the facility sheet. No venue, coordinates,
 // video ID or other selection is written to browser history.
-export function useMediaViewer(key:string,flag:"osanVideoViewer"|"osanPageViewer"|"osanHomeFinder") {
+export function useMediaViewer<T extends HTMLButtonElement|HTMLAnchorElement=HTMLButtonElement>(key:string,flag:"osanVideoViewer"|"osanPageViewer"|"osanHomeFinder") {
   const [viewer,setViewer] = useState<string>();
-  const openButton = useRef<HTMLButtonElement>(null);
+  const openButton = useRef<T>(null);
   const viewing = useRef(false);
   const restoreFocus=useRef(false);
   const closeViewer = useCallback(()=>{
@@ -43,14 +43,14 @@ export function useMediaViewer(key:string,flag:"osanVideoViewer"|"osanPageViewer
     if (history.state?.[flag]) history.back();
     restoreFocus.current=true;
   },[flag]);
-  function openViewer() {
+  const openViewer = useCallback(()=>{
     if (viewing.current) return;
     viewing.current=true;
     // Preserve the sheet's level. A back gesture closes only the viewer.
-    const {osanStack,level}=history.state ?? {};
-    if (!history.state?.[flag]) history.pushState({osanStack,level,[flag]:true},"");
+    const {osanStack,level,osaekTrail}=history.state ?? {};
+    if (!history.state?.[flag]) history.pushState({osanStack,level,...(osaekTrail && {osaekTrail}),[flag]:true},"");
     setViewer(key);
-  }
+  },[flag,key]);
   useLayoutEffect(()=>{
     if (viewer && viewer!==key) closeViewer();
     // The opener stays inert until the dialog cleanup has run.

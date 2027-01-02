@@ -103,7 +103,7 @@ export function NeighborhoodRow({item}: {item: Group["items"][number]}) {
   const destination = complex ? item.name + " 인근 단지 대표점" :
     item.representative === "도로명주소 대표점" ? item.name + " 도로명주소 대표점" : item.name;
   return (
-    <a className="today-row"
+    <a className="today-row" data-directions="" aria-haspopup="dialog" data-address={item.address}
       href={`https://map.kakao.com/link/to/${encodeURIComponent(destination)},${item.lat},${item.lon}`}
       target="_blank" rel="noopener noreferrer">
       <strong>{item.name} · {complex && "단지까지 "}{item.distance < 1000 ? `${item.distance}m` : `${(item.distance / 1000).toFixed(1)}km`}</strong>

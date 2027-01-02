@@ -345,7 +345,7 @@ function SitePanel({ site, videos, pins, showService, onClose, onBack, previous,
       <p className="small muted">{!standalone && site.category+" · "}{roadAddress(site.address)}{site.daiso && " · "+site.daiso.floors+"층"}</p>
       <div className="visit-actions site-links">
         <SharePlace kind="site" id={site.id} name={site.name} address={roadAddress(site.address)}/>
-        {!standalone && !market && <VisitLink name={site.name} lat={site.lat} lon={site.lon}/>}
+        {!standalone && !market && <VisitLink name={site.name} address={roadAddress(site.address)} lat={site.lat} lon={site.lon}/>}
         {site.phone && !municipal && !standalone && !market && <a href={"tel:" + site.phone}>{site.phoneLabel || "전화"} {site.phone}</a>}
       </div>
       {tenant && <DaisoTenant shop={tenant}/>}

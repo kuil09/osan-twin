@@ -21,3 +21,11 @@
 - `rtk proxy node --experimental-strip-types --test scripts/check-share.test.mjs scripts/check-share-directory.test.mjs`로 아이콘 해상도·파일 용량·공개 식별자·유효기간·제외 조건을 대조한다.
 - 모바일과 데스크톱에서 주소가 긴 시설, 오색시장 매장, 정류장과 생활시설을 각각 열어 저장한 PNG와 QR을 직접 판독한다. `rtk proxy node scripts/check-share.mjs http://localhost:3000`과 `rtk proxy node scripts/check-share-directory.mjs http://localhost:3000`에 필요할 때 `--webkit`을 붙인다. 새 브라우저에서 열어 이름과 주소가 같은지 확인한다. 공유 취소와 복사 실패에서 원래 상세로 복귀할 수 있어야 한다.
 - 운영과 로컬의 루트, 시설 주소, 오색시장 응답에서 OG 태그·파비콘과 미리보기 파일을 점검한다. 링크 캐시 갱신과 전송 여부는 각 공유 서비스가 결정한다.
+
+## 길찾기
+
+- `a[data-directions]`에 시설 자체의 `destinationHref`와 공개 주소를 지정한다. 별도 링크를 만들어야 하는 경우 `VisitLink`를 우선 쓴다. 사용자가 입력한 주소, 집, 거리, 조회 조건, 보행 위험 지점과 지도 표현을 위해 옮긴 좌표는 전달하지 않는다. 단지나 건물 위치에는 `precision`을 넣는다.
+- AppShell에서 일반 클릭과 Enter만 처리한다. 새 탭 열기와 자바스크립트 초기화 전에는 [카카오맵 바로가기](https://apis.map.kakao.com/web/guide/)로 연결한다. 대화상자는 미디어와 같은 뒤로 가기·초점 복원 규칙을 쓴다. 주소가 없을 때는 좌표를 복사한다.
+- [네이버 지도 앱](https://guide.ncloud-docs.com/docs/application-maps-url-scheme-vpc)은 iOS nmap, Android intent로 목적지와 고정된 운영 도메인만 전달한다. 앱 미설치·실행 제한 시 선택창의 웹 검색을 이용한다. [Google 지도](https://developers.google.com/maps/documentation/urls/get-started)는 목적지만 지정하고 이동 수단은 고정하지 않는다. [Apple 지도](https://developer.apple.com/library/archive/featuredarticles/iPhoneURLScheme_Reference/MapLinks/MapLinks.html)는 위치만 표시한다. 경로 제공 범위는 지도별로 다르다.
+- [카카오내비](https://developers.kakao.com/docs/ko/kakaonavi/js)는 모바일에서 누른 뒤에만 [공식 SDK](https://developers.kakao.com/docs/ko/tutorial/js-share)를 불러온다. [운영정책](https://developers.kakao.com/terms/latest/site-policies)과 JavaScript 키의 허용 도메인을 점검한다. 버전을 바꿀 때 `src/lib/kakao-navi.ts`의 URL과 SHA-384 무결성 값을 함께 갱신한다. WGS84의 x는 경도, y는 위도다. 앱 실행은 기기·브라우저·설치 여부에 달려 있다.
+- `node scripts/check-directions.mjs http://localhost:3000`, `--webkit`과 `--no-navi` 옵션으로 확인한다. 실제 지도 앱 실행과 클립보드 쓰기는 모의 처리한다. 운영 비밀과 공개 앱 키 값은 저장소와 검사 기록에 넣지 않는다.

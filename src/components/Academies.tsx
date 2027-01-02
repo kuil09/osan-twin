@@ -42,9 +42,10 @@ function AcademyRow({ item, through, focused = false }: { item: Academy; through
       <div className={styles.body}>
         <p>{item.address}</p>
         <div className={styles.actions}>
-        {item.lat && item.lon && <a href={destinationHref(item.address,item.lat,item.lon)}
+        {item.lat && item.lon && <a data-directions="" aria-haspopup="dialog" data-address={item.address}
+          data-precision={item.site==="complex" ? "단지 대표 위치" : "건물 위치"} href={destinationHref(item.name,item.lat,item.lon)}
           target="_blank" rel="noopener noreferrer">
-          {item.site==="complex" ? "단지 대표 위치" : "건물 위치"} ↗
+          {item.site==="complex" ? "단지까지 길찾기" : "건물 길찾기"} ↗
         </a>}
         {phone && /^\d{8,11}$/.test(phone) && (
           <a href={"tel:" + phone} aria-label={item.name + " 전화 " + item.phone}>전화 {item.phone}</a>

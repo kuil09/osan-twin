@@ -45,7 +45,7 @@ export function StopDetails({data,stop,all,select,home,pins,initialDate,onPin,cl
         승차 가능 여부는 경기버스에서 정류장 번호 {stop.station_no}로 확인하세요.</p>}
     <div className="visit-actions">
       <a href={GBIS_SEARCH} rel="noopener noreferrer" target="_blank">경기버스에서 확인 ↗</a>
-      <VisitLink name={stop.name} lat={stop.lat} lon={stop.lon}/>
+      <VisitLink name={stop.name} precision={stop.station_no ? "정류장 "+stop.station_no : undefined} lat={stop.lat} lon={stop.lon}/>
       <SharePlace kind="stop" id={stop.station_id} name={stop.name} address={[stop.station_no,stopDirection(stop)].filter(Boolean).join(" · ")}/>
     </div>
     {!!near.length && <h3>가까운 승차 정류장</h3>}

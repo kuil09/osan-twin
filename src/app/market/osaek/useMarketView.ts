@@ -21,6 +21,8 @@ function write(hash: string, trail: string[], push = false) {
 // Only the current visit keeps directory scroll, filter and focus information.
 export function useMarketView(shared?:string) {
   const [{ hash, trail }, setPage] = useState<{hash:string;trail:string[]}>({hash:"",trail:[]});
+  const currentHash = useRef(hash);
+  useLayoutEffect(()=>{currentHash.current=hash;},[hash]);
   const [group,setGroup] = useState("");
   const [large,setLarge] = useState(false);
   const list = useRef<HTMLDivElement>(null);
@@ -37,6 +39,8 @@ export function useMarketView(shared?:string) {
 
   useEffect(()=>{
     function sync(){
+      // Forward to a closed dialog should not create a dead back step.
+      if (history.state?.osanPageViewer) { history.back(); return; }
       if (pendingTab.current !== undefined) {
         write(pendingTab.current,[]);
         pendingTab.current = undefined;
@@ -45,7 +49,7 @@ export function useMarketView(shared?:string) {
       const hash = location.hash;
       const trail = history.state?.osaekTrail ?? [];
       setPage(current=>current.hash===hash ? current : {hash,trail});
-      setLarge(false);
+      if (currentHash.current!==hash) setLarge(false);
     }
     if (shared && !location.hash && new URLSearchParams(location.search).has("place")) {
       history.replaceState(history.state,"",location.pathname+"#"+encodeURIComponent(shared));

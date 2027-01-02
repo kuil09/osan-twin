@@ -104,7 +104,7 @@ try {
     const official=new URL(await detail.getByRole("link",{name:/시청에서/}).getAttribute("href"));
     assert.equal(official.origin+official.pathname,"https://www.osan.go.kr/money/front/member/search.do");
     assert.equal(official.searchParams.get("keyword"),"해독한의원");
-    const map=await detail.getByRole("link",{name:/카카오맵/}).getAttribute("href");
+    const map=await detail.getByRole("link",{name:/길찾기/}).getAttribute("href");
     assert.match(map,/^https:\/\/map\.kakao\.com\/link\/to\//);
     assert.ok(!map.includes("37.134397"));
     const active=page.locator(".pay-label.selected-place");

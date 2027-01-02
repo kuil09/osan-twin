@@ -1,0 +1,81 @@
+.dialog {
+  position:fixed;
+  inset:0;
+  margin:auto;
+  padding:0;
+  border:none;
+  color:var(--ink);
+  background:var(--surface);
+  width:min(408px,calc(100vw - 24px));
+  max-width:calc(100vw - 24px);
+  max-height:calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  box-shadow:0 16px 56px #14384742;
+  overscroll-behavior:contain;
+  border-radius:24px;
+  text-align:left;
+  word-break:keep-all;
+  overflow-wrap:anywhere;
+}
+.dialog::backdrop {background:#0d2b3b99;backdrop-filter:blur(3px)}
+.body {padding:0 16px 15px;line-height:1.45}
+.body :is(button,a) {
+  color:var(--primary-strong);
+  background:none;
+  border:0;
+  font:inherit;
+  font-size:.92rem;
+  font-weight:700;
+  padding:7px 10px;
+  text-decoration:none;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  min-height:44px;
+  border-radius:12px;
+  cursor:pointer;
+}
+.body :is(button,a):focus-visible {outline:3px solid var(--primary);outline-offset:-2px}
+.header,.groupHeader,.copy {display:flex;align-items:center;gap:8px;justify-content:space-between}
+.header {position:sticky;top:0;background:var(--surface);padding:6px 0;z-index:1}
+.header h2,.navGroup h3 {font-size:1.16rem;line-height:1.35;margin:0;padding:0}
+.header button,.groupHeader a {padding-inline:10px;margin-right:-6px}
+.place {
+  padding:13px 14px 13px 74px;
+  border-radius:16px;
+  min-height:74px;
+  display:grid;
+  align-items:center;
+  background:var(--primary-soft) url(/clay/foldmap.webp) no-repeat 12px center/50px auto;
+}
+.place strong {font-size:1.04rem;color:var(--brand)}
+.place :is(span,small) {display:block;font-size:.83rem;color:var(--primary-strong);margin-top:2px}
+.place small {font-weight:700}
+.navGroup h3 {font-size:.97rem}
+.groupHeader a {font-size:.83rem}
+.modes {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.modes a {flex-direction:column;gap:4px;padding:10px 2px;background:var(--primary);color:white}
+.choices {margin-top:4px}
+.choices button.row, .body .row {width:100%;justify-content:flex-start;gap:11px;min-height:49px;padding:9px 8px;color:var(--ink);font-size:.98rem}
+.choices button.row {margin-top:10px;background:#fff2bf;color:#463811}
+.body .row small {margin-left:auto;font-size:.82rem;color:var(--muted);font-weight:600}
+.maps {margin:5px 0}
+.maps .row+.row {border-top:1px solid var(--line);border-top-right-radius:0;border-top-left-radius:0}
+.body .row svg {color:var(--primary)}
+.choices button.row svg {color:#765504;fill:#765504}
+.copy {flex-wrap:wrap;border-top:1px solid var(--line);padding:6px 0;gap:4px}
+.copy button {background:var(--surface-soft);padding-inline:10px}
+.copy svg {width:18px}
+.copy input {width:100%;min-width:0;font-size:1rem;padding:8px;border:1px solid var(--control-edge);border-radius:8px}
+.copy span,.body .note,.message {font-size:.81rem;color:var(--muted);line-height:1.52;margin:0}
+.message:not(:empty) {padding:8px}
+@media(hover:hover) {
+  .body :is(button,a):hover {background:var(--primary-soft);color:var(--primary-strong)}
+  .modes a:hover {background:var(--primary-strong);color:white}
+}
+@media(max-width:360px) {
+  .body {padding-inline:12px}
+  .modes a {font-size:.84rem}
+  .body .row {font-size:.9rem;gap:7px}
+  .place {padding-left:61px;background-size:40px}
+}

@@ -2,6 +2,7 @@
 
 import "./source-nav.css";
 import "./brand.css";
+import { Directions } from "./Directions";
 import Image from "next/image";
 import { UsagePageView, recordUsage } from "./PrivacyChoices";
 import { useHomePins } from "@/lib/home-pins";
@@ -46,6 +47,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
       </header>
       {children}
+      <Directions key={pathname}/>
     </div>
   );
 }

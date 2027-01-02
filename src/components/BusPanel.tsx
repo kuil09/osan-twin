@@ -322,7 +322,8 @@ export function BusPanel({ data, stop, stops = [], onSelect, initialDate, pinCon
         aria-label={[stop.name,publicNumber(stop),planning ? "내일 운행표" : "오늘 도착과 운행표"].filter(Boolean).join(" ")}>
         <div className="bus-meta">
           <b>{stop.name} {publicNumber(stop)}</b>
-          <a href={`https://map.kakao.com/link/to/${encodeURIComponent(stop.name)},${stop.lat},${stop.lon}`} target="_blank" rel="noopener noreferrer">정류장 길찾기 ↗</a>
+          <a data-directions="" aria-haspopup="dialog" data-precision={stop.station_no ? "정류장 "+stop.station_no : undefined}
+            href={`https://map.kakao.com/link/to/${encodeURIComponent(stop.name)},${stop.lat},${stop.lon}`} target="_blank" rel="noopener noreferrer">정류장 길찾기 ↗</a>
           <SharePlace kind="stop" id={stop.station_id} name={stop.name}
             address={[publicNumber(stop),stopDirection(stop)].filter(Boolean).join(" · ") || "오산시 버스 정류장"}/>
         </div>

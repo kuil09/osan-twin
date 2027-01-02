@@ -119,8 +119,9 @@ function Details({choice,rows,open,linked,through}:{choice:PayChoice;through?:st
         !point && "위치는 주소로만 안내해요."].filter(Boolean).join(" · ")}
     </div>}
     <div className={styles.actions}>
-      {point && <a href={destinationHref(point.complex ?? shop.name,point.lat,point.lon)} target="_blank" rel="noreferrer">
-        {point.complex ? "단지까지 길찾기" : "카카오맵 길찾기"} <span aria-hidden="true">↗</span>
+      {point && <a data-directions="" aria-haspopup="dialog" data-address={street}
+        data-precision={point.complex ? "단지 대표 위치" : "건물 위치"} href={destinationHref(point.complex ?? shop.name,point.lat,point.lon)} target="_blank" rel="noreferrer">
+        {point.complex ? "단지까지 길찾기" : "길찾기"} <span aria-hidden="true">↗</span>
       </a>}
       <button type="button" onClick={copy}>{copied==="done" ? "주소 복사 완료" : "주소 복사"}</button>
     </div>
