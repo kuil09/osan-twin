@@ -29,6 +29,22 @@
 4. [지도 색선](../src/lib/map/traffic-lines.ts)은 도로명으로 양방향 표본을 합쳐 산술평균을 반올림하고 같은 이름의 도로에 그린다. [경기도 소통 기준](https://gits.gg.go.kr/web/trafficInfo/webMapInfo.do?opt=6)을 적용하며 임계값 미만은 빨강, 두 값 사이는 노랑, 상한 이상은 초록이다. 고속도로는 40·80, 경기대로는 30·40, 나머지는 15·25km/h다. 측정값 없는 도로는 칠하지 않고 만료 시 타이머로 지운다. `/api/its?dong=…`의 `slow`는 해당 동의 도로명 중 25km/h 미만 최대 6개를 고르는 별도 요약이다.
 5. [돌발 응답](../src/app/api/its/route.ts)의 만료 기준은 마지막 정상 조회 시각이다. 정상 빈 `items`는 이전 돌발을 지운다. 장애 시 `events=null`이면 직전 유효 자료만 만료까지 유지한다. [지금 주변](../src/components/Traffic.tsx)은 기기에서 거리를 계산해 2km 이내의 가까운 6건까지 표시한다. 도로와 돌발은 기본 3분, 누락 시 1분 뒤 재조회하며 만료 30초 전도 고려한다. 공개 소통·돌발 단독 응답 CDN은 최대 60초로 남은 수명보다 짧게 잡고 빈 결과는 30초, 동별 응답은 `no-store`다.
 
+### 경기도 소통정보 신청과 사전 검증
+
+2027년 1월 2일 경기도교통정보센터(GITS)에 오산 트윈 공개 서비스용 무료 이용을 신청했다. 접수만 확인했다. [공공데이터포털](https://www.data.go.kr/data/15059345/openapi.do)의 무료·이용허락 표기와 [운영기관 약관 제12조](https://openapigits.gg.go.kr/api/jsp/apiKey_requestInfo.jsp)를 함께 확인한다. 승인 통지에서 가공한 도로 색선과 수집 시각 공개, 임시 저장, 출처 표기, 광고 허용 범위와 계정 한도를 대조한다. 신청자 정보와 키는 저장소에 두지 않는다. 현재 앱과 중계기에는 이 소통 API의 인증키와 호출 경로가 없다.
+
+1. 승인 후 [주요 도로](https://openapigits.gg.go.kr/api/jsp/manual_getRoadInfoList.jsp)에서 오산 통과 후보를 고른다. [구간 목록](https://openapigits.gg.go.kr/api/jsp/manual_getRoadLinkInfoList.jsp)과 [도로별 소통](https://openapigits.gg.go.kr/api/jsp/manual_getRoadLinkTrafficInfoList.jsp)은 같은 `routeId`로 조회한다. [전체 소통](https://openapigits.gg.go.kr/api/jsp/manual_getRoadTrafficInfoList.jsp)의 도로 인자는 선택이며 응답량 경고가 있다. 브라우저에서 광역 원본을 요청하지 않는다.
+2. 승인된 시료만 저장소 밖에 잠깐 두고 아래 명령으로 대조한다. 키·요청 주소는 전달하지 않는다. 도로별 소통 [예시](https://openapigits.gg.go.kr/api/commons/images/result/manual_result_4.jpg)에는 명세의 방향과 순번이 빠져 있다. 구간 번호와 양 끝 노드가 순서대로 맞아야 하며 방향과 순번이 함께 오면 이 값도 비교한다. 등급 0과 잘못된 시각, 미래 또는 10분 지난 관측은 사용하지 않는다.
+3. 결과의 `candidates`는 해당 도로에서 형식과 시각이 맞는 후보 수다. 오산 관내 여부는 별도로 검증한다. 현재 `data/roads.geojson`에는 GITS 구간 번호가 없다. [국가 표준노드링크 자료실](https://www.its.go.kr/nodelink/nodelinkRef)에서 정식 배포판의 기준일·좌표계·이용 범위를 확인하고 시·종점 위치와 선형을 대조한다. [양주시 대응표](https://www.data.go.kr/data/15149152/fileData.do)는 타 시 자료이므로 오산에는 적용할 수 없다. 이름이나 가까운 도로로 추정해 칠하지 않는다.
+4. [호출 상한과 선행 조건](traffic-budget.md#gits)은 ITS와 분리한다. 오산 관내에서 검증된 구간의 공백만 메우고 정상 ITS 관측을 덮지 않는다. 혼잡 등급으로 평균 속도를 만들지 않는다. 돌발·공사·수위·CCTV의 성공으로 집계하지 않는다.
+
+```sh
+python3 -B scripts/check-gits.test.py
+python3 -B scripts/check-gits.py "$ROUTE_ID" "$LINK_XML" "$TRAFFIC_XML"
+```
+
+[검사 도구](../scripts/check-gits.py)는 통신 없이 건수와 고정된 오류 분류만 출력한다. 종료값 0은 후보 있음, 1은 유효 후보 없음, 2는 개수·형식 오류 또는 제공처 상태 코드다. 미수신·정상 무자료·자격 증명 오류·한도 초과를 구분한다. 날짜 형식은 공식 예시의 한국 현지 시각을 가정했다. 승인 후 실제 시간대·단위와 두 XML의 구조부터 다시 맞춘다.
+
 ## 공사 안내와 사고다발지역
 
 - [공사 원장](../src/lib/map/works.ts)은 [시의회 회의록](https://www.osancouncil.go.kr/council/viewer/minutes/4111.do), [학교 시설 공지](https://uncheon-e.goehs.kr/uncheon-e/na/ntt/selectNttInfo.do?mi=6685&bbsId=3360&nttSn=1335940), 오산도시공사, 시공사, 보도 등을 대조한 수기 자료다. 개별 `url`·`extraSource`에 출처를 둔다. 도로·건축은 대표 지점에 `roadwork`·`construction` 모형을 올리고 시설은 기존 장소명에 연결한다. 대표점에서 실제 통제 구간을 추정하지 않는다.

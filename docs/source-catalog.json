@@ -138,8 +138,8 @@
     "use": "도로명 단위 관측을 지도 구간과 연결한다. 10분을 넘긴 관측은 폐기한다. 관리 기관 공사 기간과 실시간 돌발은 구분한다.",
     "files": [],
     "routes": ["its", "traffic"],
-    "code": ["src/lib/live/its.ts", "src/lib/live/traffic-time.ts", "src/lib/map/traffic-lines.ts", "src/lib/map/works.ts", "src/lib/map/work-model.ts", "relay/src/its.ts", "migrations/003_its_traffic.sql", "src/lib/live/watch-observation.ts"],
-    "tests": ["scripts/check-feed-status.test.mjs", "scripts/check-its.test.mjs", "scripts/check-traffic-lines.test.mjs", "scripts/check-works.test.mjs", "relay/check-its.test.mjs"],
+    "code": ["src/lib/live/its.ts", "src/lib/live/traffic-time.ts", "src/lib/map/traffic-lines.ts", "src/lib/map/works.ts", "src/lib/map/work-model.ts", "relay/src/its.ts", "migrations/003_its_traffic.sql", "src/lib/live/watch-observation.ts", "scripts/check-gits.py"],
+    "tests": ["scripts/check-feed-status.test.mjs", "scripts/check-its.test.mjs", "scripts/check-traffic-lines.test.mjs", "scripts/check-works.test.mjs", "relay/check-its.test.mjs", "scripts/check-gits.test.py"],
     "views": ["src/components/Traffic.tsx", "src/components/TrafficControls.tsx", "src/components/WorkGuide.tsx"]
   },
   {
