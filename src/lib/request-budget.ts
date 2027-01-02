@@ -6,6 +6,7 @@ import { isIP } from "node:net";
 // A shared Wi-Fi group can open the map together without paying a per-user tax.
 const limits = {
   nearby: { burst: 120, perMinute: 12, total: 600 },
+  report: { burst: 6, perMinute: 4, total: 24 },
   usage: { burst: 120, perMinute: 30, total: 600 },
   arrivals: { burst: 180, perMinute: 60, total: 1200 },
   buses: { burst: 120, perMinute: 40, total: 600 },

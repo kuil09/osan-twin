@@ -41,7 +41,7 @@ function Copy({point}:{point:Destination}) {
   </div>;
 }
 
-export default function DirectionOptions({point}:{point:Destination}) {
+export default function DirectionOptions({point,onUse}:{point:Destination;onUse:()=>void}) {
   const device=deviceFor(navigator.userAgent,navigator.maxTouchPoints);
   const links=destinationLinks(point);
   const [status,setStatus]=useState<"loading"|"error"|"ready"|"opened">();
@@ -68,6 +68,7 @@ export default function DirectionOptions({point}:{point:Destination}) {
         return;
       }
       client.Navi.start(naviDestination(point));
+      onUse();
       setStatus("opened");
     } catch { if (ticket===request.current) setStatus("error"); }
   }

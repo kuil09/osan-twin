@@ -15,6 +15,7 @@ registerHooks({
   },
 });
 
+const usageClient = await import("../src/lib/usage-client.ts");
 const { POST } = await import("../src/app/api/usage/route.ts");
 
 function request(body, headers = {}, suffix = "") {
@@ -35,7 +36,7 @@ function component(name, imports) {
   const result = {};
   const jsx = (type, props) => ({ type, props });
   new Function("require", "exports", code)(k => ({
-    "@/lib/usage": usage, "react/jsx-runtime": { jsx, jsxs: jsx }, ...imports,
+    "@/lib/usage": usage, "@/lib/usage-client":usageClient, "react/jsx-runtime": { jsx, jsxs: jsx }, ...imports,
   })[k], result);
   return result;
 }

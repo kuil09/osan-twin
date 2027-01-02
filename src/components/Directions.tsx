@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { readDestination, type Destination } from "@/lib/directions";
 import { destinationHref } from "@/lib/format";
 import { useMediaDialog, useMediaViewer } from "./useMediaDialog";
+import { startUsageAction } from "@/lib/usage-client";
 import s from "./directions.module.css";
 
 function Fallback({point}:{point:Destination}) {
@@ -13,10 +14,16 @@ function Fallback({point}:{point:Destination}) {
 
 const Options=lazy(()=>import("./DirectionOptions").catch(()=>({default:Fallback})));
 
-function Picker({point,close}:{point:Destination;close:()=>void}) {
+type Selection = {point:Destination;onUse:()=>void};
+
+function Picker({point,close,onUse}:Selection & {close:()=>void}) {
   const ref=useMediaDialog(close,true);
   return <dialog ref={ref} className={s.dialog} aria-labelledby="route-title"
-    onClick={event=>{if (event.target===event.currentTarget) close();}}
+    onClick={event=>{
+      if (event.target===event.currentTarget) close();
+      // The fallback and loaded picker both link directly to external maps.
+      else if (!event.defaultPrevented && event.target instanceof Element && event.target.closest("a[href]")) onUse();
+    }}
     onCancel={event=>{event.preventDefault();close();}}>
     <div className={s.body}>
       <div className={s.header}>
@@ -31,7 +38,7 @@ function Picker({point,close}:{point:Destination;close:()=>void}) {
         </div>
       </div>
       <Suspense fallback={<Fallback point={point}/>}>
-        <Options point={point}/>
+        <Options point={point} onUse={onUse}/>
       </Suspense>
     </div>
   </dialog>;
@@ -40,7 +47,7 @@ function Picker({point,close}:{point:Destination;close:()=>void}) {
 // One handler also covers links rendered in the market guide and map sheets.
 // Modified clicks, new tabs and pages without JS retain a working web link.
 export function Directions() {
-  const [point,setPoint]=useState<Destination>();
+  const [selection,setSelection]=useState<Selection>();
   const {viewer,openButton,openViewer,closeViewer}=useMediaViewer<HTMLAnchorElement>("directions","osanPageViewer");
   useEffect(()=>{
     function select(event:MouseEvent) {
@@ -51,12 +58,13 @@ export function Directions() {
       const destination=readDestination(link.getAttribute("href") ?? "",link.dataset.address,link.dataset.precision);
       if (!destination) return;
       event.preventDefault();
+      if (viewer) return;
       openButton.current=link;
-      setPoint(destination);
+      setSelection({point:destination,onUse:startUsageAction("route")});
       openViewer();
     }
     document.addEventListener("click",select);
     return ()=>document.removeEventListener("click",select);
-  },[openButton,openViewer]);
-  return viewer && point ? <Picker point={point} close={closeViewer}/> : null;
+  },[openButton,openViewer,viewer]);
+  return viewer && selection ? <Picker {...selection} close={closeViewer}/> : null;
 }

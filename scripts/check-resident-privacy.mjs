@@ -83,10 +83,12 @@ try {
   const gz=await page.request.get(base+"/api/data/dong_stats.json?view=map&format=gzip");
   assert.deepEqual(JSON.parse(gunzipSync(await gz.body()).toString()),await data.json());
   await page.locator(".source-navlinks a[href='#privacy']").click();
-  const box=page.locator("#privacy input");
+  const box=page.getByRole("checkbox",{name:/기본 이용 통계/});
   assert.equal(await box.count(),1);
   assert.equal(await box.isChecked(),false);
   await box.check();
+  const extra=page.getByRole("checkbox",{name:/방문·활용 통계/});
+  assert.equal(await extra.isChecked(),false);
   await page.getByText(/이용 통계에 동의했습니다/).waitFor();
   await shot("privacy");
   await page.getByRole("link",{name:"집으로",exact:true}).click();
@@ -102,6 +104,7 @@ try {
   }
   await page.getByRole("link",{name:"출처",exact:true}).click();
   await box.uncheck();
+  await extra.waitFor({state:"detached"});
   await page.getByText(/통계 동의를 철회했습니다/).waitFor();
   const before=actions.length;
   await page.getByText("집 위치 저장과 삭제").click();

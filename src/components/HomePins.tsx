@@ -95,6 +95,7 @@ export function HomePins({pins,home,view,setView,all,places,civics,stopError,ret
         {care.slice(0,1).map(placeRow)}
         <button type="button" className="today-row pin-more" onClick={()=>setView("stops")}>버스 정류장 전체 보기 ›</button>
       </>}
+      <a className="pin-settings" href="/sources#privacy">집 위치·이용 통계 설정 <span aria-hidden="true">›</span></a>
     </> : view==="stops" ? <>
       <p className="small muted">{home?"집":"지도 중심"}에서 직선거리순 · 승차 정류장 {stops.length}곳</p>
       {!all.length && !stopError && <p role="status">정류장을 불러오고 있어요.</p>}

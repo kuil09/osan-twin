@@ -369,12 +369,12 @@
     "guide": "architecture.md",
     "origin": "앱의 제한된 이벤트와 사용자 선택",
     "sources": [],
-    "use": "이용 동의와 광고 설정을 분리한다. 집 주소, 좌표, 검색어나 개인별 이용 이력을 기록하지 않는다.",
+    "use": "기본·확장 동의를 나눠 메뉴와 활용도 등 일별 합계만 저장한다. 방문자 ID·주소·시설명·검색어·URL은 통계에 넣지 않는다.",
     "files": [],
     "routes": ["usage"],
-    "code": ["src/lib/usage.ts", "src/lib/request-budget.ts", "migrations/004_usage.sql"],
-    "tests": ["scripts/check-usage.test.mjs", "scripts/check-request-budget.test.mjs"],
-    "views": ["src/components/PrivacyChoices.tsx", "src/components/ReviewedAdSlot.tsx"]
+    "code": ["src/lib/usage.ts", "src/lib/usage-client.ts", "src/lib/request-budget.ts", "migrations/004_usage.sql", "migrations/005_usage_metrics.sql"],
+    "tests": ["scripts/check-usage.test.mjs", "scripts/check-usage-metrics.test.mjs", "scripts/check-request-budget.test.mjs", "scripts/check-usage-actions.mjs", "scripts/check-usage-dashboard.mjs", "scripts/check-usage-consent.mjs", "scripts/check-resident-privacy.mjs"],
+    "views": ["src/components/PrivacyChoices.tsx", "src/components/ReviewedAdSlot.tsx", "src/components/HomePins.tsx", "src/components/HomeApp.tsx", "src/components/SharePlace.tsx", "src/components/Directions.tsx", "src/components/DirectionOptions.tsx"]
   },
   {
     "id": "system",

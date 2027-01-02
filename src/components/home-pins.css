@@ -68,3 +68,11 @@
 .city-stop-container .home-sheet {pointer-events:auto}
 .home-page .civic-sheet.detail-sheet {max-height:calc(100% - 112px)}
 .home-page.register-page .civic-sheet.detail-sheet {max-height:calc(100% - 55px)}
+
+.pin-list .pin-settings {
+  display:flex; align-items:center; justify-content:space-between;
+  min-height:44px; padding:8px 4px; margin-top:12px;
+  border-top:1px solid var(--line); font-size:.88rem; font-weight:650;
+  color:var(--primary-strong);
+}
+.pin-settings span {font-size:1.2rem}

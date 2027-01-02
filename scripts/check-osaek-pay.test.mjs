@@ -167,7 +167,7 @@ test("경기 목록의 일치 항목만 시청 검색과 조회일을 표시하�
 const hidden = () => null;
 const sharePlace = load("../src/components/SharePlace.tsx", {
   "@/lib/share": load("../src/lib/share.ts"), "./useMediaDialog": load("../src/components/useMediaDialog.ts"),
-  "./share-place.module.css": {},
+  "@/lib/usage-client": {startUsageAction:()=>()=>{}}, "./share-place.module.css": {},
 });
 const viewDeps = {
   "next/image": hidden, "next/link": hidden,

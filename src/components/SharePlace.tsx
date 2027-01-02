@@ -4,11 +4,12 @@ import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
 import { shareHref, type SharedPlace } from "@/lib/share";
 import { useMediaDialog, useMediaViewer } from "./useMediaDialog";
+import { startUsageAction } from "@/lib/usage-client";
 import s from "./share-place.module.css";
 
 type Props = Pick<SharedPlace,"kind"|"id"|"name"|"address">;
 
-function ShareDialog({place,close}:{place:Props;close:()=>void}) {
+function ShareDialog({place,close,onUse}:{place:Props;close:()=>void;onUse:()=>void}) {
   const dialog=useMediaDialog(close,true);
   const title=useId();
   const manual=useRef<HTMLInputElement>(null);
@@ -35,12 +36,18 @@ function ShareDialog({place,close}:{place:Props;close:()=>void}) {
   },[copyByHand]);
 
   async function copy() {
-    try {await navigator.clipboard.writeText(url); setNotice("이 장소의 링크를 복사했어요.");setManual(false)}
+    try {
+      await navigator.clipboard.writeText(url);
+      onUse();
+      setNotice("이 장소의 링크를 복사했어요.");
+      setManual(false);
+    }
     catch {setManual(true);manual.current?.select();setNotice("아래 링크를 길게 누르거나 선택해서 복사하세요.")}
   }
   async function send(files?:File[]) {
     try {
       await navigator.share(files ? {files} : {title:name+" · 오산 트윈",url});
+      onUse();
     } catch(error) {
       if ((error as Error)?.name!=="AbortError")
         setNotice(files ? "이미지를 저장해서 보내거나 링크를 복사하세요." : "링크를 복사해서 보내세요.");
@@ -66,7 +73,7 @@ function ShareDialog({place,close}:{place:Props;close:()=>void}) {
       </div>
       <div className={s.actions}>
         {ready?.canSend && <button type="button" className={s.primary} onClick={()=>send([ready.file])}>{type} 공유</button>}
-        {ready && <a className={ready.canSend ? "" : s.primary} download={ready.file.name} href={ready.src}>{type} 저장</a>}
+        {ready && <a className={ready.canSend ? "" : s.primary} download={ready.file.name} href={ready.src} onClick={()=>onUse()}>{type} 저장</a>}
       </div>
       <div className={s.actions}>
         {typeof navigator.share==="function" && <button type="button" onClick={()=>send()}>링크 공유</button>}
@@ -80,15 +87,21 @@ function ShareDialog({place,close}:{place:Props;close:()=>void}) {
 
 export function SharePlace(place:Props) {
   const key=shareHref(place);
+  // Each dialog keeps its own callback even if a native share resolves after reopening.
+  const [action,setAction]=useState<{onUse:()=>void}>();
   const {viewer,openViewer,openButton,closeViewer}=useMediaViewer(key,"osanPageViewer");
   return <>
     <button ref={openButton} type="button" className={s.share} aria-haspopup="dialog"
-      aria-label={place.name+" 공유하기"} onClick={openViewer}>
+      aria-label={place.name+" 공유하기"} onClick={()=>{
+        if (viewer) return;
+        setAction({onUse:startUsageAction("share")});
+        openViewer();
+      }}>
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
         stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M12 15V3m-5 5 5-5 5 5M6 11H4v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9h-2"/>
       </svg>공유하기
     </button>
-    {viewer===key && <ShareDialog place={place} close={closeViewer}/>}
+    {viewer===key && action && <ShareDialog place={place} close={closeViewer} onUse={action.onUse}/>}
   </>;
 }

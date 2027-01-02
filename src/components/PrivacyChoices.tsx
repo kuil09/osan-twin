@@ -1,41 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { isUsageEvent, usageConsent, type UsageEvent } from "@/lib/usage";
+import { allowed, subscribe, saveChoice, watchUsage, type Purpose } from "@/lib/usage-client";
+export { recordUsage } from "@/lib/usage-client";
 import { savePins, useHomePins } from "@/lib/home-pins";
 import "./usage.css";
-
-const choice = { statistics: "osan:statistics:v1", marketing: "osan:marketing:v1" };
-const changed = "osan:privacy-change";
-type Purpose = keyof typeof choice;
-const pending = new Set<AbortController>();
-const disabled = new Set<Purpose>();
-
-function allowed(purpose: Purpose) {
-  if (disabled.has(purpose) || typeof window === "undefined") return false;
-  try { return window.localStorage.getItem(choice[purpose]) === "yes"; }
-  catch { return false; }
-}
-
-function cancelRequests() {
-  for (const controller of pending) controller.abort();
-  pending.clear();
-}
-
-function subscribe(notify: () => void) {
-  function sync() {
-    if (!allowed("statistics")) cancelRequests();
-    notify();
-  }
-  window.addEventListener(changed, sync);
-  window.addEventListener("storage", sync);
-  window.addEventListener("pageshow", sync);
-  return () => {
-    window.removeEventListener(changed, sync);
-    window.removeEventListener("storage", sync);
-    window.removeEventListener("pageshow", sync);
-  };
-}
 
 function useChoice(purpose: Purpose) {
   return useSyncExternalStore(subscribe, () => allowed(purpose), () => false);
@@ -45,90 +14,53 @@ export function useMarketingConsent() {
   return useChoice("marketing");
 }
 
-function save(purpose: Purpose, enabled: boolean) {
-  try {
-    if (enabled) window.localStorage.setItem(choice[purpose], "yes");
-    else window.localStorage.removeItem(choice[purpose]);
-    disabled.delete(purpose);
-    return true;
-  } catch {
-    disabled.add(purpose);
-    return false;
-  } finally {
-    if (!allowed("statistics")) cancelRequests();
-    window.dispatchEvent(new Event(changed));
-  }
-}
-
-export function recordUsage(event: UsageEvent) {
-  if (!isUsageEvent(event) || !allowed("statistics") || document.visibilityState !== "visible") return;
-  const controller = new AbortController();
-  pending.add(controller);
-  void fetch("/api/usage", {
-    method: "POST",
-    mode: "same-origin",
-    credentials: "omit",
-    cache: "no-store",
-    referrerPolicy: "no-referrer",
-    redirect: "error",
-    headers: { "Content-Type": "text/plain", "X-Osan-Consent": usageConsent },
-    body: event,
-    signal: controller.signal,
-  }).catch(() => {}).finally(() => pending.delete(controller));
-}
-
 export function UsagePageView() {
   const counted = useRef(false);
-  useEffect(() => {
-    function visible() {
-      if (counted.current || document.visibilityState !== "visible") return;
-      counted.current = true;
-      recordUsage("pageview");
-    }
-    visible();
-    document.addEventListener("visibilitychange", visible);
-    const stop = subscribe(() => {});
-    return () => {
-      document.removeEventListener("visibilitychange", visible);
-      stop();
-    };
-  }, []);
+  useEffect(()=>watchUsage(counted),[]);
   return null;
 }
 
 export function PrivacyChoices({marketingAvailable = false}: {marketingAvailable?:boolean} = {}) {
   const statistics = useChoice("statistics");
+  const detail = useChoice("detail");
   const marketing = useMarketingConsent();
   const [status, setStatus] = useState("");
   const update = (purpose: Purpose, enabled: boolean) => {
-    const label = purpose === "statistics" ? "이용 통계" : "마케팅";
-    setStatus(save(purpose, enabled)
+    const label = purpose === "statistics" ? "이용 통계" : purpose === "detail" ? "방문·활용 통계" : "마케팅";
+    setStatus(saveChoice(purpose, enabled)
       ? label + (enabled ? "에 동의했습니다." : " 동의를 철회했습니다.")
       : "설정을 저장하지 못해 이 화면에서는 껐습니다. 브라우저의 사이트 데이터 설정을 확인해 주세요.");
   };
   return (
     <section className="usage-choices" id="privacy" aria-labelledby="privacy-heading">
       <h2 id="privacy-heading">개인정보와 이용 통계</h2>
-      <p>동의하지 않아도 모든 기능을 쓸 수 있어요.</p>
+      <p>통계 참여는 선택 사항이에요. 동의하지 않아도 모든 기능을 쓸 수 있어요.</p>
       <label>
         <input type="checkbox" checked={statistics} onChange={e => update("statistics", e.target.checked)} />
-        <span><b>익명 이용 통계에 동의합니다</b>
+        <span><b>기본 이용 통계에 동의합니다</b>
           <small>자주 쓰는 기능을 개선하기 위해 앱을 연 횟수와 지도·버스·교통·소식 등 메뉴를 선택한 횟수를 날짜별로 합산합니다.</small>
         </span>
       </label>
+      {statistics && <label>
+        <input type="checkbox" checked={detail} onChange={e => update("detail", e.target.checked)} />
+        <span><b>방문·활용 통계에도 동의합니다</b>
+          <small>재방문 여부와 유입 유형, 화면을 10초·1분 이상 본 횟수, 시정·의정 등 세부 메뉴와 공유·길찾기 사용 횟수를 더해요. 마지막 방문일만 이 기기에 저장해요.</small>
+        </span>
+      </label>}
       {marketingAvailable && <label>
         <input type="checkbox" checked={marketing} onChange={e => update("marketing", e.target.checked)} />
         <span><b>마케팅 안내에 동의합니다</b>
           <small>향후 앱 안에서 홍보 안내를 받는 선택입니다. 현재 광고를 요청하거나 연락처를 수집하지 않습니다. 외부 광고 서비스의 동의는 별도입니다.</small>
         </span>
       </label>}
-      <p>선택은 이 브라우저에만 저장합니다. 체크를 해제하면 즉시 철회되며 이미 합산한 횟수는 개인별로 나눌 수 없습니다.</p>
+      <p>미국의 Neon 데이터베이스에 최근 90일의 합계만 남겨요. 기간이 지난 합계는 다음 집계 때 지워요. 기본 통계를 끄면 방문·활용 통계도 꺼지고 이 기기의 방문일이 지워져요.</p>
       <div role="status">{status}</div>
       <HomeStorage/>
       <details>
         <summary>수집 범위와 보관 방식</summary>
-        <p>통계 요청에는 기능 코드와 통계 동의 표시만 담습니다. 집 위치, 주소, 정류장, 의료기관·시설명, 방문한 화면 주소, 검색어, 쿠키를 담지 않습니다.</p>
-        <p>운영 서비스에서는 날짜별·기능별 합계를 미국에 있는 Neon 데이터베이스에 저장합니다. 최근 90일을 넘은 합계는 다음 집계 때 지웁니다. 개인별 이용 기록은 남기지 않습니다.</p>
+        <p>기능별 횟수와 동의한 통계 종류만 보냅니다. 집 위치, 주소, 정류장, 의료기관·시설명, 검색어, 방문 주소, 쿠키는 보내지 않습니다.</p>
+        <p>방문·활용 통계에 동의한 뒤 다음에 앱을 열면 최근 90일 이내 다시 온 브라우저인지 이 기기에서 판단합니다. 유입은 검색·소셜·공유 링크 등으로만 구분합니다. 링크 복사나 지도 앱 선택은 세지만 어떤 장소를 누구에게 보냈는지는 기록하지 않습니다.</p>
+        <p>선택은 이 브라우저에만 저장됩니다. 동의를 철회하면 전송을 중단하고 대기 중인 횟수를 지웁니다. 개인별 기록이 없어 이미 합산한 횟수는 따로 분리할 수 없습니다.</p>
         <p>과도한 요청을 막기 위해 호스팅 서비스는 IP 주소와 접속 시각을 처리합니다. 앱 서버는 IP 주소로 만든 임시 코드와 요청 수를 메모리에서만 최대 10분간 사용합니다. 이 정보는 이용 통계에 포함하지 않습니다.</p>
       </details>
     </section>

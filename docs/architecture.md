@@ -42,7 +42,7 @@ flowchart TD
 - **주변 데이터**는 [우리집 범위](../src/lib/home-range.ts)의 기본 900m, 가게 2km와 패널별 범위를 확인한다. 집 좌표로 조회할 때 브라우저는 URL에 주소를 넣지 않고 [nearby](../src/app/api/nearby/route.ts)와 [neighborhood](../src/app/api/neighborhood/route.ts)에 POST 본문으로 전달한다. 서버는 범위와 형식을 검사한다. 집별 응답을 공개 CDN에 캐시하지 않는다. 공개 정류장 ID나 학교 코드는 집 좌표와 분리한다.
 - **실시간과 보관본**은 [API 경로](../src/app/api/)에서 [실시간 모듈](../src/lib/live/)과 [편집 데이터](../src/lib/local-data.ts)를 결합한다. 저장소의 갱신 시각과 서비스의 조회 시각은 다르다. `/api/data/[file]`은 [허용 이름과 필드](../src/lib/data.ts)만 전달하며, `events.json`은 편집 필터를 통과한 공개 응답으로 다시 구성한다. `public/` 파일은 URL로 바로 읽힌다. 여기에는 키나 가공 전 자료를 두지 않는다.
 - **공개 도구**는 [llms.txt](../public/llms.txt), [WebMCP 안내](../public/webmcp.md), [공개 기능 구현](../src/lib/public-tools.ts)을 함께 본다. 정류장·운행표·오산역, 시설·달력, 소통·CCTV, 오색전·채용을 조회할 수 있다. 검색어는 브라우저에서만 사용한다. [공개 안내 검사](../scripts/check-public-tools.test.mjs)는 모든 링크, 도구 이름과 입력 예, 시간 경계와 반환 필드를 빌드 전에 대조한다. 배포 뒤 `node scripts/check-webmcp.mjs https://osan-twin.vercel.app`로 두 파일 본문과 Chrome 등록, 초안 인터페이스 모의 등록, 미지원 상태를 확인한다. 신규 데이터는 허용 목록과 실제 호출 입력을 함께 검토한다.
-- **DB**는 [연결 코드](../src/lib/db.ts)의 제한된 연결 풀과 [순서가 있는 SQL](../migrations/)을 쓴다. `001`은 제보와 검토, `002`는 일정 갱신, `003`은 도로 관측, `004`는 익명 일별 통계다. 운영 권한은 기능별로 제한된다. API에서 DB가 비었다는 사실만으로 시민에게 ‘해당 없음’을 확정하지 않는다.
+- **DB**는 [연결 코드](../src/lib/db.ts)의 제한된 연결 풀과 [순서가 있는 SQL](../migrations/)을 쓴다. `001`은 제보와 검토, `002`는 일정 갱신, `003`은 도로 관측, `004`는 기본 통계, `005`는 방문·활용 통계다. [사용량과 운영 보고서](usage-privacy.md)에서 동의 범위, 날짜, 전환 분모와 제한을 확인한다. 운영 권한은 기능별로 제한된다. API에서 DB가 비었다는 사실만으로 시민에게 ‘해당 없음’을 확정하지 않는다.
 
 ## 자료가 갱신되는 방식
 
@@ -88,6 +88,7 @@ flowchart TD
 | DB | `DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `OSAN_DB_VERIFY_ONLY` | 앱은 풀링 연결을 쓴다. 개발 미설정 시 PGlite, 운영 빌드에 원격 DB가 없으면 마이그레이션 생략. 소유자 직접 연결은 별도 배포 절차용이다. 운영 앱은 검증 모드 1을 유지한다. |
 | 제보·통계 | `OSAN_ENABLE_COMMUNITY`, `OSAN_REVIEW_TOKEN` | [권한 조건](../src/lib/community-mode.ts)을 모두 만족해야 원격 제보가 열린다. [사용 집계](../src/app/api/usage/route.ts)는 별도 동의와 고정된 이벤트 어휘만 허용한다. |
 | 길찾기 | `NEXT_PUBLIC_KAKAO_JAVASCRIPT_KEY` | [카카오내비](sharing.md) 전용 브라우저 공개 키다. 운영 도메인만 등록하고 Production 빌드에 넣는다. 미설정 시 앱 실행 버튼만 생략한다. |
+| 통계 조회 | `OSAN_USAGE_REPORT_SHA256` | 운영에만 등록하는 읽기 키 검증값이다. 미설정·인증 실패·미리보기에서 조회는 404로 닫힌다. 비공개 [집계 보고서](usage-privacy.md#report)는 사이트 초기 파일에 포함되지 않는다. |
 | 광고 | `NEXT_PUBLIC_OSAN_AD_HOSTING`, `NEXT_PUBLIC_OSAN_AD_RELEASE`, `NEXT_PUBLIC_OSAN_AD_WEATHER` | 브라우저에 공개되는 검토 설정이다. [광고 조건](../src/components/ReviewedAdSlot.tsx)과 동의가 충족되기 전에는 광고를 요청하지 않는다. |
 | 서버 간 인증 | `OSAN_RELAY_TOKEN` | Vercel Production과 Worker 양쪽의 비밀 설정에만 둔다. [16개 데이터 경로](../relay/README.md)에서 인증을 먼저 확인한다. `/health`는 공개한다. [방화벽과 호출 한도](traffic-budget.md)를 함께 점검한다. |
 | 공공 중계 | `DATA_PROXY_BASE`, `OSAN_LIVE_BUSES`, `OSAN_DISABLE_LIVE_BUSES` | 주소의 미설정과 명시적인 빈 문자열은 다르다. [proxy.ts](../src/lib/live/proxy.ts)와 [its.ts](../src/lib/live/its.ts)의 운영 호스트 예외를 확인한다. 실시간 버스는 disable 1 또는 live 0으로 끌 수 있다. |

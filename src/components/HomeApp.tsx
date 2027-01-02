@@ -23,7 +23,7 @@ import { PlaceDetails, ShopList, VisitLink, MarketDays, OsaekPay } from "./Place
 import { WasteGuide } from "./WasteGuide";
 import { paragraphs, distanceText, roadAddress } from "@/lib/place-format";
 import { DAY_MS, seoulDay } from "@/lib/service-day";
-import { isUsageEvent } from "@/lib/usage";
+import { isDetailMenu, isUsageEvent } from "@/lib/usage";
 import { recordUsage } from "./PrivacyChoices";
 import type { PayChoice, PayFilter } from "@/lib/osaek-search";
 import payStyle from "./osaek-pay.module.css";
@@ -566,8 +566,9 @@ export function HomeApp({
     if(!hash?.startsWith("?place=")) setSharedId(undefined);
     if (next==="jobs") {setJobFilter("전체");chooseJobDay("");setJobScope({regional:false,street:"",map:false})}
     if (next!=="news" || !hash) setLinkedEntry(undefined);
-    if (isUsageEvent(next)) recordUsage(next);
-    if (next === "site" && mode==="adopt" && hash?.startsWith("#site-osan-station")) recordUsage("station");
+    if (isUsageEvent(next) || isDetailMenu(next)) recordUsage(next);
+    if (next === "site" && mode==="adopt" &&
+      (hash==="#site-osan-station" || hash==="#site-osan-station/tomorrow")) recordUsage("station");
     const route = publicPanel(next) ? publicRoutes[next] : next==="news" ? calendarHash("month") : undefined;
     openPanel(next,hash ?? route,mode);
   }, [openPanel]);
@@ -797,6 +798,13 @@ export function HomeApp({
     setBusDate("");
     setSheet("bus");
   };
+  // Direct picks do not emit a hashchange. Entry links and Back restore
+  // the sheet separately, without counting an extra station selection.
+  const openSite = (site: Site) => {
+    if (site.id==="osan-station") recordUsage("station");
+    setSite(site);
+    setSheet("site","#site-"+site.id);
+  };
   const openPlace = (item: NearbyPlace, date="") => {
     setPlaceDate(date);
     setPlace(registered ? item : {...item,dist_m:null});
@@ -969,7 +977,7 @@ export function HomeApp({
     all={stops.all} stopError={stops.failed} retryStops={stops.retry}
     places={pinPlaces} civics={civicMarkers} resetStop={resetChoice}
     choosePlace={openPlace} chooseStop={s=>openBus(s.station_id)}
-    chooseSite={s=>{setSite(s);setSheet("site","#site-"+s.id)}}
+    chooseSite={openSite}
     chooseCivic={m=>{setCivic(m);setSheet("civic")}}/>;
   const busPanel=sheet==="bus" && <StopDetails key={busDate} initialDate={busDate} data={bus} stop={busStop} closeButton={inlineClose}
     all={stops.all} home={registered} pins={pins} onPin={resetChoice}
@@ -984,7 +992,7 @@ export function HomeApp({
   const civicPanel=sheet==="civic" && civic && <CivicPlacePanel showService={showService} marker={civic} home={registered?home:null} pins={pins}/>;
   const openVideoPlace=(item:PlaceVideo)=>{
     const site=sites.find(s=>s.id===item.video.site);
-    if(site){setSite(site);setSheet("site","#site-"+site.id);return}
+    if(site){openSite(site);return}
     // A library can be outside the saved home's radius. Use its public
     // record in that case. OpeningHours reads the same branch calendar.
     const {name,lat,lon}=item;
@@ -1013,7 +1021,7 @@ export function HomeApp({
     if (medical.length+shops.length!==1) return;
     const place=medical[0], site=shops[0];
     return place ? {key:place.id,label:place.kind==="clinic" ? "진료시간·연락처" : "영업시간·연락처",visit:()=>openPlace(place)} :
-      {key:site.name,label:"장소 상세",visit:()=>{setSite(site);setSheet("site","#site-"+site.id)}};
+      {key:site.name,label:"장소 상세",visit:()=>openSite(site)};
   });
   const linked=merchant && links?.[merchant.labels.indexOf(merchant.focus)];
   const payMarkers:HomeMarker[]=merchant?.labels.flatMap(({shop,caption},i)=>shop.point ? [{
@@ -1455,7 +1463,7 @@ export function HomeApp({
           {sheet==="changes" && <>
             <WorkList openFacility={name=>{
               const facility=sites.find(s=>s.name===name);
-              if(facility) { setSite(facility);setSheet("site","#site-"+facility.id);return; }
+              if(facility) { openSite(facility);return; }
               const school=markers.find(m=>m.id==="civic:school:"+name);
               if(school) onMarker(school);
             }}/>

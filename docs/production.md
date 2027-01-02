@@ -74,8 +74,10 @@ DB 소유주는 연결 대상·스키마 사용 권한과 아래 최소 권한�
 | --- | --- | --- |
 | `schema_migrations` | 이력 이름 조회 | [빌드 검사](../scripts/migrate.mjs) |
 | `local_refresh` | 조회·삽입·갱신 | [공개 소식 캐시와 갱신 예약](../src/lib/live/local-refresh.ts) |
-| `usage_daily` | 조회·삽입·갱신·삭제 | [날짜별 집계와 90일 경과분 삭제](../src/app/api/usage/route.ts) |
+| `usage_daily`, `usage_metrics_daily` | 조회·삽입·갱신·삭제 | [날짜별 집계와 90일 경과분 삭제](../src/app/api/usage/route.ts) |
 | `its_traffic_refresh` | 직접 ITS 속도 조회를 쓸 때만 조회·갱신 | [월별 호출 예약과 스냅샷](../src/lib/live/its.ts) |
+
+2027년 1월 2일 [동의형 이용 통계](usage-privacy.md) 추가분은 `005_usage_metrics.sql`이다. 기존 집계의 제약이나 기존 행을 수정하지 않고 확장 전용 테이블을 추가한다. 기존 기본 집계와 같은 런타임 역할에만 위 권한을 부여하고 `schema_migrations`에서 검증한다. 이전 버전이 운영 중일 때 먼저 적용하고 앱 배포 전후 기존 합계가 보존되는지 확인한다. 롤백 시 기존 앱의 동작을 위해 새 테이블을 삭제할 필요가 없다. 확장 데이터는 다음 운영 집계에서 보관 기한을 다시 확인한다. `OSAN_USAGE_REPORT_SHA256`은 운영 전용 검증값이다. [운영 보고서 생성·키 교체](usage-privacy.md#report)는 코드·데이터 배포와 분리한다.
 
 ## PR별 수동 확인
 
