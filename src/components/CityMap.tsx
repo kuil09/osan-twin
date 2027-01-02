@@ -1422,7 +1422,7 @@ export function CityMap({
       const coversHome = (x:number,top:number,bottom:number) => homeAnchor &&
         Math.abs(x-homeAnchor.rawX) < 106 && top < homeAnchor.rawY+4 && bottom > homeAnchor.rawY-(reduced ? 72 : 89);
       const displayedNames = new Set<string>();
-      const occupied: Array<{ x: number; y: number; timeBottom?:number }> = [];
+      const occupied: Array<{ x: number; y: number; timeBottom?:number; home?:boolean }> = [];
       const picking=variantRef.current==="register" && !!onCenterChangeRef.current;
       // The registration map ends above the card on phones and beside
       // it in landscape. Only a floating desktop card covers the canvas.
@@ -1600,8 +1600,16 @@ export function CityMap({
             // Allow a two-line status to sit just above the animated house.
             // Keep the ground point, the facility model and other labels fixed.
             const dyHome = homeAnchor ? homeAnchor.rawY - (reduced ? 73 : 89) - rawY : 0;
-            const choices = activity?.text && Math.abs(rawX-(homeAnchor?.rawX ?? 0)) < 106 &&
+            let choices = activity?.text && Math.abs(rawX-(homeAnchor?.rawX ?? 0)) < 106 &&
               dyHome < 0 && dyHome >= -64 ? offsets.concat([[0,dyHome],[20,dyHome],[-20,dyHome]]) : offsets;
+            // A short screen can leave a narrow gap between home and the traffic
+            // button. Try the panel edge too, within the usual vertical drift.
+            if (marker.newsCount && !previousView && variantRef.current === "home") {
+              const edges = homePanels.map(box => [0, box.top - 4 - rawY])
+                .filter(([,dy]) => dy < 0 && dy >= -52);
+              if (edges.length) choices = choices.concat(edges);
+            }
+            const compactBadge = marker.newsCount && !activity?.text && !number && variantRef.current === "home";
             const placement = isHome ? offsets[0] : choices.find(([dx, dy]) => {
               if (marker.service==="yellow" && dy>0) return false;
               const x = clampX(rawX + dx);
@@ -1609,11 +1617,14 @@ export function CityMap({
               if (stationSpace && (x+inset > stationSpace.width || y+5 > stationSpace.height)) return false;
               if (cameraSpace && marker.id.startsWith("camera:") &&
                 (x+58 > cameraSpace.width || y+4 > cameraSpace.height)) return false;
-              if (y < top || y > bottom || Math.abs(x - rawX) > 52 || coversHome(x,y-(activity?.text || number ? 43 : 29),y)) return false;
+              if (y < top || y > bottom || Math.abs(x - rawX) > 52 || coversHome(x,y-(activity?.text || number ? 43 : compactBadge ? 28 : 29),y)) return false;
               if (variantRef.current === "register" && !previousView && Math.abs(x - width / 2) < 72 && Math.abs(y - height / 2) < 65) return false;
               // A clipped two-line label can leave just a time, without the place name.
               if (obstructed(x,inset,y-(activity?.text || number || marker.kind==="stop" ? 49 : 34),y+3)) return false;
               return !occupied.some(other => {
+                // coversHome already reserves the entire jump. Don't reserve a
+                // second, taller text label below the house for a 27px badge.
+                if (other.home && compactBadge) return false;
                 if (activity?.text && other.timeBottom != null) {
                   return Math.abs(other.x-x) < 145 && Math.abs(other.timeBottom-y) < 43;
                 }
@@ -1626,7 +1637,7 @@ export function CityMap({
             if (marker.kind==="stop") stopCount++;
             const drawX = isHome ? rawX : clampX(rawX + placement[0]);
             const drawY = rawY + placement[1];
-            occupied.push({ x: drawX, y: drawY - 28, timeBottom:activity?.text ? drawY : undefined });
+            occupied.push({ x: drawX, y: drawY - 28, timeBottom:activity?.text ? drawY : undefined, home:isHome });
             let button = isHome ? homeButton : markerButtons.get(marker);
             if (!button || button.dataset.work !== (work?.label ?? "")) {
               button = document.createElement("button");
@@ -3062,6 +3073,9 @@ export function CityMap({
         placeGauge();
         if (selectedRouteRef.current) showRoute(selectedRouteRef.current);
         resize();
+        // Measure controls before the first labels appear, rather than waiting
+        // for the post-paint preview effect to change the home projection.
+        if (variantRef.current === "home") fitPreview();
         requestPresent();
       } catch {
         if (!disposed) {
