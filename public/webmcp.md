@@ -8,7 +8,7 @@ WebMCP를 지원하는 브라우저에서 오산 트윈을 최상위 문서로 �
 
 - `osan_find_stops`에 `{"query":"대우푸르지오"}`를 전달합니다. 동명 승강장의 번호와 다음 정류장을 구분합니다.
 - `osan_bus_schedule`에 `{"stationId":"223000268","route":"7","day":"today"}`를 전달합니다. 정류장 조회 결과에서 승강장 식별자를 고르세요. 노선 번호를 지정하면 확인된 이후 경유지도 반환합니다. 첫차와 막차는 기점이나 회차지의 출발 시각입니다.
-- `osan_station_departures`에 `{"line":"metro","direction":"up","day":"today"}`를 전달합니다. 전철은 `metro`, 일반열차는 `train`입니다. 상행은 `up`, 하행은 `down`입니다. 버스와 열차 모두 `day`에 `today` 또는 `tomorrow`를 사용할 수 있습니다. 자정 이후 출발은 실제 출발일과 운행일이 다를 수 있습니다.
+- `osan_station_departures`에 `{"line":"metro","direction":"up","day":"today"}`를 전달합니다. 전철은 `metro`, 일반열차는 `train`입니다. 상행은 `up`, 하행은 `down`입니다. 버스와 열차 모두 `day`에 `today` 또는 `tomorrow`를 사용할 수 있습니다. 자정 이후 출발은 실제 출발일과 운행일이 다를 수 있습니다. 오산역 조회는 한국 시각 자정에 캐시가 만료됩니다. 시간표를 받는 도중에 자정이 지나면 한 번만 다시 요청합니다.
 
 ## 시설과 일정, 도로
 

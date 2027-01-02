@@ -2,6 +2,8 @@ import { nearbyHighlights } from "@/lib/live/schedule-clock";
 import { HOME_RADIUS_M, homeDistance, shopListing } from "./home-range";
 import { isLocalShop } from "@/lib/public-exposure";
 import schedules from "@/lib/live/restaurant-hours.json";
+import { newerMedical, readMedical, type MedicalList as PlaceFile } from "@/lib/live/medical-snapshot";
+import { medicalPoint } from "@/lib/live/medical-location";
 import { readShipped } from "@/lib/incoming";
 import type { EventsFile } from "@/lib/data";
 import { haversineM } from "@/lib/format";
@@ -10,23 +12,6 @@ import { libraryHours, medicalHours, openState, activity, type Activity, type Ho
 import branches from "./map/municipal-libraries.json";
 import { refreshedNotices } from "@/lib/live/local-refresh";
 import { loadBoardingStops, type BoardingStop } from "@/lib/boarding-stops";
-
-type PlaceItem = {
-  id: string;
-  name: string;
-  addr: string;
-  tel?: string;
-  lat: number;
-  lon: number;
-  hours: HoursMap;
-  category?: string;
-};
-
-type PlaceFile = {
-  collected_at: string;
-  source?: string;
-  items: PlaceItem[];
-};
 
 export type NearbyPlace = {
   shareable?:false;
@@ -57,24 +42,30 @@ export type NearbyPlace = {
 export type NearbyStop = BoardingStop & { dist_m: number };
 
 export async function nearbyAround(lat: number, lon: number, radiusM = HOME_RADIUS_M, dong = "", shopRadiusM = radiusM) {
-  const [pharmacies, clinics, events, relayStops, neighborhood] = await Promise.all([
+  const [pharmacies, clinics, events, relayStops, neighborhood, current] = await Promise.all([
     readShipped<PlaceFile>("pharmacies.json"),
     readShipped<PlaceFile>("clinics.json"),
     readShipped<EventsFile>("events.json"),
     loadBoardingStops(),
     loadNeighborhood(undefined, refreshedNotices()),
+    readMedical(),
   ]);
   const radius = radiusM;
   const now = new Date();
   const places: NearbyPlace[] = [];
-  const pushPlaces = (file: PlaceFile, kind: "pharmacy" | "clinic") => {
-    for (const item of file.items) {
+  const pushPlaces = (base: PlaceFile, kind: "pharmacy" | "clinic") => {
+    const file=newerMedical(kind,base,current);
+    const reviewed=file===base ? undefined : new Map(base.items.map(item=>[item.id,item]));
+    for (const row of file.items) {
+      const item=medicalPoint(row);
       if (!Number.isFinite(item.lat) || !Number.isFinite(item.lon)) continue;
       const dist = haversineM(lat, lon, item.lat, item.lon);
       if (dist > radius) continue;
       const hours = medicalHours(item.hours);
       const state = openState(hours, now);
+      const record=reviewed?.get(item.id);
       places.push({
+        ...(reviewed && (record?.name!==item.name || record?.addr!==item.addr) ? {shareable:false as const} : {}),
         id: item.id,
         kind,
         name: item.name,
@@ -185,6 +176,6 @@ export async function nearbyAround(lat: number, lon: number, radiusM = HOME_RADI
       generated_at: neighborhood.generated_at,
     },
     changes: neighborhood.changes,
-    checked_at: pharmacies.collected_at,
+    checked_at: newerMedical("pharmacy",pharmacies,current).collected_at,
   };
 }

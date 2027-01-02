@@ -56,7 +56,7 @@ import { WaterLevelPanel } from "./WaterLevelPanel";
 import { WeatherPanel } from "./WeatherPanel";
 import { todayWeatherLabel, weatherTime } from "@/lib/weather-status";
 import { HealthList, type HealthKind } from "./HealthList";
-import { homeHealth, type MedicalBatch } from "@/lib/home-health";
+import { currentMedicalPlace, homeHealth, isMedicalPlace, mergeMedicalBatch, type MedicalBatch } from "@/lib/home-health";
 import { DailyBrief } from "./DailyBrief";
 import { atLocalMinute, nearbyHighlights, onScheduleMinute } from "@/lib/live/schedule-clock";
 import { nearbyDelay, pollNearby } from "@/lib/live/poll-nearby";
@@ -231,7 +231,7 @@ function placeMarker(item: NearbyPlace): HomeMarker[] {
 // Keep the selection visible even when the live directory is unavailable.
 function placeMarkers(items:NearbyPlace[], selection?:NearbyPlace) {
   const markers=items.flatMap(placeMarker);
-  if(selection && !markers.some(m=>m.id===selection.id)) markers.push(...placeMarker(selection));
+  if(selection && !markers.some(m=>m.kind===selection.kind && m.id===selection.id)) markers.push(...placeMarker(selection));
   return markers;
 }
 
@@ -259,10 +259,10 @@ function mapPlaces(payload: Pick<NearbyPayload,"places"|"open_places"|"life_plac
   const picked: NearbyPlace[] = [];
   const seen = new Set<string>();
   const take = (item: NearbyPlace | undefined) => {
-    if (!item || (item.kind === "shop" && isDining(item)) || item.lat == null || item.lon == null || seen.has(item.id) || picked.length >= 12) return;
+    if (!item || (item.kind === "shop" && isDining(item)) || item.lat == null || item.lon == null || seen.has(placeKey(item)) || picked.length >= 12) return;
     if (picked.some(other => other.name.replace(/\s/g, "") === item.name.replace(/\s/g, "") &&
       haversineM(other.lat!, other.lon!, item.lat!, item.lon!) < 120)) return;
-    seen.add(item.id);
+    seen.add(placeKey(item));
     picked.push(item);
   };
   for (const kind of ["clinic", "pharmacy", "shop", "library"] as const) {
@@ -408,20 +408,33 @@ export function HomeApp({
   type Failure = { lat: number; lon: number; retry: () => void; asOf: string | null; pending?: boolean };
   const [failure, setFailure] = useState<Failure>();
   const unavailable = home && home.lat === failure?.lat && home.lon === failure.lon ? failure : undefined;
+  const [medical, updateMedical] = useState<MedicalBatch|null>(null);
+  function setMedical(batch:MedicalBatch|null) {
+    const now=new Date();
+    updateMedical(previous=>mergeMedicalBatch(previous,batch,now));
+  }
   const nearby = useMemo(() => {
-    if (!unavailable || !snapshot) return snapshot;
+    if (!snapshot) return null;
+    let current=snapshot;
+    if (home && medical?.items.some(isMedicalPlace)) {
+      // Replace covered kinds as a whole, including sites that moved beyond
+      // the radius. The map, daily brief, pins and siblings use this same list.
+      const places=[...snapshot.places.filter(p=>!isMedicalPlace(p)),...homeHealth(home,medical,snapshot.places)]
+        .sort((a,b)=>(a.dist_m ?? Infinity)-(b.dist_m ?? Infinity));
+      current={...snapshot,places,open_places:nearbyHighlights(places)};
+    }
+    if (!unavailable) return current;
     // Keep addresses, phone numbers and static timetables. Never advertise
     // a practice as open based on a snapshot from before a failed refresh.
     const timeless = (item: NearbyPlace) => ({...item, open:null, closing_soon:false, closes_at:null, activity:undefined});
-    return {...snapshot, open_places: [], places: snapshot.places.map(timeless), life_places: snapshot.life_places.map(timeless)};
-  }, [snapshot, unavailable]);
+    return {...current, open_places: [], places: current.places.map(timeless), life_places: current.life_places.map(timeless)};
+  }, [snapshot, unavailable, home, medical]);
   function retryNearby() {
     if (!unavailable || unavailable.pending) return;
     setFailure({...unavailable, pending:true});
     unavailable.retry();
   }
   const [shopCategory,setShopCategory] = useState("");
-  const [medical, setMedical] = useState<MedicalBatch|null>(null);
   const [healthKind,setHealthKind] = useState<HealthKind>("clinic");
   const [healthDate,setHealthDate] = useState("");
   const [busDate,setBusDate] = useState("");
@@ -434,7 +447,7 @@ export function HomeApp({
   const [publicSchedule,setPublicSchedule] = useState<PublicSchedule|null>();
   const [publicRetry,setPublicRetry] = useState(0);
   const [placeDate,setPlaceDate] = useState("");
-  const health = useMemo(()=>home && nearby ? homeHealth(home,medical,nearby.places) : [],[home,medical,nearby]);
+  const health = useMemo(()=>nearby?.places.filter(isMedicalPlace) ?? [],[nearby]);
   const [directory,setDirectory] = useState<LifeRecord[]>();
   const [loadingShops,setLoadingShops] = useState<"ready"|"loading"|"error">("ready");
   const loadShops = () => {
@@ -475,7 +488,8 @@ export function HomeApp({
   type Sheet = Section | "local" | "localDetail" | "merchant" | keyof typeof publicRoutes | "post" | "site" | "weather" | "civic" | "vehicle" | "cameras" | "health" | "place" | "bus" | "life" | "venue" | "venueItem";
   const [civic, setCivic] = useState<HomeMarker | null>(null);
   const [savedVenue, setVenueNews] = useState<(VenueNews & {markerId:string}) | null>(null);
-  const [place, setPlace] = useState<NearbyPlace | null>(null);
+  const [requestedPlace, setPlace] = useState<NearbyPlace | null>(null);
+  const place = currentMedicalPlace(requestedPlace,medical,registered ? home : undefined);
   const hasNearby = !!snapshot;
   useEffect(() => {
     if (!home || editing || unavailable || !hasNearby) return;
@@ -526,7 +540,7 @@ export function HomeApp({
   const [findOsaekPay,setPayMatcher]=useState<typeof import("@/lib/osaek-pay").findOsaekPay>();
   const [guide,setGuide]=useState<GuideView>({kind:"kiosk"});
   const [sharedId,setSharedId]=useState<string>();
-  const selection = {guide,sharedId,payChoice,payView,post,jobFilter,jobDay,jobScope,stopId,pinView,selectedSite, life:savedLife, place, civic, venueNews:savedVenue, camera,vehicle,healthKind,healthDate,busDate,weatherDate,placeDate,calendar};
+  const selection = {guide,sharedId,payChoice,payView,post,jobFilter,jobDay,jobScope,stopId,pinView,selectedSite, life:savedLife, place:requestedPlace, civic, venueNews:savedVenue, camera,vehicle,healthKind,healthDate,busDate,weatherDate,placeDate,calendar};
   const {sheet, setSheet:openPanel, previous, back, depth, ownsEntry, calendarArticle} = usePanelStack<Sheet, typeof selection>(selection, value => {
     setGuide(value.guide);
     // Pay opens a second sheet after resolving the initial link. Restoring
@@ -763,7 +777,7 @@ export function HomeApp({
       lastNearby.current={home,time:Date.now()};
       setFailure(undefined);
       setNearby(payload);
-      setPlace(previous => previous && ([...payload.places, ...payload.open_places, ...payload.life_places].find(item => item.id === previous.id) ?? previous));
+      setPlace(previous => previous && ([...payload.places, ...payload.open_places, ...payload.life_places].find(item => item.kind === previous.kind && item.id === previous.id) ?? previous));
     }, delay, (retry,asOf)=>setFailure({lat:home.lat,lon:home.lon,retry,asOf}),()=>{
       const stored=readHome();
       return stored?.lat===home.lat && stored.lon===home.lon;
@@ -987,7 +1001,9 @@ export function HomeApp({
       setStopId(s.station_id);
       if (registered && s.dist_m<=HOME_RADIUS_M) setChoice(s.station_id);
     }}/>;
-  const placePanel=(articles?:LifeItem[])=>sheet==="place" && place && <PlaceDetails key={place.kind+":"+place.id+":"+placeDate} showService={showService} videos={videos} place={place}
+  const missingPlace=sheet==="place" && requestedPlace && !place &&
+    <p role="status">현재 병의원·약국 명부에서 이 장소를 찾을 수 없어요.</p>;
+  const placePanel=(articles?:LifeItem[])=>sheet==="place" && place && <PlaceDetails key={place.kind+":"+place.id+":"+placeDate+":"+(isMedicalPlace(place)?place.checked_at:"")} showService={showService} videos={videos} place={place}
     icon={markerImage(place)} initialDate={placeDate}
     news={articles?.length ? {items:articles,content:<VenueArticles items={articles} open={openArticle}/>} : undefined}
     pinControl={<>{place.kind!=="shop" && <PinButton key={place.id} id={placeKey(place)} name={place.name} pins={pins}/>}{inlineClose}</>}/>;
@@ -1164,7 +1180,7 @@ export function HomeApp({
             {previousLabel && <button className="sheet-back" type="button" onClick={back}>‹ {previousLabel}</button>}
             <button type="button" className="sheet-close" onClick={closeSite}>닫기</button>
           </div>}
-          {previousLabel && heading}{busPanel}{pinPanel}{placePanel()}{civicPanel}{publications}
+          {previousLabel && heading}{busPanel}{pinPanel}{missingPlace}{placePanel()}{civicPanel}{publications}
         </section> : publicOpen ?
           <section className={sheet==="news" ? "home-sheet detail-sheet calendar-sheet dock-sheet public-schedule" : "home-sheet detail-sheet"}
             key={sheet+String(depth)} aria-label={sheet==="news"?"일정·공지":"상세 안내"}>
@@ -1431,6 +1447,7 @@ export function HomeApp({
             </button>}
           </section>}
           {busPanel}
+          {missingPlace}
           {sheet === "place" && place ? (
             <>
               {placePanel(place.kind==="library" ? venueGroups.get(place.id)?.items : undefined)}

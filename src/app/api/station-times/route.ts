@@ -28,9 +28,11 @@ export function GET(request: Request) {
       serviceDate: previous ? seoulDay(new Date(now - DAY_MS)).date : serviceDate,
     };
   });
-  const ttl = Math.min(60, Math.floor((Date.parse(tomorrow + "T00:00:00+09:00") - now) / 1000) - 1);
+  // Both relative day keys change at Seoul midnight, including in WebMCP's memory cache.
+  const validUntil = Date.parse(tomorrow + "T00:00:00+09:00");
+  const ttl = Math.min(60, Math.floor((validUntil - now) / 1000) - 1);
   return Response.json({
     station: "오산역", line, direction, serviceDate, type: line === "train" ? "매일" : days[view.day],
-    timezone: "Asia/Seoul", realtime: false, asOf: view.table.asOf, source: view.table.source, rows,
+    timezone: "Asia/Seoul", realtime: false, asOf: view.table.asOf, validUntil, source: view.table.source, rows,
   }, { headers: { "Cache-Control": ttl > 0 ? `public, max-age=0, s-maxage=${ttl}, must-revalidate` : "no-store" } });
 }

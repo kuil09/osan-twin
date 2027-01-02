@@ -3,6 +3,8 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { publicPhone, shareCode, type SharedPlace } from "@/lib/share";
+import { readMedical } from "./live/medical-snapshot";
+import { medicalPoint } from "./live/medical-location";
 import { readDataJson, type EventsFile } from "./data";
 import { loadBoardingStops } from "./boarding-stops";
 import boarding from "./live/boarding-index.json";
@@ -112,7 +114,8 @@ async function buildDirectory() {
     }
   }
   for (const [kind, file] of [["clinic", clinics], ["pharmacy", pharmacies]] as const) {
-    for (const { id, name, addr, tel, lat, lon, hours } of file.items) {
+    for (const record of file.items) {
+      const {id,name,addr,tel,lat,lon,hours}=medicalPoint(record);
       if (!id || !Number.isFinite(lat) || !Number.isFinite(lon)) continue;
       add(kind, id, () => shared({
         ...noStatus, id, name, kind, addr, tel, lat, lon, hours: medicalHours(hours),
@@ -187,5 +190,19 @@ export async function resolveSharedPlace(code: string): Promise<SharedPlace | un
     throw error;
   });
   const entry = (await pending).get(code);
-  return entry && structuredClone(entry());
+  const item=entry?.();
+  if (!item) return;
+  if ((item.kind==="clinic" || item.kind==="pharmacy") && item.place) {
+    // Links stay anchored to reviewed names and addresses. A verified
+    // withdrawal or a move invalidates the old link, even across releases.
+    const file=(await readMedical(1500))[item.kind];
+    if (file && Date.parse(file.collected_at)>Date.parse(item.place?.checked_at ?? "")) {
+      const row=file.items.find(row=>row.id===item.id);
+      if (!row || row.name!==item.name || row.addr!==item.address) return;
+      const {lat,lon}=medicalPoint(row);
+      return shared({...noStatus,kind:item.kind,id:item.id,name:row.name,addr:row.addr,tel:row.tel,
+        lat,lon,hours:medicalHours(row.hours),checked_at:file.collected_at,source:item.place.source},new Date());
+    }
+  }
+  return structuredClone(item);
 }

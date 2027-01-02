@@ -15,6 +15,7 @@ const stub = body=>({url:"data:text/javascript,"+encodeURIComponent(body),shortC
 registerHooks({resolve(id,ctx,next) {
   if (!ctx.parentURL?.startsWith(src.href)) return next(id,ctx);
   if (id==="@/lib/db") return stub("export const sql=(...args)=>globalThis.mockSql(...args)");
+  if (id==="@/lib/live/places") return stub("export const checkMedicalLists=async()=>globalThis.medicalProbe?.() ?? true");
   if (id==="@/lib/live/publisher-check") return stub("export const checkPublishers=async()=>globalThis.publisherProbe()");
   if (id==="@/lib/live/daily-directories") return stub("export const refreshDirectories=async()=>globalThis.lists()");
   if (id==="@/lib/live/local-refresh") return stub("export const calendarCapacity=48;export const sweepCalendar=async()=>globalThis.school()");
@@ -142,6 +143,7 @@ test("동시 실행 중 한 건만 원본에 접근한다. 운영자 조회는 �
   await seed("neis-school-calendar-v1",{items:["never-export"],sources:{"never-export":{status:"ok",titles:30},"other":{status:"failed"}}});
   await seed("public-directory-v1-jobs",{day,partialBody:"never-export",body:"never-export",status:"partial",
     partialExpires:Date.now()+60_000,partialCount:11,reason:"never-export"});
+  await seed("medical-directory-v1-clinic",{at:Date.now()-5000,count:264,body:"not-in-the-operator-view"});
   await seed("origin-budget-v1-gg",{day:Math.floor(Date.parse(day)/86400000),used:20,until:0});
   const row={used:30,limit:900,allowed:30,blocked:"pacing",retryAt:Date.now()+180_000};
   t.mock.method(globalThis,"fetch",async (url,req)=>{
@@ -211,6 +213,10 @@ test("동시 실행 중 한 건만 원본에 접근한다. 운영자 조회는 �
   assert.match(extended.items.find(r=>r.id==="daily").detail,/공식 소식/);
   assert.ok(extended.items.every(item=>/^[a-z0-9-]{1,40}$/.test(item.id)));
   assert.equal(extended.budgets.length,14);
+  const medical=extended.items.find(r=>r.id==="clinic");
+  assert.equal(medical.count,264);
+  assert.equal(medical.name,"병의원 명부");
+  assert.doesNotMatch(JSON.stringify(summariesOnly),/not-in-the-operator-view/);
   assert.equal(extended.items.find(x=>x.id==="water").state,"attention");
   assert.equal(extended.items.find(x=>x.id==="gbis-arrival").attemptedAt,undefined);
   assert.equal(relay,3);
@@ -234,6 +240,13 @@ test("동시 실행 중 한 건만 원본에 접근한다. 운영자 조회는 �
     assert.deepEqual([progress.coverageDay,progress.checked,progress.successful],[coverageDay,checked,successful]);
   }
   assert.equal(gets,savedGets);
+  globalThis.medicalProbe=async()=>false;
+  try {
+    await pg.exec("delete from local_refresh where id='daily-data-check-v1'");
+    assert.equal((await (await call()).json()).state,"partial");
+    const report=freshnessView(Date.now(),await summaries(),null,{});
+    assert.match(report.items.find(r=>r.id==="daily").detail,/병의원·약국/);
+  } finally { delete globalThis.medicalProbe; }
   globalThis.mockSql=()=>Promise.reject(Error("private"));
   const unhealthy=await freshness();
   assert.equal(unhealthy.items.find(x=>x.id==="daily").state,"error");
@@ -375,4 +388,16 @@ test("정상 조회 중에도 검토본의 교습비·공유 만료 3일 전부�
   assert.equal(row("academy",academy,12).status,"교습비 제외 임박");
   assert.equal(row("academy",academy,15,-1).status,"교습비 제외 임박");
   assert.equal(row("academy",academy,15).status,"교습비 제외");
+});
+
+test("세 제공처가 동시에 멈춰도 모든 경고가 Mac 보고서의 32개 행 안에 남는다",()=>{
+  const now=Date.parse("2027-01-02T09:00:00+09:00");
+  const day=Math.floor(now/86400000);
+  const items=freshnessView(now,["neis","gg","gov24"].map(id=>({
+    id:"origin-budget-v1-"+id,metrics:{day,used:1,until:now+60000}
+  })),null,{}).items;
+  assert.ok(items.length<=32);
+  const bad=items.find(i=>i.id==="budget-alerts");
+  assert.equal(bad.state,"error");
+  for (const name of ["나이스","정부24","경기데이터드림"]) assert.ok(bad.detail.includes(name));
 });

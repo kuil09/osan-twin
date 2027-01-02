@@ -28,7 +28,7 @@ type Directory = "jobs"|"pay"|"academies"|"benefits";
 type Summary = {
   publishers?:PublisherChecks; publisherFailures?:number;
   day?:string|number; saved?:number; successAt?:number; attemptedAt?:number; retryAt?:number;
-  startedAt?:number; finishedAt?:number; partial?:boolean; calendar?:boolean; portalSuccessAt?:number;
+  startedAt?:number; finishedAt?:number; partial?:boolean; medical?:boolean; calendar?:boolean; portalSuccessAt?:number;
   directories?:Partial<Record<Directory,string>>;
   portal?:{total:number; attempted:number; changes:Array<{id:string; kind:string; fields:string[]}>};
   status?:string; count?:number; expires?:number; bodyPresent?:boolean;
@@ -284,6 +284,21 @@ function morningFeeds(check:Summary, next:number, now:number):Item[] {
   });
 }
 
+function withDirectory(item:Item, data:Summary, now:number):Item {
+  const at=time(data.successAt), n=count(data.count);
+  if (!at || at>now || !n || n>2000 || !data.bodyPresent) return item;
+  const outdated=now-at>=12*HOUR;
+  const newer=(item.successAt??0)>at;
+  const failed=item.state==="error" || item.state==="attention";
+  const note=newer ? "더 최근 첫 쪽은 아직 전체 명부에 반영되지 않았습니다." :
+    failed ? item.status+"." : outdated ? "원본 수집 후 12시간이 지나 다음 조회에서 다시 대조합니다." :
+      "진료·영업 여부는 기관이 등록한 요일별 시간으로 계산합니다.";
+  return {...item,name:item.id==="clinic"?"병의원 명부":"약국 명부",count:n,successAt:at,
+    state:failed && outdated?"error":failed || newer || outdated?"attention":"ok",
+    status:outdated?"이전 전체 명부":newer?"새 명부 대조 중":failed?"직전 전체 명부":"전체 명부 반영",
+    detail:"공유 저장한 오산시 전체 명부 기준입니다. "+note+" 한도는 네 쪽의 합계입니다."};
+}
+
 export function freshnessView(now:number, rows:FreshnessRow[]|null, relay:RelayStats|null, services?:ServiceStats|null) {
   const day = seoulDay(new Date(now)).date;
   const start = Date.parse(day+"T00:00:00+09:00");
@@ -303,6 +318,7 @@ export function freshnessView(now:number, rows:FreshnessRow[]|null, relay:RelayS
   const missed = !rows || !check.portal || check.portal.total!==catalog.items.length;
   const pending = (Object.keys(directoryNames) as Directory[])
     .filter(id=>!["ok","reviewed"].includes(check.directories?.[id]??"")).map(id=>directoryNames[id]);
+  if (check.medical===false) pending.push("병의원·약국 명부");
   if (check.calendar===false) pending.push("학사일정");
   if (failed || missed) pending.push("공공데이터포털");
   if (count(check.publisherFailures)) pending.push("공식 소식");
@@ -315,7 +331,7 @@ export function freshnessView(now:number, rows:FreshnessRow[]|null, relay:RelayS
       !current?"오늘 점검 대기":running?"진행 중":check.partial?"일부 점검 미완료":"점검 완료",
     detail:current && !running && check.partial && pending.length ?
       "점검 당시 "+pending.join(" · ")+" 확인을 마치지 못했습니다. 이후 갱신 여부는 각 항목에서 확인하세요." :
-      "하루 한 번 네 목록과 학사일정을 점검하고, 포털 배포 정보를 대조합니다. 최근 성공은 전체 학교의 일정까지 모두 확인한 시각입니다.",
+      "하루 한 번 생활 정보 네 목록과 의료 명부, 학사일정을 점검하고, 포털 배포 정보를 대조합니다. 최근 성공은 전체 학교의 일정까지 모두 확인한 시각입니다.",
   },{
     id:"releases",group,name:"공공데이터포털 배포 정보",successAt:time(check.portalSuccessAt),attemptedAt:last,
     state:failed||overdue?"error":changed?"attention":missed||running||!current?"waiting":"ok",
@@ -351,25 +367,35 @@ export function freshnessView(now:number, rows:FreshnessRow[]|null, relay:RelayS
         " 중 "+checked+"곳을 조회해 "+successful+"곳을 확인했습니다. "+
         (timedOut ? timedOut+"곳은 응답 대기 시간을 넘겼습니다. " : "")+"48시간 지난 일정은 숨깁니다.",
     });
+    const alerts:Item[]=[];
     for (const id of Object.keys(policy) as Array<keyof typeof policy>) {
       const row = info("origin-budget-v1-"+id);
       const used = row.day===Math.floor(Date.parse(day)/DAY_MS)?count(row.used):0;
       const limit = policy[id];
       if (used!==undefined) budgets.push({name:sourceNames[id],used,limit,period:"일"});
       const paused = (row.until??0)>now;
-      if (used===undefined || used>=limit || paused) items.push({
+      if (used===undefined || used>=limit || paused) alerts.push({
         id:"budget-"+id,name:sourceNames[id]+" 호출 한도",group:"생활 정보",state:"error",
         status:paused?"추가 호출 보류":used===undefined?"사용량 조회 실패":"일일 한도 도달",
         detail:"오산 트윈이 정한 한도입니다. 선예약 수량을 포함합니다.",
         retryAt:paused?time(row.until):used===undefined?undefined:start+DAY_MS,
       });
     }
+    // The installed report accepts 32 rows. Keep all three budget
+    // reasons visible even on the day each provider exhausts its limit.
+    if (alerts.length===1) items.push(alerts[0]);
+    if (alerts.length>1) items.push({
+      id:"budget-alerts",name:"공공 API 호출 한도",group:"생활 정보",state:"error",status:"여러 기관 확인 필요",
+      detail:alerts.map(row=>row.name.replace(" 호출 한도","")+" · "+row.status).join(", ")+".",
+    });
   }
   for (const id of ["traffic","events"] as const) items.push(roadItem(id,relay?.[id],now,budgets));
   if (services!==undefined) {
     if (rows) items.push(...morningFeeds(check,next,now));
-    for (const key of Object.keys(serviceNames) as Service[])
-      items.push(serviceItem(key,services?.[key],now,budgets));
+    for (const key of Object.keys(serviceNames) as Service[]) {
+      const item=serviceItem(key,services?.[key],now,budgets);
+      items.push(key==="clinic" || key==="pharmacy" ? withDirectory(item,info("medical-directory-v1-"+key),now) : item);
+    }
   }
   items.push(...reviewItems(day));
   return {items,budgets,changes};

@@ -4,6 +4,7 @@ import { seoulDay } from "@/lib/service-day";
 import { refreshDirectories } from "@/lib/live/daily-directories";
 import { refreshBenefits } from "@/lib/live/benefits";
 import { calendarCapacity, sweepCalendar } from "@/lib/live/local-refresh";
+import { checkMedicalLists } from "@/lib/live/places";
 import catalog from "@/lib/osan-catalog.json";
 import evidence from "../../../docs/osan-releases.json";
 import { inspectReleases } from "../../../scripts/portal-release-core.mjs";
@@ -38,7 +39,7 @@ export async function dailyCheck() {
   if (!lease) return { state: "duplicate" as const };
 
   const prior = JSON.parse(lease.payload) as { successAt?:number; portalSuccessAt?:number; portal?:Portal; publishers?:PublisherChecks };
-  const [lists, benefits, calendar, portal, publishers] = await Promise.all([
+  const [lists, benefits, calendar, portal, publishers, medical] = await Promise.all([
     refreshDirectories(startedAt).catch(() => ({ jobs:"error", pay:"error", academies:"error" } as const)),
     refreshBenefits(day).catch(()=>"error" as const),
     calendarStatus(day).catch(()=>false),
@@ -47,6 +48,7 @@ export async function dailyCheck() {
       changes:catalog.items.map(({id})=>({id,kind:"failed",fields:[] as string[]})),
     })),
     checkPublishers(day,prior.publishers).catch(()=>null),
+    checkMedicalLists().catch(()=>false),
   ]);
   const directories = {...lists,benefits};
   const changed = portal.changes.filter(row=>row.kind==="changed").length;
@@ -59,10 +61,10 @@ export async function dailyCheck() {
   const finishedAt = Date.now();
   const publisherFailures = publishers
     ? Object.values(publishers).filter(p=>p.status!=="ok" && p.status!=="inactive").length : 7;
-  const partial = publisherFailures>0 || !calendar || failed.length > 0 ||
+  const partial = !medical || publisherFailures>0 || !calendar || failed.length > 0 ||
     Object.values(directories).some(state=>state!=="ok" && state!=="reviewed");
   const record = {
-    day, startedAt, finishedAt, directories, calendar, portal, partial, publishers, publisherFailures,
+    day, startedAt, finishedAt, directories, calendar, portal, partial, publishers, publisherFailures, medical,
     successAt: partial ? prior.successAt ?? 0 : finishedAt,
     portalSuccessAt: failed.length ? prior.portalSuccessAt ?? 0 : finishedAt,
   };

@@ -13,7 +13,7 @@ registerHooks({
     return next(url.href+".ts",context);
   },
 });
-const {publicTools}=await import("../src/lib/public-tools.ts");
+const {publicTools,publicReader}=await import("../src/lib/public-tools.ts");
 const {serviceInfo,serviceRoute}=await import("../src/lib/local-services/guide.ts");
 const {shareHref}=await import("../src/lib/share.ts");
 const {GET}=await import("../src/app/api/station-times/route.ts");
@@ -116,6 +116,7 @@ test("public station API preserves the actual and operating dates, and upcoming 
   for (const q of ["?line=private","?direction=east","?day=tuesday"]) assert.equal(lookup(q).status,400);
   const jan=await lookup("?line=metro&direction=up&day=today").json();
   assert.equal(jan.realtime,false);
+  assert.equal(jan.validUntil,Date.parse("2027-01-02T00:00:00+09:00"));
   assert.equal(jan.rows[0].time,"00:20");
   assert.equal(jan.rows[0].date,"2027-01-01");
   assert.equal(jan.rows[0].serviceDate,"2026-12-31");
@@ -130,6 +131,98 @@ test("public station API preserves the actual and operating dates, and upcoming 
   assert.equal((await departures(input)).status,"unavailable");
 });
 const DAY=86400_000;
+
+test("오산역 오늘·내일 시간표의 WebMCP 캐시가 한국 자정에 함께 바뀐다",async t=>{
+  const midnight=Date.parse("2027-01-01T00:00:00+09:00");
+  t.mock.timers.enable({apis:["Date"],now:midnight-1500});
+  const calls=[];
+  t.mock.method(globalThis,"fetch",async url=>{
+    const response=GET(new Request("https://example.org"+url));
+    calls.push(response);
+    return response;
+  });
+  const {osan_station_departures:departures}=invoke(publicTools());
+  const read=day=>departures({line:"metro",direction:"up",day});
+  const first=async day=>(await read(day)).items[0];
+  assert.equal((await first("today")).serviceDate,"2026-12-31");
+  assert.equal((await first("tomorrow")).serviceDate,"2027-01-01");
+  t.mock.timers.tick(1499);
+  assert.equal((await read("today")).status,"ok");
+  assert.equal(calls.length,2);
+  assert.ok(calls.every(r=>r.headers.get("Cache-Control")==="no-store"));
+  t.mock.timers.tick(1);
+  const today=await read("today");
+  assert.equal(today.status,"ok");
+  assert.match(today.note,/2027-01-01 일·공휴일/);
+  const {date,time,serviceDate}=today.items[0];
+  assert.deepEqual([date,time,serviceDate],["2027-01-01","00:02","2026-12-31"]);
+  assert.equal((await first("tomorrow")).serviceDate,"2027-01-02");
+  assert.equal(calls.length,4);
+});
+
+test("전날 요청한 시간표가 자정 뒤에 오면 동시 조회를 한 번만 다시 읽는다",async t=>{
+  const midnight=Date.parse("2027-01-01T00:00:00+09:00");
+  t.mock.timers.enable({apis:["Date"],now:midnight-500});
+  let calls=0;
+  t.mock.method(globalThis,"fetch",async url=>{
+    calls++;
+    return GET(new Request("https://example.org"+url));
+  });
+  const {osan_station_departures:departures}=invoke(publicTools());
+  const read=()=>departures({line:"metro",direction:"up"});
+  const pending=Promise.all(Array.from({length:10},read));
+  t.mock.timers.tick(501);
+  const rows=await pending;
+  assert.ok(rows.every(row=>row.status==="ok" && row.items[0].time==="00:02" && row.note.includes("2027-01-01")));
+  assert.equal((await read()).status,"ok");
+  assert.equal(calls,2);
+});
+
+test("만료본 재수신과 재조회 실패는 재시도를 멈추고 Retry-After를 지킨다",async t=>{
+  t.mock.timers.enable({apis:["Date"],now});
+  for(const status of [200,429,503]){
+    const start=Date.now();
+    let calls=0;
+    t.mock.method(globalThis,"fetch",async url=>{
+      calls++;
+      if(calls===1 || (calls===2 && status===200)) return Response.json({validUntil:start+1});
+      if(calls===2) return new Response(null,{status,headers:{"Retry-After":
+        status===429 ? "90" : new Date(start+90_000).toUTCString()}});
+      return GET(new Request("https://example.org"+url));
+    });
+    const {osan_station_departures:departures}=invoke(publicTools());
+    const read=()=>departures({line:"metro",direction:"up"});
+    const pending=read();
+    t.mock.timers.tick(1000);
+    assert.equal((await pending).status,"unavailable");
+    const until=start+(status===200 ? 31_000 : status===429 ? 91_000 : 90_000);
+    t.mock.timers.tick(until-Date.now()-1);
+    assert.equal((await read()).status,"unavailable");
+    assert.equal(calls,2);
+    t.mock.timers.tick(1);
+    assert.equal((await read()).status,"ok");
+    assert.equal(calls,3);
+  }
+});
+
+test("다른 정류장 조회로 캐시가 가득 차도 시간표의 Retry-After를 유지한다",async t=>{
+  t.mock.timers.enable({apis:["Date"],now});
+  let calls=0;
+  const station="/api/station-times?line=train&direction=up&day=today";
+  t.mock.method(globalThis,"fetch",async url=>{
+    if(url===station && ++calls===1) return new Response(null,{status:429,headers:{"Retry-After":"90"}});
+    return Response.json({});
+  });
+  const read=publicReader();
+  await assert.rejects(read(station,30));
+  for(let i=0;i<24;i++) await read("/api/arrivals?only=timetable&stationId="+(200000+i),3600);
+  t.mock.timers.tick(89_999);
+  await assert.rejects(read(station,30));
+  assert.equal(calls,1);
+  t.mock.timers.tick(1);
+  await read(station,30);
+  assert.equal(calls,2);
+});
 
 test("a cached road reading over ten minutes old never produces a free-flow assessment",async t=>{
   t.mock.timers.enable({apis:["Date"],now});

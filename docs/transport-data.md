@@ -131,7 +131,7 @@ python3 -B scripts/check-gits.py "$ROUTE_ID" "$LINK_XML" "$TRAFFIC_XML"
 | 시외·공항버스 | [환승 자료](../src/lib/station-transfer.ts)에서 동서울 8135, [김포공항 8848](https://www.buspia.co.kr/subpage/bus/air_info.php?route=24), [인천공항 8834·8834-1](https://www.buspia.co.kr/subpage/bus/air_info.php?route=18)을 구분. [버스타고](https://www.bustago.or.kr/newweb/kr/ticket/ticket.do)와 [경기버스](https://www.gbis.go.kr/service/busInfo/outBus.action?cmd=outBusList2) 대조 | 날짜 선택은 조회일 안내용. 노선별 참고표에는 요일 구분이 없다. 김포공항 첫차 이견으로 제외, 동서울 막차 재확인, 인천공항은 오산 경유 시각 |
 
 - [정렬](../src/lib/station-times.ts)은 00시대를 운행일 마지막에 둔다. 자동 모드에서 자정 직후 한 시간은 전날 운행분의 남은 출발을 오늘 편수와 분리한다. 수동 선택은 날짜가 바뀌면 해제한다. 첫차·막차, 목적지와 열차 번호를 대조한 후 `source`·`url`·`asOf`·`rows`를 함께 수정한다.
-- [`/api/station-times`](../src/app/api/station-times/route.ts)는 같은 함수를 쓴다. `line=metro` 또는 `train`, `direction=up` 또는 `down`, `day=today` 또는 `tomorrow`를 받는다. 잘못된 선택은 400이다. `serviceDate`는 운행일, `date`는 실제 달력상 예정일이고 `realtime=false`다. CDN은 최대 60초, 자정 이전까지만 사용한다. 실시간 지연·잔여 좌석은 제공하지 않는다.
+- [`/api/station-times`](../src/app/api/station-times/route.ts)는 같은 함수를 쓴다. `line=metro` 또는 `train`, `direction=up` 또는 `down`, `day=today` 또는 `tomorrow`를 받는다. 잘못된 선택은 400이다. `serviceDate`는 운행일, `date`는 실제 달력상 예정일이고 `realtime=false`다. CDN은 최대 60초, 자정 이전까지만 사용한다. `validUntil`은 한국 시각 다음 자정이다. WebMCP는 전송 도중 날짜가 달라진 오산역 응답을 같은 12초 예산 내에서 한 번 더 확인한다. 동시 조회를 묶고 제공자가 지정한 대기 시간을 지킨다. 실시간 지연·잔여 좌석은 제공하지 않는다.
 
 ## 변경 후 재검증
 

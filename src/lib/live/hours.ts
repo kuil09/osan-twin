@@ -89,7 +89,9 @@ export function openState(hours: HoursMap, at = new Date(), breaks?: HoursMap): 
 
 // A missing medical duty slot is not an explicit closure notice.
 export function medicalHours(hours: HoursMap): HoursMap {
-  return Object.fromEntries(Object.entries(hours).filter(([,v])=>Boolean(v)));
+  // NMC sometimes supplies zero for both endpoints of a missing duty
+  // interval. Only an explicit 0000-2400 establishes all-day service.
+  return Object.fromEntries(Object.entries(hours).filter(([,v])=>v!=="0000-0000" && !!span(v)));
 }
 
 type LibraryHours = { weekday?: string; saturday?: string; closed?: string };

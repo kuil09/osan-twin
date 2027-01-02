@@ -21,6 +21,7 @@ import { useTraffic, type RoadFeed } from "./Traffic";
 import { RoadMapLegend } from "./TrafficControls";
 import { isTrafficFresh } from "@/lib/map/traffic-lines";
 import { pollJson } from "@/lib/live/client-cache";
+import { isMedicalPlace, mergeMedicalBatch, type MedicalBatch } from "@/lib/home-health";
 import { atLocalMinute, DIRECTORY_PERIOD, onScheduleMinute } from "@/lib/live/schedule-clock";
 import { GBIS_SEARCH, positionView, selectedVehicle, type MapVehicle, type PositionFeed, type RouteInfo } from "@/lib/live/bus-positions";
 export type { MapVehicle } from "@/lib/live/bus-positions";
@@ -135,7 +136,7 @@ function livePlaceDetail(place: OpenPlace): Detail {
     layer: place.kind === "library" ? "libraries" : place.kind === "pharmacy" ? "pharmacies" : "clinics",
     href: place.kind === "library" ? officialMapUrl(municipalEntries(place.name).main?.homepage) : undefined,
     title:place.name,
-    lines:[...new Set([place.category,place.addr,hoursBasis(place.checked_at)].filter(Boolean))],
+    lines:[...new Set([place.category,place.addr,place.hours ? hoursBasis(place.checked_at) : ""].filter(Boolean))],
     tel:place.tel,
     activityText:place.activity?.text,
     tag:place.closing_soon && place.open ? "곧 마감" : undefined,
@@ -437,7 +438,7 @@ export function CityMap({
   onCenterChange?: (point: { lat: number; lon: number }) => void;
   onMarker?: (marker: HomeMarker) => void;
   onVehicles?: (vehicles: MapVehicle[]) => void;
-  onMedical?: (batch: import("@/lib/home-health").MedicalBatch|null) => void;
+  onMedical?: (batch:MedicalBatch|null) => void;
 } = {}) {
   const cityFeed = useTraffic(roadFeed === undefined);
   const roadsFeed = roadFeed === undefined ? cityFeed : roadFeed;
@@ -1380,6 +1381,11 @@ export function CityMap({
         else onMarkerRef.current?.(marker);
         return;
       }
+      if (marker.place && isMedicalPlace(marker.place) && pendingLive?.places.length) {
+        const current=pendingLive.places.find(p=>p.kind===marker.kind && p.id===marker.id);
+        setDetail(current ? livePlaceDetail(current) : null);
+        return;
+      }
       setDetail({
         ...markerDetail(marker),
         share:marker.place ? placeShare(marker.place) :
@@ -2099,7 +2105,9 @@ export function CityMap({
         const id=props.kind==="school" || props.kind==="community_center"
           ? `civic:${props.kind}:${props.name}` : props.id;
         // Use the same resolved record for a label and its 3D instance.
-        const marker=markersRef.current.find(m=>m.id===id) ?? liveLabels.find(m=>m.id===id);
+        const kind=placeIcons[props.kind as PlaceLayer];
+        const matches=(m:HomeMarker)=>m.id===id && (!kind || m.kind===kind);
+        const marker=markersRef.current.find(matches) ?? liveLabels.find(matches);
         if (marker) selectMarker(marker);
         return;
       }
@@ -2124,8 +2132,11 @@ export function CityMap({
           lines:vehicleLines(selectedVehicle(pendingLive?.buses ?? [], {id:String(props.id),route_id:String(props.route_id)})),
         });
       } else {
-        const current = pendingLive?.places.find(item => item.id === props.id);
-        setDetail(current ? livePlaceDetail(current) : {
+        const kind=placeIcons[props.kind as PlaceLayer];
+        const current=pendingLive?.places.find(item=>item.id===props.id && item.kind===kind);
+        if (current) setDetail(livePlaceDetail(current));
+        else if (pendingLive?.places.some(item=>item.kind===kind)) setDetail(null);
+        else setDetail({
           title: String(props.name ?? "시설"),
           lines: [String(props.category ?? ""), String(props.addr ?? "")].filter(Boolean),
         });
@@ -3212,29 +3223,27 @@ export function CityMap({
   };
 
   useEffect(() => {
-    type Places = Partial<Record<PlaceLayer | "others", OpenPlace[]>> & {generated_at?:string};
+    type Places = Partial<Record<PlaceLayer | "others", OpenPlace[]>> & {generated_at?:string; validUntil?:number};
     let snapshot:Places|null = null;
     const display = (places:Places|null, now:Date) => {
       const current = places ? [
         ...placeLayers.flatMap(kind => places[kind] ?? []),
         ...(places.others ?? []).filter(p => Object.values(placeIcons).includes(p.kind)),
       ].map(p=>atLocalMinute(p,now)) : null;
-      // Keep addresses and geometry if the endpoint is temporarily unavailable.
-      // Never carry opening status or countdowns across a failed observation.
-      const list = current ?? (livePayloadRef.current?.places ?? []).map((p): OpenPlace => ({
-        ...p, open:null, closing_soon:false, closes_at:null, activity:{tone:"unknown",text:""},
-      }));
-      // Retain library identities for map news even when the status refresh
-      // fails. Medical recommendations must still fall back to nearby data.
-      const directory = current ?? list.filter(p=>p.kind==="library");
-      medicalRef.current?.(directory.length ? {items:directory,generated_at:places?.generated_at} : null);
+      const batch=mergeMedicalBatch<OpenPlace>(
+        {items:livePayloadRef.current?.places ?? []},
+        current ? {items:current,generated_at:places?.generated_at} : null, now);
+      const list=batch?.items ?? [];
+      medicalRef.current?.(batch);
       publishLive({ places:list });
       setDetail(previous => {
-        if (!previous?.placeId) return previous;
-        const match = list.find(place => place.id === previous.placeId);
-        return match ? livePlaceDetail(match) : {...previous, tag:undefined, activityText:undefined};
+        if (!previous?.placeId || !previous.layer) return previous;
+        const kind=placeIcons[previous.layer as PlaceLayer];
+        const match=list.find(place=>place.kind===kind && place.id===previous.placeId);
+        return match ? livePlaceDetail(match) : null;
       });
     };
+    // pollJson honours validUntil. Only a failed response clears the hours.
     const stopPlaces = pollJson<Places>("/api/places", DIRECTORY_PERIOD, places => {
       snapshot = places;
       display(places, new Date());

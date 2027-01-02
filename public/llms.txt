@@ -64,6 +64,7 @@
 
 - [버스 정류장 JSON](https://osan-twin.vercel.app/api/bus-stops)
 - [정류장별 운행표 JSON 예시](https://osan-twin.vercel.app/api/arrivals?stationId=223000268&only=timetable)
+- 오산역의 오늘·내일 시간표는 `validUntil`(한국 시각 다음 자정, 유닉스 밀리초)이 되면 다시 조회합니다.
 - [오산역 전철 시간표 JSON 예시](https://osan-twin.vercel.app/api/station-times?line=metro&direction=up&day=today)
 - [오산역 일반열차와 예매 안내](https://osan-twin.vercel.app/#site-osan-station)
 

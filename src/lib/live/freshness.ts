@@ -10,6 +10,7 @@ export async function summaries() {
         from local_refresh where id in (
           'daily-data-check-v1','public-directory-v1-jobs','public-directory-v1-pay',
           'public-directory-v1-academies','public-directory-v1-benefits','neis-school-calendar-v1',
+          'medical-directory-v1-clinic','medical-directory-v1-pharmacy',
           'origin-budget-v1-neis','origin-budget-v1-gg','origin-budget-v1-gov24'
         )
     )
@@ -17,13 +18,15 @@ export async function summaries() {
       case when id='daily-data-check-v1' then jsonb_build_object(
         'startedAt',p->'startedAt','finishedAt',p->'finishedAt','partial',p->'partial',
         'publishers',p->'publishers','publisherFailures',p->'publisherFailures',
-        'directories',p->'directories','calendar',p->'calendar','portal',p->'portal','portalSuccessAt',p->'portalSuccessAt')
+        'medical',p->'medical','directories',p->'directories','calendar',p->'calendar','portal',p->'portal','portalSuccessAt',p->'portalSuccessAt')
       when id='neis-school-calendar-v1' then
         case when p->'progress'->>'day' is not null then
           jsonb_build_object('coverageDay',p->'progress'->'day','checked',p->'progress'->'checked',
             'successful',p->'progress'->'successful','timedOut',p->'progress'->'timedOut')
         else (select jsonb_build_object('checked',count(*),'successful',count(*) filter (where value->>'status'='ok'))
          from jsonb_each(p->'sources')) end
+      when id like 'medical-directory-v1-%' then jsonb_build_object(
+        'successAt',p->'at','count',p->'count','bodyPresent',p ? 'body')
       when id like 'origin-budget-%' then jsonb_build_object('used',p->'used','until',p->'until')
       else jsonb_build_object(
         'status',p->'status','attemptedAt',p->'attemptedAt','retryAt',p->'retryAt',

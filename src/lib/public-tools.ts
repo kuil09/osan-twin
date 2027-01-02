@@ -36,7 +36,7 @@ const outputSchema = {
 // Separate from the user's UI. Only fixed public paths and already validated
 // platform IDs may leave this module. Search terms never enter a request.
 export function publicReader():Client {
-  type Entry = { data:Promise<unknown>; until:number };
+  type Entry = { data:Promise<unknown>; until:number; retryAt:number };
   const cache = new Map<string, Entry>();
   return async function read<T>(url:string, seconds:number, signal?:AbortSignal) {
     signal?.throwIfAborted();
@@ -48,25 +48,42 @@ export function publicReader():Client {
       // Bound in-flight and failed entries too. Changing the timetable key
       // cannot evict a pending download and start a second copy.
       if (cache.size>=24) {
-        const old=Array.from(cache).find(([,row])=>Number.isFinite(row.until));
+        const old=Array.from(cache).find(([,row])=>Number.isFinite(row.until) && row.retryAt<=now);
         if(!old) throw new Error("Busy");
         cache.delete(old[0]);
       }
-      const data=fetch(url, {credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",
-        signal:AbortSignal.timeout(12_000)}).then(response=>{
-          if (!response.ok) throw new Error("Public feed unavailable");
-          return response.json();
-        }).then(value=>{
-          if (Number.isSafeInteger(value?.validUntil) && value.validUntil<=Date.now()) throw new Error("Expired feed");
-          return value;
-        });
-      const next={data,until:Infinity};
+      const deadline=AbortSignal.timeout(12_000);
+      let retryAt=0;
+      const load=async()=>{
+        const response=await fetch(url,{credentials:"omit",redirect:"error",referrerPolicy:"no-referrer",signal:deadline});
+        if (!response.ok) {
+          const retry=response.headers?.get("Retry-After")?.trim();
+          if (retry && (response.status===429 || response.status===503)) {
+            const until=/^\d+$/.test(retry) ? Date.now()+Number(retry)*1000 : Date.parse(retry);
+            if (Number.isFinite(until)) retryAt=until;
+          }
+          throw new Error("Public feed unavailable");
+        }
+        return response.json();
+      };
+      const data=load().then(async value=>{
+        // Retry only the local station timetable that expired in flight.
+        // All readers share the same retry and original timeout.
+        if (url.startsWith("/api/station-times?") && Number.isSafeInteger(value?.validUntil) &&
+            now<value.validUntil && value.validUntil<=Date.now()) value=await load();
+        if (Number.isSafeInteger(value?.validUntil) && value.validUntil<=Date.now()) throw new Error("Expired feed");
+        return value;
+      });
+      const next={data,until:Infinity,retryAt:0};
       cache.set(url,next);
       entry=next;
       void data.then(value=>{
         const expires=Number.isSafeInteger(value?.validUntil) ? value.validUntil : Infinity;
         next.until=Math.min(expires,Date.now()+seconds*1000);
-      },()=>{next.until=Date.now()+30_000;});
+      },()=>{
+        next.retryAt=retryAt;
+        next.until=Math.max(retryAt,Date.now()+30_000);
+      });
     }
     // One cancelled reader must not kill another reader's shared request.
     const value = await entry.data;

@@ -55,13 +55,13 @@
     "id": "health",
     "title": "의료기관·약국·동물병원",
     "guide": "map-data.md",
-    "origin": "국립중앙의료원 공공 API 저장본과 동물병원별 인허가·기관 안내",
-    "sources": ["https://apis.data.go.kr/B552657/HsptlAsembySearchService/getHsptlMdcncListInfoInqire", "https://apis.data.go.kr/B552657/ErmctInsttInfoInqireService/getParmacyListInfoInqire"],
+    "origin": "국립중앙의료원 병의원·약국 API와 건강보험심사평가원 시설 좌표, 동물병원별 인허가·기관 안내",
+    "sources": ["https://www.data.go.kr/data/15051059/fileData.do", "https://apis.data.go.kr/B552657/HsptlAsembySearchService/getHsptlMdcncListInfoInqire", "https://apis.data.go.kr/B552657/ErmctInsttInfoInqireService/getParmacyListInfoInqire"],
     "use": "기관별 요일, 공휴일, 자정 경계와 예외를 반영한다. 시간 정보가 없으면 진료 여부를 단정하지 않는다.",
     "files": ["data/clinics.json", "data/pharmacies.json", "src/lib/map/vets.json"],
     "routes": ["places"],
-    "code": ["src/lib/live/schedule-clock.ts", "src/lib/live/places.ts", "src/lib/live/hours.ts", "src/lib/home-health.ts", "src/lib/map/services.ts", "src/lib/map/site-status.ts", "relay/src/public-readings.ts"],
-    "tests": ["scripts/check-traffic-cost.test.mjs", "scripts/check-request-budget.test.mjs", "relay/check-private-relay.test.mjs", "relay/test-auth.mjs", "scripts/check-service-day.test.mjs", "scripts/check-family-visit.test.mjs", "relay/check-public-readings.test.mjs"],
+    "code": ["src/lib/live/schedule-clock.ts", "src/lib/live/places.ts", "src/lib/live/medical-snapshot.ts", "src/lib/live/medical-location.ts", "src/lib/live/hours.ts", "src/lib/home-health.ts", "src/lib/map/services.ts", "src/lib/map/site-status.ts", "relay/src/public-readings.ts"],
+    "tests": ["scripts/check-live-detail.mjs", "scripts/check-medical-snapshot.test.mjs", "scripts/check-home-health.test.mjs", "scripts/check-traffic-cost.test.mjs", "scripts/check-request-budget.test.mjs", "relay/check-private-relay.test.mjs", "relay/test-auth.mjs", "scripts/check-service-day.test.mjs", "scripts/check-family-visit.test.mjs", "relay/check-public-readings.test.mjs"],
     "views": ["src/components/HealthList.tsx", "src/components/OpeningHours.tsx"]
   },
   {

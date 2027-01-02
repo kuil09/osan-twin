@@ -6,20 +6,13 @@ import { dataGoKrKey } from "@/lib/live/keys";
 import { busProxyBase } from "@/lib/live/proxy";
 import { dataGoKrUrl, gatewayCode } from "@/lib/live/service-key";
 import { libraryHours, medicalHours, openState, activity, type HoursMap } from "@/lib/live/hours";
+import { medicalPoint } from "./medical-location";
+import { cleanMedical, MEDICAL_TTL, newerMedical, publishMedical, readMedical, type MedicalRow } from "./medical-snapshot";
 import branches from "../map/municipal-libraries.json";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-type Place = {
-  id: string;
-  name: string;
-  addr: string;
-  tel: string;
-  lat: number;
-  lon: number;
-  hours: HoursMap;
-  category?: string;
-};
+type Place = MedicalRow;
 
 type PlaceFile = {
   collected_at: string;
@@ -117,7 +110,9 @@ async function fetchPlacePages(base: string, apiKey: string, clinic: boolean, re
   const items: Place[] = [];
   let page = 1;
   let total = Infinity;
-  let collectedAt = Date.now();
+  // A cache miss can finish after midnight. Use the earliest provider
+  // page timestamp, even if it is newer than the request start time.
+  let collectedAt = relay ? Infinity : Date.now();
   const ids = new Set<string>();
   while ((page - 1) * 500 < total && page <= 4) {
     const url = relay
@@ -148,7 +143,8 @@ async function fetchPlacePages(base: string, apiKey: string, clinic: boolean, re
     const parsed = parseItems(text, clinic);
     const totalMatch = text.match(/<totalCount>\s*(\d+)\s*<\/totalCount>/) || text.match(/"totalCount"\s*:\s*"?(\d+)/);
     const reported = totalMatch ? Number(totalMatch[1]) : NaN;
-    if (!Number.isSafeInteger(reported) || reported <= 0 || reported > 2000 ||
+    const returnedPage = text.match(/<pageNo>\s*(\d+)\s*<\/pageNo>/) || text.match(/"pageNo"\s*:\s*"?(\d+)/);
+    if ((returnedPage && Number(returnedPage[1])!==page) || !Number.isSafeInteger(reported) || reported <= 0 || reported > 2000 ||
         (page > 1 && reported !== total) || parsed.length !== Math.min(500, reported - items.length)) {
       throw new Error("partial directory");
     }
@@ -161,50 +157,83 @@ async function fetchPlacePages(base: string, apiKey: string, clinic: boolean, re
     page += 1;
   }
   if (items.length !== total) throw new Error("incomplete directory");
-  return { items, collected_at: new Date(collectedAt).toISOString() };
+  return cleanMedical({items,collected_at:new Date(collectedAt).toISOString()});
 }
 
 async function refreshPlaces(relay: string, apiKey: string) {
-  async function directory(clinic: boolean, existing: PlaceFile) {
+  if (!clinics || !pharmacies) return;
+  const saved=relay ? await readMedical(1200) : {};
+  async function directory(clinic:boolean, file:PlaceFile) {
+    const kind = clinic ? "clinic" : "pharmacy";
     const state = clinic ? clinicRefresh : pharmacyRefresh;
-    if (Date.now() < state.due) return existing;
+    const install = (next:PlaceFile) => {
+      if (clinic) clinics=next;
+      else pharmacies=next;
+    };
+    const previous=newerMedical(kind,file,saved);
+    if (previous!==file) install({...file,...previous});
+    const at=Date.parse(previous.collected_at);
+    if (relay && saved[kind]===previous && at+MEDICAL_TTL>Date.now()) {
+      state.due=at+MEDICAL_TTL;
+      state.failures=0;
+      return;
+    }
+    if (Date.now() < state.due) return;
     try {
       const fresh = await fetchPlacePages(
         clinic ? "https://apis.data.go.kr/B552657/HsptlAsembySearchService/getHsptlMdcncListInfoInqire"
           : "https://apis.data.go.kr/B552657/ErmctInsttInfoInqireService/getParmacyListInfoInqire",
         apiKey, clinic, relay,
       );
-      if (Date.parse(fresh.collected_at) < Date.parse(existing.collected_at)) throw new Error("older directory");
+      const fetched=Date.parse(fresh.collected_at);
+      if (fetched < at || (relay && fetched+MEDICAL_TTL<=Date.now())) throw new Error("older directory");
+      install({...file,...fresh});
       state.failures = 0;
-      state.due = Date.now() + DAY_MS;
-      return { ...existing, ...fresh };
+      state.due = fetched + (relay ? MEDICAL_TTL : DAY_MS);
+      // Failure to save a valid list must neither discard it in this
+      // instance nor trigger another paid call to the original provider.
+      if (relay) await publishMedical(kind,fresh).catch(()=>{});
     } catch (error) {
-      // The other provider may have succeeded. Retry only this directory
-      // after 15, 30, 60, … minutes (up to six hours).
       state.due = Date.now() + Math.min(6*3600_000, 900_000 * 2 ** Math.min(state.failures++,5));
       sanitizeError(error, apiKey);
-      return existing;
     }
   }
-  if (!clinics || !pharmacies) return;
-  [pharmacies, clinics] = await Promise.all([directory(false, pharmacies), directory(true, clinics)]);
+  await Promise.all([directory(false, pharmacies), directory(true, clinics)]);
 }
 
 type Schedule = (job: () => Promise<void>) => void;
-async function ensurePlaces(host: string, schedule: Schedule) {
+async function ensurePlaces(host:string, schedule:Schedule) {
   if (!pharmacies || !clinics) {
-    const [p,c] = await Promise.all([readPlaces("pharmacies.json"),readPlaces("clinics.json")]);
+    const [p,c]=await Promise.all([readPlaces("pharmacies.json"),readPlaces("clinics.json")]);
     pharmacies ??= p;
     clinics ??= c;
   }
   const relay = busProxyBase(host);
   const apiKey = relay ? "" : dataGoKrKey();
-  if ((!relay && !apiKey) || Date.now() < Math.min(clinicRefresh.due, pharmacyRefresh.due) || refreshJob) return;
-  // Keep slow source calls out of time-to-first-render. Next's after()
-  // keeps this work alive after the response in serverless production.
-  const job = refreshPlaces(relay, apiKey).finally(() => { refreshJob = null; });
-  refreshJob = job;
-  schedule(() => job);
+  if (!relay && !apiKey) return;
+  if (!refreshJob && Date.now()>=Math.min(clinicRefresh.due,pharmacyRefresh.due)) {
+    const job=refreshPlaces(relay,apiKey).finally(()=>{refreshJob=null;});
+    refreshJob=job;
+    schedule(()=>job);
+  }
+  // A hot city cache is normally faster than an extra browser round trip.
+  // Never keep the map waiting for a slow gateway, or reset its 12h clock.
+  if (relay && refreshJob) {
+    let timer:ReturnType<typeof setTimeout>|undefined;
+    try {
+      await Promise.race([refreshJob,new Promise<void>(resolve=>{timer=setTimeout(resolve,450);})]);
+    } finally {clearTimeout(timer);}
+  }
+}
+
+// The existing daily job shares the same store and relay limits.
+export async function checkMedicalLists() {
+  if (process.env.VERCEL_ENV!=="production" || process.env.VERCEL!=="1" ||
+      !process.env.DATABASE_URL?.trim()) return false;
+  await ensurePlaces("osan-twin.vercel.app",()=>{});
+  await refreshJob;
+  const {clinic,pharmacy}=await readMedical(2000);
+  return [clinic,pharmacy].every(file=>!!file && Date.parse(file.collected_at)+MEDICAL_TTL>Date.now());
 }
 
 function decorate(place: Place, now: Date, kind: "pharmacy" | "clinic", collected: string) {
@@ -249,7 +278,7 @@ export async function getOpenPlaces(host = "", schedule: Schedule = job => { voi
   // timestamp with its own rows, independently of response generation.
   const directory = (file: PlaceFile | null, kind: "pharmacy" | "clinic") =>
     file ? file.items.map(item => {
-      const row=decorate(item, now, kind, file.collected_at);
+      const row=decorate(medicalPoint(item), now, kind, file.collected_at);
       const known=file.publicIndex.get(item.id);
       return known && known.name===item.name && known.addr===item.addr
         ? row : {...row,shareable:false as const};
@@ -280,7 +309,11 @@ export async function getOpenPlaces(host = "", schedule: Schedule = job => { voi
       };
     });
   return {
-    generated_at: new Date().toISOString(),
+    generated_at: now.toISOString(),
+    validUntil: Math.min(
+      +now + (refreshJob ? 60_000 : 900_000),
+      ...[clinicRefresh.due,pharmacyRefresh.due].filter(due=>due>+now),
+    ),
     restaurants: restaurants.filter((item) => item.open),
     others: [...restaurants, ...pharmacyRows, ...clinicRows, ...libraryRows].filter(item => !item.open),
     pharmacies: pharmacyRows.filter((item) => item.open),

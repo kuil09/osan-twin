@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { getOpenPlaces } from "@/lib/live/places";
 
+export const preferredRegion = "icn1";
 export const dynamic = "force-dynamic";
 
 const minute = 60_000;
@@ -14,10 +15,13 @@ function directory(production: boolean) {
   const now = Date.now();
   const last = snapshots.get(production);
   if (last && now >= last.until - minute && now < last.until) return last;
-  const snapshot = {
+  const snapshot:Snapshot = {
     until: (Math.floor(now / minute) + 1) * minute,
     body: getOpenPlaces(production ? productionHost : "", job => after(job))
-      .then(places => JSON.stringify(places))
+      .then(places => {
+        if (Number.isSafeInteger(places.validUntil)) snapshot.until=Math.min(snapshot.until,places.validUntil);
+        return JSON.stringify(places);
+      })
       .catch(error => {
         if (snapshots.get(production) === snapshot) snapshots.delete(production);
         throw error;
