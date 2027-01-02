@@ -1,5 +1,5 @@
 // node scripts/check-civic-people.mjs http://localhost:3486 [--webkit] [--live]
-// The default mode doesn't contact Meta. --live checks the signed-out public widget.
+// The default mode mocks Meta. --live only verifies the iframe request. Check posts by eye.
 import { chromium, webkit } from "playwright-core";
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
@@ -15,7 +15,7 @@ const browser=wk ? await webkit.launch() : await chromium.launch({channel:"chrom
 try {
   const page=await browser.newPage({viewport:{width:393,height:690},hasTouch:true,isMobile:true,
     serviceWorkers:"block",locale:"ko-KR",timezoneId:"Asia/Seoul",reducedMotion:"reduce"});
-  const errors=[],requests=[],feeds=[];
+  const errors=[],requests=[],feeds=[],unexpectedMeta=[];
   let fail=false;
   page.setDefaultTimeout(17500);
   page.on("pageerror",e=>errors.push(e.message.slice(0,90)));
@@ -24,15 +24,24 @@ try {
     if(url.hostname.endsWith("facebook.com") && url.pathname==="/plugins/page.php")requests.push(url);
     if(url.pathname==="/api/civic-feed")feeds.push(url.search);
   });
-  if(!live)await page.route(/https:\/\/www\.facebook\.com\/plugins\/page\.php/,r=>
-    r.fulfill({status:200,contentType:"text/html",body:"<p>Public Page</p>"}));
+  const plugin=/^https:\/\/www\.facebook\.com\/plugins\/page\.php\?/;
+  let holdFrame;
+  if(!live)await page.route(/^https?:\/\/([a-z0-9-]+\.)*(facebook\.com|facebook\.net|fbcdn\.net|instagram\.com)\//,async r=>{
+    if(!plugin.test(r.request().url())){
+      unexpectedMeta.push(new URL(r.request().url()).hostname);
+      return r.abort();
+    }
+    if(holdFrame)await holdFrame;
+    return r.fulfill({status:200,contentType:"text/html",body:"<p>Mock</p>"});
+  });
   await page.route("**/api/civic-feed",r=>fail?r.fulfill({status:503,body:"{}"}):r.continue());
   const picker=page.locator(".civic-picker select");
   const role=t=>page.locator(".civic-roles").getByRole("button",{name:t,exact:true});
   const launch=page.locator(".civic-fb-launch > button");
+  const entry=page.locator(".civic-fb-launch > :is(button,a)");
   const dialog=page.locator(".civic-facebook");
   const article=page.locator(".civic-reading article");
-  const shot=async name=>{if(out)await page.screenshot({path:out+"/"+name+".png",animations:"disabled"})};
+  const shot=async name=>{if(out && !live)await page.screenshot({path:out+"/"+name+".png",animations:"disabled"})};
   async function enter(){
     const response=page.waitForResponse(r=>r.url().endsWith("/api/civic-feed"));
     await page.goto(new URL("/#civic",base).href,{waitUntil:"domcontentloaded"});
@@ -47,7 +56,7 @@ try {
     assert.deepEqual(bad,[]);
   }
   const channels=page.locator(".civic-channels");
-  const order=["페이스북","인스타그램","유튜브","블로그"];
+  const order=["인스타그램","유튜브","블로그"];
   async function profile(p) {
     const who=p.name+" "+(p.role==="시의회"?"시의원":p.role);
     assert.equal(await picker.getAttribute("aria-label"),"인물별 SNS");
@@ -57,9 +66,29 @@ try {
     assert.equal(await channels.getAttribute("aria-label"),who+" 소개와 SNS");
     assert.equal(await channels.locator("header strong").textContent(),"개인 SNS");
     const ordered=order.flatMap(label=>p.channels.filter(c=>c.label===label));
-    assert.equal(ordered.length,p.channels.length);
-    const expected=[{label:"공식 소개",url:p.profile},...ordered].map(c=>[who+" "+c.label,c.url]);
-    const links=channels.getByRole("link");
+    const fb=p.channels.find(c=>c.label==="페이스북");
+    assert.ok(fb);
+    assert.equal(ordered.length,p.channels.length-1);
+    assert.equal(await channels.locator(".civic-outlets").count(),Number(ordered.length>0));
+    const label=p.role==="시의회"?"공식 소개·활동사진":"공식 소개";
+    const expected=[{label,url:p.profile},...ordered].map(c=>[who+" "+c.label,c.url]);
+    const links=channels.locator("header a, .civic-outlets a");
+    assert.equal(await entry.count(),1);
+    assert.equal(await entry.locator("strong").innerText(),"페이스북 글·사진");
+    assert.equal(await entry.getAttribute("aria-describedby"),"civic-meta-notice");
+    assert.equal(await channels.locator("#civic-meta-notice a").getAttribute("href"),"/sources#facebook");
+    assert.equal(await channels.locator('a[href^="https://www.facebook.com/"]').count(),Number(!fb.timeline));
+    assert.ok(await entry.evaluate(a=>a.offsetHeight>=44&&a.offsetWidth>=44));
+    if(fb.timeline){
+      assert.equal(await entry.getAttribute("aria-haspopup"),"dialog");
+      assert.match(await entry.innerText(),/여기서 보기/);
+    }else{
+      assert.equal(await entry.getAttribute("href"),fb.url);
+      assert.equal(await entry.getAttribute("target"),"_blank");
+      assert.match(await entry.getAttribute("rel"),/noreferrer/);
+      assert.match(await entry.innerText(),/페이스북에서 열기 ↗/);
+      assert.match(await channels.locator("#civic-meta-notice").innerText(),/글 미리보기를 지원하지 않아요/);
+    }
     assert.deepEqual(await links.evaluateAll(nodes=>nodes.map(a=>[a.getAttribute("aria-label"),a.href])),expected);
     assert.ok(await links.evaluateAll(nodes=>nodes.every(a=>a.target==="_blank"&&a.rel.includes("noreferrer")&&
       a.innerText.endsWith("↗")&&a.offsetHeight>=44&&a.offsetWidth>=44)));
@@ -103,11 +132,13 @@ try {
     await shot(p.name);
     assert.equal(requests.length,n);
     assert.equal(await launch.count(),Number(Boolean(fb.timeline)));
-    if(!fb.timeline){
-      assert.equal(await channels.getByRole("link",{name:/페이스북/}).getAttribute("href"),fb.url);
-      continue;
-    }
+    if(!fb.timeline)continue;
+    // Simulate one stalled cross-origin frame, then an explicit failure.
+    let release;
+    if(!live && p.name==="김상미")holdFrame=new Promise(resolve=>{release=resolve});
+    const opening=page.waitForRequest(plugin);
     await launch.tap();
+    assert.equal((await opening).resourceType(),"document");
     await dialog.waitFor();
     const frame=dialog.locator("iframe");
     await frame.waitFor();
@@ -116,13 +147,27 @@ try {
     assert.equal(url.origin,"https://www.facebook.com");
     assert.equal(url.searchParams.get("href"),fb.url);
     assert.equal(url.searchParams.get("tabs"),"timeline");
-    if(live) {
-      const body=page.frameLocator("dialog.civic-facebook iframe").locator("body");
-      await body.waitFor();
-      // Only a pass/fail observation. Do not copy the contents into logs or fixtures.
-      await body.evaluate((node,name)=>{
-        if(!node.innerText.includes(name)||node.innerText.length<100)throw Error("Missing public timeline for "+name);
-      },p.name);
+    const original=dialog.getByRole("link",{name:p.name+" 페이스북에서 열기 (새 창)"});
+    assert.equal(await original.getAttribute("href"),fb.url);
+    assert.equal(await original.getAttribute("target"),"_blank");
+    assert.match(await original.getAttribute("rel"),/noreferrer/);
+    if(!live){
+      if(release){
+        try{
+          await dialog.getByText("연결이 늦어지고 있어요.",{exact:true}).waitFor();
+          assert.ok(await original.isVisible());
+        }finally{
+          release();
+          holdFrame=undefined;
+        }
+      }
+      await dialog.getByText("글이 안 보이면",{exact:true}).waitFor();
+      if(p.name==="김상미"){
+        await frame.dispatchEvent("error");
+        await dialog.getByRole("alert").waitFor();
+        assert.equal(await frame.count(),0);
+        assert.equal(await original.getAttribute("href"),fb.url);
+      }
     }
     assert.equal((await page.evaluate(()=>JSON.stringify(history.state))).includes(p.name),false);
     await fits();
@@ -142,6 +187,7 @@ try {
       await page.waitForFunction(()=>!history.state?.osanPageViewer);
     }
     assert.equal(await picker.inputValue(),p.name);
+    assert.ok(await launch.evaluate(b=>b===document.activeElement));
     assert.equal(await page.locator(".civic-frame").count(),0);
     assert.equal(new URL(page.url()).hash,"#civic");
     assert.equal(requests.length,n+1);
@@ -171,7 +217,7 @@ try {
     for (const member of members) {
       await picker.selectOption(member.name);
       await fits();
-      const current=await channels.locator(".civic-outlets a").first().evaluate(a=>[a.offsetLeft,a.offsetTop]);
+      const current=await entry.evaluate(a=>[a.offsetLeft,a.offsetTop]);
       if(position)assert.deepEqual(current,position,"Facebook moved for "+member.name+" at "+width);
       position=current;
     }
@@ -194,8 +240,9 @@ try {
   await page.locator(".civic-retry").waitFor({state:"detached"});
   await page.locator(".civic-reading").getByText("블로그 글을 불러오는 중이에요.").waitFor({state:"detached"});
   assert.equal(await picker.inputValue(),"조용호");
+  assert.deepEqual(unexpectedMeta,[]);
   assert.deepEqual(errors,[]);
-  console.log("OK",wk?"WebKit":"Chromium",members.length,"people",requests.length,live?"live pages":"mock pages");
+  console.log("OK",wk?"WebKit":"Chromium",members.length,"people",requests.length,live?"iframe requests (check content manually)":"mock pages");
 }finally{
   await browser.close();
 }

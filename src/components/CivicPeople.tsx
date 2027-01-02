@@ -69,25 +69,23 @@ const channelOrder=["페이스북","인스타그램","유튜브","블로그"];
 
 function Channels({member}:{member?:Person}) {
   const owner=member ? identity(member) : "오산시의회";
-  const channels=[...(member?.channels ?? institution)].sort((a,b)=>
+  const channels=(member?.channels.filter(c=>c.label!=="페이스북") ?? [...institution]).sort((a,b)=>
     channelOrder.indexOf(a.label)-channelOrder.indexOf(b.label));
-  const profile=member ? "공식 소개" : "의원 명단";
+  const profile=!member ? "의원 명단" : member.role==="시의회" ? "공식 소개·활동사진" : "공식 소개";
   const facebook=member?.channels.find(c=>c.label==="페이스북");
-  return <>
-    <div className="civic-channels" role="group" aria-label={owner+" 소개와 SNS"}>
-      <header>
-        <strong>{member ? "개인 SNS" : "오산시의회 공식 SNS"}</strong>
-        <a href={member?.profile ?? council[0].source} aria-label={owner+" "+profile}
-          target="_blank" rel="noopener noreferrer">{profile} ↗</a>
-      </header>
-      <div className="civic-outlets">
-        {channels.map(channel=><a key={channel.url} href={channel.url} target="_blank"
-          rel="noopener noreferrer" aria-label={owner+" "+channel.label}>{channel.label} ↗</a>)}
-      </div>
-    </div>
-    {member && facebook && "timeline" in facebook && facebook.timeline &&
-      <CivicFacebook name={member.name} url={facebook.url}/>}
-  </>;
+  return <div className="civic-channels" role="group" aria-label={owner+" 소개와 SNS"}>
+    <header>
+      <strong>{member ? "개인 SNS" : "오산시의회 공식 SNS"}</strong>
+      <a href={member?.profile ?? council[0].source} aria-label={owner+" "+profile}
+        target="_blank" rel="noopener noreferrer">{profile} ↗</a>
+    </header>
+    {member && facebook && <CivicFacebook name={member.name} url={facebook.url}
+      timeline={"timeline" in facebook && facebook.timeline===true}/>}
+    {!!channels.length && <div className="civic-outlets">
+      {channels.map(channel=><a key={channel.url} href={channel.url} target="_blank"
+        rel="noopener noreferrer" aria-label={owner+" "+channel.label}>{channel.label} ↗</a>)}
+    </div>}
+  </div>;
 }
 
 export function CivicPeople({role,today,feed,children,preferList,feedback}:{

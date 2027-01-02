@@ -15,7 +15,7 @@ registerHooks({
   },
 });
 const { localGround } = await import("../src/lib/map/local-points.ts");
-const { makeProjector, sampleTerrain } = await import("../src/lib/map/project.ts");
+const { makeProjector, makeTerrainSurface } = await import("../src/lib/map/project.ts");
 const { hostBuildingMask } = await import("../src/lib/map/host-buildings.ts");
 const { buildRoads, buildBuildings } = await import("../src/lib/map/meshes.ts");
 const { roadSurface } = await import("../src/lib/map/bus-ground.ts");
@@ -70,6 +70,17 @@ test("도로면과 노면 색선을 피하고 도로 각도를 따르는 짧은 
   assert.equal(selected.object, rim);
   assert.equal(selected.object.userData.markers[selected.instanceId], marker);
   assert.equal(rayAt(group.children, 8, 0), undefined);
+});
+
+test("굴곡이 있는 경사면에서 대기 공간을 삼각형 지면 위에 놓는다", t=>{
+  const ridge={...grid,values_dm:[0,120,120,0]};
+  const value=makeTerrainSurface(ridge,project);
+  assert.ok(Math.abs(value(0,0)-12)<1e-8);
+  const point={ id:"ridge",service:"yellow",...origin };
+  const pad=localGround([point],undefined,ridge,project);
+  t.after(()=>dispose(pad));
+  const hit=rayAt(pad.children,0,0);
+  assert.ok(hit.point.y>12.35 && hit.point.y<13);
 });
 
 test("경사는 따르되 교량 끝에서 표식을 세우거나 지형 밖 입력을 되살리지 않는다", t => {
@@ -153,6 +164,7 @@ test("오산의 결빙 지점·제설함·옐로카펫은 위치 수와 무관�
   t.after(() => { roads.dispose(); rails.dispose(); traffic.dispose(); });
   const surface = roadSurface(roads);
   const street = read("src/lib/local-services/street.json");
+  const surfaceOfTerrain = makeTerrainSurface(terrain,projector);
   const sets = { ice: street.ice.flatMap(s => s.points), grit: street.grit, yellow: street.yellow };
   for (const [service, rows] of Object.entries(sets)) {
     const points = rows.map(row => Object.freeze({ ...row, service }));
@@ -176,11 +188,22 @@ test("오산의 결빙 지점·제설함·옐로카펫은 위치 수와 무관�
     points.forEach((p, i) => {
       assert.equal(model.userData.markers[i], p);
       const { x, z } = projector.xz(p.lon, p.lat);
-      const ground = sampleTerrain(terrain, p.lon, p.lat);
+      const ground = surfaceOfTerrain(x,z);
       const y = surface(x, z, ground);
       if (y > ground) onRoad++;
       const drawn = new THREE.Vector3().setFromMatrixPosition(matrixAt(model, i));
-      assert.ok(drawn.distanceTo(new THREE.Vector3(x, y + .48, z)) < .001);
+      if (service==="yellow") {
+        assert.ok(Math.hypot(drawn.x-x,drawn.z-z)<.001);
+        assert.ok(drawn.y>=y+.479 && drawn.y<y+5);
+        // Sample the physical mat, including corners over a kerb. Every
+        // contact must clear both the rendered terrain and traffic paint.
+        const transform=matrixAt(model,i);
+        for (const a of [-2.74,0,2.74]) for (const b of [-1.6,0,1.6]) {
+          const spot=new THREE.Vector3(a,0,b).applyMatrix4(transform);
+          const floor=surfaceOfTerrain(spot.x,spot.z);
+          assert.ok(spot.y>surface(spot.x,spot.z,floor)+.35,p.name);
+        }
+      } else assert.ok(drawn.distanceTo(new THREE.Vector3(x, y + .48, z)) < .001);
       const hit = rayAt([model], x + .05, z);
       assert.equal(hit.object.userData.markers[hit.instanceId], p);
     });
@@ -261,6 +284,7 @@ test("근로자종합복지관 민원발급기와 각 발급기 위치를 실제
   let matched = 0;
   const tags = tagLayer.getObjectByName("local-ring");
   assert.ok(tags.count > 0);
+  const floor = makeTerrainSurface(terrain,projector);
   tags.userData.markers.forEach((marker, i) => {
     const { x, z } = projector.xz(marker.lon, marker.lat);
     const roof = mask.roofAt(x, z);
@@ -271,7 +295,7 @@ test("근로자종합복지관 민원발급기와 각 발급기 위치를 실제
     } else {
       assert.equal(roof, undefined);
     }
-    const ground = sampleTerrain(terrain, marker.lon, marker.lat);
+    const ground = floor(x,z);
     const y = roof > ground + .2 ? roof + .28 : ground + .48;
     const drawn = new THREE.Vector3().setFromMatrixPosition(matrixAt(tags, i));
     assert.ok(drawn.distanceTo(new THREE.Vector3(x, y, z)) < .001);

@@ -114,13 +114,13 @@
   cursor: pointer;
 }
 .civic-channels { color:var(--ink); container-type:inline-size; }
-.civic-channels header {
+.civic-channels > header {
   display:flex;
   align-items:center;
   justify-content:space-between;
   gap:6px;
 }
-.civic-channels a {
+.civic-channels > header a, .civic-outlets a {
   display:inline-flex;
   align-items:center;
   justify-content:center;
@@ -152,23 +152,9 @@
 @container (max-width:309px) {
   .civic-outlets a {padding-inline:4px}
 }
-@container (max-width:282px) {
-  .civic-outlets:has(a:nth-child(4)) { display:grid; grid-template-columns:1fr 1fr; }
-}
 /* A phone in landscape may have only 150px between the toolbar and dock. */
 @media (min-width:480px) and (max-width:819px) and (max-height:450px) {
   .home-page .civic-sheet.detail-sheet.dock-sheet { max-height:calc(100% - 94px); }
-  .civic-person .civic-channels {
-    display:grid;
-    grid-template-columns:minmax(0,1fr) auto;
-    align-items:center;
-    gap:6px;
-    padding-block:4px;
-  }
-  .civic-person .civic-channels header { display:contents; }
-  .civic-person .civic-channels header strong { display:none; }
-  .civic-person .civic-channels header a { grid-column:2; grid-row:1; }
-  .civic-person .civic-outlets { grid-column:1; grid-row:1; padding-bottom:0; }
 }
 .civic-story .civic-origin {
   font-size: .8rem;
@@ -189,7 +175,10 @@
 }
 .civic-picker button { flex-shrink: 0; }
 .civic-person { margin: 4px -9px -4px; background: var(--surface); color: var(--ink); }
-.civic-fb-launch > button {
+.civic-fb-launch > :is(button,a) {
+  box-sizing: border-box;
+  text-decoration: none;
+  word-break: keep-all;
   width: 100%;
   min-height: 44px;
   padding: 8px 12px;
@@ -204,8 +193,8 @@
   background: var(--primary-soft);
   font: inherit;
 }
-.civic-fb-launch > button:is(:hover,:active) { border-color:var(--control-edge); }
-.civic-fb-launch > button span { font-size: .82rem; font-weight: 700; }
+.civic-fb-launch > :is(button,a):is(:hover,:active,:focus-visible) { border-color:var(--control-edge); }
+.civic-fb-launch > :is(button,a) span { font-size: .82rem; font-weight: 700; }
 .civic-fb-launch > small {
   display: flex;
   gap: 5px;
@@ -279,6 +268,7 @@
 .civic-facebook header { font-size: 1rem; padding-block: 3px; }
 .civic-facebook footer { font-size: .82rem; color: var(--muted); }
 .civic-facebook footer a {
+  flex-shrink: 0;
   min-height: 44px;
   display: inline-flex;
   align-items: center;
@@ -286,4 +276,5 @@
   font-weight: 700;
 }
 .civic-facebook .civic-frame { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.civic-frame > p { padding: 12px; text-align: center; word-break: keep-all; }
 .civic-facebook iframe { display: block; width: 100%; min-height: 460px; height: 100%; border: 0; }

@@ -359,3 +359,6 @@
 .map-labels .home-clay-marker[data-service].selected-place span {
   color:var(--on-primary);background:var(--primary);border-color:var(--surface)
 }
+
+.map-labels .home-clay-marker[data-service="yellow"],
+.map-labels .home-clay-marker[data-service="yellow"] span {max-width:178px}

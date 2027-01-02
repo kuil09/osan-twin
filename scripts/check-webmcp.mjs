@@ -59,7 +59,7 @@ try {
         return {
           names:all.map(t=>t.name),
           local:await Promise.all([run("local_services",{kind:"charger",query:"오산시청"}),
-            run("local_services",{kind:"yellow",query:"고현초"}),run("local_services",{kind:"shelter"})]),
+            run("local_services",{kind:"yellow",query:"원당초"}),run("local_services",{kind:"shelter"})]),
           safe:all.every(t=>t.annotations.readOnlyHint&&t.annotations.untrustedContentHint&&t.outputSchema),
           results:await Promise.all([run("find_stops",{query:"대우푸르지오"}), run("bus_schedule",{stationId:"223000268",route:"7"}),
             run("station_departures",{line:"train",direction:"down",day:"tomorrow"}),run("public_places",{query:"보건소"}),
@@ -74,7 +74,10 @@ try {
       assert.equal(chargers.url,"https://osan-twin.vercel.app/#services/charger");
       assert.deepEqual(chargers.items.map(r=>r.name),["오산시청1","오산시청2"]);
       assert.ok(chargers.items.every(r=>r.asOf && r.hours.saturday===null));
-      assert.ok(yellow.items.length && yellow.items.every(r=>!("crossingCoincident" in r)));
+      assert.equal(yellow.total,1);
+      assert.equal(yellow.items[0].address,"경기도 오산시 원동 914");
+      assert.equal(yellow.items[0].nearbySchools[0].name,"오산원당초등학교");
+      assert.ok(!("crossingCoincident" in yellow.items[0]));
       assert.ok(shelters.total>20 && shelters.items.length===20);
       assert.doesNotMatch(JSON.stringify(values.local),/"lat"|"lon"|"points"|private-test-home/);
       assert.equal(reads.some(url=>url.includes("/services")),false);

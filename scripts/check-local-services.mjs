@@ -198,6 +198,23 @@ try {
     await fit(map,"map");
     await capture(map,"map-"+width);
     await map.close();
+
+    const streetMap=await open(width,height,desktop);
+    await navigate(streetMap,"#services/yellow");
+    const pads=streetMap.locator("[data-kind=yellow]");
+    await pads.getByRole("searchbox").fill("매홀초");
+    const results=pads.locator("li button");
+    assert.equal(await results.count(),1);
+    assert.match(await results.first().innerText(),/수청동 542/);
+    await results.first().click();
+    const chosen=streetMap.locator('[data-facility="yellow-9c5892e21263ca"]');
+    await chosen.waitFor();
+    assert.match(await chosen.innerText(),/청학로173번길·매홀로/);
+    assert.match(await chosen.innerText(),/매홀초등학교에서 직선 237m/);
+    if (!safari) await streetMap.locator('button[data-service=yellow].selected-place').first().waitFor({timeout:30000});
+    await fit(streetMap,"school to street");
+    await capture(streetMap,"street-"+width);
+    await streetMap.close();
     console.log(width,"map and selection OK");
   }
   assert.deepEqual(errors,[]);

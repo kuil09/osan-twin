@@ -24,7 +24,7 @@ const note:Partial<Record<Service,string>>={
   charger:"충전기는 실내나 역 안에 있을 수 있어요. 방문 전 설치 위치와 출입 시간을 살펴보세요.",
   care:"방과 후 돌봄이 필요하면 지역아동센터에 이용 대상과 빈자리를 문의하세요.",
   inspection:"차량 안내문에서 검사 종류를 먼저 보세요. 종합검사와 차종별 검사 가능 여부는 업체에 문의하세요.",
-  yellow:"어린이가 길을 건너기 전 기다리는 노란 공간이에요. 지도에는 등록 위치를 표시해요.",
+  yellow:"학교 이름을 입력하면 학교에서 직선거리 400m 이내인 곳을 보여드려요.",
   ice:"과거에 자주 얼었던 구간이에요. 현재 결빙·통제 여부는 교통 안내를 따르세요.",
   grit:"같은 위치의 제설함은 한곳에 모았어요. 제설제 잔량은 현장에서 확인해 주세요.",
 };
@@ -73,7 +73,7 @@ function rowText(row:ServiceRow,day:VisitDay) {
     case "ice":return distanceText(row.lengthM)+" 구간";
     case "grit":return "제설함 "+row.count+"개";
     case "care":return row.phone;
-    case "yellow":return row.crossingCoincident ? "횡단보도 대기 공간" : "";
+    case "yellow":return row.nearbySchools.map(school=>school.name+"에서 직선 "+school.meters+"m").join(" · ");
   }
 }
 
@@ -86,7 +86,7 @@ function caption(group:ServiceGroup,day:VisitDay) {
   return group.items.length+"대"+(badges.size===1?" · "+[...badges][0]:"");
 }
 
-function RowDetails({row,day,point,choose}:{row:ServiceRow;day:VisitDay;point?:string;choose:(id:string)=>void}) {
+function RowDetails({row,day,point,choose,anchorName}:{row:ServiceRow;anchorName?:string;day:VisitDay;point?:string;choose:(id:string)=>void}) {
   switch(row.service) {
     case "kiosk":
     case "charger": {
@@ -141,8 +141,13 @@ function RowDetails({row,day,point,choose}:{row:ServiceRow;day:VisitDay;point?:s
       <p>{note.ice}</p><a className={s.out} href="#traffic">도로 상황·CCTV 열기</a>
     </>;
     case "grit":return <><h3>제설함 {row.count}개</h3><p>{row.detail}</p></>;
-    case "yellow":return <><p>{row.detail}</p>
-      <p>{row.crossingCoincident ? "횡단보도와 같은 위치에 등록돼 있어요." : "지도에 노란 대기 공간의 등록 지점을 표시했어요."} 길을 건널 때는 현장의 신호를 확인하세요.</p>
+    case "yellow":return <>
+      {row.nearbySchools.some(school=>school.name!==anchorName) &&
+        <p className={s.baseline}>{row.nearbySchools.filter(school=>school.name!==anchorName)
+          .map(school=>school.name+"에서 직선 "+school.meters+"m").join(" · ")}</p>}
+      <p>{row.detail}</p>
+      <p>{row.crossingCoincident ? row.roads.join("·")+" 횡단보도와 같은 위치에 등록돼 있어요." :
+        row.roads.length ? row.roads.join("·")+" 횡단보도 근처예요." : "지도에는 등록 지점을 표시했어요."} 길을 건널 때는 현장의 신호를 확인하세요.</p>
     </>;
   }
 }
@@ -191,7 +196,7 @@ function ServiceDetail({view,result,change,day}:Props & {day:VisitDay}) {
         name={endpoint ? row.name+" · "+endpoint.label : row.name}
         address={[address,location].filter(Boolean).join(" · ")}/>
     </div>
-    <RowDetails row={row} day={day} point={marker} choose={point=>change({point})}/>
+    <RowDetails anchorName={result.anchor?.name} row={row} day={day} point={marker} choose={point=>change({point})}/>
     {result.data?.mobility && <Mobility item={result.data.mobility}/>}
     <footer><time dateTime={row.asOf}>{row.asOf.replaceAll("-",".")}</time> {isKiosk || row.service==="shelter" ? "등록 정보 수정일" : "자료 기준"}</footer>
   </article>;
@@ -250,7 +255,7 @@ export default function LocalServices(props:Props) {
         <button type="button" aria-pressed={view.filter===filter[0]} onClick={()=>change({filter:filter[0]})}>{filter[1]}</button>
       </div>}
       {data.rows.length>8 && <input type="search" maxLength={60} autoComplete="off" aria-label={title+" 목록에서 찾기"}
-        value={view.query || ""} onChange={e=>change({query:e.target.value})} placeholder={winter ? "도로명이나 동 이름" : "시설 이름이나 도로명"}/>}
+        value={view.query || ""} onChange={e=>change({query:e.target.value})} placeholder={kind==="yellow" ? "학교 이름, 도로명, 동 이름" : winter ? "도로명이나 동 이름" : "시설 이름이나 도로명"}/>}
       <p className={s.note}>{note[kind]}</p>
       {kind==="kiosk" && hourCount===0 && groups.length>0 && <Call phone="031-8036-8036" label="오산시 대표"/>}
       {kind==="shelter" && data.rows[0]?.service==="shelter" && <a className={s.out} {...target} href={data.rows[0].lookupUrl}>국민안전24 대피시설 지도 ↗</a>}

@@ -45,7 +45,7 @@ LICENSES = {
 }
 NOTES = {
     GRIT: "같은 좌표의 제설함을 한곳으로 묶었습니다. 현재 제설제 잔량은 제공되지 않습니다.",
-    YELLOW: "어린이가 보행 신호를 기다리는 곳에 설치한 옐로카펫의 위치입니다.",
+    YELLOW: "원본의 학교명과 위치가 일치하지 않아 지번과 좌표를 사용했습니다. 가까운 학교는 직선거리로 구분합니다.",
     CROSSINGS: "옐로카펫과 가까운 횡단보도 중심점만 대조했습니다. 전국 배포본은 5만 건까지입니다.",
 }
 CITY_MARGIN_M = 30
@@ -249,28 +249,70 @@ def make_grit(app, rows, as_of):
     return result
 
 
+def elementary_schools():
+    schools = {}
+    for feature in json.loads((ROOT / "data/facilities.geojson").read_bytes())["features"]:
+        props = feature["properties"]
+        if props.get("t") == "school_official" and props["n"].endswith("초등학교"):
+            require(props["source_id"] == "15021148" and props["prec"] == "exact", "초등학교 좌표 출처 확인")
+            schools[props["n"]] = tuple(feature["geometry"]["coordinates"])
+    require(len(schools) == 27, "초등학교 위치 파일을 다시 대조하세요.")
+    return schools
+
+
+def school_distance(p, school):
+    # Same straight-line metric as the user-selected starting point.
+    x1, y1, x2, y2 = map(math.radians, (*p, *school))
+    a = math.sin((y2-y1)/2)**2 + math.cos(y1)*math.cos(y2)*math.sin((x2-x1)/2)**2
+    return 12_742_000 * math.asin(math.sqrt(a))
+
+
 def make_yellow(app, rows, crossings, as_of):
     centres = {point(r) for r in crossings}
     require(len(centres) == 870, "횡단보도 중심점 수가 달라졌습니다.")
     for p in centres:
         app.district(p)
-    projected = [app.xz(p) for p in centres]
+    projected = {q: app.xz(q) for q in centres}
+    schools = elementary_schools()
+    mismatches = 0
     result = []
     for row in rows:
         p = point(row)
         app.district(p)
         road_distance, angle = app.road(p)
         require(not app.near_border(p) and road_distance <= ROAD_LIMIT_M, "옐로카펫 위치 재검토 필요")
-        nearest = min(math.dist(app.xz(p), q) for q in projected)
+        nearest, centre = min((math.dist(app.xz(p), q), k) for k, q in projected.items())
         near = nearest <= CROSSING_LIMIT_M
-        label = clean(row["시설명"])
+
+        # This release pairs school + street-address columns with unrelated
+        # lot + coordinate columns. Never reassign a pad to the nearest school.
+        claimed = clean(row["시설명"])
+        school = schools.get(claimed) or schools.get("오산" + claimed)
+        require(school, "옐로카펫 원문 학교명 재검토 필요")
+        mismatches += school_distance(p, school) > 500
+        lot = clean(row["소재지지번주소"])
+        require(re.fullmatch(r"경기도 오산시 [가-힣]+동 \d+(?:-\d+)?", lot), "옐로카펫 지번 검증 필요")
+        names = sorted({clean(r["도로명"]) for r in crossings
+                        if near and r["도로명"] and point(r) == centre and r["소재지지번주소"] == lot},
+                       key=lambda s: (-len(s), s))
+        close = sorted((round(school_distance(p, q)), n) for n, q in schools.items())
+        nearby = [{"name": n, "meters": d} for d, n in close if d <= 400]
         result.append({
-            "id": key("yellow", *p), "name": label if "옐로카펫" in label else label + " 옐로카펫",
-            "address": address(row), "lat": p[1], "lon": p[0], "asOf": as_of,
+            "id": key("yellow", *p), "address": lot, "lat": p[1], "lon": p[0], "asOf": as_of,
             "crossingNearby": near, "crossingCoincident": p in centres,
-            "crossingDistanceM": round(nearest, 2) if near else None,
-            "roadAngle": angle, "detail": "어린이가 길을 건너기 전 운전자 눈에 잘 띄도록 만든 노란 대기 공간입니다.",
+            "crossingDistanceM": round(nearest, 2) if near else None, "roads": names,
+            "nearbySchools": nearby, "roadAngle": angle,
+            "detail": "노란 바닥은 어린이가 길을 건너기 전에 기다리는 공간이에요.",
         })
+    require(mismatches == 24, "옐로카펫의 학교명·도로명주소 정합성 재검토 필요")
+    require(sum(bool(x["roads"]) for x in result) == 22, "횡단보도 지번 대조 결과 변경")
+    # Repeated street names do not identify a location. Use the lot instead.
+    counts = Counter(x["roads"][0] for x in result if x["roads"] and x["crossingCoincident"])
+    for item in result:
+        road = item["roads"][0] if item["roads"] and item["crossingCoincident"] else ""
+        label = road if counts[road] == 1 else item["address"].removeprefix("경기도 오산시 ")
+        item["name"] = label + " 옐로카펫"
+    require(len({r["name"] for r in result}) == len(rows), "옐로카펫 표시명 중복")
     require(sum(x["crossingNearby"] for x in result) == 23, "횡단보도 인접 집계 변경")
     require(sum(x["crossingCoincident"] for x in result) == 19, "횡단보도 좌표 일치 집계 변경")
     return result

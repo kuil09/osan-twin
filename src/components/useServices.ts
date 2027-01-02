@@ -23,7 +23,7 @@ export function useServices(view:GuideView | undefined, home:{lat:number;lon:num
   const markers=useMemo(()=>groups.flatMap(g=>g.markers),[groups]);
   const selected=findService(groups,view?.point);
   const point=selected?.markers.find(m=>m.id===view?.point) ?? selected?.markers[0];
-  const preview=point ? {...point,serviceRadius:425} : selected ? undefined :
+  const preview=point ? {...point,serviceRadius:point.service==="yellow" ? 210 : 425} : selected ? undefined :
     view?.map ? serviceOverview(markers,anchor) : markers[0] ?? anchor;
   return {
     anchor,data,groups,markers,selected,point,preview,

@@ -117,8 +117,13 @@ try {
   const chooser=civic.locator(".civic-people select");
   const channels=civic.locator(".civic-channels");
   const expectChannels=async person=>{
-    const links=channels.getByRole("link");
-    const order=["페이스북","인스타그램","유튜브","블로그"];
+    const links=channels.locator("header a, .civic-outlets a");
+    const fb=person.channels.find(c=>c.label==="페이스북");
+    const entry=channels.locator(".civic-fb-launch > :is(button,a)");
+    assert.equal(await entry.count(),1);
+    assert.equal(await entry.getAttribute("href"),fb.timeline ? null : fb.url);
+    assert.equal(await channels.locator("iframe").count(),0);
+    const order=["인스타그램","유튜브","블로그"];
     const urls=order.flatMap(name=>person.channels.filter(c=>c.label===name).map(c=>c.url));
     assert.deepEqual(await links.evaluateAll(nodes=>nodes.map(a=>a.getAttribute("href"))),
       [person.profile,...urls]);

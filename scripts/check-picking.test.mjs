@@ -84,7 +84,7 @@ function click(camera, pointer, groups, overrides = {}) {
   const context = {
     THREE, selectedMark: "", camera, pointer, setPointer() {}, raycaster: new THREE.Raycaster(),
     mobile: false, groups, layersRef: { current: Object.fromEntries(Object.keys(groups).map(k => [k, true])) },
-    scenery: scene, localLayer: undefined, extras: new Map(), placeLayers, placeRecords, location, onMarkerRef: { current: null },
+    scenery: scene, streetPads: undefined, localLayer: undefined, extras: new Map(), placeLayers, placeRecords, location, onMarkerRef: { current: null },
     gaugeMesh: null, gaugeDetail: null, routeLine: null,
     buildings: null, terrainGrid: null, setDetail: value => { result = value?.title; },
     showLiveDetail: record => { result = record.props.id; }, ...overrides,
@@ -92,6 +92,27 @@ function click(camera, pointer, groups, overrides = {}) {
   runInNewContext(js, context)(overrides.tap ?? {});
   return location.href ?? result;
 }
+
+test("일반 지도의 노란 대기면을 선택하면 그 지점만 열리고 숨긴 대기면은 선택하지 않는다", async t=>{
+  const {localGround}=await import("../src/lib/map/local-points.ts");
+  const row=JSON.parse(readFileSync(new URL("lib/local-services/street.json",src),"utf8")).yellow
+    .find(r=>r.address.endsWith("수청동 542"));
+  const marker={...row,kind:"life",service:"yellow",label:row.name};
+  const streetPads=localGround([marker],undefined,terrain,projector);
+  t.after(()=>streetPads.children.forEach(mesh=>{mesh.dispose();mesh.geometry.dispose();mesh.material.dispose()}));
+  const camera=new THREE.PerspectiveCamera(38,1,2,40000);
+  const {x,z}=projector.xz(marker.lon,marker.lat);
+  camera.position.set(x,350,z);
+  camera.lookAt(x,0,z);
+  camera.updateMatrixWorld();
+  const received=[];
+  const options={streetPads,scenery:null,variantRef:{current:"home"},onMarkerRef:{current:m=>received.push(m)}};
+  click(camera,new THREE.Vector2(),{},options);
+  assert.deepEqual(received,[marker]);
+  streetPads.visible=false;
+  click(camera,new THREE.Vector2(),{},options);
+  assert.deepEqual(received,[marker]);
+});
 
 test("작은도서관 두 곳은 건물 레이어와 독립적으로 도서관을 켤 때만 선택", () => {
   const camera = new THREE.PerspectiveCamera(38, 1, 2, 40000);

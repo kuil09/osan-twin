@@ -429,7 +429,7 @@ export function CityMap({
   onHomeFocus?: (near: boolean) => void;
   recenter?: number;
   registrationPick?: {lat:number;lon:number};
-  preview?: {lat:number; lon:number; serviceRadius?:number};
+  preview?: {lat:number; lon:number; serviceRadius?:number; service?:string};
   onCenterChange?: (point: { lat: number; lon: number }) => void;
   onMarker?: (marker: HomeMarker) => void;
   onVehicles?: (vehicles: MapVehicle[]) => void;
@@ -536,7 +536,7 @@ export function CityMap({
     setLayers: (next: Record<LayerKey, boolean>) => void;
     loadStores: () => void;
     reset: () => void;
-    preview: (point?: {lat: number; lon: number; serviceRadius?:number}) => void;
+    preview: (point?: {lat: number; lon: number; serviceRadius?:number; service?:string}) => void;
     setLive: (payload: { buses: MapVehicle[]; places: OpenPlace[] }) => void;
     setGauge: (payload: GaugePayload | null) => void;
     focusRoute: (routeId: string) => void;
@@ -1060,6 +1060,28 @@ export function CityMap({
     const extras = new Map<string,THREE.InstancedMesh>();
     let otherLabels: HomeMarker[] = [];
     let localLayer:THREE.Group | undefined;
+    let streetPads:THREE.Group | undefined;
+    let loadingPads=false;
+    // At street scale, pads are road furniture. Only the directory view
+    // adds captions and a selection rim. Do not load it for a city overview.
+    function syncStreetPads() {
+      const visible = !!surface && layersRef.current.roads && orbit.radius<1050 &&
+        variantRef.current!=="city" && !onCenterChangeRef.current && !markersRef.current[0]?.service;
+      if (streetPads) {streetPads.visible=visible;return}
+      if (!visible || loadingPads || !terrainGrid || !projector) return;
+      loadingPads=true;
+      void import("@/lib/local-services/street.json").then(({default:data})=>{
+        if (disposed || !terrainGrid || !projector || !surface) return;
+        const points=data.yellow.map(p=>({
+          id:p.id,label:p.name,service:"yellow",kind:"life" as const,venue:true,
+          image:"",lat:p.lat,lon:p.lon,roadAngle:p.roadAngle,
+        }));
+        streetPads=localGround(points,undefined,terrainGrid,projector,surface);
+        streetPads.visible=false;
+        root.add(streetPads);
+        requestPresent();
+      },()=>{ /* Optional street detail. Opening the directory can retry independently. */ });
+    }
     let lastLocalId:string | undefined;
     const localTops=new Map<string,number>();
     let lastSurface:typeof surface;
@@ -1533,13 +1555,16 @@ export function CityMap({
             // Merchant locations are address-level, and branches can share a name.
             const layout = marker.service ? undefined : marker.id.startsWith("pay:") ? marker.modelId && facilityById.get(marker.modelId) :
               facilityById.get(marker.id) ?? facilityById.get(marker.label);
-            const lift = marker.service ? 13 : marker.kind === "home" ? 1 : marker.id.startsWith("camera:") ? 6 : layout
+            const lift = marker.service==="yellow" ? 0 : marker.service ? 13 : marker.kind === "home" ? 1 : marker.id.startsWith("camera:") ? 6 : layout
               ? Number(layout.props.radius ?? (layout.props.kind === "school" ? 50 : 22))*sizeOf(layout)*1.85+5
               : marker.newsCount || marker.kind === "life" ? 78 : 42;
             const point = new THREE.Vector3(layout ? drawX(layout) : xz.x, (layout ? drawY(layout) : localTops.get(marker.id) ?? ground) + lift, layout ? drawZ(layout) : xz.z).project(camera);
             if (point.z < -1 || point.z > 1) continue;
             const rawX = (point.x * 0.5 + 0.5) * width;
-            const rawY = (-point.y * 0.5 + 0.5) * height;
+            // Keep the caption above the full selected rim even when looking straight down.
+            const padGap = marker.service==="yellow"
+              ? Math.max(22, Math.ceil(5 * height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * orbit.radius)) + 8) : 0;
+            const rawY = (-point.y * 0.5 + 0.5) * height - padGap;
             if (rawX < 0 || rawX > width || rawY < (isActive(marker) ? 18 : 64) || rawY > height - 18) continue;
             projected.push({ marker, rawX, rawY, distance: Math.hypot(xz.x - target.x, xz.z - target.z) });
           }
@@ -1568,7 +1593,7 @@ export function CityMap({
             if (!active && medical && liveCount >= labelLimit) continue;
             const work=marker.service || marker.id.startsWith("pay:") ? undefined : workAt(marker.label,today);
             const activity=work ? {text:work.label,tone:work.planned?"planned":"work"} : marker.activity;
-            const inset = marker.service ? 71 : marker.newsCount ? 79 : activity?.text ? 73 : marker.kind === "stop" ? 65 : marker.label ? 52 : 22;
+            const inset = marker.service==="yellow" ? 89 : marker.service ? 71 : marker.newsCount ? 79 : activity?.text ? 73 : marker.kind === "stop" ? 65 : marker.label ? 52 : 22;
             const clampX = (x: number) => THREE.MathUtils.clamp(x, inset, Math.max(inset, width - inset));
             // Allow a two-line status to sit just above the animated house.
             // Keep the ground point, the facility model and other labels fixed.
@@ -1576,6 +1601,7 @@ export function CityMap({
             const choices = activity?.text && Math.abs(rawX-(homeAnchor?.rawX ?? 0)) < 106 &&
               dyHome < 0 && dyHome >= -64 ? offsets.concat([[0,dyHome],[20,dyHome],[-20,dyHome]]) : offsets;
             const placement = isHome ? offsets[0] : choices.find(([dx, dy]) => {
+              if (marker.service==="yellow" && dy>0) return false;
               const x = clampX(rawX + dx);
               const y = rawY + dy;
               if (stationSpace && (x+inset > stationSpace.width || y+5 > stationSpace.height)) return false;
@@ -1895,6 +1921,7 @@ export function CityMap({
       placeCamera();
       const near = inNeighborhood();
       syncExtras(near);
+      syncStreetPads();
       const stops=extras.get("stop");
       if (stops?.visible) {
         const data=stops.userData;
@@ -2104,6 +2131,7 @@ export function CityMap({
         if (mesh === scenery.libraryMesh ? layersRef.current.libraries : visible("buildings")) targets.push(mesh);
       }
       if (localLayer && onMarkerRef.current) targets.push(...localLayer.children);
+      if (streetPads?.visible && onMarkerRef.current) targets.push(...streetPads.children);
       if (onMarkerRef.current) for (const [kind,mesh] of extras) {
         if (kind==="stop" || variantRef.current!=="city") targets.push(mesh);
       }
@@ -2809,7 +2837,7 @@ export function CityMap({
           target.x = at.x;
           target.z = at.z;
           orbit.radius = point.serviceRadius ?? (mobile ? 595 : 730);
-          orbit.phi = Math.min(.74, orbit.phi);
+          orbit.phi = Math.min(point.service==="yellow" ? .39 : .74, previousView.phi);
           clampTarget();
         } else if (previousView) {
           target.x = previousView.x;
@@ -3114,8 +3142,8 @@ export function CityMap({
 
   useEffect(() => {
     if (!status) apiRef.current?.preview(preview?.lat != null && preview?.lon != null
-      ? { lat:preview.lat, lon:preview.lon, serviceRadius:preview.serviceRadius } : undefined);
-  }, [preview?.lat, preview?.lon, preview?.serviceRadius, status, activeId]);
+      ? { lat:preview.lat, lon:preview.lon, serviceRadius:preview.serviceRadius, service:preview.service } : undefined);
+  }, [preview?.lat, preview?.lon, preview?.serviceRadius, preview?.service, status, activeId]);
 
   // Each endpoint updates only its part of the scene, even if another is offline.
   const publishLive = (update: { places: OpenPlace[] } | { buses: MapVehicle[] }) => {

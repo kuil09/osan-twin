@@ -565,6 +565,11 @@ export function HomeApp({
     setGuide({...guide,point});
     setSheet("localDetail",serviceHash(guide.kind));
   };
+  // The street layer can be tapped before opening the facility directory.
+  const selectStreetPad=(id:string)=>{
+    setGuide({kind:"yellow",point:id});
+    setSheet("localDetail",serviceHash("yellow"));
+  };
   const site = sheet === "site" ? selectedSite : undefined;
   const closeSite = useCallback(() => setSheet(null),[setSheet]);
   const savedHome=useCallback(()=>{
@@ -1054,6 +1059,7 @@ export function HomeApp({
     sheet==="place" ? place?.id : sheet==="civic" ? civic?.id : undefined;
   const selectPlaceMarker=(marker:HomeMarker)=>{
     if (servicing && marker.service) {selectService(marker.id);return}
+    if (marker.service==="yellow") {selectStreetPad(marker.id);return}
     if (merchant && marker.id.startsWith("pay:")) {
       const focus=merchant.labels[Number(marker.id.slice(4))];
       if (focus && focus!==merchant.focus) {
@@ -1255,6 +1261,7 @@ export function HomeApp({
   markers.push(...payMarkers);
   const onMarker = (marker: HomeMarker) => {
     if(servicing && marker.service) {selectService(marker.id);return}
+    if (marker.service==="yellow") {selectStreetPad(marker.id);return}
     if (marker.kind==="bus" && marker.vehicle) {
       const {id,route_id,route_no,is_village} = marker.vehicle;
       setVehicle({id,route_id,route_no,is_village});

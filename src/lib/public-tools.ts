@@ -118,10 +118,11 @@ const serviceKinds=["kiosk","shelter","charger","ice","grit","yellow","care","in
 // Load only the relevant static collection. Return an allowlist of public facts,
 // never the map geometry, local selections or a query-bearing link.
 async function localServices({kind,query}:Input) {
-  function list<T extends {name:string;address:string;asOf:string}>(data:T[], note:string, fields:(item:T)=>Row) {
+  function list<T extends {name:string;address:string;asOf:string}>(data:T[], note:string, fields:(item:T)=>Row, related?:(item:T)=>string[]) {
     // Joining “오산시 청학로” without its boundary would also match “오산시청”.
     const street=query?.replace(/^(?:경기도\s+)?오산시(?:\s+|$)/,"");
-    const rows=data.filter(r=>!street || match(r.name,query) || match(r.address.replace(/^경기도 오산시 /,""),street))
+    const rows=data.filter(r=>!street || match(r.name,query) || match(r.address.replace(/^경기도 오산시 /,""),street) ||
+      related?.(r).some(value=>match(value,street)))
       .map(r=>({name:r.name,address:r.address,asOf:r.asOf,...fields(r)}));
     return reply(rows,note,"#services/"+kind);
   }
@@ -146,8 +147,9 @@ async function localServices({kind,query}:Input) {
     r=>({lengthM:r.lengthM,detail:r.detail}));
   if(kind==="grit") return list(data.grit,"제설함 설치 위치와 개수입니다. 제설제 잔량은 현장에서 확인하세요.",
     r=>({count:r.count}));
-  return list(data.yellow,"옐로카펫 설치 장소입니다. 횡단보도 위치와 신호는 현장에서 확인하세요.",
-    r=>({detail:r.detail,...(r.crossingCoincident ? {crossingCoincident:true} : {})}));
+  return list(data.yellow,"학교는 직선거리 400m 이내의 참고 지점입니다. 횡단 방향과 신호는 현장에서 확인하세요.",
+    r=>({detail:r.detail,nearbySchools:r.nearbySchools,roads:r.roads,...(r.crossingCoincident ? {crossingCoincident:true} : {})}),
+    r=>[...r.roads,...r.nearbySchools.map(s=>s.name)]);
 }
 
 export function publicTools(read=publicReader()) {

@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { clay } from "claymation/kit";
-import { sampleTerrain, type Projector, type TerrainGrid } from "./project";
+import { makeTerrainSurface, type Projector, type TerrainGrid } from "./project";
 
 export type LocalPoint = {
   id: string;
@@ -24,7 +24,7 @@ const teal = 0x068b88;
 
 // Bake the rounded parts into a single indexed mould. A tap on a stud, latch
 // or snowflake returns the same instance as the rest of that location.
-function mould(kind: Stamp) {
+function mould(kind: Stamp, curbDepth: number) {
   const positions: number[] = [], normals: number[] = [], colors: number[] = [], faces: number[] = [];
   function add(shape: THREE.BufferGeometry, color: number, x = 0, y = 0, z = 0) {
     const tint = new THREE.Color(color);
@@ -49,12 +49,18 @@ function mould(kind: Stamp) {
   }
 
   if (kind === "yellow") {
-    // The long edge follows the road. Keep a waiting pad, never a crossing stripe.
-    box(0xbd681f, 0, .09, 0, 5.6, .18, 3.35, .09);
-    box(0xffc226, 0, .18, 0, 5.26, .18, 3.01, .09);
-    for (const x of [-1.85, -1.11, -.37, .37, 1.11, 1.85]) {
-      for (const z of [-.42, .42]) {
-        add(new THREE.SphereGeometry(1, 8, 4).scale(.195, .125, .195), 0xffed91, x, .27, z);
+    // A waiting mat with two shoe prints. Neither a direction arrow nor a
+    // painted crossing. The plinth meets the ground at raised street edges.
+    if (curbDepth > 0) box(0xe4cd9c, 0, -curbDepth/2, 0, 5.48, curbDepth+.06, 3.26, .12);
+    box(0x72491e, 0, .09, 0, 5.60, .18, 3.35, .09);
+    box(0xffcd0d, 0, .18, 0, 5.38, .2, 3.13, .10);
+    for (const side of [-1, 1]) {
+      const sole = new THREE.SphereGeometry(1, 10, 6);
+      add(sole.scale(.43, .09, .68).rotateY(side * -.16), ink, side * .74, .28, -.42);
+      const heel = new THREE.SphereGeometry(1, 10, 5);
+      add(heel.scale(.35, .080, .31), ink, side * .6, .28, .69);
+      for (const z of [-.84, -.42, 0, .42, .84]) {
+        add(new THREE.SphereGeometry(1, 8, 4).scale(.18, .120, .18), 0xfff2aa, side * 1.85, .28, z);
       }
     }
   } else if (kind === "grit") {
@@ -108,12 +114,14 @@ function mould(kind: Stamp) {
 // Estimate a tangent at the actual location. A deck edge or kerb is not a ramp:
 // ignore a probe with an abrupt height change instead of tipping the whole symbol.
 function placement(
-  point: LocalPoint, terrain: TerrainGrid, projector: Projector, surface?: Surface, roofAt?: RoofAt,
+  point: LocalPoint, terrain: TerrainGrid, projector: Projector, floor: ReturnType<typeof makeTerrainSurface>, surface?: Surface, roofAt?: RoofAt,
 ) {
   if (!Number.isFinite(point.lat) || !Number.isFinite(point.lon)) return;
-  const ground = sampleTerrain(terrain, point.lon, point.lat);
-  if (ground == null || !Number.isFinite(ground)) return;
+  const { west, east, north, south } = terrain.bounds;
+  if (point.lon < west || point.lon > east || point.lat > north || point.lat < south) return;
   const { x, z } = projector.xz(point.lon, point.lat);
+  const ground = floor(x,z);
+  if (!Number.isFinite(ground)) return;
   function top(x: number, z: number, y: number) {
     const road = surface?.(x, z, y);
     return road != null && Number.isFinite(road) ? Math.max(y, road) : y;
@@ -130,7 +138,7 @@ function placement(
   function slope(dx: number, dz: number) {
     function probe(sign: number) {
       const u = x + dx * sign, v = z + dz * sign;
-      const local = sampleTerrain(terrain, ...projector.lonLat(u, v));
+      const local = floor(u, v);
       return local != null && Number.isFinite(local) ? top(u, v, local) : y;
     }
     const a = probe(-1), b = probe(1);
@@ -143,8 +151,23 @@ function placement(
   if (yaw != null && Number.isFinite(yaw)) {
     tilt.multiply(new THREE.Quaternion().setFromAxisAngle(up, yaw));
   }
+  // Clear raised road edges under the mat and its fixed kerb surround.
+  // Even if the centre is just off a ribbon, a low camera sees its near
+  // edge first. The same probes apply before and after selection.
+  let clearance = 0;
+  if (point.service === "yellow") {
+    const offset = new THREE.Vector3();
+    function clearEdge(dx:number, dz:number) {
+      offset.set(dx,0,dz).applyQuaternion(tilt);
+      const u=x+offset.x, v=z+offset.z;
+      const h=top(u, v, floor(u,v));
+      if (Number.isFinite(h)) clearance=Math.max(clearance,h-y-offset.y);
+    }
+    for (const dx of [-2.8,-1.4,0,1.4,2.8]) for (const dz of [-1.68,0,1.68]) clearEdge(dx,dz);
+    for (let i=0;i<16;i++) clearEdge(4.8*Math.cos(i*Math.PI/8),4.8*Math.sin(i*Math.PI/8));
+  }
   // The road traffic paint and land-use layers sit at +0.35 m.
-  return new THREE.Matrix4().makeRotationFromQuaternion(tilt).setPosition(x, y + .48, z);
+  return new THREE.Matrix4().makeRotationFromQuaternion(tilt).setPosition(x, y + .48 + clearance, z);
 }
 
 export function localGround(
@@ -170,9 +193,10 @@ export function localGround(
     const key = point.lon + "," + point.lat;
     if (!locations.has(key) || point.id === selected) locations.set(key, point);
   }
+  const floor = makeTerrainSurface(terrain, projector);
   const items: Placement[] = [];
   for (const point of locations.values()) {
-    const matrix = placement(point, terrain, projector, surface, roofAt);
+    const matrix = placement(point, terrain, projector, floor, surface, roofAt);
     if (matrix) items.push({ point, matrix });
   }
 
@@ -202,7 +226,17 @@ export function localGround(
       vertexColors: true, detail: .28, scale: .7, prints: 0, boil: 0, shine: .35,
     });
     material.userData.snowCover = .08;
-    const mesh = new THREE.InstancedMesh(mould(kind), material, batch.length);
+    // Reuse a single skirt for the whole instanced batch, hidden underground
+    // except at road cuts. No second draw call per location.
+    let curbDepth=0;
+    if (kind==="yellow") for (const {matrix} of batch) {
+      const e=matrix.elements;
+      const base=floor(e[12],e[14]);
+      const road=surface?.(e[12],e[14],base);
+      const h=road!=null && Number.isFinite(road) ? Math.max(road,base) : base;
+      if (e[13]-h>.65) curbDepth=Math.max(curbDepth, e[13]-base+.2);
+    }
+    const mesh = new THREE.InstancedMesh(mould(kind,curbDepth), material, batch.length);
     mesh.name = "local-" + kind;
     mesh.userData.markers = batch.map(item => item.point);
     batch.forEach(({ matrix }, i) => mesh.setMatrixAt(i, matrix));

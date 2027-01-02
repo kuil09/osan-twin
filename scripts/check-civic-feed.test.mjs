@@ -251,6 +251,33 @@ test("#160 인물별 SNS와 전체 목록에서 본인 게시물의 채널·원�
   const feed={items:[video,{...video,title:"다른 계정",source:"다른 채널"}],mpBlog:[blog]};
   const html=renderToStaticMarkup(createElement(CivicPeople,{role:"국회의원",today:"2027-01-01",feed}));
   assert.equal(html.match(/>원문 ↗/g)?.length,2);
-  assert.match(html,/인물별 SNS.*차지호 국회의원.*개인 SNS.*공식 소개.*페이스북 ↗.*인스타그램 ↗.*유튜브 ↗.*블로그 ↗.*개인 게시물/);
+  assert.match(html,/인물별 SNS.*차지호 국회의원.*개인 SNS.*공식 소개.*페이스북 글·사진.*여기서 보기.*인스타그램 ↗.*유튜브 ↗.*블로그 ↗.*개인 게시물/);
   assert.doesNotMatch(html,/다른 계정|의정 기록|<iframe/);
+});
+
+test("#187 페이스북 진입점은 한 곳에 두고 사용자가 열기 전에는 플러그인을 만들지 않는다",async()=>{
+  const { CivicFacebook }=await import("../src/components/CivicFacebook.tsx");
+  const members=["civic-council","civic-leaders"].flatMap(file=>
+    JSON.parse(readFileSync(new URL("../src/lib/live/"+file+".json",import.meta.url),"utf8")));
+  for(const p of members){
+    const [fb,...others]=p.channels.filter(c=>c.label==="페이스북");
+    assert.ok(fb && !others.length);
+    assert.match(fb.timelineCheckedAt,/^\d{4}-\d{2}-\d{2}$/);
+    assert.equal(fb.timeline,["조용호","차지호","조미선","김상미"].includes(p.name));
+    const html=renderToStaticMarkup(createElement(CivicFacebook,{name:p.name,url:fb.url,timeline:!!fb.timeline}));
+    assert.equal(html.match(/페이스북 글·사진/g)?.length,1);
+    assert.match(html,/aria-describedby="civic-meta-notice".*개인정보 안내/);
+    assert.doesNotMatch(html,/<iframe|plugins\/page|preconnect|dns-prefetch/);
+    if(fb.timeline){
+      assert.match(html,/aria-haspopup="dialog".*여기서 보기.*Meta에 연결/);
+      assert.ok(!html.includes(fb.url));
+    }else{
+      assert.ok(html.includes('href="'+fb.url+'" target="_blank" rel="noopener noreferrer"'));
+      assert.match(html,/페이스북에서 열기 ↗.*글 미리보기를 지원하지 않아요/);
+      assert.doesNotMatch(html,/<button/);
+    }
+  }
+  for(const url of ["https://www.facebook.com.example.org/person","https://www.facebook.com/person/posts/123"]){
+    assert.equal(renderToStaticMarkup(createElement(CivicFacebook,{name:"인물",url,timeline:false})),"");
+  }
 });

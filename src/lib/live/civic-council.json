@@ -8,7 +8,9 @@
     "channels": [
       {
         "label": "페이스북",
-        "url": "https://www.facebook.com/gimjong.ug.157908"
+        "url": "https://www.facebook.com/gimjong.ug.157908",
+        "timeline": false,
+        "timelineCheckedAt": "2027-01-02"
       }
     ]
   },
@@ -21,7 +23,9 @@
     "channels": [
       {
         "label": "페이스북",
-        "url": "https://www.facebook.com/jeong.yun.yeong.964978"
+        "url": "https://www.facebook.com/jeong.yun.yeong.964978",
+        "timeline": false,
+        "timelineCheckedAt": "2027-01-02"
       }
     ]
   },
@@ -35,7 +39,8 @@
       {
         "label": "페이스북",
         "url": "https://www.facebook.com/osan.chomisun",
-        "timeline": true
+        "timeline": true,
+        "timelineCheckedAt": "2027-01-02"
       },
       {
         "label": "인스타그램",
@@ -58,7 +63,9 @@
     "channels": [
       {
         "label": "페이스북",
-        "url": "https://www.facebook.com/jadyoo"
+        "url": "https://www.facebook.com/jadyoo",
+        "timeline": false,
+        "timelineCheckedAt": "2027-01-02"
       }
     ]
   },
@@ -71,7 +78,9 @@
     "channels": [
       {
         "label": "페이스북",
-        "url": "https://www.facebook.com/profile.php?id=100009693904829"
+        "url": "https://www.facebook.com/profile.php?id=100009693904829",
+        "timeline": false,
+        "timelineCheckedAt": "2027-01-02"
       }
     ]
   },
@@ -85,7 +94,8 @@
       {
         "label": "페이스북",
         "url": "https://www.facebook.com/profile.php?id=100009457615072",
-        "timeline": true
+        "timeline": true,
+        "timelineCheckedAt": "2027-01-02"
       }
     ]
   },
@@ -98,7 +108,9 @@
     "channels": [
       {
         "label": "페이스북",
-        "url": "https://www.facebook.com/profile.php?id=100006872479471"
+        "url": "https://www.facebook.com/profile.php?id=100006872479471",
+        "timeline": false,
+        "timelineCheckedAt": "2027-01-02"
       }
     ]
   },
@@ -111,7 +123,9 @@
     "channels": [
       {
         "label": "페이스북",
-        "url": "https://www.facebook.com/minheeosan"
+        "url": "https://www.facebook.com/minheeosan",
+        "timeline": false,
+        "timelineCheckedAt": "2027-01-02"
       }
     ]
   }

@@ -173,6 +173,23 @@ test("KST visits prioritize declared holidays, keep Sunday unknown and honor mac
   assert.equal(hoursFor(rows("inspection")[0],holiday),undefined);
 });
 
+test("학교명과 지번이 어긋나는 원본을 학교 지정 표식으로 사용하지 않는다",()=>{
+  const pads=rows("yellow");
+  assert.equal(pads.length,25);
+  assert.equal(pads.filter(p=>p.roads.length>0).length,22);
+  assert.ok(pads.every(p=>!p.name.includes("초등학교") && p.nearbySchools.every(s=>s.meters<=400)));
+  const [match]=list("yellow",{query:"매홀초"});
+  assert.equal(match.items[0].address,"경기도 오산시 수청동 542");
+  assert.deepEqual(match.items[0].roads,["청학로173번길","매홀로"]);
+  assert.deepEqual(match.items[0].nearbySchools,[{name:"매홀초등학교",meters:237}]);
+  assert.equal(list("yellow",{query:"매홀로"})[0].title,match.title);
+  const saved=pads.find(p=>p.id==="yellow-e2247bc320ec56");
+  assert.equal(saved.name,"원동 914 옐로카펫");
+  assert.equal(saved.address,"경기도 오산시 원동 914");
+  assert.equal(saved.nearbySchools[0].name,"오산원당초등학교");
+  assert.equal(saved.crossingCoincident,false);
+});
+
 test("a road uses only its published endpoints and the nearest one determines straight-line distance",()=>{
   const selected=rows("ice").find(r=>r.points.length===2);
   const last=selected.points[1],g=list("ice",{},last)[0];

@@ -48,7 +48,7 @@
       "asOf": "2026-11-23",
       "local": 25,
       "license": "저작자표시",
-      "note": "어린이가 보행 신호를 기다리는 곳에 설치한 옐로카펫의 위치입니다."
+      "note": "원본의 학교명과 위치가 일치하지 않아 지번과 좌표를 사용했습니다. 가까운 학교는 직선거리로 구분합니다."
     },
     {
       "id": "15028201",
@@ -1184,329 +1184,565 @@
   ],
   "yellow": [
     {
-      "id": "yellow-c291150e90b014",
-      "name": "가수초등학교 옐로카펫",
-      "address": "경기도 오산시 가수로 50",
-      "lat": 37.14661136,
-      "lon": 127.0491785,
-      "asOf": "2026-11-23",
-      "crossingNearby": true,
-      "crossingCoincident": true,
-      "crossingDistanceM": 0.0,
-      "roadAngle": 1.595487,
-      "detail": "어린이가 길을 건너기 전 운전자 눈에 잘 띄도록 만든 노란 대기 공간입니다."
-    },
-    {
-      "id": "yellow-a90e9299aa4c3c",
-      "name": "고현초등학교 옐로카펫",
-      "address": "경기도 오산시 남부대로 459",
-      "lat": 37.16427584,
-      "lon": 127.0678462,
-      "asOf": "2026-11-23",
-      "crossingNearby": true,
-      "crossingCoincident": false,
-      "crossingDistanceM": 1.76,
-      "roadAngle": 1.810375,
-      "detail": "어린이가 길을 건너기 전 운전자 눈에 잘 띄도록 만든 노란 대기 공간입니다."
-    },
-    {
-      "id": "yellow-3e63a52a90b12d",
-      "name": "광성초등학교 옐로카펫",
-      "address": "경기도 오산시 수목원로 577-18",
-      "lat": 37.13170382,
-      "lon": 127.0847003,
-      "asOf": "2026-11-23",
-      "crossingNearby": true,
-      "crossingCoincident": true,
-      "crossingDistanceM": 0.0,
-      "roadAngle": 0.832131,
-      "detail": "어린이가 길을 건너기 전 운전자 눈에 잘 띄도록 만든 노란 대기 공간입니다."
-    },
-    {
-      "id": "yellow-a9b4200a9eb122",
-      "name": "금암초등학교 옐로카펫",
-      "address": "경기도 오산시 수청로 204-20",
-      "lat": 37.18315724,
-      "lon": 127.0407341,
-      "asOf": "2026-11-23",
-      "crossingNearby": true,
-      "crossingCoincident": true,
-      "crossingDistanceM": 0.0,
-      "roadAngle": 0.153392,
-      "detail": "어린이가 길을 건너기 전 운전자 눈에 잘 띄도록 만든 노란 대기 공간입니다."
-    },
-    {
-      "id": "yellow-1f3e0a606df089",
-      "name": "다온초등학교 옐로카펫",
-      "address": "경기도 오산시 부산중앙로 37",
-      "lat": 37.15130161,
-      "lon": 127.0736985,
-      "asOf": "2026-11-23",
-      "crossingNearby": true,
-      "crossingCoincident": true,
-      "crossingDistanceM": 0.0,
-      "roadAngle": 1.54572,
-      "detail": "어린이가 길을 건너기 전 운전자 눈에 잘 띄도록 만든 노란 대기 공간입니다."
-    },
-    {
-      "id": "yellow-2e008371858113",
-      "name": "대원초등학교 옐로카펫",
-      "address": "경기도 오산시 경기대로 25번길 45",
-      "lat": 37.17772794,
-      "lon": 127.0436954,
-      "asOf": "2026-11-23",
-      "crossingNearby": true,
-      "crossingCoincident": true,
-      "crossingDistanceM": 0.0,
-      "roadAngle": 1.99824,
-      "detail": "어린이가 길을 건너기 전 운전자 눈에 잘 띄도록 만든 노란 대기 공간입니다."
-    },
-    {
-      "id": "yellow-724afd2f04d853",
-      "name": "대호초등학교 옐로카펫",
-      "address": "경기도 오산시 궐리사로 46번길3",
-      "lat": 37.12888629,
-      "lon": 127.0703373,
-      "asOf": "2026-11-23",
-      "crossingNearby": true,
-      "crossingCoincident": true,
-      "crossingDistanceM": 0.0,
-      "roadAngle": 0.516805,
-      "detail": "어린이가 길을 건너기 전 운전자 눈에 잘 띄도록 만든 노란 대기 공간입니다."
-    },
-    {
-      "id": "yellow-e2247bc320ec56",
-      "name": "매홀초등학교 옐로카펫",
-      "address": "경기도 오산시 청학로 173번길",
-      "lat": 37.14146251,
-      "lon": 127.0913622,
-      "asOf": "2026-11-23",
-      "crossingNearby": false,
-      "crossingCoincident": false,
-      "crossingDistanceM": null,
-      "roadAngle": 0.014744,
-      "detail": "어린이가 길을 건너기 전 운전자 눈에 잘 띄도록 만든 노란 대기 공간입니다."
-    },
-    {
-      "id": "yellow-90f18e24ea1de9",
-      "name": "문시초등학교 옐로카펫",
-      "address": "경기도 오산시 여계산로 52-6",
-      "lat": 37.15895665,
-      "lon": 127.0595632,
-      "asOf": "2026-11-23",
-      "crossingNearby": true,
-      "crossingCoincident": true,
-      "crossingDistanceM": 0.0,
-      "roadAngle": 2.628768,
-      "detail": "어린이가 길을 건너기 전 운전자 눈에 잘 띄도록 만든 노란 대기 공간입니다."
-    },
-    {
-      "id": "yellow-bdda6de7a297b7",
-      "name": "삼미초등학교 옐로카펫",
-      "address": "경기도 오산시 북삼미로 183-9",
-      "lat": 37.13958063,
-      "lon": 127.0719445,
-      "asOf": "2026-11-23",
-      "crossingNearby": true,
-      "crossingCoincident": true,
-      "crossingDistanceM": 0.0,
-      "roadAngle": 1.579714,
-      "detail": "어린이가 길을 건너기 전 운전자 눈에 잘 띄도록 만든 노란 대기 공간입니다."
-    },
-    {
-      "id": "yellow-bc0739c5d90531",
-      "name": "성산초등학교 옐로카펫",
-      "address": "경기도 오산시 성호대로 43",
-      "lat": 37.15127166,
-      "lon": 127.0745862,
-      "asOf": "2026-11-23",
-      "crossingNearby": true,
-      "crossingCoincident": true,
-      "crossingDistanceM": 0.0,
-      "roadAngle": 1.55283,
-      "detail": "어린이가 길을 건너기 전 운전자 눈에 잘 띄도록 만든 노란 대기 공간입니다."
-    },
-    {
-      "id": "yellow-fd48c68deaa899",
-      "name": "성호초등학교 옐로카펫",
-      "address": "경기도 오산시 성호새싹길 8",
-      "lat": 37.144211,
-      "lon": 127.0755031,
-      "asOf": "2026-11-23",
-      "crossingNearby": true,
-      "crossingCoincident": false,
-      "crossingDistanceM": 8.18,
-      "roadAngle": 3.116512,
-      "detail": "어린이가 길을 건너기 전 운전자 눈에 잘 띄도록 만든 노란 대기 공간입니다."
-    },
-    {
-      "id": "yellow-c31920dbaa59ca",
-      "name": "세마초등학교 옐로카펫",
-      "address": "경기도 오산시 세마문학로 45",
-      "lat": 37.17025682,
-      "lon": 127.0595494,
-      "asOf": "2026-11-23",
-      "crossingNearby": true,
-      "crossingCoincident": true,
-      "crossingDistanceM": 0.0,
-      "roadAngle": 0.19878,
-      "detail": "어린이가 길을 건너기 전 운전자 눈에 잘 띄도록 만든 노란 대기 공간입니다."
-    },
-    {
-      "id": "yellow-1355b96128315e",
-      "name": "세미초등학교 옐로카펫",
-      "address": "경기도 오산시 내삼미로 127",
-      "lat": 37.14930746,
-      "lon": 127.065271,
-      "asOf": "2026-11-23",
-      "crossingNearby": true,
-      "crossingCoincident": true,
-      "crossingDistanceM": 0.0,
-      "roadAngle": 3.0096,
-      "detail": "어린이가 길을 건너기 전 운전자 눈에 잘 띄도록 만든 노란 대기 공간입니다."
-    },
-    {
-      "id": "yellow-0cd775b6767809",
-      "name": "수청초등학교 옐로카펫",
-      "address": "경기도 오산시 오산대역로 123",
-      "lat": 37.15608682,
-      "lon": 127.0783897,
-      "asOf": "2026-11-23",
-      "crossingNearby": true,
-      "crossingCoincident": true,
-      "crossingDistanceM": 0.0,
-      "roadAngle": 1.251613,
-      "detail": "어린이가 길을 건너기 전 운전자 눈에 잘 띄도록 만든 노란 대기 공간입니다."
-    },
-    {
-      "id": "yellow-9c5892e21263ca",
-      "name": "양산초등학교 옐로카펫",
-      "address": "경기도 오산시 양산로 448",
-      "lat": 37.16341322,
-      "lon": 127.0607283,
-      "asOf": "2026-11-23",
-      "crossingNearby": true,
-      "crossingCoincident": true,
-      "crossingDistanceM": 0.0,
-      "roadAngle": 1.720163,
-      "detail": "어린이가 길을 건너기 전 운전자 눈에 잘 띄도록 만든 노란 대기 공간입니다."
-    },
-    {
-      "id": "yellow-30eabaa1f143d6",
-      "name": "오산초등학교 옐로카펫",
-      "address": "경기도 오산시 고을1길27",
-      "lat": 37.13444838,
-      "lon": 127.069112,
-      "asOf": "2026-11-23",
-      "crossingNearby": true,
-      "crossingCoincident": false,
-      "crossingDistanceM": 10.15,
-      "roadAngle": 1.626092,
-      "detail": "어린이가 길을 건너기 전 운전자 눈에 잘 띄도록 만든 노란 대기 공간입니다."
-    },
-    {
-      "id": "yellow-04793fe71507a3",
-      "name": "운산초등학교 옐로카펫",
-      "address": "경기도 오산시 운암로 72",
-      "lat": 37.17746817,
-      "lon": 127.0525422,
-      "asOf": "2026-11-23",
-      "crossingNearby": true,
-      "crossingCoincident": true,
-      "crossingDistanceM": 0.0,
-      "roadAngle": 2.201138,
-      "detail": "어린이가 길을 건너기 전 운전자 눈에 잘 띄도록 만든 노란 대기 공간입니다."
-    },
-    {
-      "id": "yellow-12b3f84262c128",
-      "name": "운암초등학교 옐로카펫",
-      "address": "경기도 오산시 원동로 63",
-      "lat": 37.17127405,
-      "lon": 127.065524,
-      "asOf": "2026-11-23",
-      "crossingNearby": true,
-      "crossingCoincident": true,
-      "crossingDistanceM": 0.0,
-      "roadAngle": 0.185109,
-      "detail": "어린이가 길을 건너기 전 운전자 눈에 잘 띄도록 만든 노란 대기 공간입니다."
-    },
-    {
-      "id": "yellow-edbd0c64efa2b1",
-      "name": "운천초등학교 옐로카펫",
-      "address": "경기도 오산시 운암로 116",
-      "lat": 37.15076676,
-      "lon": 127.0911749,
-      "asOf": "2026-11-23",
-      "crossingNearby": true,
-      "crossingCoincident": true,
-      "crossingDistanceM": 0.0,
-      "roadAngle": 1.285189,
-      "detail": "어린이가 길을 건너기 전 운전자 눈에 잘 띄도록 만든 노란 대기 공간입니다."
-    },
-    {
-      "id": "yellow-654e9da96ca28f",
-      "name": "원당초등학교 옐로카펫",
-      "address": "경기도 오산시 원당로 7",
-      "lat": 37.17330154,
-      "lon": 127.0451226,
-      "asOf": "2026-11-23",
-      "crossingNearby": true,
-      "crossingCoincident": true,
-      "crossingDistanceM": 0.0,
-      "roadAngle": 1.843031,
-      "detail": "어린이가 길을 건너기 전 운전자 눈에 잘 띄도록 만든 노란 대기 공간입니다."
-    },
-    {
-      "id": "yellow-37d0896601d3f5",
-      "name": "원동초등학교 옐로카펫",
-      "address": "경기도 오산시 오산로 92",
-      "lat": 37.17076323,
-      "lon": 127.0282756,
-      "asOf": "2026-11-23",
-      "crossingNearby": true,
-      "crossingCoincident": true,
-      "crossingDistanceM": 0.0,
-      "roadAngle": 1.268255,
-      "detail": "어린이가 길을 건너기 전 운전자 눈에 잘 띄도록 만든 노란 대기 공간입니다."
-    },
-    {
-      "id": "yellow-8456f4db45f43f",
-      "name": "원일초등학교 옐로카펫",
-      "address": "경기도 오산시 오산로 132번길 27",
-      "lat": 37.19626343,
-      "lon": 127.0327518,
-      "asOf": "2026-11-23",
-      "crossingNearby": false,
-      "crossingCoincident": false,
-      "crossingDistanceM": null,
-      "roadAngle": 1.570796,
-      "detail": "어린이가 길을 건너기 전 운전자 눈에 잘 띄도록 만든 노란 대기 공간입니다."
-    },
-    {
-      "id": "yellow-9f8d1c3b952b9c",
-      "name": "필봉초등학교 옐로카펫",
-      "address": "경기도 오산시 수청로 124",
-      "lat": 37.19134991,
-      "lon": 127.0622022,
-      "asOf": "2026-11-23",
-      "crossingNearby": true,
-      "crossingCoincident": true,
-      "crossingDistanceM": 0.0,
-      "roadAngle": 2.014892,
-      "detail": "어린이가 길을 건너기 전 운전자 눈에 잘 띄도록 만든 노란 대기 공간입니다."
-    },
-    {
       "id": "yellow-9b030f38308987",
-      "name": "화성초등학교 옐로카펫",
-      "address": "경기도 오산시 내삼미로 18",
+      "address": "경기도 오산시 가수동 30-1",
       "lat": 37.14745666,
       "lon": 127.0468127,
       "asOf": "2026-11-23",
       "crossingNearby": true,
       "crossingCoincident": false,
       "crossingDistanceM": 1.83,
+      "roads": [
+        "가수로"
+      ],
+      "nearbySchools": [
+        {
+          "name": "가수초등학교",
+          "meters": 124
+        }
+      ],
       "roadAngle": 3.136891,
-      "detail": "어린이가 길을 건너기 전 운전자 눈에 잘 띄도록 만든 노란 대기 공간입니다."
+      "detail": "노란 바닥은 어린이가 길을 건너기 전에 기다리는 공간이에요.",
+      "name": "가수동 30-1 옐로카펫"
+    },
+    {
+      "id": "yellow-c291150e90b014",
+      "address": "경기도 오산시 가수동 13-4",
+      "lat": 37.14661136,
+      "lon": 127.0491785,
+      "asOf": "2026-11-23",
+      "crossingNearby": true,
+      "crossingCoincident": true,
+      "crossingDistanceM": 0.0,
+      "roads": [
+        "가수로"
+      ],
+      "nearbySchools": [
+        {
+          "name": "가수초등학교",
+          "meters": 198
+        }
+      ],
+      "roadAngle": 1.595487,
+      "detail": "노란 바닥은 어린이가 길을 건너기 전에 기다리는 공간이에요.",
+      "name": "가수로 옐로카펫"
+    },
+    {
+      "id": "yellow-724afd2f04d853",
+      "address": "경기도 오산시 갈곶동 225-1",
+      "lat": 37.12888629,
+      "lon": 127.0703373,
+      "asOf": "2026-11-23",
+      "crossingNearby": true,
+      "crossingCoincident": true,
+      "crossingDistanceM": 0.0,
+      "roads": [
+        "경기대로"
+      ],
+      "nearbySchools": [
+        {
+          "name": "오산대원초등학교",
+          "meters": 200
+        }
+      ],
+      "roadAngle": 0.516805,
+      "detail": "노란 바닥은 어린이가 길을 건너기 전에 기다리는 공간이에요.",
+      "name": "갈곶동 225-1 옐로카펫"
+    },
+    {
+      "id": "yellow-90f18e24ea1de9",
+      "address": "경기도 오산시 궐동 715",
+      "lat": 37.15895665,
+      "lon": 127.0595632,
+      "asOf": "2026-11-23",
+      "crossingNearby": true,
+      "crossingCoincident": true,
+      "crossingDistanceM": 0.0,
+      "roads": [
+        "궐리사로",
+        "궐동로"
+      ],
+      "nearbySchools": [
+        {
+          "name": "대호초등학교",
+          "meters": 154
+        }
+      ],
+      "roadAngle": 2.628768,
+      "detail": "노란 바닥은 어린이가 길을 건너기 전에 기다리는 공간이에요.",
+      "name": "궐리사로 옐로카펫"
+    },
+    {
+      "id": "yellow-04793fe71507a3",
+      "address": "경기도 오산시 금암동 504",
+      "lat": 37.17746817,
+      "lon": 127.0525422,
+      "asOf": "2026-11-23",
+      "crossingNearby": true,
+      "crossingCoincident": true,
+      "crossingDistanceM": 0.0,
+      "roads": [
+        "수청로"
+      ],
+      "nearbySchools": [
+        {
+          "name": "필봉초등학교",
+          "meters": 152
+        }
+      ],
+      "roadAngle": 2.201138,
+      "detail": "노란 바닥은 어린이가 길을 건너기 전에 기다리는 공간이에요.",
+      "name": "금암동 504 옐로카펫"
+    },
+    {
+      "id": "yellow-2e008371858113",
+      "address": "경기도 오산시 금암동 546-2",
+      "lat": 37.17772794,
+      "lon": 127.0436954,
+      "asOf": "2026-11-23",
+      "crossingNearby": true,
+      "crossingCoincident": true,
+      "crossingDistanceM": 0.0,
+      "roads": [
+        "수청로"
+      ],
+      "nearbySchools": [
+        {
+          "name": "금암초등학교",
+          "meters": 114
+        }
+      ],
+      "roadAngle": 1.99824,
+      "detail": "노란 바닥은 어린이가 길을 건너기 전에 기다리는 공간이에요.",
+      "name": "금암동 546-2 옐로카펫"
+    },
+    {
+      "id": "yellow-12b3f84262c128",
+      "address": "경기도 오산시 내삼미동 903-1",
+      "lat": 37.17127405,
+      "lon": 127.065524,
+      "asOf": "2026-11-23",
+      "crossingNearby": true,
+      "crossingCoincident": true,
+      "crossingDistanceM": 0.0,
+      "roads": [
+        "오산대역로"
+      ],
+      "nearbySchools": [
+        {
+          "name": "세미초등학교",
+          "meters": 370
+        }
+      ],
+      "roadAngle": 0.185109,
+      "detail": "노란 바닥은 어린이가 길을 건너기 전에 기다리는 공간이에요.",
+      "name": "내삼미동 903-1 옐로카펫"
+    },
+    {
+      "id": "yellow-edbd0c64efa2b1",
+      "address": "경기도 오산시 부산동 806",
+      "lat": 37.15076676,
+      "lon": 127.0911749,
+      "asOf": "2026-11-23",
+      "crossingNearby": true,
+      "crossingCoincident": true,
+      "crossingDistanceM": 0.0,
+      "roads": [
+        "부산중앙로"
+      ],
+      "nearbySchools": [
+        {
+          "name": "다온초등학교",
+          "meters": 132
+        }
+      ],
+      "roadAngle": 1.285189,
+      "detail": "노란 바닥은 어린이가 길을 건너기 전에 기다리는 공간이에요.",
+      "name": "부산중앙로 옐로카펫"
+    },
+    {
+      "id": "yellow-9f8d1c3b952b9c",
+      "address": "경기도 오산시 외삼미동 648",
+      "lat": 37.19134991,
+      "lon": 127.0622022,
+      "asOf": "2026-11-23",
+      "crossingNearby": true,
+      "crossingCoincident": true,
+      "crossingDistanceM": 0.0,
+      "roads": [
+        "북삼미로"
+      ],
+      "nearbySchools": [
+        {
+          "name": "삼미초등학교",
+          "meters": 171
+        }
+      ],
+      "roadAngle": 2.014892,
+      "detail": "노란 바닥은 어린이가 길을 건너기 전에 기다리는 공간이에요.",
+      "name": "북삼미로 옐로카펫"
+    },
+    {
+      "id": "yellow-1355b96128315e",
+      "address": "경기도 오산시 오산동 609-20",
+      "lat": 37.14930746,
+      "lon": 127.065271,
+      "asOf": "2026-11-23",
+      "crossingNearby": true,
+      "crossingCoincident": true,
+      "crossingDistanceM": 0.0,
+      "roads": [
+        "성호대로"
+      ],
+      "nearbySchools": [
+        {
+          "name": "성산초등학교",
+          "meters": 201
+        }
+      ],
+      "roadAngle": 3.0096,
+      "detail": "노란 바닥은 어린이가 길을 건너기 전에 기다리는 공간이에요.",
+      "name": "성호대로 옐로카펫"
+    },
+    {
+      "id": "yellow-37d0896601d3f5",
+      "address": "경기도 오산시 지곶동 572",
+      "lat": 37.17076323,
+      "lon": 127.0282756,
+      "asOf": "2026-11-23",
+      "crossingNearby": true,
+      "crossingCoincident": true,
+      "crossingDistanceM": 0.0,
+      "roads": [
+        "세마문학로"
+      ],
+      "nearbySchools": [
+        {
+          "name": "세마초등학교",
+          "meters": 135
+        }
+      ],
+      "roadAngle": 1.268255,
+      "detail": "노란 바닥은 어린이가 길을 건너기 전에 기다리는 공간이에요.",
+      "name": "세마문학로 옐로카펫"
+    },
+    {
+      "id": "yellow-a9b4200a9eb122",
+      "address": "경기도 오산시 세교동 629-1",
+      "lat": 37.18315724,
+      "lon": 127.0407341,
+      "asOf": "2026-11-23",
+      "crossingNearby": true,
+      "crossingCoincident": true,
+      "crossingDistanceM": 0.0,
+      "roads": [
+        "수목원로"
+      ],
+      "nearbySchools": [
+        {
+          "name": "광성초등학교",
+          "meters": 143
+        }
+      ],
+      "roadAngle": 0.153392,
+      "detail": "노란 바닥은 어린이가 길을 건너기 전에 기다리는 공간이에요.",
+      "name": "수목원로 옐로카펫"
+    },
+    {
+      "id": "yellow-a90e9299aa4c3c",
+      "address": "경기도 오산시 수청동 17-1",
+      "lat": 37.16427584,
+      "lon": 127.0678462,
+      "asOf": "2026-11-23",
+      "crossingNearby": true,
+      "crossingCoincident": false,
+      "crossingDistanceM": 1.76,
+      "roads": [
+        "내삼미로"
+      ],
+      "nearbySchools": [
+        {
+          "name": "화성초등학교",
+          "meters": 131
+        }
+      ],
+      "roadAngle": 1.810375,
+      "detail": "노란 바닥은 어린이가 길을 건너기 전에 기다리는 공간이에요.",
+      "name": "수청동 17-1 옐로카펫"
+    },
+    {
+      "id": "yellow-c31920dbaa59ca",
+      "address": "경기도 오산시 수청동 604",
+      "lat": 37.17025682,
+      "lon": 127.0595494,
+      "asOf": "2026-11-23",
+      "crossingNearby": true,
+      "crossingCoincident": true,
+      "crossingDistanceM": 0.0,
+      "roads": [
+        "오산대역로"
+      ],
+      "nearbySchools": [
+        {
+          "name": "수청초등학교",
+          "meters": 367
+        }
+      ],
+      "roadAngle": 0.19878,
+      "detail": "노란 바닥은 어린이가 길을 건너기 전에 기다리는 공간이에요.",
+      "name": "수청동 604 옐로카펫"
+    },
+    {
+      "id": "yellow-8456f4db45f43f",
+      "address": "경기도 오산시 양산동 680",
+      "lat": 37.19626343,
+      "lon": 127.0327518,
+      "asOf": "2026-11-23",
+      "crossingNearby": false,
+      "crossingCoincident": false,
+      "crossingDistanceM": null,
+      "roads": [],
+      "nearbySchools": [
+        {
+          "name": "양산초등학교",
+          "meters": 118
+        }
+      ],
+      "roadAngle": 1.570796,
+      "detail": "노란 바닥은 어린이가 길을 건너기 전에 기다리는 공간이에요.",
+      "name": "양산동 680 옐로카펫"
+    },
+    {
+      "id": "yellow-654e9da96ca28f",
+      "address": "경기도 오산시 금암동 547",
+      "lat": 37.17330154,
+      "lon": 127.0451226,
+      "asOf": "2026-11-23",
+      "crossingNearby": true,
+      "crossingCoincident": true,
+      "crossingDistanceM": 0.0,
+      "roads": [
+        "여계산로"
+      ],
+      "nearbySchools": [
+        {
+          "name": "문시초등학교",
+          "meters": 110
+        }
+      ],
+      "roadAngle": 1.843031,
+      "detail": "노란 바닥은 어린이가 길을 건너기 전에 기다리는 공간이에요.",
+      "name": "여계산로 옐로카펫"
+    },
+    {
+      "id": "yellow-1f3e0a606df089",
+      "address": "경기도 오산시 오산동 890",
+      "lat": 37.15130161,
+      "lon": 127.0736985,
+      "asOf": "2026-11-23",
+      "crossingNearby": true,
+      "crossingCoincident": true,
+      "crossingDistanceM": 0.0,
+      "roads": [
+        "경기대로",
+        "성호대로"
+      ],
+      "nearbySchools": [
+        {
+          "name": "성호초등학교",
+          "meters": 261
+        },
+        {
+          "name": "운산초등학교",
+          "meters": 370
+        }
+      ],
+      "roadAngle": 1.54572,
+      "detail": "노란 바닥은 어린이가 길을 건너기 전에 기다리는 공간이에요.",
+      "name": "오산동 890 옐로카펫"
+    },
+    {
+      "id": "yellow-bdda6de7a297b7",
+      "address": "경기도 오산시 원동 854",
+      "lat": 37.13958063,
+      "lon": 127.0719445,
+      "asOf": "2026-11-23",
+      "crossingNearby": true,
+      "crossingCoincident": true,
+      "crossingDistanceM": 0.0,
+      "roads": [
+        "오산로132번길",
+        "오산로160번길",
+        "원동로"
+      ],
+      "nearbySchools": [
+        {
+          "name": "오산원일초등학교",
+          "meters": 48
+        }
+      ],
+      "roadAngle": 1.579714,
+      "detail": "노란 바닥은 어린이가 길을 건너기 전에 기다리는 공간이에요.",
+      "name": "오산로132번길 옐로카펫"
+    },
+    {
+      "id": "yellow-0cd775b6767809",
+      "address": "경기도 오산시 부산동 785",
+      "lat": 37.15608682,
+      "lon": 127.0783897,
+      "asOf": "2026-11-23",
+      "crossingNearby": true,
+      "crossingCoincident": true,
+      "crossingDistanceM": 0.0,
+      "roads": [
+        "운암로"
+      ],
+      "nearbySchools": [
+        {
+          "name": "운천초등학교",
+          "meters": 122
+        },
+        {
+          "name": "운산초등학교",
+          "meters": 393
+        }
+      ],
+      "roadAngle": 1.251613,
+      "detail": "노란 바닥은 어린이가 길을 건너기 전에 기다리는 공간이에요.",
+      "name": "운암로 옐로카펫"
+    },
+    {
+      "id": "yellow-bc0739c5d90531",
+      "address": "경기도 오산시 오산동 937",
+      "lat": 37.15127166,
+      "lon": 127.0745862,
+      "asOf": "2026-11-23",
+      "crossingNearby": true,
+      "crossingCoincident": true,
+      "crossingDistanceM": 0.0,
+      "roads": [
+        "운천로"
+      ],
+      "nearbySchools": [
+        {
+          "name": "운산초등학교",
+          "meters": 301
+        },
+        {
+          "name": "성호초등학교",
+          "meters": 335
+        }
+      ],
+      "roadAngle": 1.55283,
+      "detail": "노란 바닥은 어린이가 길을 건너기 전에 기다리는 공간이에요.",
+      "name": "운천로 옐로카펫"
+    },
+    {
+      "id": "yellow-30eabaa1f143d6",
+      "address": "경기도 오산시 원동 810",
+      "lat": 37.13444838,
+      "lon": 127.069112,
+      "asOf": "2026-11-23",
+      "crossingNearby": true,
+      "crossingCoincident": false,
+      "crossingDistanceM": 10.15,
+      "roads": [],
+      "nearbySchools": [
+        {
+          "name": "원동초등학교",
+          "meters": 132
+        }
+      ],
+      "roadAngle": 1.626092,
+      "detail": "노란 바닥은 어린이가 길을 건너기 전에 기다리는 공간이에요.",
+      "name": "원동 810 옐로카펫"
+    },
+    {
+      "id": "yellow-fd48c68deaa899",
+      "address": "경기도 오산시 원동 824",
+      "lat": 37.144211,
+      "lon": 127.0755031,
+      "asOf": "2026-11-23",
+      "crossingNearby": true,
+      "crossingCoincident": false,
+      "crossingDistanceM": 8.18,
+      "roads": [
+        "운천로"
+      ],
+      "nearbySchools": [
+        {
+          "name": "운암초등학교",
+          "meters": 73
+        }
+      ],
+      "roadAngle": 3.116512,
+      "detail": "노란 바닥은 어린이가 길을 건너기 전에 기다리는 공간이에요.",
+      "name": "원동 824 옐로카펫"
+    },
+    {
+      "id": "yellow-e2247bc320ec56",
+      "address": "경기도 오산시 원동 914",
+      "lat": 37.14146251,
+      "lon": 127.0913622,
+      "asOf": "2026-11-23",
+      "crossingNearby": false,
+      "crossingCoincident": false,
+      "crossingDistanceM": null,
+      "roads": [],
+      "nearbySchools": [
+        {
+          "name": "오산원당초등학교",
+          "meters": 97
+        }
+      ],
+      "roadAngle": 0.014744,
+      "detail": "노란 바닥은 어린이가 길을 건너기 전에 기다리는 공간이에요.",
+      "name": "원동 914 옐로카펫"
+    },
+    {
+      "id": "yellow-9c5892e21263ca",
+      "address": "경기도 오산시 수청동 542",
+      "lat": 37.16341322,
+      "lon": 127.0607283,
+      "asOf": "2026-11-23",
+      "crossingNearby": true,
+      "crossingCoincident": true,
+      "crossingDistanceM": 0.0,
+      "roads": [
+        "청학로173번길",
+        "매홀로"
+      ],
+      "nearbySchools": [
+        {
+          "name": "매홀초등학교",
+          "meters": 237
+        }
+      ],
+      "roadAngle": 1.720163,
+      "detail": "노란 바닥은 어린이가 길을 건너기 전에 기다리는 공간이에요.",
+      "name": "청학로173번길 옐로카펫"
+    },
+    {
+      "id": "yellow-3e63a52a90b12d",
+      "address": "경기도 오산시 청호동 339",
+      "lat": 37.13170382,
+      "lon": 127.0847003,
+      "asOf": "2026-11-23",
+      "crossingNearby": true,
+      "crossingCoincident": true,
+      "crossingDistanceM": 0.0,
+      "roads": [
+        "청호로"
+      ],
+      "nearbySchools": [
+        {
+          "name": "오산고현초등학교",
+          "meters": 197
+        }
+      ],
+      "roadAngle": 0.832131,
+      "detail": "노란 바닥은 어린이가 길을 건너기 전에 기다리는 공간이에요.",
+      "name": "청호로 옐로카펫"
     }
   ]
 }

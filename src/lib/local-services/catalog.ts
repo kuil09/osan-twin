@@ -14,7 +14,7 @@ export type ServiceRow=Common & (
   | {service:"inspection"; kind:string; services:string[]; hoursText?:string; guideUrl:string}
   | {service:"ice"; lengthM:number; points:{id:string; lat:number; lon:number; label:string}[]}
   | {service:"grit"; count:number}
-  | {service:"yellow"; crossingCoincident:boolean; roadAngle:number}
+  | {service:"yellow"; crossingCoincident:boolean; roadAngle:number; roads:string[]; nearbySchools:{name:string;meters:number}[]}
 );
 type Mobility=typeof import("./daily.json")["mobility"][number];
 export type Catalog={kind:Service; rows:ServiceRow[]; mobility?:Mobility};
@@ -95,7 +95,9 @@ export function serviceGroups(rows:ServiceRow[], view:GuideView, anchor?:Anchor)
     if (view.filter==="air" && (row.service!=="charger" || !row.air)) continue;
     if (view.filter==="taxi" && (row.service!=="inspection" || !row.services.some(v=>v.includes("택시미터")))) continue;
     if (street && !normalize(row.address.replace(/^경기도 오산시\s*/,"")).includes(street) &&
-        ![row.name,row.detail ?? ""].some(v=>normalize(v).includes(term))) continue;
+        ![row.name,row.detail ?? ""].some(v=>normalize(v).includes(term)) &&
+        !(row.service==="yellow" && (row.roads.some(road=>normalize(road).includes(street)) ||
+          row.nearbySchools.some(school=>normalize(school.name).includes(street))))) continue;
     const key=keyFor(row);
     const prev=groups.get(key);
     if (prev) {prev.items.push(row);continue}

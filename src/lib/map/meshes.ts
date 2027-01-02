@@ -5,6 +5,7 @@ import { createTrafficLines, type TrafficSpan } from "./traffic-lines";
 import {
   clipLine,
   makeProjector,
+  makeTerrainSurface,
   pointInRing,
   ringWithoutClose,
   sampleTerrain,
@@ -661,20 +662,7 @@ export function* roadSteps(
     }
     groups.set(key, group);
   }
-  // Match the actual terrain triangles (a,d,b and b,d,e), not the
-  // bilinear heightfield, which can differ by metres on a saddle.
-  const { bounds, cols, rows, values_dm } = terrain;
-  const origin = projector.xz(bounds.west, bounds.north);
-  const corner = projector.xz(bounds.east, bounds.south);
-  function surface(x: number, z: number) {
-    const u = Math.min(cols - 1, Math.max(0, (x - origin.x) * (cols - 1) / (corner.x - origin.x)));
-    const v = Math.min(rows - 1, Math.max(0, (z - origin.z) * (rows - 1) / (corner.z - origin.z)));
-    const c = Math.min(Math.floor(u), cols - 2), r = Math.min(Math.floor(v), rows - 2);
-    const i = r * cols + c, fx = u - c, fz = v - r;
-    return (fx + fz <= 1
-      ? values_dm[i] * (1 - fx - fz) + values_dm[i + 1] * fx + values_dm[i + cols] * fz
-      : values_dm[i + cols + 1] * (fx + fz - 1) + values_dm[i + 1] * (1 - fz) + values_dm[i + cols] * (1 - fx)) / 10;
-  }
+  const surface = makeTerrainSurface(terrain, projector);
   const heights = new Map<LonLat, number>();
   const nodes = new Map<string, { point: LonLat; width: number; color: RibbonPoint; rail: boolean; count: number }>();
   // Intern the original endpoints before joining. A through route can
