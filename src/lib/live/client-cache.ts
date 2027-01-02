@@ -83,11 +83,12 @@ export function invalidateJson(url: string) {
 }
 
 export function pollJson<T>(url: string, ttlMs: number, receive: (data: T | null) => void,
-  retryMs = ttlMs, incomplete?: (value: T) => boolean, refreshBy?: (value: T) => number, timeoutMs?:number) {
+  retryMs = ttlMs, incomplete?: (value: T) => boolean, refreshBy?: (value: T) => number, timeoutMs?:number,
+  onExpired?: () => void) {
   let timer = 0;
   let stopped = false;
   let loading = false;
-  let due = 0;
+  let due = 0, validUntil = Infinity;
   const refresh = () => {
     window.clearTimeout(timer);
     if (stopped || loading || document.visibilityState !== "visible") return;
@@ -95,6 +96,12 @@ export function pollJson<T>(url: string, ttlMs: number, receive: (data: T | null
     if (remaining > 0) {
       timer = window.setTimeout(refresh, Math.min(remaining, 2_147_483_647));
       return;
+    }
+    // Clear date-sensitive details while the replacement is in flight, also
+    // when resuming a tab that slept through the Seoul midnight deadline.
+    if (Date.now()>=validUntil) {
+      validUntil=Infinity;
+      onExpired?.();
     }
     loading = true;
     const entry = cachedRequest<T>(url, ttlMs, {timeoutMs, retryMs, expiresAt(value, at) {
@@ -111,6 +118,8 @@ export function pollJson<T>(url: string, ttlMs: number, receive: (data: T | null
       due = value == null
         ? entry.blockedUntil ? entry.expiresAt : Math.max(entry.expiresAt, at + retryMs)
         : Math.min(at + ttlMs, entry.expiresAt);
+      const expiry = (value as {validUntil?:number}|null)?.validUntil;
+      if (expiry!=null && Number.isSafeInteger(expiry)) validUntil=expiry;
       receive(value);
       refresh();
     });

@@ -1,4 +1,4 @@
-import { withinDirectoryDeadline } from "@/lib/live/public-directory";
+import { directoryExpiry, fallbackExpiry, withinDirectoryDeadline } from "@/lib/live/public-directory";
 import archive from "@/lib/live/osaek-reviewed.json";
 import { retryHeaders } from "@/lib/live/provider-request";
 import { payDirectory } from "@/lib/live/osaek-feed";
@@ -13,8 +13,10 @@ const noStore = { "Cache-Control":"no-store" };
 function response(data:PayFeed,day:string,archived=false) {
   const midnight = Date.parse(day+"T00:00:00+09:00")+DAY_MS;
   const stale = data.asOf!==day;
-  const seconds = Math.max(0,Math.min(stale ? 300 : 21600,Math.floor((midnight-Date.now())/1000)));
-  return Response.json({...data,...sharingFeed("pay",archive,data.items,day),stale,archived},{headers:{
+  const now=Date.now();
+  const validUntil=Math.min(midnight,archived ? fallbackExpiry("pay",day,now) : directoryExpiry(data));
+  const seconds = Math.max(0,Math.min(stale ? 300 : 21600,Math.floor((validUntil-now)/1000)));
+  return Response.json({...data,...sharingFeed("pay",archive,data.items,day),stale,archived,validUntil},{headers:{
     "Cache-Control":"public, max-age=0, must-revalidate",
     "CDN-Cache-Control":"public, s-maxage="+seconds+", must-revalidate",
   }});

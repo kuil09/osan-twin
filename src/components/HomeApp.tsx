@@ -1006,7 +1006,8 @@ export function HomeApp({
       source:"오산시 도서관 자료실 운영시간",checked_at:branch?.checkedAt ?? "",
     });
   };
-  const merchant=sheet==="merchant" ? payChoice : undefined;
+  const pickedMerchant=sheet==="merchant" ? payChoice : undefined;
+  const merchant=pickedMerchant?.awaitingCheck ? undefined : pickedMerchant;
   // Reuse a real medical or retail model only for a single, verified
   // name/building match in the immediate vicinity. Never bind by name alone.
   const links=merchant?.labels.map(({shop,caption})=>{
@@ -1044,8 +1045,8 @@ export function HomeApp({
   const publications=sheet==="services" ? guideMenu :
     servicing ? <LocalServices view={guide} result={services} change={changeGuide} choose={selectService}
       list={viewServiceList} menu={previousLabel ? showAllServices : undefined}/> :
-    sheet==="pay" || merchant ?
-    <OsaekDirectory sharedId={sharedId} home={registered ? home : null} choice={merchant} view={payView} linked={linked}
+    sheet==="pay" || pickedMerchant ?
+    <OsaekDirectory sharedId={sharedId} home={registered ? home : null} choice={pickedMerchant} refreshChoice={setPayChoice} view={payView} linked={linked}
       choose={(item,matcher)=>{
         setPayMatcher(()=>matcher);
         setPayChoice(item);

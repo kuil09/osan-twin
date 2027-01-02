@@ -254,5 +254,37 @@ try {
     await page.close();
     console.log("320px·집 등록 전·조회 실패와 재시도·이전 조회일 표기 OK");
   }
+  {
+    const {page,requests,rows,detail,back}=await setup(390,806,true);
+    const before=Date.parse("2027-01-02T23:59:00+09:00");
+    await page.clock.install({time:new Date(before)});
+    const shop={name:"명부테스트",industry:"가구판매점",address:"시장길 3",legal:"오산동",
+      point:{lat:37.149265,lon:127.068918,dong:"중앙동"}};
+    let round=0;
+    await page.route("**/api/osaek-pay",route=>{
+      round++;
+      const asOf=round===1?"2027-01-02":"2027-01-03";
+      const items=[round<3?shop:{...shop,name:"새가맹점"}];
+      const validUntil=before+[0,60_000,180_000,600_000][Math.min(3,round)];
+      return route.fulfill({json:{asOf,items,registrations:1,validUntil,stale:false}});
+    });
+    await page.goto(base.href+"#osaek-pay",{waitUntil:"domcontentloaded"});
+    await rows.filter({hasText:shop.name}).first().click();
+    await detail.locator('time[datetime="2027-01-02"]').waitFor();
+    const label=page.locator(".map-labels .pay-label").filter({hasText:shop.name});
+    await label.waitFor();
+    await page.clock.fastForward(120_000);
+    await detail.locator('time[datetime="2027-01-03"]').waitFor();
+    await label.waitFor();
+    await page.clock.fastForward(120_000);
+    await detail.getByText(/현재 명부에 같은 상호와 주소가 없어요/).waitFor();
+    await label.waitFor({state:"detached"});
+    assert.equal(await detail.locator("[data-directions],time").count(),0);
+    await back();
+    assert.match(await rows.first().innerText(),/새가맹점/);
+    assert.equal(requests.length,3);
+    await page.close();
+    console.log("자정 명부 교체·가맹점 재연결·빠진 매장 표시 해제·한 번에 목록 복귀 OK");
+  }
   assert.deepEqual(errors,[]);
 } finally {await browser.close()}

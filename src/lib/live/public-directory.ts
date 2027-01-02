@@ -80,8 +80,8 @@ export function currentJobReview(day?:string) {
 // A reviewed response is constructed outside shared(), so it has no body
 // in the WeakMap. Bound it by the failure retry, even on cold SQL hits.
 // While publication is pending, allow the UI to see the result within a minute.
-export function jobFallbackExpiry(day:string, now:number) {
-  const state=recent.get("jobs");
+export function fallbackExpiry(name:Directory, day:string, now:number) {
+  const state=recent.get(name);
   if (!state || state.day!==day) return Infinity;
   return state.failedUntil ?? now+60_000;
 }

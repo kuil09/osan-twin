@@ -156,7 +156,7 @@ export function Academies({ sharedId }: { sharedId?: string } = {}) {
       setFeed(result);
       setFailed(!result);
     }, 300_000, data => data.stale,
-    data => Date.parse(data.asOf + "T00:00:00+09:00") + 86400_000);
+    data => Date.parse(data.asOf + "T00:00:00+09:00") + 86400_000, undefined, () => setFeed(null));
   }, [attempt]);
 
   const incoming = sharedId && sharedId !== dismissed;

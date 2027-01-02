@@ -237,11 +237,11 @@ export function publicTools(read=publicReader()) {
       {query:{...query,description:"상호·동 이름·업종의 일부. 집 주소나 위치 정보는 제외하세요."}},["query"],async ({query},signal)=>{
         const data=await read<PayFeed & {stale:boolean;archived:boolean}>("/api/osaek-pay",300,signal);
         if (!validWhen(data.asOf) || data.asOf>seoulDay(new Date()).date) return unavailable();
-        const older=data.stale || data.archived || data.asOf<seoulDay(new Date()).date;
+        const older=data.stale || data.asOf<seoulDay(new Date()).date;
         const found=filterStores(indexStores(data.items),{...initialFilter,text:query});
         const rows=found.map(({shop:{name,address,industry},category})=>({name,address,industry,category,
           asOf:data.asOf,stale:older}));
-        return reply(rows,`경기도 오색전 명부 · ${data.asOf} 조회${older?" · 이전 명부":""}. 상호와 주소를 함께 확인하세요. 목록에 없어도 결제 불가로 단정할 수 없습니다.`,"#osaek-pay");
+        return reply(rows,`경기도 오색전 명부 · ${data.asOf} 조회${older?" · 이전 명부":data.archived?" · 당일 검토본":""}. 상호와 주소를 함께 확인하세요. 목록에 없어도 결제 불가로 단정할 수 없습니다.`,"#osaek-pay");
       }),
     define("osan_jobs","오산의 채용 공고를 접수 기간과 함께 찾습니다. 접수 중인 공고와 접수 예정 공고를 구분합니다.",
       {query:{...query,description:"직무나 채용 기관 이름의 일부. 생략하면 전체 공고."},

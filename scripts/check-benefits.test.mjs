@@ -91,6 +91,9 @@ test("정부24 부가 안내의 CDN 기한은 한국 자정과 원본 수명 중
   t.mock.timers.enable({apis:["Date"],now});
   const feed={checkedAt:new Date(now).toISOString(),items:[{}],partial:false};
   assert.equal(feedTtl(feed),30);
+  assert.equal(feedTtl({...feed,validUntil:now+10_300}),10);
+  assert.equal(feedTtl({...feed,validUntil:now}),0);
+  assert.equal(feedTtl({items:[],checkedAt:null,partial:true,validUntil:now+29_000}),29);
   assert.equal(feedTtl({...feed,partial:true}),30);
   assert.equal(feedTtl({items:[],checkedAt:null,partial:true}),30);
   assert.equal(feedTtl({...feed,checkedAt:"invalid"}),0);

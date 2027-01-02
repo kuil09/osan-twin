@@ -129,6 +129,7 @@ export type BenefitUpdate = {
 };
 
 export type BenefitsFeed = {
+  validUntil?: number;
   items: BenefitUpdate[];
   checkedAt: string | null;
   partial: boolean;
@@ -138,8 +139,9 @@ export type BenefitsFeed = {
 export function benefitExpiresAt(feed: BenefitsFeed, now = Date.now()) {
   const day = 86_400_000, offset = 9*3_600_000;
   const midnight = (Math.floor((now+offset)/day)+1)*day-offset;
-  if (!feed.checkedAt) return feed.items.length ? 0 : midnight;
+  const until = Math.min(midnight, feed.validUntil ?? Infinity);
+  if (!feed.checkedAt) return feed.items.length ? 0 : until;
   const checked = Date.parse(feed.checkedAt);
   if (!Number.isFinite(checked) || checked>now || checked<midnight-day) return 0;
-  return Math.min(midnight,checked + 12*3_600_000);
+  return Math.min(until,checked + 12*3_600_000);
 }

@@ -1,7 +1,7 @@
 import { providerJson, providerKey } from "./provider-request";
 import { benefitExpiresAt, benefits, type BenefitsFeed, type BenefitUpdate } from "../benefits";
 import { cached } from "./cache";
-import { directoryRead, withinDirectoryDeadline } from "./public-directory";
+import { directoryRead, directoryExpiry, fallbackExpiry, withinDirectoryDeadline } from "./public-directory";
 import { seoulDay } from "../service-day";
 
 const successMs = 12 * 60 * 60 * 1000;
@@ -92,7 +92,10 @@ export async function benefitsFeed(): Promise<BenefitsFeed> {
   if (process.env.VERCEL_ENV !== "production") return cached("gov24:public", retryMs, () => collect(key));
   const day = seoulDay(new Date()).date;
   const data = await withinDirectoryDeadline(readGroup(day,key),true);
-  return data && seoulDay(new Date()).date === day ? data : fallback;
+  const now = Date.now(), today = seoulDay(new Date(now)).date;
+  const result = data && today===day ? data : fallback;
+  const expires = result===data ? directoryExpiry(result) : fallbackExpiry("benefits",today,now);
+  return {...result, validUntil:Math.min(expires,benefitExpiresAt(result,now))};
 }
 
 export function feedTtl(feed: BenefitsFeed) {

@@ -264,7 +264,7 @@ test("검토본에서 폐기된 공고 번호만 이전하고 원본 장애와 �
   const a=await fresh("job-review");
   const journal={edition:"2027-01-01",excluded:[]};
   const response=await a.directoryRead("jobs",day,async()=>{
-    assert.equal(a.jobFallbackExpiry(day,Date.now()),Date.now()+60_000);
+    assert.equal(a.fallbackExpiry("jobs",day,Date.now()),Date.now()+60_000);
     journal.excluded.push("jobaba-123");
     return {items:[{id:"other"}],partial:false};
   },partial,journal);
@@ -279,15 +279,15 @@ test("검토본에서 폐기된 공고 번호만 이전하고 원본 장애와 �
     throw Error("unavailable");
   },partial,empty),/Public directory unavailable/);
   assert.deepEqual(b.currentJobReview(),journal);
-  assert.equal(b.jobFallbackExpiry(day,Date.now()),(await row("jobs")).retryAt);
+  assert.equal(b.fallbackExpiry("jobs",day,Date.now()),(await row("jobs")).retryAt);
   assert.deepEqual((await row("jobs")).jobReview,journal);
   const c=await fresh("different-edition");
   const newer={edition:"2027-01-02",excluded:[]};
   assert.equal(await c.directoryRead("jobs",day,()=>assert.fail(),partial,newer),null);
   assert.deepEqual(c.currentJobReview().excluded,[]);
   assert.equal(c.currentJobReview("2099-02-01"),undefined);
-  assert.equal(c.jobFallbackExpiry(day,Date.now()),(await row("jobs")).retryAt);
-  assert.equal(c.jobFallbackExpiry("2099-02-01",Date.now()),Infinity);
+  assert.equal(c.fallbackExpiry("jobs",day,Date.now()),(await row("jobs")).retryAt);
+  assert.equal(c.fallbackExpiry("jobs","2099-02-01",Date.now()),Infinity);
 });
 
 test("철회 목록을 읽지 못하면 빈 검토본을 신뢰하지 않는다",async t=>{
@@ -298,4 +298,33 @@ test("철회 목록을 읽지 못하면 빈 검토본을 신뢰하지 않는다"
   assert.equal(a.currentJobReview(day),undefined);
   await assert.rejects(task,/Public directory unavailable/);
   assert.equal(a.currentJobReview(day),undefined);
+});
+
+test("검토본은 기관별로 대기 중 60초, 실패 시 허용 시각까지이며 완료본은 원래 만료를 지킨다",async t=>{
+  const {day,at,row,midnight}=await fixture(t);
+  const owner=await fresh("owner-202"), reader=await fresh("reader-202");
+  for (const name of ["academies","pay","benefits"]) {
+    const loading=Promise.withResolvers(), started=Promise.withResolvers();
+    const calls=t.mock.fn(async()=>{started.resolve();return loading.promise});
+    const pending=owner.directoryRead(name,day,calls);
+    await started.promise;
+    const before=Date.now();
+    assert.equal(await reader.directoryRead(name,day,calls),null);
+    for (const region of [owner,reader]) {
+      assert.equal(region.fallbackExpiry(name,day,before),before+60_000);
+      assert.equal(region.fallbackExpiry(name,"2099-04-02",before),Infinity);
+    }
+    const data={items:[{public:true}]};
+    at(before+1_000);
+    loading.resolve(data);
+    const first=await pending;
+    const expiry=(await row(name)).expires;
+    assert.equal(owner.directoryExpiry(first),expiry);
+    at(before+60_000);
+    const next=await reader.directoryRead(name,day,calls);
+    assert.deepEqual(next,data);
+    assert.equal(reader.directoryExpiry(next),expiry);
+    assert.ok(expiry<=midnight);
+    assert.equal(calls.mock.callCount(),1);
+  }
 });

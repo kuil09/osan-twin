@@ -359,3 +359,24 @@ test("공고의 절대 만료가 탭의 30분 재사용과 5분 재시도보다 
   }
   assert.deepEqual(received.map(v=>v.items[0]),[1,2,3]);
 });
+
+test("학원 휴원·교습비는 자정에 지우고 숨긴 탭에서 돌아올 때 한 번만 다시 읽는다",async t=>{
+  const requests=[], log=[];
+  const late=Promise.withResolvers();
+  const visible=browser(t,async()=>{
+    requests.push(Date.now());
+    if(requests.length===2) await late.promise;
+    return Response.json({validUntil:Date.now()+60_000,day:requests.length});
+  },Date.parse("2027-01-02T23:59:00+09:00"));
+  const stop=pollJson("/api/academies-day",3600_000,value=>log.push(value.day),300_000,
+    undefined,undefined,undefined,()=>log.push("clear"));
+  t.after(stop);
+  await flush();
+  visible(true);t.mock.timers.tick(61_000);await flush();
+  assert.equal(requests.length,1);
+  visible();visible();
+  assert.deepEqual(log,[1,"clear"]);
+  assert.equal(requests.length,2);
+  late.resolve();await flush();
+  assert.deepEqual(log,[1,"clear",2]);
+});

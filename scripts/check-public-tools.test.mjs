@@ -307,3 +307,22 @@ test("WebMCP는 잡아바 개별 조회 시각을 구분하고 서버 만료 시
   await jobs({});
   assert.equal(calls,2);
 });
+
+test("오색전 당일 검토본은 이전 명부가 아니며 만료 뒤에 새 명부를 읽는다",async t=>{
+  t.mock.timers.enable({apis:["Date"],now});
+  let calls=0;
+  t.mock.method(globalThis,"fetch",async url=>{
+    assert.equal(url,"/api/osaek-pay");
+    return Response.json({asOf:"2027-01-01",archived:true,stale:false,validUntil:Date.now()+60_000,
+      items:[{name:"원동약국"+ ++calls,industry:"약국",address:"오산로 33",legal:"원동"}]});
+  });
+  const directory=invoke(publicTools()).osan_osaek_pay;
+  const first=await directory({query:"약국"});
+  assert.equal(first.items[0].stale,false);
+  assert.match(JSON.stringify(first),/당일 검토본/);
+  t.mock.timers.tick(59_999);
+  assert.equal((await directory({query:"원동"})).items[0].name,"원동약국1");
+  t.mock.timers.tick(1);
+  assert.equal((await directory({query:"약국"})).items[0].name,"원동약국2");
+  assert.equal(calls,2);
+});

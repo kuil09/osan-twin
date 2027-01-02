@@ -17,10 +17,11 @@ import { SharePlace } from "./SharePlace";
 import pay from "./osaek-pay.module.css";
 import styles from "./osaek-directory.module.css";
 
-type Directory = PayFeed & {stale:boolean;archived?:boolean;shareThrough?:string};
+type Directory = PayFeed & {validUntil?:number;stale:boolean;archived?:boolean;shareThrough?:string};
 type Props = {
   home:{lat:number;lon:number}|null;
   choice?:PayChoice;
+  refreshChoice:(value:PayChoice)=>void;
   sharedId?:string;
   view:{load:()=>PayFilter|undefined;save:(filter:PayFilter)=>void};
   linked?:{visit:()=>void; label:string};
@@ -33,6 +34,7 @@ let lastFeed:Directory|undefined;
 
 function usable(feed?:Directory|null):feed is Directory {
   if (!feed || !Array.isArray(feed.items) || !feed.items.length) return false;
+  if (feed.validUntil!=null && feed.validUntil<=Date.now()) return false;
   const age=(Date.parse(seoulDay(new Date()).date)-Date.parse(feed.asOf))/DAY_MS;
   return age>=0 && age<=30;
 }
@@ -48,7 +50,7 @@ function useDirectory() {
     setFailed(!valid);
     if (valid) lastFeed=data;
     setFeed(usable(lastFeed) ? lastFeed : undefined);
-  },300_000, data=>!usable(data) || data.stale,refreshedBy,12_000),[attempt]);
+  },300_000, data=>!usable(data) || data.stale,refreshedBy,12_000,()=>setFeed(undefined)),[attempt]);
   const retry=()=>{
     invalidateJson(endpoint);
     setFailed(false);
@@ -191,7 +193,7 @@ function Criteria({home,filter,update,rows}:{home:boolean;filter:PayFilter;updat
   </div>;
 }
 
-export default function OsaekDirectory({home,choice,view,choose,linked,sharedId}:Props) {
+export default function OsaekDirectory({home,choice,refreshChoice,view,choose,linked,sharedId}:Props) {
   const {feed,retry,failed}=useDirectory();
   const [filter,setFilter]=useState<PayFilter>(()=>view.load() ?? initialFilter);
   useEffect(()=>view.save(filter),[view,filter]);
@@ -216,9 +218,29 @@ export default function OsaekDirectory({home,choice,view,choose,linked,sharedId}
     });
     return ()=>{active=false};
   },[sharedId,target,feed,rows,choose]);
+  // A selection restored with Back can still refer to a previous directory.
+  // Replace the map labels and the detail in place, without a history push.
+  const selected=choice && rows.find(row=>payKey(row.shop)===payKey(choice.focus.shop));
+  useEffect(()=>{
+    if (!choice) return;
+    if (!feed || !selected) {
+      if (!choice.awaitingCheck) refreshChoice({...choice,labels:[],awaitingCheck:true});
+    } else if (choice.awaitingCheck || choice.day!==feed.asOf || selected.shop!==choice.focus.shop) {
+      refreshChoice(chooseStore(selected,matches,feed.asOf,haversineM));
+    }
+  },[choice,feed,selected,matches,refreshChoice]);
   const open=(row:IndexedStore)=>{
     if (feed) choose(chooseStore(row,matches,feed.asOf,haversineM),findOsaekPay);
   };
+  if (choice && (!feed || !selected || choice.awaitingCheck || selected.shop!==choice.focus.shop)) {
+    return <section className={styles.directory} aria-label="오색전 가맹점">
+      <h2>{choice.focus.shop.name}</h2>
+      <p role="status">{feed && !selected ? "현재 명부에 같은 상호와 주소가 없어요. 결제 전 매장에 확인하세요." :
+        failed ? "가맹 여부를 다시 확인하지 못했어요." : "가맹점 명부를 확인하고 있어요."}</p>
+      {failed && <button type="button" className={styles.more} onClick={retry}>다시 시도</button>}
+      <Official/>
+    </section>;
+  }
   if (choice) return <Details key={payKey(choice.focus.shop)} linked={linked} choice={choice} rows={rows} open={open} through={feed?.shareThrough}/>;
   if (incoming && feed) return <section className={styles.directory} aria-label="오색전 가맹점">
     <h2>오색전 가맹점</h2>

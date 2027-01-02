@@ -10,7 +10,7 @@ export type PayFilter={ text:string; area:string; category:string; near:boolean;
 export const pageSize=24;
 export const initialFilter:PayFilter={text:"",area:"",category:"",near:false,limit:pageSize};
 export type PayLabel = { shop:RegisteredStore; caption:string; distance?:number };
-export type PayChoice = { focus:PayLabel; day:string; labels:PayLabel[] };
+export type PayChoice = { focus:PayLabel; day:string; labels:PayLabel[]; awaitingCheck?:boolean };
 
 const groups:[RegExp,PayCategory][]=[
   [/동물병원|애완동물|반려동물/,"반려동물"],

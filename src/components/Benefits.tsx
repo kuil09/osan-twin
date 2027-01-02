@@ -100,15 +100,17 @@ export function Benefits() {
         const feed = await cachedRequest<BenefitsFeed>("/api/benefits",300_000,{
           expiresAt:benefitExpiresAt, timeoutMs:20_000,
         }).pending;
-        if (!active || !Array.isArray(feed?.items)) return;
+        if (!active) return;
+        if (!Array.isArray(feed?.items)) throw Error("Invalid benefits");
         due = benefitExpiresAt(feed);
-        if (due<=Date.now()) return;
+        if (due<=Date.now()) throw Error("Expired benefits");
         setUpdates(feed.items);
-        timer = window.setTimeout(check,Math.max(0,due-Date.now()));
       } catch {
-        // Verified instructions, phone numbers and official links stay available.
+        // Keep the reviewed instructions while the supplemental feed is down.
+        due=Date.now()+300_000;
       } finally {
         pending = false;
+        if (active) timer = window.setTimeout(check,Math.max(0,due-Date.now()));
       }
     };
     void check();

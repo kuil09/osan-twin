@@ -1,4 +1,4 @@
-import { directoryExpiry, jobFallbackExpiry, withinDirectoryDeadline } from "@/lib/live/public-directory";
+import { directoryExpiry, fallbackExpiry, withinDirectoryDeadline } from "@/lib/live/public-directory";
 import {currentJobs} from "@/lib/jobs";
 import {jobabaDirectory,jobabaFeed} from "@/lib/live/jobaba";
 import {verifiedJobs,jobsCheckedAt} from "@/lib/verified-jobs";
@@ -24,7 +24,7 @@ export async function GET(request: Request) {
   const midnight=Date.parse(today+"T00:00:00+09:00")+86400000;
   // A CDN miss seconds before the shared scan expires must not add an hour.
   // The same absolute ceiling also bounds the browser and WebMCP cache.
-  const sharedUntil=live===regional ? directoryExpiry(regional) : jobFallbackExpiry(today,now);
+  const sharedUntil=live===regional ? directoryExpiry(regional) : fallbackExpiry("jobs",today,now);
   const validUntil=Math.min(midnight,sharedUntil,...rows.map(row=>row.upcoming?row.from:row.to));
   const payload={...regional,items:rows.map(row=>row.job),reviewedAt:jobsCheckedAt,validUntil};
   const remaining=Math.max(0,Math.min(regional.partial?300:3600,Math.floor((validUntil-now)/1000)));

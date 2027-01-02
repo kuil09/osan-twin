@@ -117,6 +117,8 @@ test("일일 점검과 사용자 요청이 같은 예약·예산을 쓰고 잡�
     assert.equal(response.headers.get("CDN-Cache-Control"),"public, s-maxage="+seconds+", must-revalidate");
   };
   assert.equal(schools.stale,true);
+  assert.equal(schools.validUntil,now+4*hour);
+  assert.equal(stores.validUntil,now+23*hour);
   assert.equal(stores.archived,true);
   assert.equal(calls.filter(s=>s==="acaInsTiInfo").length,2);
   assert.equal(calls.filter(s=>s==="GGJOBABARECRUSTM").length,3);
@@ -138,8 +140,11 @@ test("일일 점검과 사용자 요청이 같은 예약·예산을 쓰고 잡�
   await pg.query("insert into local_refresh(id,payload) values($1,$2)",
     ["public-directory-v1-pay",JSON.stringify({day,body,expires:Date.now()+hour})]);
   assert.deepEqual(await run(),{jobs:"ok",academies:"ok",pay:"ok"});
-  assert.equal((await academies()).stale,false);
-  assert.equal((await pay()).archived,false);
+  const [roster,payHit]=await Promise.all([academies(),pay()]);
+  assert.equal(roster.stale,false);
+  assert.equal(roster.validUntil,Date.now()+12*hour);
+  assert.equal(payHit.archived,false);
+  assert.equal(payHit.validUntil,Date.now()+hour);
   assert.ok(!loaded.has("apt_profiles.json") && !loaded.has("home-addresses.json"));
   assert.equal(fetch.mock.callCount(),10);
   // Expiry triggers exactly one five-page scan, even with a simultaneous tap.
@@ -227,12 +232,13 @@ test("정부24는 9종을 한 번만 조회하고 공개용 필드로 공유하�
   assert.equal(failure.partialBody,undefined);
   assert.equal(failure.retryAt,now+4*hour);
   t.mock.timers.tick(4*hour-1);
-  assert.deepEqual(await benefitsFeed(),{items:[],checkedAt:null,partial:true});
+  assert.deepEqual(await benefitsFeed(),{items:[],checkedAt:null,partial:true,validUntil:now+4*hour});
   assert.equal(fetch.mock.callCount(),9);
   t.mock.timers.tick(1);
   const [state,feed]=await Promise.all([refreshBenefits(day),benefitsFeed()]);
   assert.equal(state,"ok");
   assert.equal(feed.items.length,9);
+  assert.equal(feed.validUntil,now+16*hour);
   assert.doesNotMatch(JSON.stringify(feed),/never-export|local-private/);
   assert.equal(fetch.mock.callCount(),18);
   t.mock.timers.tick(12*hour);
@@ -243,6 +249,7 @@ test("정부24는 9종을 한 번만 조회하고 공개용 필드로 공유하�
   assert.equal(row.partialCount,8);
   t.mock.timers.tick(4*hour-1);
   assert.equal((await benefitsFeed()).items.length,8);
+  assert.equal((await benefitsFeed()).validUntil,now+20*hour);
   assert.equal(fetch.mock.callCount(),27);
   t.mock.timers.tick(1);
   assert.equal((await benefitsFeed()).items.length,9);
