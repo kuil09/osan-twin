@@ -46,6 +46,8 @@ def safe_name(name):
 def allowed(name):
     if not safe_name(name):
         return False
+    if re.fullmatch(r"public/fonts/gaegu-qr-[a-f0-9]{10}\.woff2", name):
+        return True
     if name in DIRECT or name in NOTES or name in RELAY or name == "docs/ads.txt.example":
         return True
     if name.startswith("relay/"):

@@ -30,12 +30,12 @@ ${source}
 
 test("웹 배포 파일에는 검증 자료와 앱 설정만 허용하고 비밀·DB·로컬 산출물은 거절한다",()=>check(`
 allowed = module["allowed"]
-for path in (".env", ".env.example", "public/.env.prod.json", "src/../token.json", "/docs/guide.md",
+for path in (".env", ".env.example", "public/.env.prod.json", "public/fonts/unlisted.woff2", "src/../token.json", "/docs/guide.md",
              "data/debug.log", "src/.vercel/project.json", "src/private-key.json", "data/a.sqlite",
              "src/cache/temp.ts", "public/cookies.json", "data/credentials.json", "relay/.dev.vars",
              "relay/package-lock.json", "relay/unlisted.mjs", "src/node_modules/a.ts"):
     assert not allowed(path), path
-for path in ("src/app/dong/[name]/page.tsx", "public/llms.txt", "docs/osan-file-audit.json",
+for path in ("src/app/dong/[name]/page.tsx", "public/llms.txt", "public/fonts/gaegu-qr-a44771825a.woff2", "docs/osan-file-audit.json",
              "scripts/check-source-site.test.mjs", "relay/src/tago.ts", "relay/test-auth.mjs", "package-lock.json"):
     assert allowed(path), path
 unpack = module["unpack"]

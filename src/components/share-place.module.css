@@ -33,7 +33,7 @@ button.share:hover, .body :is(button,a):hover {border-color: var(--primary)}
 .top h2, .dialog .body .top h2 {flex:1; font-size:1.08rem; line-height:1.35; margin:0; padding:0; word-break:keep-all; overflow-wrap:anywhere}
 .top button {flex:none}
 .tabs {background:var(--surface-inset); border-radius:15px; padding:4px}
-.tabs button {background:none; border-color:transparent}
+.tabs button {background:none; border-color:transparent; white-space:normal; word-break:keep-all; line-height:1.25}
 .tabs button, .actions :is(button,a) {flex:1 1 0; min-width:0; padding:8px 6px}
 .tabs button[aria-pressed=true],.actions .primary {color:var(--on-primary);background:var(--primary);border-color:var(--primary)}
 .actions:empty {display:none}
@@ -44,5 +44,7 @@ button.share:hover, .body :is(button,a):hover {border-color: var(--primary)}
 .body input {min-width:0;width:100%;padding:10px;font-size:1rem}
 @media(max-width:360px) {
   .body {padding:12px;gap:9px}
+  .tabs {gap:3px}
+  .tabs button {padding-inline:2px; font-size:.85rem}
   .actions :is(button,a) {font-size:.84rem}
 }

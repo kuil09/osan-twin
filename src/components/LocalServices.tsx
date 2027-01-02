@@ -24,7 +24,7 @@ const note:Partial<Record<Service,string>>={
   charger:"충전기는 실내나 역 안에 있을 수 있어요. 방문 전 설치 위치와 출입 시간을 살펴보세요.",
   care:"방과 후 돌봄이 필요하면 지역아동센터에 이용 대상과 빈자리를 문의하세요.",
   inspection:"차량 안내문에서 검사 종류를 먼저 보세요. 종합검사와 차종별 검사 가능 여부는 업체에 문의하세요.",
-  yellow:"학교 이름을 입력하면 학교에서 직선거리 400m 이내인 곳을 보여드려요.",
+  yellow:"초등학교 이름으로 검색하면 해당 학교에서 직선 400m 이내에 등록된 곳을 볼 수 있어요.",
   ice:"과거에 자주 얼었던 구간이에요. 현재 결빙·통제 여부는 교통 안내를 따르세요.",
   grit:"같은 위치의 제설함은 한곳에 모았어요. 제설제 잔량은 현장에서 확인해 주세요.",
 };
@@ -223,6 +223,10 @@ export default function LocalServices(props:Props) {
   if(result.selected)return <ServiceDetail {...props} day={day}/>;
   const hourCount=timed ? groups.filter(g=>g.items.some(row=>hoursFor(row,day))).length : 0;
   const subhead=anchor ? anchor.name+"에서 가까운 순 · 직선거리" : "오산시 전체 · 이름순";
+  // A home anchor also sorts by distance. Only the school shortcut passes from.
+  const school=kind==="yellow" ? view.from : undefined;
+  const nearbyPads=school ? groups.filter(g=>g.distance!=null && g.distance<=400).length : 0;
+  const narrowed=!!(view.query?.trim() || view.filter);
   const units=groups.reduce((n,g)=>n+g.items.length,0);
   return <div className={s.guide} data-kind={kind} data-map={!!view.map}>
     <header className={s.heading}>
@@ -255,13 +259,18 @@ export default function LocalServices(props:Props) {
         <button type="button" aria-pressed={view.filter===filter[0]} onClick={()=>change({filter:filter[0]})}>{filter[1]}</button>
       </div>}
       {data.rows.length>8 && <input type="search" maxLength={60} autoComplete="off" aria-label={title+" 목록에서 찾기"}
-        value={view.query || ""} onChange={e=>change({query:e.target.value})} placeholder={kind==="yellow" ? "학교 이름, 도로명, 동 이름" : winter ? "도로명이나 동 이름" : "시설 이름이나 도로명"}/>}
-      <p className={s.note}>{note[kind]}</p>
+        value={view.query || ""} onChange={e=>change({query:e.target.value})} placeholder={kind==="yellow" ? "초등학교 이름, 도로명, 동 이름" : winter ? "도로명이나 동 이름" : "시설 이름이나 도로명"}/>}
+      <p className={s.note}>{!school ? note[kind] : <>
+        {narrowed ? "검색 결과 중 "+school.name : "이 학교"}에서 직선 400m 이내에 등록된 옐로카펫은{" "}
+        <strong>{nearbyPads ? nearbyPads+"곳이에요." : "없어요."}</strong>
+      </>}</p>
       {kind==="kiosk" && hourCount===0 && groups.length>0 && <Call phone="031-8036-8036" label="오산시 대표"/>}
       {kind==="shelter" && data.rows[0]?.service==="shelter" && <a className={s.out} {...target} href={data.rows[0].lookupUrl}>국민안전24 대피시설 지도 ↗</a>}
       {kind==="care" && <a className={s.out} {...target} href={governmentCare}>정부24 온동네돌봄 ↗</a>}
       <div className={s.count}>
-        <strong aria-live="polite">{groups.length}{kind==="ice"?"구간":"곳"}
+        <strong aria-live="polite">
+          {school && (narrowed ? "검색 결과 " : "오산시 전체 ")}
+          {groups.length}{kind==="ice"?"구간":"곳"}
           {timed && units>groups.length && " · "+units+"대"}
           {kind==="grit" && " · 제설함 "+groups.reduce((n,g)=>n+(g.items[0].service==="grit"?g.items[0].count:0),0)+"개"}</strong>
         {(view.query || view.filter) && <button type="button" onClick={()=>change({filter:"",query:""})}>조건 지우기</button>}

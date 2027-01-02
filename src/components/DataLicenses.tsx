@@ -127,6 +127,10 @@ export function DataLicenses() {
             <span>화면에 필요한 글자 묶음만 jsDelivr에서 받습니다. 연결이 늦으면 기기 글꼴로 표시합니다.</span>
             <span>Copyright (c) 2021, Kil Hyung-jin · <a href="/licenses/pretendard.txt">SIL Open Font License 1.1 전문</a></span>
           </li>
+          <li>이름 QR 손글씨 · <a href="https://fonts.google.com/specimen/Gaegu">Gaegu Bold</a>
+            <span>이름 QR을 선택할 때만 오산 트윈에서 압축한 글꼴을 불러옵니다.</span>
+            <span>Copyright 2018 The Gaegu Project Authors · <a href="/licenses/gaegu.txt">SIL Open Font License 1.1 전문</a></span>
+          </li>
           <li>공유용 QR 코드 · <a href="https://github.com/soldair/node-qrcode">node-qrcode</a>
             <span>Copyright (c) 2012 Ryan Day · <a href="/licenses/qrcode.txt">MIT 전문</a></span>
           </li>

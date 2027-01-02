@@ -185,6 +185,7 @@ function scheduleLines(route: RouteShape) {
 
 export type HomeMarker = {
   service?:string;
+  gritPair?:"A"|"B";
   roadAngle?:number;
   id: string;
   kind: "home" | "pharmacy" | "clinic" | "library" | "shop" | "bus" | "stop" | "event" | "life";
@@ -1589,7 +1590,8 @@ export function CityMap({
             if (rank(marker) >= 0) addImportantSites();
             if (marker.kind==="stop" && !active && stopCount>=stopLimit) continue;
             const medical = marker.kind === "pharmacy" || marker.kind === "clinic" || marker.kind === "library";
-            const label = markerCaption(marker);
+            const pair = marker.gritPair;
+            const label = pair ? pair+" · "+marker.label.replace(" 도로 옆 ", " ") : markerCaption(marker);
             const number = marker.kind==="stop" ? platformNumber(marker.lines?.[0],orbit.radius) : undefined;
             if (displayedNames.has(label) && !isHome && !active && !number) continue;
             if (!active && medical && liveCount >= labelLimit) continue;
@@ -1609,6 +1611,12 @@ export function CityMap({
                 .filter(([,dy]) => dy < 0 && dy >= -52);
               if (edges.length) choices = choices.concat(edges);
             }
+            // Offer a full touch target on each side. Stack near an edge when
+            // there is no room for both captions next to the registered points.
+            if (pair) {
+              const dx = pair==="A" ? -76 : 76;
+              choices = [[dx,0],[dx,-32],[dx,32],[0,0],[0,-60],[0,60]];
+            }
             const compactBadge = marker.newsCount && !activity?.text && !number && variantRef.current === "home";
             const placement = isHome ? offsets[0] : choices.find(([dx, dy]) => {
               if (marker.service==="yellow" && dy>0) return false;
@@ -1617,7 +1625,7 @@ export function CityMap({
               if (stationSpace && (x+inset > stationSpace.width || y+5 > stationSpace.height)) return false;
               if (cameraSpace && marker.id.startsWith("camera:") &&
                 (x+58 > cameraSpace.width || y+4 > cameraSpace.height)) return false;
-              if (y < top || y > bottom || Math.abs(x - rawX) > 52 || coversHome(x,y-(activity?.text || number ? 43 : compactBadge ? 28 : 29),y)) return false;
+              if (y < top || y > bottom || Math.abs(x - rawX) > (pair ? 77 : 52) || coversHome(x,y-(activity?.text || number ? 43 : compactBadge ? 28 : 29),y)) return false;
               if (variantRef.current === "register" && !previousView && Math.abs(x - width / 2) < 72 && Math.abs(y - height / 2) < 65) return false;
               // A clipped two-line label can leave just a time, without the place name.
               if (obstructed(x,inset,y-(activity?.text || number || marker.kind==="stop" ? 49 : 34),y+3)) return false;
@@ -1639,7 +1647,7 @@ export function CityMap({
             const drawY = rawY + placement[1];
             occupied.push({ x: drawX, y: drawY - 28, timeBottom:activity?.text ? drawY : undefined, home:isHome });
             let button = isHome ? homeButton : markerButtons.get(marker);
-            if (!button || button.dataset.work !== (work?.label ?? "")) {
+            if (!button || button.dataset.work !== (work?.label ?? "") || button.dataset.gritPair !== pair) {
               button = document.createElement("button");
               button.dataset.work=work?.label ?? "";
               button.type = "button";
@@ -1649,6 +1657,11 @@ export function CityMap({
               if (marker.service) button.dataset.service=marker.service;
               button.setAttribute("aria-label", marker.kind==="stop"
                 ? [label,...(marker.lines ?? [])].filter(Boolean).join(" · ") : marker.id.startsWith("pay:") ? "오색전 · "+label : label || "우리 집");
+              if (pair) {
+                button.dataset.gritPair=pair;
+                button.style.minHeight="44px";
+                button.setAttribute("aria-label",marker.label+" · 등록 지점 "+pair);
+              }
               if (marker.kind==="stop") {
                 button.dataset.stop=marker.id;
                 button.title=[label,...(marker.lines ?? [])].filter(Boolean).join(" · ");

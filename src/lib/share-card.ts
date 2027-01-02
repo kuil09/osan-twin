@@ -1,23 +1,10 @@
 import QRCode from "qrcode";
+import {drawCode,drawNameQr} from "./name-qr";
 import {clayIcon,placeIcon} from "./clay-icons";
 import {shareHref, type SharedPlace} from "./share";
 
 const ink="#163448", teal="#096779";
 const fonts='"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
-
-// Draw full modules at integral pixels. A four-module quiet zone remains
-// inside every exported image, including the compact QR on the place card.
-function drawCode(ctx:CanvasRenderingContext2D, url:string, x:number, y:number, size:number) {
-  const {modules}=QRCode.create(url,{errorCorrectionLevel:"Q"});
-  const cell=Math.floor(size/(modules.size+8));
-  const offset=Math.floor((size-modules.size*cell)/2);
-  ctx.fillStyle="#fff";
-  ctx.fillRect(x,y,size,size);
-  ctx.fillStyle="#082737";
-  for(let r=0;r<modules.size;r++)for(let c=0;c<modules.size;c++){
-    if(modules.get(r,c))ctx.fillRect(x+offset+c*cell,y+offset+r*cell,cell,cell);
-  }
-}
 
 function lines(ctx:CanvasRenderingContext2D,text:string,width:number) {
   const result:string[]=[];
@@ -74,13 +61,14 @@ async function picture(path:string) {
   try { await image.decode(); return image } catch { return null }
 }
 
-export async function sharePng(place:SharedPlace, qrOnly:boolean) {
+export async function sharePng(place:SharedPlace, format:"card"|"named"|"qr") {
   const canvas=document.createElement("canvas");
   canvas.width=canvas.height=1080;
   const ctx=canvas.getContext("2d");
   if (!ctx) throw Error("canvas");
   const url=shareHref(place);
-  if(qrOnly) drawCode(ctx,url,0,0,1080);
+  if(format==="named") await drawNameQr(ctx,url,place.name);
+  else if(format==="qr") drawCode(ctx,QRCode.create(url,{errorCorrectionLevel:"Q"}).modules,0,0,1080);
   else {
     const [logo,art]=await Promise.all([
       picture("/clay/osan-twin.png"),picture(illustration(place)),
@@ -116,7 +104,7 @@ export async function sharePng(place:SharedPlace, qrOnly:boolean) {
     ctx.beginPath();
     ctx.roundRect(52,647,976,383,48);
     ctx.fill();
-    drawCode(ctx,url,652,659,360);
+    drawCode(ctx,QRCode.create(url,{errorCorrectionLevel:"Q"}).modules,652,659,360);
     ctx.fillStyle=teal;
     ctx.font="800 48px "+fonts;
     ctx.fillText("장소 안내 열기",103,754);
@@ -126,5 +114,5 @@ export async function sharePng(place:SharedPlace, qrOnly:boolean) {
     ctx.fillText("비춰 보세요.",103,893);
   }
   const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(Error("png")),"image/png"));
-  return new File([blob],qrOnly?"osan-qr.png":"osan-place.png",{type:"image/png"});
+  return new File([blob],format==="card"?"osan-place.png":format==="named"?"osan-name-qr.png":"osan-qr.png",{type:"image/png"});
 }

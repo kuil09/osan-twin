@@ -14,9 +14,12 @@ const nextConfig: NextConfig = {
   async headers() {
     // Unversioned artwork may change at the next release. Keep the local
     // cache short enough for corrections without revalidating every pin.
-    return ["/clay/:file*", "/favicon.ico"].map(source => ({
+    const artwork=["/clay/:file*", "/favicon.ico"].map(source => ({
       source, headers: [{key: "Cache-Control", value: "public, max-age=86400"}],
     }));
+    return [...artwork,{source:"/fonts/gaegu-qr-:hash.woff2",headers:[
+      {key:"Cache-Control",value:"public, max-age=31536000, immutable"},
+    ]}];
   },
   transpilePackages: ["claymation"],
   serverExternalPackages: ["@electric-sql/pglite"],

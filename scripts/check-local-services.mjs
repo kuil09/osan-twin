@@ -163,6 +163,34 @@ try {
     await recipient.locator(".services-sheet .sheet-back").click();
     await recipient.locator("[data-kind="+kind+"]").waitFor();
   }
+  if(!safari) {
+    // The two sub-metre records need distinct, tappable captions at 320 px.
+    await navigate(recipient,"#services/grit");
+    const list=recipient.locator("[data-kind=grit]");
+    await list.getByRole("searchbox").fill("부산동 도로 옆 제설함");
+    const bins=street.grit.filter(row=>row.address==="경기도 오산시 부산동 622").sort((a,b)=>a.lon-b.lon);
+    assert.equal(bins.length,2);
+    assert.equal(await list.locator("li button[data-entry]").count(),2);
+    for(const [i,{id,name}] of bins.entries()) {
+      assert.equal(await list.locator("li button[data-entry='"+id+"'] strong").innerText(),name+" · 등록 지점 "+"AB"[i]);
+    }
+    await button(list,"지도 보기").click();
+    const pair=recipient.locator("button[data-service=grit][data-grit-pair]");
+    await pair.nth(1).waitFor({timeout:30000});
+    const [a,b]=await pair.evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().toJSON()));
+    assert.ok(a.height>=44 && b.height>=44 && (a.right<=b.left || b.right<=a.left || a.bottom<=b.top || b.bottom<=a.top));
+    await capture(recipient,"grit-pair-320");
+    for (const [i,{id,name}] of bins.entries()) {
+      const pin=recipient.locator("button[data-service=grit][data-selection='marker:"+id+"']");
+      const title=name+" · 등록 지점 "+"AB"[i];
+      assert.equal(await pin.getAttribute("aria-label"),title);
+      await pin.tap();
+      const detail=recipient.locator("[data-facility='"+id+"']");
+      await detail.waitFor();
+      assert.equal(await detail.locator("h2").innerText(),title);
+      await recipient.locator("button.selected-place[data-selection='marker:"+id+"']").waitFor();
+    }
+  }
   await recipient.close();
   for (const [width,height] of [[390,844],[1280,800]]) {
     const desktop=width>820;

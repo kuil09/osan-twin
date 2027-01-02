@@ -78,6 +78,12 @@ function decode(bytes,url) {
 }
 const browser=isWebKit ? await webkit.launch() :
   await chromium.launch({channel:"chrome",args:["--enable-unsafe-swiftshader"]});
+// The sharing panel is interactive before the lazy 3D chunk mounts. Wait only
+// before deliberately unloading a page, so WebKit won't cancel that request.
+// The map container also mounts on WebKit without WebGL.
+async function waitForMapModule(page) {
+  if(isWebKit)await page.locator(".map-canvas").first().waitFor({state:"attached"});
+}
 const errors=[];
 async function client(width,mode) {
   const page=await browser.newPage({viewport:{width,height:width<=320?625:844},hasTouch:width<820,
@@ -145,16 +151,16 @@ try {
       await button(dialog,"다시 시도").click();
     }
     await dialog.getByAltText("오산역 안내 이미지").waitFor();
-    for (const [i,kind] of ["안내 이미지","QR 코드"].entries()) {
+    for (const [i,kind] of ["안내 이미지","이름 QR","기본 QR"].entries()) {
       if (i)await button(dialog,kind).click();
       const image=dialog.getByAltText("오산역 "+kind);
       await image.waitFor();
       await image.evaluate(img=>img.decode());
       await fit(page);
-      const label=i?"qr":"card";
+      const label=["card","name-qr","qr"][i];
       await shot(page,mode+"-"+label);
       const link=dialog.getByRole("link",{name:kind+" 저장",exact:true});
-      const file=i?"osan-qr.png":"osan-place.png";
+      const file=["osan-place.png","osan-name-qr.png","osan-qr.png"][i];
       assert.equal(await link.getAttribute("download"),file);
       if (mode==="native") {
         await button(dialog,kind+" 공유").click();
@@ -181,7 +187,7 @@ try {
       await page.evaluate(()=>window.cancelSend=true);
       await button(dialog,"링크 공유").click();
       const payloads=await page.evaluate(()=>window.shared.map(({file,title,url})=>({file,title,url})));
-      assert.deepEqual(payloads[2],{file:undefined,title:"오산역 · 오산 트윈",url:href});
+      assert.deepEqual(payloads[3],{file:undefined,title:"오산역 · 오산 트윈",url:href});
       assert.equal(await dialog.getByRole("alert").count(),0);
     }
     await button(dialog,"링크 복사").click();
@@ -201,6 +207,7 @@ try {
     await dialog.waitFor({state:"detached"});
     await target.waitFor();
     await page.waitForFunction(()=>document.activeElement?.getAttribute("aria-label")==="오산역 공유하기");
+    await waitForMapModule(page);
     await page.close();
     console.log(mode,width,"share, fallback and focus OK");
   }
@@ -213,6 +220,7 @@ try {
     const target=button(page,place.name+" 공유하기");
     await target.waitFor();
     if(["clinic","shop"].includes(place.kind)){
+      await waitForMapModule(page);
       await page.reload({waitUntil:"domcontentloaded"});
       await target.waitFor();
       if(!isWebKit) {
@@ -237,6 +245,7 @@ try {
     await dialog.waitFor({state:"detached"});
     await page.waitForFunction(()=>!history.state?.osanPageViewer);
     await shot(page,"open-"+place.kind);
+    await waitForMapModule(page);
     await page.goBack();
     await target.waitFor({state:"hidden"});
     assert.equal(new URL(page.url()).search,"");

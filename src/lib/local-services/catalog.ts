@@ -69,11 +69,37 @@ export function locationName(row:ServiceRow) {
   return row.name;
 }
 
-function markersFor(row:ServiceRow):ServiceMarker[] {
+// Label only an unambiguous pair of sub-metre registrations. Base A/B on the
+// full catalogue before search or distance sorting, without changing either row.
+function gritPairs(rows:ServiceRow[]) {
+  const bySite=new Map<string,ServiceRow[]>();
+  for(const row of rows) {
+    if(row.service!=="grit" || !row.name.trim() || !row.address.trim()) continue;
+    const key=JSON.stringify([row.name,row.address]);
+    const group=bySite.get(key);
+    if(group) group.push(row);
+    else bySite.set(key,[row]);
+  }
+  const pairs=new Map<string,"A"|"B">();
+  for(const group of bySite.values()) {
+    if(group.length!==2) continue;
+    const [a,b]=group;
+    if(a.id===b.id || a.lat==null || a.lon==null || b.lat==null || b.lon==null) continue;
+    if(haversineM(a.lat,a.lon,b.lat,b.lon)<1) {
+      const order=a.lon-b.lon || a.lat-b.lat || a.id.localeCompare(b.id);
+      pairs.set(a.id,order<0?"A":"B");
+      pairs.set(b.id,order<0?"B":"A");
+    }
+  }
+  return pairs;
+}
+
+function markersFor(row:ServiceRow,gritPair?:ServiceMarker["gritPair"]):ServiceMarker[] {
   const base={kind:"life" as const,image:"",venue:true,service:row.service};
   if(row.service==="ice")return row.points.map(point=>({...base,...point,label:row.name+" "+point.label}));
   if (row.lat==null || row.lon==null) return [];
   return [{...base,id:row.id,lat:row.lat,lon:row.lon,label:locationName(row),
+    ...(gritPair ? {gritPair} : {}),
     ...(row.service==="yellow" ? {roadAngle:row.roadAngle} : {})}];
 }
 function keyFor(row:ServiceRow) {
@@ -86,6 +112,7 @@ function keyFor(row:ServiceRow) {
 const normalize=(value:string)=>value.replace(/\s/g,"").toLowerCase();
 export function serviceGroups(rows:ServiceRow[], view:GuideView, anchor?:Anchor) {
   const groups=new Map<string,ServiceGroup>();
+  const pairs=view.kind==="grit" ? gritPairs(rows) : undefined;
   const query=view.query?.trim() ?? "";
   const term=normalize(query);
   // Strip the city only at a word boundary so "오산시청" stays a facility.
@@ -101,10 +128,12 @@ export function serviceGroups(rows:ServiceRow[], view:GuideView, anchor?:Anchor)
     const key=keyFor(row);
     const prev=groups.get(key);
     if (prev) {prev.items.push(row);continue}
-    const markers=markersFor(row);
+    const pair=pairs?.get(row.id);
+    const title=pair ? row.name+" · 등록 지점 "+pair : locationName(row);
+    const markers=markersFor(row,pair);
     const metres=(p:ServiceMarker)=>anchor ? haversineM(anchor.lat,anchor.lon,p.lat,p.lon) : Infinity;
     if (anchor) markers.sort((a,b)=>metres(a)-metres(b));
-    groups.set(key,{title:locationName(row),items:[row],markers,
+    groups.set(key,{title,items:[row],markers,
       distance:anchor && markers.length ? Math.round(metres(markers[0])) : undefined});
   }
   return Array.from(groups.values()).sort((a,b)=>

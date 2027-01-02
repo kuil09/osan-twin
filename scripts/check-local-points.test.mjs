@@ -158,6 +158,53 @@ test("완전히 같은 좌표는 선택한 한 곳으로 표시하고 가까운 
   assert.equal(rayAt(group.children, .407, 0), undefined);
 });
 
+test("부산동 622에는 1m 안의 두 제설함 등록 지점만 따로 읽을 수 있는 이름표를 붙인다", async t => {
+  const { serviceGroups, findService } = await import("../src/lib/local-services/catalog.ts");
+  const street = read("src/lib/local-services/street.json");
+  const rows = street.grit.map(row => Object.freeze({ ...row, service:"grit" }));
+  const groups = serviceGroups(rows, {kind:"grit"});
+  const bins = rows.filter(row=>row.address==="경기도 오산시 부산동 622").sort((a,b)=>a.lon-b.lon);
+  assert.equal(bins.length, 2);
+  const paired = groups=>groups.flatMap(g=>g.markers).filter(m=>m.gritPair);
+  const markers = paired(groups);
+  assert.deepEqual(markers.map(m=>[m.id,m.gritPair]),[[bins[0].id,"A"],[bins[1].id,"B"]]);
+  const reversed = serviceGroups([...rows].reverse(),{kind:"grit",query:"부산동 622"},bins[1]);
+  for (const [i, m] of markers.entries()) {
+    const row = bins[i], title = row.name+" · 등록 지점 "+m.gritPair;
+    assert.deepEqual([m.id,m.label,m.lat,m.lon], [row.id,row.name,row.lat,row.lon]);
+    assert.equal(m.lines,undefined);
+    for (const result of [groups,reversed]) {
+      const match=findService(result,m.id);
+      assert.equal(match.title,title);
+      assert.equal(match.items[0],row);
+      assert.equal(match.items[0].count,1);
+      assert.equal(match.markers[0].gritPair,m.gritPair);
+    }
+  }
+  const [a,b]=bins;
+  const filtered=serviceGroups([a,{...b,detail:"한 곳만 검색"}],{kind:"grit",query:"한 곳만 검색"});
+  assert.equal(filtered.length,1);
+  assert.equal(filtered[0].markers[0].gritPair,"B");
+  for(const change of [{service:"care"},{name:"다른 곳"},{address:""},{address:"다른 주소"},{lon:null},
+    {lon:a.lon,lat:a.lat+1.001*180/(6371000*Math.PI)}]) {
+    assert.equal(paired(serviceGroups([a,{...b,...change}],{kind:"grit"})).length,0);
+  }
+  assert.equal(paired(serviceGroups([a,b,{...b,id:"third"}],{kind:"grit"})).length,0);
+  const terrain=read("data/terrain.json"), projector=makeProjector(terrain.bounds);
+  for (const selected of markers) {
+    const group=localGround(markers,selected.id,terrain,projector);
+    t.after(()=>dispose(group));
+    const bins=group.getObjectByName("local-grit");
+    assert.equal(bins.count,2);
+    assert.equal(group.getObjectByName("local-selected").userData.markers[0],selected);
+    for (const m of markers) {
+      const { x,z }=projector.xz(m.lon,m.lat);
+      const hit=rayAt(group.children,x,z);
+      assert.equal(hit.object.userData.markers[hit.instanceId],m);
+    }
+  }
+});
+
 test("오산의 결빙 지점·제설함·옐로카펫은 위치 수와 무관하게 종류별 최대 두 번에 그린다", t => {
   const terrain = read("data/terrain.json"), projector = makeProjector(terrain.bounds);
   const { roads, rails, traffic } = buildRoads(read("data/roads.geojson"), terrain, projector);

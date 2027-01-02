@@ -185,4 +185,4 @@ node scripts/check-school-meals.mjs http://localhost:3000
 
 제목·메뉴·지도는 시스템 글꼴로도 동작해야 한다. [AppShell](../src/components/AppShell.tsx)은 화면이 준비된 뒤 [Pretendard 1.3.9 공식 가변 서브셋](https://github.com/orioncactus/pretendard/blob/v1.3.9/README.md)을 문서당 한 번 요청한다. jsDelivr의 고정 버전 원본 CSS만 사용하고 주소와 SHA-384를 함께 대조한다. 동적 압축 CSS는 빌드에 따라 해시가 달라질 수 있다. 폰트 파일은 표시하는 문자의 유니코드 범위에 따라 브라우저가 요청한다. [고지와 라이선스](../public/licenses/pretendard.txt)를 유지한다.
 
-`node scripts/check-typeface.mjs http://localhost:3000`에서 지연·실패 중 메뉴와 지도가 동작하는지 본다. `--live-font`는 공개 CDN에서 무결성 검사와 실제 파일 전송량을 확인한다. 첫 방문과 브라우저 캐시를 분리하고, 글꼴은 Vercel 전송량 합계에서 분리한다. 한글 공유 이미지 생성 시 글꼴 대기는 최대 200ms다. QR 단독 생성은 글꼴이 필요 없다.
+`node scripts/check-typeface.mjs http://localhost:3000`에서 지연·실패 중 메뉴와 지도가 동작하는지 본다. `--live-font`는 공개 CDN에서 무결성 검사와 실제 파일 전송량을 확인한다. 첫 방문과 브라우저 캐시를 분리하고, 글꼴은 Vercel 전송량 합계에서 분리한다. 한글 공유 이미지 생성 시 글꼴 대기는 최대 200ms다. 기본 QR은 글꼴이 필요 없다. [이름 QR](sharing.md)은 사용자가 선택했을 때만 같은 출처에서 Gaegu Bold WOFF2를 읽는다. 늦거나 실패하면 기기 글꼴로 이름을 그린다.

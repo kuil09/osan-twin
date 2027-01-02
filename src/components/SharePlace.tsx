@@ -9,28 +9,32 @@ import s from "./share-place.module.css";
 
 type Props = Pick<SharedPlace,"kind"|"id"|"name"|"address">;
 
+const labels={card:"안내 이미지",named:"이름 QR",qr:"기본 QR"} as const;
+type Format=keyof typeof labels;
+const formats=Object.keys(labels) as Format[];
+
 function ShareDialog({place,close,onUse}:{place:Props;close:()=>void;onUse:()=>void}) {
   const dialog=useMediaDialog(close,true);
   const title=useId();
   const manual=useRef<HTMLInputElement>(null);
-  const [qr,setQr]=useState(false);
+  const [format,setFormat]=useState<Format>("card");
   const [attempt,retry]=useState(0);
   const [notice,setNotice]=useState("");
   const [copyByHand,setManual]=useState(false);
-  const [result,setResult]=useState<{file:File;src:string;canSend:boolean;qr:boolean}|null>();
+  const [result,setResult]=useState<{file:File;src:string;canSend:boolean;format:Format}|null>();
   const url=shareHref(place);
   const {name,address,kind,id}=place;
   useEffect(()=>{
     let active=true, src="";
-    import("@/lib/share-card").then(m=>m.sharePng({name,address,kind,id},qr)).then(file=>{
+    import("@/lib/share-card").then(m=>m.sharePng({name,address,kind,id},format)).then(file=>{
       if (!active) return;
       src=URL.createObjectURL(file);
       let canSend=false;
       try { canSend=!!navigator.share && !!navigator.canShare?.({files:[file]}) } catch {}
-      setResult({file,src,canSend,qr});
+      setResult({file,src,canSend,format});
     }).catch(()=>{if(active)setResult(null)});
     return ()=>{active=false;if(src) URL.revokeObjectURL(src)};
-  },[name,address,kind,id,qr,attempt]);
+  },[name,address,kind,id,format,attempt]);
   useEffect(()=>{
     if (copyByHand) {manual.current?.focus();manual.current?.select()}
   },[copyByHand]);
@@ -54,16 +58,16 @@ function ShareDialog({place,close,onUse}:{place:Props;close:()=>void;onUse:()=>v
     }
   }
 
-  const ready=result && result.qr===qr ? result : null;
-  const type=qr ? "QR 코드" : "안내 이미지";
+  const ready=result && result.format===format ? result : null;
+  const type=labels[format];
   return <dialog ref={dialog} className={s.dialog} aria-labelledby={title}
     onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===e.currentTarget)close()}}>
     <div className={s.body}>
       <div className={s.top}><h2 id={title}>{name} 공유하기</h2>
         <button type="button" onClick={close}>닫기</button></div>
       <div className={s.tabs} role="group" aria-label="공유 형식">
-        {["안내 이미지","QR 코드"].map((label,i)=><button type="button" key={label} aria-pressed={qr===!!i}
-          onClick={()=>{if(qr!==!!i){setResult(undefined);setQr(!!i);setNotice("")}}}>{label}</button>)}
+        {formats.map(key=><button type="button" key={key} aria-pressed={format===key}
+          onClick={()=>{if(format!==key){setResult(undefined);setFormat(key);setNotice("");setManual(false)}}}>{labels[key]}</button>)}
       </div>
       <div className={s.preview}>
         {ready ? <Image unoptimized width={360} height={360} alt={name+" "+type} src={ready.src}/> :

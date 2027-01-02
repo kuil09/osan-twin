@@ -265,6 +265,44 @@ function render(kind,point,props={}){
   return renderToStaticMarkup(createElement(view,{view:{kind,point},result}));
 }
 
+test("학교에서 연 옐로카펫은 400m 내 등록 수와 시 전체 거리순을 구별한다",()=>{
+  const schools=JSON.parse(read("../data/facilities.geojson")).features
+    .filter(f=>f.properties.t==="school_official" && f.properties.n.endsWith("초등학교"))
+    .map(f=>({name:f.properties.n,lon:f.geometry.coordinates[0],lat:f.geometry.coordinates[1]}));
+  assert.equal(schools.length,27);
+  function show(params,anchor=params.from,items=rows("yellow")) {
+    const state={kind:"yellow",...params};
+    const groups=serviceGroups(items,state,anchor);
+    const result={groups,markers:groups.flatMap(g=>g.markers),anchor,
+      data:data.yellow,selected:findService(groups,state.point)};
+    return renderToStaticMarkup(createElement(view,{view:state,result})).replace(/<[^>]*>/g,"");
+  }
+  for(const from of schools){
+    const expected=rows("yellow").filter(p=>p.nearbySchools.some(s=>s.name===from.name)).length;
+    const text=show({from});
+    assert.ok(text.includes(from.name+"에서 가까운 순 · 직선거리"),from.name);
+    assert.ok(text.includes("직선 400m 이내에 등록된 옐로카펫은 "+(expected ? expected+"곳이에요." : "없어요.")),from.name);
+    assert.ok(text.includes("오산시 전체 25곳"),from.name);
+  }
+  const from=schools.find(s=>s.name==="매홀초등학교");
+  const search={from,query:"매홀로"};
+  const match=show(search);
+  assert.match(match,/검색 결과 중 매홀초등학교에서 직선 400m 이내에 등록된 옐로카펫은 1곳이에요/);
+  assert.match(match,/검색 결과 1곳/);
+  assert.doesNotMatch(match,/오산시 전체/);
+  const point=list("yellow",search,from)[0].markers[0].id;
+  assert.match(show({...search,point}),/매홀초등학교에서 직선 237m/);
+  assert.equal(show({...search,point:undefined}),match);
+  assert.match(show({from,query:"운산초등학교"}),/검색 결과 중 매홀초등학교에서 직선 400m 이내에 등록된 옐로카펫은 없어요.*검색 결과 3곳/);
+  assert.match(show({from,query:""}),/오산시 전체 25곳/);
+  assert.doesNotMatch(show({},{...from,name:"우리집"}),/이 학교에서/);
+  assert.match(show({}),/초등학교 이름으로 검색/);
+  // The count uses the same rounded metre distance as the visible list.
+  const points=[400,401,null].map((m,i)=>({...rows("yellow")[i],lon:from.lon,
+    lat:m==null ? null : from.lat+m*180/(6371000*Math.PI)}));
+  assert.match(show({from},from,points),/옐로카펫은 1곳이에요.*오산시 전체 3곳/);
+});
+
 test("detail cards respect missing locations, ambiguous hours and safe public actions",()=>{
   const unknown={...rows("kiosk")[0],lat:null,lon:null,coordinateBasis:"none"};
   const [unmapped]=serviceGroups([unknown],{kind:"kiosk"});

@@ -12,11 +12,23 @@
 
 ## 이미지와 라이선스
 
-[안내 이미지](../src/lib/share-card.ts)는 공유창에서만 생성한다. 글꼴과 로고를 준비한 뒤 시설에 맞는 클레이 그림과 이름·주소·QR을 1080×1080 PNG로 그린다. QR 단독 파일은 같은 공개 주소를 담는다. 프로젝트에 설치한 [node-qrcode](https://github.com/soldair/node-qrcode)의 [MIT 고지](../public/licenses/qrcode.txt)를 유지한다. QR 생성용 외부 API나 이미지 업로드는 사용하지 않는다. [Web Share API](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/share)에서 파일을 지원하면 시스템 공유 메뉴를 사용한다. 파일 저장과 링크 복사는 별도로 제공하고 클립보드 권한이 없으면 선택 가능한 주소를 표시한다.
+[안내 이미지](../src/lib/share-card.ts)는 공유창에서만 생성한다. 글꼴과 로고를 준비한 뒤 시설에 맞는 클레이 그림과 이름·주소·QR을 1080×1080 PNG로 그린다. 이름 QR과 기본 QR은 같은 공개 주소를 담는다. 프로젝트에 설치한 [node-qrcode](https://github.com/soldair/node-qrcode)의 [MIT 고지](../public/licenses/qrcode.txt)를 유지한다. QR 생성용 외부 API나 이미지 업로드는 사용하지 않는다. [Web Share API](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/share)에서 파일을 지원하면 시스템 공유 메뉴를 사용한다. 파일 저장과 링크 복사는 별도로 제공하고 클립보드 권한이 없으면 선택 가능한 주소를 표시한다.
 
 오픈 그래프와 X 미리보기의 제목·설명·기준 주소에는 서버에서 찾은 공개 정보를 사용한다. Next 15에서는 `metadataBase`를 사용해 루트 주소를 변환하면 검색 매개변수가 잘린다. 최종 절대 URL 문자열을 직접 넣고 응답의 `og:url`과 `canonical`에 코드가 남는지 검사한다. 미리보기 그림은 1200×630 공용 PNG다. 시설별 이미지 생성 요청을 서버에 보내지 않는다. 재생성은 [지도 에셋](map-data.md)을 참고한다.
 
+### 이름 QR
+
+- 공유창의 **이름 QR**은 그림 중앙에 시설의 원래 이름을 손글씨로 적는다. **기본 QR**과 **안내 이미지**도 유지한다. 세 형식은 같은 `shareHref`를 열며, 이름을 URL에 덧붙이지 않는다. 중간 리디렉션이나 추적 코드는 없다.
+- [DrawOnQR](https://www.noel-friedrich.de/hqr/drawonqr/)의 그리기 방식과 [QArt](https://research.swtch.com/qart)를 검토하고 프로젝트의 [브라우저 렌더러](../src/lib/name-qr.ts)로 구현했다. 그림을 위해 주소나 패딩을 바꾸지 않는다. [DENSO WAVE의 여백 안내](https://www.qrcode.com/en/howto/code.html)와 [오류 정정 설명](https://www.qrcode.com/en/about/error_correction.html)을 참고했다. 복구 비율을 그대로 가려도 되는 면적으로 해석하지 않는다.
+- 기존 경로의 바이트 열을 버전 6으로 인코딩한다. 58바이트 이하에서는 H 등급과 최대 17×13칸, 시장 등 59~74바이트에서는 Q 등급과 최대 15×13칸을 쓴다. 이 버전의 두 등급은 오류 정정 블록이 각각 4개이고 길이가 같다. 직사각형을 모두 바꿔도 영향을 받는 코드워드는 블록당 각각 최대 9개와 8개다. 정정 한도는 각각 14개와 12개다. 외곽에는 4칸 이상 여백을 둔다. 다른 버전의 중앙 정렬 표식을 덮지 않는다.
+- 18자를 넘기거나 1080px 출력에서 48px 미만으로 줄여야 하는 이름, 더 긴 주소나 보호된 무늬가 있는 경우에는 전체 이름을 코드 아래에 적는다. 기기 글꼴에 따라 줄 너비가 달라진다. **기본 QR**은 글씨를 넣지 않으므로 작게 인쇄하거나 사용 환경이 불리할 때 선택할 수 있다.
+- [Gaegu Bold 1.00](https://fonts.google.com/specimen/Gaegu) · Copyright 2018 The Gaegu Project Authors · [SIL OFL 1.1](../public/licenses/gaegu.txt). 힌팅을 제외하고 WOFF2로 압축한 224,700바이트 글꼴은 이름 QR을 선택할 때만 같은 출처에서 읽는다. 파일 해시를 주소에 넣고 캐시한다. 1.5초 내에 받지 못하거나 글자가 빠졌으면 기기 글꼴을 사용한다. [공식 원본](https://github.com/google/fonts/tree/main/ofl/gaegu)의 `Gaegu-Bold.ttf`와 `OFL.txt`를 저장소 밖에 두고 [재생성 도구](https://github.com/kuil09/osan-twin/blob/main/tools/qr/build-font.py)의 명령으로 재생성한다. 글꼴을 갱신할 때에는 파일명과 출처 등록부, 사용하지 않는 이전 파일까지 확인한다.
+
 ## 변경 시 검증
+
+- `node --experimental-strip-types --test scripts/check-name-qr.test.mjs`에서 정정 블록별 영향 범위와 보호 칸, 이름 줄바꿈, 글꼴 지문을 검사한다. `SHOT_DIR=/tmp/osan-qr node --experimental-strip-types scripts/check-name-qr.mjs http://localhost:3000`으로 브라우저에서 생성한 기본·이름 QR과 폰트 실패 시 결과를 원래 주소와 비교한다. 다른 빈 폴더와 `--webkit`을 사용해 한 번 더 확인한다. 모의 공유만 수행한다.
+- Mac에서는 해당 폴더의 명세를 `node tools/qr/assess.mjs /tmp/osan-qr/manifest.json`에 넘긴다. [검사 도구](https://github.com/kuil09/osan-twin/tree/main/tools/qr)는 jsQR·Apple Vision·Core Image로 PNG 원본과 축소·압축·기울임·원근·메신저 카드 모사 등 9조건을 검사한다. 실제 조명·초점·인쇄물과 휴대폰 기종에 따른 판독 성공을 보장하는 시험은 아니다.
+
 
 - `rtk proxy node --experimental-strip-types --test scripts/check-share.test.mjs scripts/check-share-directory.test.mjs`로 아이콘 해상도·파일 용량·공개 식별자·유효기간·제외 조건을 대조한다.
 - 모바일과 데스크톱에서 주소가 긴 시설, 오색시장 매장, 정류장과 생활시설을 각각 열어 저장한 PNG와 QR을 직접 판독한다. `rtk proxy node scripts/check-share.mjs http://localhost:3000`과 `rtk proxy node scripts/check-share-directory.mjs http://localhost:3000`에 필요할 때 `--webkit`을 붙인다. 새 브라우저에서 열어 이름과 주소가 같은지 확인한다. 공유 취소와 복사 실패에서 원래 상세로 복귀할 수 있어야 한다.

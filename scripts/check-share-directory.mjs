@@ -161,8 +161,8 @@ async function check(place) {
     await page.waitForFunction(()=>Boolean(window.__shareClipboard));
     assert.equal(await page.evaluate(()=>window.__shareClipboard),url.href);
     await snapshot("card");
-    await button("QR 코드",dialog).tap();
-    await verifyImage(dialog.getByAltText(name+" QR 코드",{exact:true}),url.href,true);
+    await button("기본 QR",dialog).tap();
+    await verifyImage(dialog.getByAltText(name+" 기본 QR",{exact:true}),url.href,true);
     await snapshot("qr");
     if (kind==="visit") await button("닫기",dialog).tap();
     else await page.goBack();
