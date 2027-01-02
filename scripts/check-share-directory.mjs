@@ -43,9 +43,15 @@ const { seoulDay } = await import("../src/lib/service-day.ts");
 const day = seoulDay(new Date()).date;
 const readArchive = file => JSON.parse(readFileSync(new URL("lib/live/" + file + ".json",src),"utf8"));
 
-// Stub the two API calls with reviewed local rows. Use late entries so a bug
+// Stub the public API calls with reviewed local rows. Use late entries so a bug
 // that limits matching to the visible page cannot pass. No live directory reads.
 const feeds = new Map();
+const { findOsaekPay } = await import("../src/lib/osaek-pay.ts");
+const { badgeFlags, listed } = await import("../src/lib/osaek-badges.ts");
+const badgePath = "/api/osaek-pay?view=badges";
+const review = readArchive("osaek-reviewed");
+const badges = {...badgeFlags(review.items),asOf:review.asOf,stale:day!==review.asOf,validUntil:Date.now()+300000};
+feeds.set(badgePath,badges);
 function directory(kind, file, path) {
   const archive = readArchive(file);
   const target = archive.items.findLast(row => kind === "pay" ? row.point : /\d+호/.test(row.address));
@@ -57,14 +63,15 @@ function directory(kind, file, path) {
   return {kind,id:kind === "pay" ? payKey(target) : target.id,name:target.name,address:sharedStreet(target.address),path};
 }
 const rental = rentalPlaces.find(row => row.name === "소리울도서관" && row.kind === "room");
-const building = buildings.find(row => row.shops.length > 1);
-const tenant = building.shops.at(-1);
+const hasBadge = row => shop => listed(findOsaekPay(shop.name,[row.address,shop.unit].filter(Boolean).join(", ")),badges);
+const building = buildings.find(row => row.shops.length > 1 && row.shops.some(hasBadge(row)));
+const tenant = building.shops.findLast(hasBadge(building));
 assert.equal(facilities.length,5);
 const cases = [
   directory("pay","osaek-reviewed","/api/osaek-pay"),
   directory("academy","academy-directory","/api/academies"),
   {kind:"rental",id:rentalId(rental),name:rental.name,address:rental.address},
-  {kind:"market",id:building.id+"/"+tenant.name,name:tenant.name,address:building.address},
+  {kind:"market",id:building.id+"/"+tenant.name,name:tenant.name,address:building.address,path:badgePath},
   ...facilities.map(({id,name,address}) => ({kind:"visit",id,name,address})),
 ];
 assert.equal(new Set(cases.map(place => shareHref(place))).size,cases.length);
@@ -107,8 +114,9 @@ async function check(place) {
     if (u.origin !== root.origin || request.method() !== "GET") return route.abort();
     if (u.pathname.startsWith("/api/")) {
       if (!feeds.has(u.pathname)) return route.fulfill({status:503,json:{error:"Offline test"}});
-      requested.push(u.pathname+u.search);
-      return route.fulfill({json:feeds.get(u.pathname)});
+      const key = u.pathname+u.search;
+      requested.push(key);
+      return feeds.has(key) ? route.fulfill({json:feeds.get(key)}) : route.fulfill({status:400,json:{}});
     }
     if (/^\/fonts\/gaegu-qr-[a-f0-9]+\.woff2$/.test(u.pathname)) return route.continue();
     if (!request.isNavigationRequest() && ["xhr","fetch","eventsource","ping"].includes(request.resourceType()))
@@ -133,6 +141,7 @@ async function check(place) {
     assert.equal(result?.status(),200,label+" page response");
     await share.waitFor();
     assert.equal(await share.count(),1);
+    if (kind==="market") await page.getByRole("link",{name:/오색전 가맹/}).waitFor();
     const scope = page.locator(url.pathname === "/" ? ".detail-sheet" : '[aria-label="오색시장 가게와 방문 안내"]');
     assert.ok((await scope.innerText()).includes(address), label+" selected address or bus direction");
     // Capture head metadata before navigation, but check it last so a preview
