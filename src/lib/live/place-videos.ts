@@ -3,7 +3,8 @@ import { sites } from "../map/sites";
 import type { PlaceVideo } from "../map/post-label";
 import { DAY_MS, seoulDay } from "../service-day";
 import { municipalCalendar } from "../municipal-calendar";
-import { cached } from "./cache";
+import { cached, cachedAt, peekCache } from "./cache";
+import { publisherExpiry } from "./publisher-cache";
 import { mapLibraries } from "./map-libraries";
 import { channels, channelUploads, checkVideos, reviewedTitle, videoAccess, watchUrl, type Channel, type Upload } from "./youtube";
 
@@ -104,10 +105,12 @@ async function loadPlaceVideos() {
   const today=seoulDay(new Date()).date;
   let partial=false;
   const failed=()=>{partial=true;return []};
+  const entries=Object.keys(channels) as Channel[];
   const [libraries,...feeds]=await Promise.all([
-    mapLibraries().catch(failed),...(Object.keys(channels) as Channel[]).map(channel=>channelUploads(channel).catch(failed)),
+    mapLibraries().catch(failed),...entries.map(channel=>channelUploads(channel).catch(()=>{partial=true;return null})),
   ] as const);
-  const uploads=feeds.flat();
+  const sources=entries.flatMap((name,i)=>feeds[i]?["place-videos:feed:"+name]:[]);
+  const uploads=feeds.flatMap(rows=>rows??[]);
   const titles=new Map<string,string|null>();
   // Releases eventually roll out of Atom. Show only titles that are
   // currently public and still attributed to the reviewed account.
@@ -116,11 +119,15 @@ async function loadPlaceVideos() {
     try {titles.set(row.id,await reviewedTitle(row.id,row.channel))}
     catch {partial=true}
   }));
-  return {videos:selectVideos(uploads,titles,libraries,today),partial};
+  const reviewed=selection.flatMap(row=>titles.get(row.id) ?
+    [(cachedAt("place-videos:title:"+row.channel+":"+row.id)??Date.now())+DAY_MS]:[]);
+  const validUntil=Math.min(publisherExpiry(sources,partial?5*60_000:undefined),...reviewed);
+  return {videos:selectVideos(uploads,titles,libraries,today),partial,validUntil};
 }
 
 export function placeVideos() {
-  return cached("place-videos",5*60_000,loadPlaceVideos);
+  const prior=peekCache<{validUntil:number}>("place-videos");
+  return cached("place-videos",prior && prior.validUntil<=Date.now()?0:5*60_000,loadPlaceVideos);
 }
 
 // Status checks happen only after the viewer has opted in. Check a single

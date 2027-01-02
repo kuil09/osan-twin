@@ -7,7 +7,13 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import { combine, duringTerm, filterActivities, reviewed } from "../src/lib/civic-feed.ts";
+import {atomHeader, readFeedXml} from "../src/lib/live/feed-xml.ts";
 import rows from "../src/lib/civic.json" with {type:"json"};
+
+function civicSource() {
+  return ["lib/live/mp-videos.ts","lib/live/publisher-cache.ts","app/api/civic-feed/route.ts"]
+    .map(file=>readFileSync(new URL("../src/"+file,import.meta.url),"utf8")).join("\n");
+}
 
 registerHooks({
   resolve(id, ctx, next) {
@@ -29,6 +35,7 @@ registerHooks({
     return {format:"module", source, shortCircuit:true};
   },
 });
+const {DAY_MS,seoulDay}=await import("../src/lib/service-day.ts");
 const { CivicPeople }=await import("../src/components/CivicPeople.tsx");
 const { CivicActivities, CivicFeed }=await import("../src/components/CivicFeed.tsx");
 
@@ -69,7 +76,7 @@ test("임기 경계와 미래 자료를 걸러낸다",()=>{
 });
 
 test("공개 원본 이외의 출처와 광고를 제외하고 자동 조회 실패 시 저장본으로 표시", async t => {
-  const source = readFileSync(new URL("../src/app/api/civic-feed/route.ts",import.meta.url),"utf8");
+  const source = civicSource();
   const script = ts.transpileModule(source, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
   }).outputText;
@@ -86,7 +93,7 @@ test("공개 원본 이외의 출처와 광고를 제외하고 자동 조회 실
   t.mock.method(Date,"now",()=>Date.parse("2027-01-01T02:00:00+09:00"));
   let connected=true;
   const get=runInNewContext(script.replace(/^import .*$/gm,"").replace(/^export /gm,"")+"\nGET", {
-    AbortSignal, URL, Response, Date, combine, duringTerm, civic:rows, cached:(_key,_time,loader)=>loader(),
+    atomHeader, readFeedXml, DAY_MS, seoulDay, AbortSignal, URL, Response, Date, combine, duringTerm, civic:rows, cached:(_key,_time,loader)=>loader(),
     mpBlogFeed:async()=>[],
     mayorFeed:async()=>{if(!connected) throw Error("offline");return [{role:"오산시장",title:"버스 소식",date:"2026-12-31",time:"16:30",source:"시장 블로그",stage:"블로그 게시",url:"https://blog.naver.com/yooa0618/111",mentions:["오산역"]}]},
     cachedAt:()=>undefined,peekCache:()=>null,
@@ -170,7 +177,7 @@ test("시장 블로그 게시물과 시의회 공식 회의록은 서로 구분�
 test("#138 시의회는 저장 기록만 사용하고 연결이 끊긴 공식 채널만 다시 읽는다",async t=>{
   const {runInNewContext}=await import("node:vm");
   const {cached,cachedAt,peekCache}=await import("../src/lib/live/cache.ts");
-  const source=readFileSync(new URL("../src/app/api/civic-feed/route.ts",import.meta.url),"utf8");
+  const source=civicSource();
   const script=ts.transpileModule(source,{
     compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext},
   }).outputText;
@@ -180,7 +187,7 @@ test("#138 시의회는 저장 기록만 사용하고 연결이 끊긴 공식 �
   const xml="<feed><name>미남 차지호</name><uri>https://www.youtube.com/channel/"+channel+
     "</uri><entry><yt:channelId>"+channel+"</yt:channelId><yt:videoId>12345678901</yt:videoId><title>오산시 교통 소식</title><published>2026-12-31T15:12:00Z</published></entry></feed>";
   const get=runInNewContext(script.replace(/^import .*$/gm,"").replace(/^export /gm,"")+"\nGET",{
-    AbortSignal,URL,Response,Date,combine,duringTerm,civic:rows,cached,cachedAt,peekCache,
+    atomHeader,readFeedXml,DAY_MS,seoulDay,AbortSignal,URL,Response,Date,combine,duringTerm,civic:rows,cached,cachedAt,peekCache,
     mpBlogFeed:()=>cached("civic:blog:mp",1800_000,async()=>{if(++attempts===1)throw Error("offline");return []}),
     mayorFeed:()=>cached("civic:blog:mayor",1800_000,async()=>{blog++;return []}),
     getSnapshotEvents:async()=>null,
@@ -190,7 +197,7 @@ test("#138 시의회는 저장 기록만 사용하고 연결이 끊긴 공식 �
   assert.equal(partial.partial,true);
   assert.ok(partial.items.some(i=>i.title==="오산시 교통 소식"));
   assert.ok(partial.items.some(i=>i.role==="시의회"));
-  assert.match(first.headers.get("Cache-Control"),/s-maxage=60$/);
+  assert.match(first.headers.get("Cache-Control"),/s-maxage=60, must-revalidate$/);
   now+=59_999;
   await get();assert.deepEqual([attempts,videos,blog],[1,1,1]);
   now++;
@@ -200,9 +207,9 @@ test("#138 시의회는 저장 기록만 사용하고 연결이 끊긴 공식 �
   assert.equal(loaded.councilRefreshed,false);
   assert.ok(loaded.items.some(i=>i.role==="시의회"));
   // Recovering the blog must not reset the age of the other feeds.
-  assert.match(next.headers.get("Cache-Control"),/s-maxage=1740$/);
+  assert.match(next.headers.get("Cache-Control"),/s-maxage=1740, must-revalidate$/);
   now+=1_739_000;
-  assert.match((await get()).headers.get("Cache-Control"),/max-age=1, s-maxage=1$/);
+  assert.match((await get()).headers.get("Cache-Control"),/max-age=1, s-maxage=1, must-revalidate$/);
   assert.deepEqual([attempts,videos,blog],[2,1,1]);
 });
 

@@ -1,3 +1,5 @@
+import { publisherTtl } from "./publisher-cache";
+import { atomHeader, readFeedXml } from "./feed-xml";
 import { DAY_MS, seoulDay } from "../service-day";
 import { cached } from "./cache";
 import { field } from "./feed-field";
@@ -9,7 +11,7 @@ export const channels = {
 } as const;
 export type Channel = keyof typeof channels;
 export type Upload = { id:string; channel:Channel; title:string; date:string; time?:string };
-const ttl = 30 * 60_000;
+const ttl = publisherTtl;
 export const watchUrl = (id:string) => "https://www.youtube.com/watch?v="+id;
 
 function publicTitle(s:unknown):s is string {
@@ -21,10 +23,9 @@ function publicTitle(s:unknown):s is string {
 // HTML player, descriptions, thumbnails and any links in the release.
 export function parseUploads(xml:string, channel:Channel, now:Date) {
   const account=channels[channel];
-  const header=xml.split("<entry>",1)[0];
+  const header=atomHeader(xml);
   const uri="https://www.youtube.com/channel/"+account.id;
-  if(!header.includes("<feed ") || field(header,"uri")!==uri || field(header,"name")!==account.name ||
-      !xml.trimEnd().endsWith("</feed>") || !xml.includes("<entry>")) throw Error("Unexpected video channel");
+  if(field(header,"uri")!==uri || field(header,"name")!==account.name) throw Error("Unexpected video channel");
   const rows:Upload[]=[];
   const seen=new Set<string>();
   for(const [,entry] of xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)) {
@@ -48,8 +49,7 @@ export function channelUploads(channel:Channel) {
   return cached("place-videos:feed:"+channel,ttl,async()=>{
     const response=await fetch("https://www.youtube.com/feeds/videos.xml?channel_id="+channels[channel].id,
       {cache:"no-store",redirect:"error",signal:AbortSignal.timeout(3200)});
-    if(!response.ok)throw Error("Unavailable video channel");
-    return parseUploads(await response.text(),channel,new Date());
+    return parseUploads(await readFeedXml(response),channel,new Date());
   });
 }
 

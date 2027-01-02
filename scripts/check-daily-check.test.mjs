@@ -15,6 +15,7 @@ const stub = body=>({url:"data:text/javascript,"+encodeURIComponent(body),shortC
 registerHooks({resolve(id,ctx,next) {
   if (!ctx.parentURL?.startsWith(src.href)) return next(id,ctx);
   if (id==="@/lib/db") return stub("export const sql=(...args)=>globalThis.mockSql(...args)");
+  if (id==="@/lib/live/publisher-check") return stub("export const checkPublishers=async()=>globalThis.publisherProbe()");
   if (id==="@/lib/live/daily-directories") return stub("export const refreshDirectories=async()=>globalThis.lists()");
   if (id==="@/lib/live/local-refresh") return stub("export const calendarCapacity=48;export const sweepCalendar=async()=>globalThis.school()");
   if (id==="@/lib/live/benefits") return stub("export const refreshBenefits=async()=>globalThis.gov()");
@@ -116,9 +117,17 @@ test("동시 실행 중 한 건만 원본에 접근한다. 운영자 조회는 �
     OSAN_USAGE_REPORT_SHA256:createHash("sha256").update(read).digest("hex")};
   t.after(async()=>{
     await pg.close();process.env=env;
-    for(const k of ["mockSql","school","lists","gov"])delete globalThis[k];
+    for(const k of ["mockSql","school","lists","gov","publisherProbe"])delete globalThis[k];
   });
-  let tries=0,schools=0,paid=0,gets=0,relay=0;
+  let tries=0,schools=0,paid=0,gets=0,relay=0,probes=0;
+  globalThis.publisherProbe=()=>{
+    probes++;
+    const at=Date.now();
+    const data=Object.fromEntries(["city-blog","mp-blog","mayor-blog","city-video","mp-video","art-video","culture-video"]
+      .map(k=>[k,{status:"ok",attemptedAt:at,successAt:at,count:0}]));
+    if(probes===1)data["mp-video"]={status:"timeout",attemptedAt:at,successAt:at-86400000};
+    return data;
+  };
   globalThis.mockSql=async (sql,params)=>sql.includes("usage_daily")?[]:(await pg.query(sql,params)).rows;
   globalThis.school=()=>schools++;
   globalThis.lists=()=>{tries++;return {jobs:"partial",academies:"ok",pay:"reviewed"};};
@@ -191,7 +200,15 @@ test("동시 실행 중 한 건만 원본에 접근한다. 운영자 조회는 �
   const v2=await get({"x-osan-freshness":"2"});
   assert.equal(v2.status,200);
   const {freshness:extended}=await v2.json();
-  assert.equal(extended.items.length,view.items.length+10);
+  assert.equal(extended.items.length,view.items.length+17);
+  assert.equal(probes,1);
+  assert.equal(extended.items.find(r=>r.id==="feed-mp-video").state,"error");
+  assert.equal(extended.items.find(r=>r.id==="feed-mp-video").count,undefined);
+  assert.equal(extended.items.find(r=>r.id==="feed-city-blog").count,0);
+  assert.equal(extended.items.find(r=>r.id==="feed-city-blog").state,"ok");
+  assert.equal(view.items.some(r=>r.id.startsWith("feed-")),false);
+  assert.equal(result.find(x=>x.state==="partial").publisherFailures,1);
+  assert.match(extended.items.find(r=>r.id==="daily").detail,/공식 소식/);
   assert.ok(extended.items.every(item=>/^[a-z0-9-]{1,40}$/.test(item.id)));
   assert.equal(extended.budgets.length,14);
   assert.equal(extended.items.find(x=>x.id==="water").state,"attention");

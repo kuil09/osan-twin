@@ -16,6 +16,7 @@ export async function summaries() {
     select id, jsonb_build_object('saved',saved,'day',p->'day','successAt',p->'successAt') ||
       case when id='daily-data-check-v1' then jsonb_build_object(
         'startedAt',p->'startedAt','finishedAt',p->'finishedAt','partial',p->'partial',
+        'publishers',p->'publishers','publisherFailures',p->'publisherFailures',
         'directories',p->'directories','calendar',p->'calendar','portal',p->'portal','portalSuccessAt',p->'portalSuccessAt')
       when id='neis-school-calendar-v1' then
         case when p->'progress'->>'day' is not null then

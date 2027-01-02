@@ -122,6 +122,8 @@ test("oEmbed 게시자 대조, 비공개·삭제는 숨기고 응답 HTML 미사
 });
 
 test("위치나 키가 없는 공용 목록, 동시 요청 병합, 명시적 재생 선택 후에만 묶음 상태 조회",async t=>{
+  const at=Date.parse("2027-01-02T12:00:00+09:00");
+  t.mock.timers.enable({apis:["Date"],now:at});
   const key=process.env.YOUTUBE_DATA_API_KEY;
   t.after(()=>{if(key==null)delete process.env.YOUTUBE_DATA_API_KEY;else process.env.YOUTUBE_DATA_API_KEY=key});
   delete process.env.YOUTUBE_DATA_API_KEY;
@@ -153,6 +155,12 @@ test("위치나 키가 없는 공용 목록, 동시 요청 병합, 명시적 재
   assert.equal(data.videos[0].video.checkPlayer,true);
   assert.equal(JSON.stringify(data).includes("test-only-key"),false);
   assert.match(responses[0].headers.get("cache-control"),/s-maxage=1800/);
+  assert.equal(data.validUntil,at+1800_000);
+  t.mock.timers.tick(1798_900);
+  const late=await list();
+  assert.match(late.headers.get("cache-control"),/max-age=1, s-maxage=1,/);
+  assert.equal((await late.json()).validUntil,data.validUntil);
+  assert.equal(calls.filter(u=>u.pathname.includes("/feeds/")).length,3);
   assert.deepEqual(await (await players()).json(),{ids:[videoId]});
   assert.deepEqual(await (await players()).json(),{ids:[videoId]});
   assert.equal(calls.filter(u=>u.hostname.includes("googleapis")).length,1);

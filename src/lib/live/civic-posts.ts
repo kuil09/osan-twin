@@ -1,3 +1,5 @@
+import { publisherTtl } from "./publisher-cache";
+import { assertEntries, readFeedXml } from "./feed-xml";
 import { blogQuote, blogSummary } from "./civic-reading";
 import { field } from "./feed-field";
 import { duringTerm, type Entry } from "../civic-feed";
@@ -87,7 +89,7 @@ function published(raw:string) {
 
 export function parseCivicPosts(xml:string,role:Role,now:Date):Post[] {
   const {id,name,source,categories}=feeds[role];
-  if (xml.length>1_000_000 || /<!DOCTYPE/i.test(xml)) throw new Error("Invalid civic RSS");
+  if (xml.length>1_000_000 || /<!DOCTYPE|<!ENTITY/i.test(xml) || !/^(?:<\?xml[^>]*>\s*)?<rss(?:\s[^>]*)?>/.test(xml.trimStart())) throw new Error("Invalid civic RSS");
   // Keep text that resembles XML inside a CDATA block out of the tag parser.
   const channel=xml.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,(_,s:string)=>
     s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"))
@@ -96,6 +98,7 @@ export function parseCivicPosts(xml:string,role:Role,now:Date):Post[] {
   const base="https://blog\\.naver\\.com/"+id;
   if (!channel || !header || field(header,"title")!==name ||
       !new RegExp("^"+base+tracking+"$").test(field(header,"link"))) throw new Error("Unexpected civic RSS channel");
+  assertEntries(channel,"item");
   const today=seoulDay(now).date;
   // The MP's blog is less frequent than the daily city and mayor feeds.
   // The older posts are dated and confined to the individual's reading view.
@@ -130,8 +133,7 @@ async function recent(role:Role,now:Date):Promise<Post[]> {
   if (role!=="오산시청" && !leaders.some(person=>person.role===role && person.channels.some(c=>c.feed===url)))
     throw new Error("Unverified member feed");
   const response=await fetch(url,{cache:"no-store",redirect:"error",signal:AbortSignal.timeout(3000)});
-  if (!response.ok) throw new Error("Civic RSS unavailable");
-  return parseCivicPosts(await response.text(),role,now);
+  return parseCivicPosts(await readFeedXml(response),role,now);
 }
 
 export async function recentMayorPosts(now=new Date()) { return recent("오산시장",now); }
@@ -139,6 +141,6 @@ export async function recentCityPosts(now=new Date()) { return recent("오산시
 
 // Both public endpoints reuse a source response even on concurrent cold starts
 // inside the same process. A failed fetch must not replace a valid empty feed.
-export const mayorFeed=()=>cached("civic:blog:mayor",30*60_000,()=>recentMayorPosts());
-export const mpBlogFeed=()=>cached("civic:blog:mp",30*60_000,()=>recent("국회의원",new Date()));
-export const cityFeed=()=>cached("civic:blog:city",30*60_000,()=>recentCityPosts());
+export const mayorFeed=()=>cached("civic:blog:mayor",publisherTtl,()=>recentMayorPosts());
+export const mpBlogFeed=()=>cached("civic:blog:mp",publisherTtl,()=>recent("국회의원",new Date()));
+export const cityFeed=()=>cached("civic:blog:city",publisherTtl,()=>recentCityPosts());

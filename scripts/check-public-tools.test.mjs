@@ -33,7 +33,7 @@ test("llms index starts with H1 and abstract, using first-party public links",()
     "/#services","/#services/kiosk","/#services/shelter","/#services/charger","/#services/ice",
     "/#services/grit","/#services/yellow","/#services/care","/#services/inspection",
     "/#schools","/#academies","/#site-osan-station","/#traffic","/#cctv/osan-ic","/#cctv/stadium","/#cctv/unam",
-    "/#civic","/#videos","/sources","/webmcp.md","/api/calendar","/api/jobs","/api/municipal","/api/live",
+    "/#civic","/#videos","/sources","/webmcp.md","/api/calendar","/api/events","/api/jobs","/api/municipal","/api/live",
     "/api/osaek-pay","/api/school-meals?school=7679089","/api/school-calendar?school=7679089",
     "/api/school-classes?school=7679089&week=0","/api/academies","/api/bus-stops",
     "/api/arrivals?stationId=223000268&only=timetable","/api/station-times?line=metro&direction=up&day=today",

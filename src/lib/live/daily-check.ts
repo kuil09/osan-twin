@@ -1,3 +1,4 @@
+import { checkPublishers, type PublisherChecks } from "@/lib/live/publisher-check";
 import { sql } from "@/lib/db";
 import { seoulDay } from "@/lib/service-day";
 import { refreshDirectories } from "@/lib/live/daily-directories";
@@ -36,8 +37,8 @@ export async function dailyCheck() {
     returning payload`, [id, JSON.stringify({day,startedAt,finishedAt:0}), day]);
   if (!lease) return { state: "duplicate" as const };
 
-  const prior = JSON.parse(lease.payload) as { successAt?:number; portalSuccessAt?:number; portal?:Portal };
-  const [lists, benefits, calendar, portal] = await Promise.all([
+  const prior = JSON.parse(lease.payload) as { successAt?:number; portalSuccessAt?:number; portal?:Portal; publishers?:PublisherChecks };
+  const [lists, benefits, calendar, portal, publishers] = await Promise.all([
     refreshDirectories(startedAt).catch(() => ({ jobs:"error", pay:"error", academies:"error" } as const)),
     refreshBenefits(day).catch(()=>"error" as const),
     calendarStatus(day).catch(()=>false),
@@ -45,6 +46,7 @@ export async function dailyCheck() {
       total:catalog.items.length, attempted:0,
       changes:catalog.items.map(({id})=>({id,kind:"failed",fields:[] as string[]})),
     })),
+    checkPublishers(day,prior.publishers).catch(()=>null),
   ]);
   const directories = {...lists,benefits};
   const changed = portal.changes.filter(row=>row.kind==="changed").length;
@@ -55,10 +57,12 @@ export async function dailyCheck() {
     if (previous?.fields.length) entry.fields = previous.fields;
   }
   const finishedAt = Date.now();
-  const partial = !calendar || failed.length > 0 ||
+  const publisherFailures = publishers
+    ? Object.values(publishers).filter(p=>p.status!=="ok" && p.status!=="inactive").length : 7;
+  const partial = publisherFailures>0 || !calendar || failed.length > 0 ||
     Object.values(directories).some(state=>state!=="ok" && state!=="reviewed");
   const record = {
-    day, startedAt, finishedAt, directories, calendar, portal, partial,
+    day, startedAt, finishedAt, directories, calendar, portal, partial, publishers, publisherFailures,
     successAt: partial ? prior.successAt ?? 0 : finishedAt,
     portalSuccessAt: failed.length ? prior.portalSuccessAt ?? 0 : finishedAt,
   };
@@ -71,6 +75,6 @@ export async function dailyCheck() {
   if (!updated.length) throw Error("Daily check could not be published");
   return {
     state: partial ? "partial" as const : "complete" as const,
-    directories, calendar, changed, failed: failed.length, attempted: portal.attempted,
+    directories, calendar, changed, publisherFailures, failed: failed.length, attempted: portal.attempted,
   };
 }

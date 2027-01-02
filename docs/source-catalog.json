@@ -190,7 +190,7 @@
     "use": "접수·행사와 게시일을 구분하고 출처, 학교 코드, 날짜와 제목으로 중복을 제거한다. 자동으로 갱신되는 부분만 현재 자료로 다룬다.",
     "files": ["data/events.json", "data/local_events.json", "data/changes.json", "data/osan_life.json", "data/sources.json", "src/lib/live/verified-notices.json"],
     "routes": ["calendar", "events", "life", "municipal-documents", "osan-notices"],
-    "code": ["src/lib/incoming.ts", "src/lib/local-data.ts", "src/lib/live/events.ts", "src/lib/live/local-refresh.ts", "src/lib/live/notice-feed.ts", "src/lib/live/portal-board.ts", "src/lib/municipal-minutes.ts", "src/lib/event-calendar.ts", "src/lib/life-timing.ts", "src/lib/osan-notices.ts", "src/lib/public-exposure.ts", "migrations/002_local_refresh.sql", "src/lib/current-articles.ts", "src/lib/calendar-link.ts"],
+    "code": ["src/lib/incoming.ts", "src/lib/local-data.ts", "src/lib/live/events.ts", "src/lib/live/publisher-cache.ts", "src/lib/live/feed-xml.ts", "src/lib/live/local-refresh.ts", "src/lib/live/notice-feed.ts", "src/lib/live/portal-board.ts", "src/lib/municipal-minutes.ts", "src/lib/event-calendar.ts", "src/lib/life-timing.ts", "src/lib/osan-notices.ts", "src/lib/public-exposure.ts", "migrations/002_local_refresh.sql", "src/lib/current-articles.ts", "src/lib/calendar-link.ts"],
     "tests": ["scripts/check-event-calendar.test.mjs", "scripts/check-events.test.mjs", "scripts/check-current-articles.test.mjs", "scripts/check-notice-feed.test.mjs", "scripts/check-notice-closures.test.mjs", "scripts/check-portal-board.test.mjs", "scripts/check-neighborhood-changes.test.mjs"],
     "views": ["src/components/LifeContent.tsx", "src/components/CalendarArticle.tsx", "src/components/EventCalendar.tsx", "src/components/CityNotices.tsx", "src/components/ApplicationList.tsx"]
   },
@@ -281,8 +281,8 @@
     "use": "발행 주체·게시일·활동일을 나누고 링크와 공개 피드를 구분한다. 페이스북은 개인별로 비로그인 표시 범위를 따로 점검한다. 지도에는 연결 근거가 있는 지점만 노출한다.",
     "files": ["src/lib/civic.json", "src/lib/live/civic-council.json", "src/lib/live/civic-leaders.json"],
     "routes": ["civic-feed", "local-posts"],
-    "code": ["src/lib/civic-feed.ts", "src/lib/civic-publication.ts", "src/lib/civic-records.ts", "src/lib/live/civic-posts.ts", "src/lib/live/map-posts.ts", "src/lib/live/map-libraries.ts", "src/lib/live/civic-reading.ts", "src/lib/live/feed-field.ts", "src/lib/map/post-label.ts"],
-    "tests": ["scripts/check-civic-feed.test.mjs", "scripts/check-civic-people.mjs", "scripts/check-civic-posts.test.mjs", "scripts/check-map-post.test.mjs"],
+    "code": ["src/lib/civic-feed.ts", "src/lib/civic-publication.ts", "src/lib/civic-records.ts", "src/lib/live/civic-posts.ts", "src/lib/live/mp-videos.ts", "src/lib/live/publisher-cache.ts", "src/lib/live/feed-xml.ts", "src/lib/live/map-posts.ts", "src/lib/live/map-libraries.ts", "src/lib/live/civic-reading.ts", "src/lib/live/feed-field.ts", "src/lib/map/post-label.ts"],
+    "tests": ["scripts/check-civic-feed.test.mjs", "scripts/check-publishers.test.mjs", "scripts/check-civic-people.mjs", "scripts/check-civic-posts.test.mjs", "scripts/check-map-post.test.mjs"],
     "views": ["src/components/CivicFeed.tsx", "src/components/CivicPeople.tsx", "src/components/CivicFacebook.tsx", "src/components/LocalPosts.tsx"]
   },
   {
@@ -294,8 +294,8 @@
     "use": "영상 식별자와 게시 주체를 확인하고 장소 단위로 연결한다. 재생 동작과 목록 조회를 분리한다.",
     "files": ["public/youtube-16.svg"],
     "routes": ["place-videos", "place-videos/players"],
-    "code": ["src/lib/live/place-videos.ts", "src/lib/live/youtube.ts", "src/lib/live/feed-field.ts"],
-    "tests": ["scripts/check-place-videos.test.mjs"],
+    "code": ["src/lib/live/place-videos.ts", "src/lib/live/youtube.ts", "src/lib/live/feed-xml.ts", "src/lib/live/publisher-cache.ts", "src/lib/live/feed-field.ts"],
+    "tests": ["scripts/check-place-videos.test.mjs", "scripts/check-publishers.test.mjs"],
     "views": ["src/components/YouTubePlayer.tsx", "src/components/PlaceVideos.tsx"]
   },
   {
@@ -372,7 +372,7 @@
     "use": "기본·확장 동의를 나눠 메뉴와 활용도 등 일별 합계만 저장한다. 방문자 ID·주소·시설명·검색어·URL은 통계에 넣지 않는다.",
     "files": [],
     "routes": ["usage"],
-    "code": ["src/lib/usage.ts", "src/lib/usage-client.ts", "src/lib/request-budget.ts", "migrations/004_usage.sql", "migrations/005_usage_metrics.sql", "src/lib/live/freshness-view.ts", "src/lib/live/freshness.ts"],
+    "code": ["src/lib/usage.ts", "src/lib/usage-client.ts", "src/lib/request-budget.ts", "migrations/004_usage.sql", "migrations/005_usage_metrics.sql", "src/lib/live/freshness-view.ts", "src/lib/live/freshness.ts", "src/lib/live/publisher-check.ts"],
     "tests": ["scripts/check-usage.test.mjs", "scripts/check-usage-metrics.test.mjs", "scripts/check-request-budget.test.mjs", "scripts/check-usage-actions.mjs", "scripts/check-usage-dashboard.mjs", "scripts/check-usage-consent.mjs", "scripts/check-resident-privacy.mjs", "scripts/check-daily-check.test.mjs"],
     "views": ["src/components/PrivacyChoices.tsx", "src/components/ReviewedAdSlot.tsx", "src/components/HomePins.tsx", "src/components/HomeApp.tsx", "src/components/SharePlace.tsx", "src/components/Directions.tsx", "src/components/DirectionOptions.tsx"]
   },
@@ -385,7 +385,7 @@
     "use": "manifest는 초기 패키지의 지정 파일만 검증한다. 파일 공개 허용 목록과 서버 전용 자료를 따로 검사한다. 중계기는 운영 서버를 인증한 뒤 캐시와 호출 예산을 확인한다. pilot과 cleanup은 초기 기획·감사 근거다. 운영 전용 일일 점검은 자료별로 기존 캐시를 사용하고 배포 정보 차이를 기록한다. 읽기 전용 운영 보고서에서만 확인한다.",
     "files": ["public/robots.txt", "data/manifest.json", "data/pilot.json", "data/cleanup.json", "public/licenses/pretendard.txt", "public/file.svg", "public/globe.svg", "public/next.svg", "public/vercel.svg", "public/window.svg"],
     "routes": ["data-refresh"],
-    "code": ["src/lib/request-budget.ts", "src/lib/live/cache.ts", "src/lib/live/provider-request.ts", "src/lib/live/client-cache.ts", "src/lib/live/proxy.ts", "src/lib/live/service-key.ts", "src/lib/live/sanitize.ts", "src/lib/public-tools.ts", "relay/src/index.ts", "relay/src/xml.ts", "relay/wrangler.jsonc", "scripts/migrate.mjs", "next.config.ts", "vercel.json", "public/llms.txt", "public/webmcp.md", "src/lib/format.ts", "src/lib/labels.ts", "scripts/check-sources.mjs", "package.json", "scripts/check-source-site.mjs", "scripts/prepare-web-release.py", "relay/src/relay-guard.ts", "src/lib/live/provider-budget.ts", "src/lib/live/public-directory.ts", "src/lib/live/daily-check.ts", "src/lib/live/daily-directories.ts", "src/lib/live/freshness-view.ts", "src/lib/live/freshness.ts", "scripts/portal-release-core.mjs"],
+    "code": ["src/lib/request-budget.ts", "src/lib/live/cache.ts", "src/lib/live/publisher-check.ts", "src/lib/live/daily-check.ts", "src/lib/live/provider-request.ts", "src/lib/live/client-cache.ts", "src/lib/live/proxy.ts", "src/lib/live/service-key.ts", "src/lib/live/sanitize.ts", "src/lib/public-tools.ts", "relay/src/index.ts", "relay/src/xml.ts", "relay/wrangler.jsonc", "scripts/migrate.mjs", "next.config.ts", "vercel.json", "public/llms.txt", "public/webmcp.md", "src/lib/format.ts", "src/lib/labels.ts", "scripts/check-sources.mjs", "package.json", "scripts/check-source-site.mjs", "scripts/prepare-web-release.py", "relay/src/relay-guard.ts", "src/lib/live/provider-budget.ts", "src/lib/live/public-directory.ts", "src/lib/live/daily-check.ts", "src/lib/live/daily-directories.ts", "src/lib/live/freshness-view.ts", "src/lib/live/freshness.ts", "scripts/portal-release-core.mjs"],
     "tests": ["scripts/check-typeface.mjs", "scripts/check-traffic-cost.test.mjs", "scripts/check-request-budget.test.mjs", "relay/check-private-relay.test.mjs", "relay/test-auth.mjs", "scripts/check-mobile-navigation.mjs", "scripts/check-detail-journey.mjs", "scripts/check-daily-dates.mjs", "scripts/check-home-finder.mjs", "scripts/check-home-pins.mjs", "scripts/check-weather-ui.mjs", "scripts/check-traffic-ui.mjs", "scripts/check-theme.mjs", "scripts/check-live-cache.test.mjs", "scripts/check-provider-request.test.mjs", "scripts/check-public-tools.test.mjs", "scripts/check-webmcp.mjs", "scripts/check-source-dates.test.mjs", "scripts/check-source-catalog.test.mjs", "scripts/check-source-site.test.mjs", "scripts/check-web-release.test.mjs", "scripts/check-client-requests.test.mjs", "scripts/check-provider-budget.test.mjs", "scripts/check-public-directory.test.mjs", "scripts/check-daily-check.test.mjs", "scripts/check-daily-directories.test.mjs"],
     "views": ["src/components/MapPage.tsx", "src/components/HomeApp.tsx", "src/components/usePanelStack.ts", "src/components/PublicTools.tsx", "src/components/AppShell.tsx", "src/app/layout.tsx", "src/app/page.tsx", "src/app/map/page.tsx", "src/app/search/page.tsx", "src/app/sources/page.tsx"]
   },

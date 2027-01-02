@@ -1,3 +1,4 @@
+import { publicationHeaders, publisherExpiry } from "@/lib/live/publisher-cache";
 import { mapLibraries } from "@/lib/live/map-libraries";
 import { cityFeed, mayorFeed } from "@/lib/live/civic-posts";
 import { mapPosts, safeDuringOutage } from "@/lib/live/map-posts";
@@ -17,7 +18,7 @@ export async function GET(request: Request) {
   const rows=[...(city ?? []),...(mayor ?? [])];
   const complete=city!==null && mayor!==null;
   const posts=mapPosts(complete ? rows : rows.filter(row=>safeDuringOutage(row.title)),new Date(),libraries);
-  return Response.json({posts,partial:!complete},{
-    headers:{"Cache-Control":complete ? "public, max-age=60, s-maxage=1800" : "public, max-age=15, s-maxage=60"},
-  });
+  const validUntil=publisherExpiry([...(city?["civic:blog:city"]:[]),...(mayor?["civic:blog:mayor"]:[])],
+    complete?undefined:60_000);
+  return Response.json({posts,partial:!complete,validUntil},{headers:publicationHeaders(validUntil,!complete)});
 }

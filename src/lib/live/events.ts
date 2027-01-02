@@ -1,3 +1,4 @@
+import { publisherExpiry } from "./publisher-cache";
 import { readDataJson, type EventsFile, type TwinEvent } from "@/lib/data";
 import { cached, cachedAt } from "@/lib/live/cache";
 import { cityFeed } from "@/lib/live/civic-posts";
@@ -35,6 +36,7 @@ function classify(title: string) {
 
 type SourceStatus = { status: "saved" | "ok" | "unavailable"; items: number; asOf?: string };
 export type EventsPayload = {
+  validUntil?: number; partial?:boolean;
   generated_at_kst: string;
   source_mode: "live" | "snapshot" | "mixed";
   fallback_notes: string[];
@@ -139,5 +141,7 @@ export async function getCitizenEvents(): Promise<EventsPayload> {
     }
   }
   events.sort((a, b) => Date.parse(b.published_at_kst!) - Date.parse(a.published_at_kst!));
-  return { ...archive, source_mode: added ? "mixed" : "snapshot", events };
+  const partial=releases.some(rows=>rows===null);
+  const validUntil=publisherExpiry(feeds.flatMap((feed,i)=>releases[i]?[feed.key]:[]),partial?60_000:undefined);
+  return { ...archive, validUntil, partial, source_mode: added ? "mixed" : "snapshot", events };
 }

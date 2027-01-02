@@ -1,3 +1,4 @@
+import type { PublisherChecks } from "./publisher-check";
 import { DAY_MS, seoulDay } from "@/lib/service-day";
 import { TRAFFIC_MAX_AGE } from "@/lib/live/traffic-time";
 import { policy } from "@/lib/live/provider-budget";
@@ -23,6 +24,7 @@ type Change = { id:string; name:string; kind:"changed"|"failed"; fields:string[]
 type Budget = { name:string; used:number; limit:number; period:"일"|"월" };
 type Directory = "jobs"|"pay"|"academies"|"benefits";
 type Summary = {
+  publishers?:PublisherChecks; publisherFailures?:number;
   day?:string|number; saved?:number; successAt?:number; attemptedAt?:number; retryAt?:number;
   startedAt?:number; finishedAt?:number; partial?:boolean; calendar?:boolean; portalSuccessAt?:number;
   directories?:Partial<Record<Directory,string>>;
@@ -237,6 +239,32 @@ function reviewItems(day:string):Item[] {
   }];
 }
 
+const publisherNames:Record<keyof PublisherChecks,string> = {
+  "city-blog":"오산시 블로그", "mayor-blog":"오산시장 블로그", "mp-blog":"국회의원 블로그",
+  "city-video":"오산시 유튜브", "culture-video":"오산문화재단 유튜브",
+  "art-video":"오산시립미술관 유튜브", "mp-video":"국회의원 유튜브",
+};
+
+function morningFeeds(check:Summary, next:number, now:number):Item[] {
+  return (Object.keys(publisherNames) as Array<keyof PublisherChecks>).map(key=>{
+    const base={id:"feed-"+key,name:publisherNames[key],group:"정기 점검" as const};
+    const row=check.publishers?.[key];
+    const attemptedAt=time(row?.attemptedAt), successAt=time(row?.successAt);
+    if(row?.status==="inactive") return {...base,state:"waiting",status:"임기 외",detail:"임기 중인 인물의 공식 채널만 확인합니다."};
+    if(!row || !attemptedAt || attemptedAt>now) return {...base,state:"waiting",status:"정기 점검 대기",retryAt:next,
+      detail:"다음 아침에 발행처의 공식 목록을 확인합니다."};
+    const total=count(row.count);
+    const ok=row.status==="ok" && total!==undefined && successAt && successAt<=now &&
+      successAt>=attemptedAt-30*60_000;
+    return {...base,attemptedAt,retryAt:next,successAt:successAt && successAt<=now?successAt:undefined,
+      state:ok?(now-attemptedAt>26*HOUR?"attention":"ok"):"error",
+      status:ok?"점검 당시 수신":row.status==="timeout"?"응답 시간 초과":"수신 실패",
+      count:ok?total:undefined,
+      detail:ok?"마지막 정기 점검에서 공개 기준을 통과한 글·영상 수입니다. 화면에서는 기간과 중복을 다시 확인합니다.":
+        "마지막 정기 점검에서 목록을 검증하지 못했습니다. 새 글이 없다는 뜻은 아닙니다."};
+  });
+}
+
 export function freshnessView(now:number, rows:FreshnessRow[]|null, relay:RelayStats|null, services?:ServiceStats|null) {
   const day = seoulDay(new Date(now)).date;
   const start = Date.parse(day+"T00:00:00+09:00");
@@ -258,6 +286,7 @@ export function freshnessView(now:number, rows:FreshnessRow[]|null, relay:RelayS
     .filter(id=>!["ok","reviewed"].includes(check.directories?.[id]??"")).map(id=>directoryNames[id]);
   if (check.calendar===false) pending.push("학사일정");
   if (failed || missed) pending.push("공공데이터포털");
+  if (count(check.publisherFailures)) pending.push("공식 소식");
   const group = "정기 점검";
   items.push({
     id:"daily",group,name:"매일 오전 5시대 점검",attemptedAt:last,successAt:time(check.successAt),
@@ -317,6 +346,7 @@ export function freshnessView(now:number, rows:FreshnessRow[]|null, relay:RelayS
   }
   for (const id of ["traffic","events"] as const) items.push(roadItem(id,relay?.[id],now,budgets));
   if (services!==undefined) {
+    if (rows) items.push(...morningFeeds(check,next,now));
     for (const key of Object.keys(serviceNames) as Service[])
       items.push(serviceItem(key,services?.[key],now,budgets));
   }

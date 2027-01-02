@@ -193,7 +193,7 @@ test("시 공식 피드와 문화재단 영상을 해당 기관 행에만 표시
 
 test("#172 소식·시의회에서 검색 피드와 기관 게시판 HTML을 자동 수집하지 않는다", () => {
   const events = read("src/lib/live/events.ts");
-  const civic = read("src/app/api/civic-feed/route.ts");
+  const civic = read("src/app/api/civic-feed/route.ts")+"\n"+read("src/lib/live/mp-videos.ts");
   assert.doesNotMatch(events, /news\.google\.com|\bfetch\s*\(|portalList\s*\(/);
   assert.match(events, /cityFeed/);
   assert.match(events, /channelUploads/);

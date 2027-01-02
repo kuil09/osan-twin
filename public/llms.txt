@@ -6,12 +6,13 @@
 
 ## 일정과 생활 정보
 
-생활편의, 일정·공지, 일자리·지원, 공사·개발, 시정·의정 순으로 이동합니다. `local_events`는 일정과 모집, `events`는 게시 소식입니다. 접수와 행사 날짜, 장기 행사의 휴관일을 구분하세요. 날씨는 `weather.observed_at`과 `estimated`를 함께 읽고 `snapshot`은 현재 관측으로 안내하지 마세요. 대여 품목 수는 실시간 재고와 다릅니다.
+생활편의, 일정·공지, 일자리·지원, 공사·개발, 시정·의정 순으로 이동합니다. `local_events`는 일정과 모집, `events`는 게시 소식입니다. 아래 공식 게시 소식 JSON에서 발행처별 `board_fetch_status`의 `saved`는 저장본, `unavailable`은 조회 실패를 뜻합니다. `validUntil`(유닉스 밀리초)이 지나면 게시 소식을 다시 조회하세요. 조회 실패를 새 글이 없다는 뜻으로 해석하지 마세요. 접수와 행사 날짜, 장기 행사의 휴관일을 구분하세요. 날씨는 `weather.observed_at`과 `estimated`를 함께 읽고 `snapshot`은 현재 관측으로 안내하지 마세요. 대여 품목 수는 실시간 재고와 다릅니다.
 
 - [오산 일정 달력](https://osan-twin.vercel.app/#calendar)
 - [장기 행사와 전시](https://osan-twin.vercel.app/#calendar/periods)
 - [일정과 공지 JSON](https://osan-twin.vercel.app/api/calendar)
 - [공공시설 연락처, 공지와 공원 관리기관 JSON](https://osan-twin.vercel.app/api/municipal)
+- [공식 게시 소식 JSON](https://osan-twin.vercel.app/api/events)
 - [오산 날씨 JSON](https://osan-twin.vercel.app/api/live)
 - [공구, 도서관 공간과 측정기 대여](https://osan-twin.vercel.app/#rentals)
 
