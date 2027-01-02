@@ -1,5 +1,6 @@
 import { benefitsFeed, feedTtl } from "@/lib/live/benefits";
 
+export const maxDuration = 30;
 export const dynamic = "force-dynamic";
 export const preferredRegion = "icn1";
 

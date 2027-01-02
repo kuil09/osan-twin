@@ -237,3 +237,7 @@ node scripts/check-osaek-pay.mjs "$base"
 ### 생활시설과 브랜드 에셋
 
 [생활시설](local-services.md)의 좌표와 [모형](../src/lib/map/local-points.ts)은 선택한 종류별로만 그린다. [점토 모형](../scripts/service-icons.mjs)과 [내보내기](../scripts/render-brand.mjs)를 수정한 뒤 한글 글꼴과 Chrome이 있는 제작 환경에서 `rtk proxy node scripts/render-station-icons.mjs --services`를 실행한다. `public/clay/service-*.webp`와 `osan-twin.png`(112px), `osan-touch.png`(180px), `osan-preview.png`(1200×630), `src/app/favicon.ico`(16·32·48·64px)를 검사한다. [장소 공유](sharing.md)의 PNG는 브라우저에서 따로 그린다.
+
+### 대형마트 휴점일 확인
+
+[점포별 자료](../src/lib/map/marts.json)의 `closureCalendar`에는 월별 안내에서 확인한 날짜만 둔다. 2027년 1월 2일 [이마트 오산점](https://store.emart.com/branch/view.do?id=1070)은 1월 13·27일과 2월 10·24일을 안내했다. [롯데마트 문화센터의 정기휴점 안내](https://m.culture.lottemart.com/cu/gus/course/courseinfo/courseview.do?cls_cd=20260441011056)는 일반 규칙의 근거다. 롯데마트와 홈플러스의 해당 월 매장 공지를 확인하기 전에는 예정으로 표시한다. [운영 보고서](usage-privacy.md#report)에서 이번 달의 공지 누락을 확인한다.

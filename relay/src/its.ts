@@ -347,6 +347,8 @@ export class ItsCache {
     if (service !== "traffic" && service !== "events") {
       return Response.json({ error: "unknown service" }, { status: 400 });
     }
+    // This separate read never acquires a slot or triggers a provider call.
+    if (url.pathname === "/status") return Response.json(await this.status(service));
     // Serialize refreshes so concurrent requests share one refresh.
     const run = this.chain.then(() => this.get(service));
     this.chain = run.catch(() => undefined);
@@ -355,6 +357,40 @@ export class ItsCache {
       status: result.status,
       headers: result.retrySeconds ? { "Retry-After": String(result.retrySeconds) } : undefined,
     });
+  }
+
+  private async status(service: ItsService) {
+    const now = Date.now();
+    const saved = await this.state.storage.get<State>("state");
+    // Work on a copy even in test runtimes that return a shared reference.
+    const st: State = saved ? {...saved} : {calls:0,month:kstMonth(now),failures:0,nextAttemptAt:0};
+    if (!Number.isSafeInteger(st.calls) || st.calls < 0) st.calls = MAX_USEFUL_CAP;
+    rollMonth(st, now);
+    const configured = approvedLimit(this.env, service);
+    const limit = configured ?? DEFAULT_MONTHLY_CAP;
+    if (configured !== undefined && st.deniedAtLimit !== undefined && configured > st.deniedAtLimit)
+      releaseDenial(st);
+    migrateBackoff(st,now);
+    const used = st.calls, allowed = pacedCap(now,limit);
+    const stamp = Date.parse(st.snapshot?.fetchedAt ?? "") || 0;
+    const last = Math.max(st.lastAttemptAt ?? 0, st.lastSuccessAt ?? 0, stamp);
+    const next = Math.max(st.nextAttemptAt, last + REFRESH, nextBudgetAt(now,used,limit));
+    const sample = observation(service,st.snapshot,now);
+    const error = st.lastError ?? "";
+    // Enumerate failure types only. Never return payloads, transport strings
+    // or error text from the Durable Object, even from an older deployment.
+    const reason = !error ? null : st.deniedAtLimit !== undefined ? "quota" :
+      /timeout/.test(error) ? "timeout" : /connection failed/.test(error) ? "network" :
+      /redirect|HTTP 3\d\d/.test(error) ? "redirect" : /HTTP 40[13]/.test(error) ? "denied" :
+      /HTTP 429/.test(error) ? "rate" : /no recent/.test(error) ? "expired" : "upstream";
+    const blocked = !(this.env as Env & {ITS_API_KEY?:string}).ITS_API_KEY?.trim() || !limit ? "disabled" :
+      st.deniedAtLimit !== undefined || used >= limit ? "quota" : st.nextAttemptAt > now ? "backoff" :
+      used >= allowed ? "pacing" : next > now ? "interval" : null;
+    return {
+      used, allowed, limit, blocked, reason, count: sample?.items.length ?? 0,
+      observedAt: sample?.stamp ?? null, attemptedAt: st.lastAttemptAt ?? null,
+      successAt: st.lastSuccessAt ?? (stamp || null), retryAt: next > now ? next : null,
+    };
   }
 
   private async get(service: ItsService): Promise<ItsResult> {

@@ -127,6 +127,7 @@ const PATHS = new Set([
   "/its/traffic",
   "/its/events",
   "/its/cameras",
+  "/its/status",
   "/hrfco/waterlevel",
   "/safekorea/sms",
 ]);
@@ -360,7 +361,7 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
     }
   }
 
-  if (path === "/its/traffic" || path === "/its/events" || path === "/its/cameras") {
+  if (path === "/its/traffic" || path === "/its/events" || path === "/its/cameras" || path === "/its/status") {
     const bad = checkParams(url.searchParams, []);
     if (bad) return error(400, bad);
     try {
@@ -370,6 +371,15 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
     } catch {
       console.error(JSON.stringify({ message: "rate limiter unavailable" }));
       return error(503, "Rate limiter unavailable");
+    }
+    if (path === "/its/status") {
+      const entries = await Promise.all((["traffic", "events"] as const).map(async service => {
+        const stub = env.ITS_CACHE.get(env.ITS_CACHE.idFromName("its-" + service));
+        const res = await stub.fetch("https://its-cache/status?service=" + service);
+        if (!res.ok) return [service,null];
+        return [service,await res.json()];
+      }));
+      return Response.json(Object.fromEntries(entries),{headers:{"Cache-Control":"private, no-store"}});
     }
     if (path === "/its/cameras") {
       const ns = env.CAMERA_CACHE;

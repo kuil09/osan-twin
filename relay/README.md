@@ -18,6 +18,7 @@ Only `GET /health` reports public status. Each data request requires the private
 | `/kma/ultrafcst` | optional `nx` and `ny` (default 62, 118) | 10 minutes |
 | `/kma/vilage` | optional `nx` and `ny` (default 62, 118) | 30 minutes |
 | `/its/traffic` and `/its/events` | none, fixed Osan road bounds | 5 min on demand, expire observations after 10 min |
+| `/its/status` | none, private operator report | Read traffic and incident counters, retry bounds and timestamps only. No upstream call, refresh, storage write, raw result, error text or HTTP cache. |
 | `/its/cameras` | none, fixed Osan bounds, two road classes | 2 h directory, no media proxy |
 | `/hrfco/waterlevel` | none, fixed to HRFCO gauge 1101645 (오산시 탑동대교) | 10 minutes, gauge metadata 24 hours |
 | `/safekorea/sms` | none, disabled by default | 5 minutes when explicitly enabled |

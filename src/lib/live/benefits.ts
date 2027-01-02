@@ -1,6 +1,8 @@
 import { providerJson, providerKey } from "./provider-request";
-import { benefits, type BenefitsFeed, type BenefitUpdate } from "../benefits";
+import { benefitExpiresAt, benefits, type BenefitsFeed, type BenefitUpdate } from "../benefits";
 import { cached } from "./cache";
+import { directoryRead, withinDirectoryDeadline } from "./public-directory";
+import { seoulDay } from "../service-day";
 
 const successMs = 12 * 60 * 60 * 1000;
 export const retryMs = 5 * 60 * 1000;
@@ -34,7 +36,7 @@ export function benefitUpdate(id: string, payload: unknown): BenefitUpdate {
 }
 
 async function lookup(id: string, key: string) {
-  return cached("gov24:detail:" + id, successMs, async () => {
+  const load = async () => {
     const url = new URL("https://api.odcloud.kr/api/gov24/v3/serviceDetail");
     url.search = new URLSearchParams({
       page: "1", perPage: "1", returnType: "JSON", "cond[서비스ID::EQ]": id,
@@ -48,31 +50,53 @@ async function lookup(id: string, key: string) {
       return JSON.parse(raw);
     });
     return { item: benefitUpdate(id, item), at: Date.now() };
-  });
+  };
+  // In production the complete, sanitized group has one shared expiry.
+  return process.env.VERCEL_ENV === "production" ? load() : cached("gov24:detail:" + id, successMs, load);
+}
+
+async function collect(key: string): Promise<BenefitsFeed> {
+  const items: BenefitUpdate[] = [];
+  const times: number[] = [];
+  let failed: unknown;
+  // Every user gets the same group. Opening an individual card never sends
+  // the server an indication of household status or health conditions.
+  for (let i = 0; i < benefits.length; i += 3) {
+    const batch = await Promise.all(benefits.slice(i, i + 3).map(({ id }) =>
+      lookup(id, key).catch(error => { failed ??= error; return null; })
+    ));
+    for (const row of batch) if (row) {
+      items.push(row.item);
+      times.push(row.at);
+    }
+  }
+  if (!items.length && process.env.VERCEL_ENV === "production") throw failed ?? Error("No benefit records");
+  return { items, checkedAt: times.length ? new Date(Math.min(...times)).toISOString() : null, partial: items.length !== benefits.length };
+}
+
+function readGroup(day: string, key: string) {
+  return directoryRead("benefits",day,()=>collect(key),data=>data.partial);
+}
+
+export async function refreshBenefits(day: string) {
+  const key = providerKey(process.env.ODCLOUD_SERVICE_KEY);
+  if (!key) return "missing";
+  const data = await readGroup(day,key);
+  return !data ? "waiting" : data.partial ? "partial" : "ok";
 }
 
 export async function benefitsFeed(): Promise<BenefitsFeed> {
+  const fallback = { items: [], checkedAt: null, partial: true };
   const key = providerKey(process.env.ODCLOUD_SERVICE_KEY);
-  if (!key) return { items: [], checkedAt: null, partial: true };
-  return cached("gov24:public", retryMs, async () => {
-    const items: BenefitUpdate[] = [];
-    const times: number[] = [];
-    // Every user gets the same group. Opening an individual card never sends
-    // the server an indication of household status or health conditions.
-    for (let i = 0; i < benefits.length; i += 3) {
-      const batch = await Promise.all(benefits.slice(i, i + 3).map(({ id }) =>
-        lookup(id, key).catch(() => null)
-      ));
-      for (const row of batch) if (row) {
-        items.push(row.item);
-        times.push(row.at);
-      }
-    }
-    return { items, checkedAt: times.length ? new Date(Math.min(...times)).toISOString() : null, partial: items.length !== benefits.length };
-  });
+  if (!key) return fallback;
+  if (process.env.VERCEL_ENV !== "production") return cached("gov24:public", retryMs, () => collect(key));
+  const day = seoulDay(new Date()).date;
+  const data = await withinDirectoryDeadline(readGroup(day,key),true);
+  return data && seoulDay(new Date()).date === day ? data : fallback;
 }
 
 export function feedTtl(feed: BenefitsFeed) {
-  const remaining = feed.checkedAt ? Date.parse(feed.checkedAt) + successMs - Date.now() : retryMs;
+  const now = Date.now();
+  const remaining = benefitExpiresAt(feed,now)-now;
   return Math.floor(Math.max(0, Math.min(feed.partial ? retryMs : successMs, remaining)) / 1000);
 }

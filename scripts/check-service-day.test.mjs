@@ -191,6 +191,23 @@ test("연중무휴와 24시간 운영은 별개다", () => {
   assert.equal(nextClosure(site("nmart-osan"), holiday), null);
 });
 
+test("오산점별 월별 휴점 공지를 구분하고 설날과 다음 달 운영을 추정하지 않는다", () => {
+  const mart = site("emart-osan");
+  assert.equal(mart.url, "https://store.emart.com/branch/view.do?id=1070");
+  assert.equal(siteStatus(mart, kst("2027-02-01", "09:59")), "10:00 영업 시작");
+  assert.equal(siteStatus(mart, kst("2027-02-01", "22:59")), "영업 23:00까지");
+  assert.equal(siteStatus(mart, kst("2027-02-01", "23:00")), "오늘 영업 종료");
+  for (const day of ["2027-01-13", "2027-01-27", "2027-02-10", "2027-02-24"]) {
+    assert.equal(siteStatus(mart, kst(day)), "오늘 휴점");
+    for (const id of ["lottemart-osan", "homeplus-osan"]) {
+      assert.equal(siteStatus(site(id), kst(day)), "오늘 정기휴무 예정", id + " " + day);
+    }
+  }
+  assert.equal(siteStatus(mart, kst("2027-02-07")), "");
+  assert.deepEqual(nextClosure(mart, kst("2027-01-27")), { date: "2027-02-10", confirmed: true });
+  assert.deepEqual(nextClosure(mart, kst("2027-02-24")), { date: "2027-03-10", confirmed: false });
+});
+
 test("월별 공지가 정기휴무 규칙을 대체하고 휴점일은 특별 시간보다 우선한다", () => {
   const mart = site("emart-osan");
   assert.deepEqual(nextClosure(mart, kst("2026-12-31")), { date: "2027-01-13", confirmed: true });

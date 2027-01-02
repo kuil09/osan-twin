@@ -87,7 +87,7 @@ test("a missing importer, new endpoint, unlisted setting, stale snapshot or brok
     writeFileSync(file,typeof body==="string"?body:JSON.stringify(body));
   };
   for (const dir of ["scripts","relay/src","migrations","public"]) mkdirSync(join(base,dir),{recursive:true});
-  for (const name of ["check-sources.mjs","check-portal-releases.mjs","check-facility-districts.mjs","facility-provenance.mjs"])
+  for (const name of ["check-sources.mjs","check-portal-releases.mjs","portal-release-core.mjs","check-facility-districts.mjs","facility-provenance.mjs"])
     copyFileSync(new URL("./"+name, import.meta.url),join(base,"scripts/"+name));
   for (const file of ["README.md","AGENTS.md","relay/README.md","docs/architecture.md","docs/production.md","src/view.ts","scripts/check-demo.mjs"]) put(file,"");
   put("src/lib/data.ts",'export const DATA_FILES = ["events.json"];');
@@ -96,7 +96,7 @@ test("a missing importer, new endpoint, unlisted setting, stale snapshot or brok
   put("data/manifest.json",baseline);
   put("src/app/api/demo/route.ts","export function GET() {}");
   put("docs/source-catalog.json",[{id:"demo",title:"일정",guide:"architecture.md",origin:"테스트 제공자",use:"표시",sources:["https://example.org"],
-    files:["data/manifest.json",...original],code:["src/lib/data.ts","scripts/facility-provenance.mjs"],views:["src/view.ts"],routes:["demo"],tests:["scripts/check-demo.mjs"]}]);
+    files:["data/manifest.json",...original],code:["src/lib/data.ts","scripts/facility-provenance.mjs","scripts/portal-release-core.mjs"],views:["src/view.ts"],routes:["demo"],tests:["scripts/check-demo.mjs"]}]);
   const mod=await import(pathToFileURL(join(base,"scripts/check-sources.mjs")).href);
   assert.throws(()=>mod.audit({write:true}),/manifest/);
   mod.audit({write:true,refreshManifest:true});

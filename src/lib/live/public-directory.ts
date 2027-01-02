@@ -8,78 +8,184 @@ const limits = {
   jobs: { success: 6, retry: 2 },
   pay: { success: 24, retry: 8 },
   academies: { success: 12, retry: 4 },
+  benefits: { success: 12, retry: 4 },
 } as const;
 type Directory = keyof typeof limits;
-type Entry = { day: string; expires: number; body?: string };
+type Entry = {
+  day: string; expires: number; body?: string;
+  // Absent on legacy v1 rows, where expires also represented a reservation.
+  status?: "refreshing" | "ok" | "partial" | "error";
+  attemptedAt?: number; successAt?: number; retryAt?: number; count?: number;
+  partialBody?: string; partialExpires?: number; partialCount?: number;
+  reason?: "incomplete" | "quota" | "denied" | "unavailable" | "timeout" | "capacity" | "load";
+};
+type Row = { payload: string; saved: string };
 const MAX_BYTES = 2_000_000;
 
+class CapacityError extends Error {}
 function encode<T>(value: T) {
   const bytes = Buffer.from(JSON.stringify(value));
-  if (bytes.length > MAX_BYTES) throw Error("Public directory too large");
-  return gzipSync(bytes, {level: 2}).toString("base64");
+  if (bytes.length > MAX_BYTES) throw new CapacityError();
+  const body = gzipSync(bytes, {level: 2}).toString("base64");
+  if (body.length > MAX_BYTES) throw new CapacityError();
+  return body;
 }
 
-function decode<T>(raw: string, day: string): T | null {
-  const item = JSON.parse(raw) as Entry;
-  if (item.day !== day || !item.body || item.body.length > MAX_BYTES || item.expires <= Date.now()) return null;
-  const bytes = gunzipSync(Buffer.from(item.body, "base64"), { maxOutputLength: MAX_BYTES });
+function decode<T>(body: string): T {
+  if (typeof body !== "string" || body.length > MAX_BYTES) throw new CapacityError();
+  const bytes = gunzipSync(Buffer.from(body, "base64"), { maxOutputLength: MAX_BYTES });
   return JSON.parse(bytes.toString()) as T;
 }
 
-// A single application process losing its in-memory cache must not restart
-// a multi-page scan. A reluctant provider costs at most one attempt per
-// retry window, including across concurrent deployments. No DB means no
-// unmetered production reads. Per-request origin reservations still apply.
-async function shared<T>(name: Directory, day: string, load: () => Promise<T>, partial?: (data: T) => boolean) {
-  if (!process.env.DATABASE_URL?.trim()) return null;
+function reason(error: unknown): Entry["reason"] {
+  if (error instanceof CapacityError) return "capacity";
+  if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError")) return "timeout";
+  const code = (error as {reason?:unknown} | null)?.reason;
+  return code === "quota" || code === "denied" || code === "unavailable" ? code : "load";
+}
+
+function count(value: unknown) {
+  const items = (value as {items?:unknown} | null)?.items;
+  return Array.isArray(items) ? items.length : 0;
+}
+
+type Local = { day: string; until: number; pending: Promise<unknown> };
+const recent = new Map<Directory, Local>();
+
+async function shared<T>(name: Directory, state: Local, midnight: number, load: () => Promise<T>, partial?: (data: T) => boolean) {
   const { sql } = await import("@/lib/db");
+  const { day } = state;
   const id = "public-directory-v1-" + name;
+  const incomplete = (value: T) => (name === "jobs" && (value as {partial?: unknown} | null)?.partial === true) ||
+    partial?.(value);
+  // A normal hit needs just one read. Never queue a write on the hot row.
+  async function read(): Promise<Entry | undefined> {
+    const [row] = await sql<Row>(`select payload, floor(extract(epoch from updated_at)*1000)::bigint as saved
+        from local_refresh where id=$1`, [id]);
+    if (!row) return;
+    const item = JSON.parse(row.payload) as Entry;
+    if (item.day > day) return;
+    if (!item.status && item.body && (item.day !== day || item.expires <= Date.now())) {
+      // Legacy jobs used body for partial results too. Inspect only at
+      // renewal so a normal hit still needs just one decompression.
+      let old: T;
+      try { old = decode<T>(item.body); } catch { return; }
+      if (incomplete(old)) return;
+      item.successAt = Number(row.saved);
+      item.count = count(old);
+    }
+    // A failed first scan today may report the last complete publication.
+    // Do not copy the prior day's rows, item count or retry window.
+    if (item.day !== day) return { day, expires: 0, successAt: item.successAt ?? 0 };
+    return item;
+  }
+  function current(item?: Entry) {
+    const now = Date.now();
+    state.until = 0; // A concurrent owner may publish immediately after this read.
+    if (!item || now >= midnight) return null;
+    if (item.status === "error") {
+      state.until = Math.min(midnight, item.retryAt ?? 0, now + 60_000);
+      return null;
+    }
+    if (item.status === "refreshing") return null;
+    const limited = item.status === "partial";
+    const body = limited ? item.partialBody : item.body;
+    const until = Math.min(midnight, limited ? item.partialExpires ?? 0 : item.expires);
+    if (!body || !(until > now)) return null;
+    const value = decode<T>(body);
+    state.until = Math.min(until, now + 60_000);
+    return Date.now() < until ? value : null;
+  }
+
+  const previous = await read();
   const now = Date.now();
+  if (now >= midnight || (previous && Math.max(previous.expires, previous.retryAt ?? 0) > now)) {
+    return current(previous);
+  }
+  // Never replace the last complete result with an empty lease. The entire
+  // retry window is reserved before I/O, including if the owner is killed.
   const budget = limits[name];
-  const retry = now + HOUR * budget.retry;
-  // Reserve before the scan. A timed-out owner cannot overwrite the next
-  // day's result, even on a slow connection at the KST midnight boundary.
+  const retryAt = Math.min(midnight, now + HOUR * budget.retry);
+  const lease: Entry = {
+    day, status: "refreshing", attemptedAt: now, retryAt,
+    body: previous?.body, expires: previous?.body ? previous.expires : 0,
+    successAt: previous?.successAt ?? 0, count: previous?.count ?? 0,
+  };
   const owner = await sql(`insert into local_refresh as previous (id,payload,updated_at)
      select $1, $2, now() where (now() at time zone 'Asia/Seoul')::date = $3::text::date
      on conflict (id) do update set payload = excluded.payload, updated_at = excluded.updated_at
       where (previous.payload::jsonb->>'day') < $3::text or
         ((previous.payload::jsonb->>'day') = $3::text and
-         (previous.payload::jsonb->>'expires')::bigint <= $4::bigint)
-     returning id`, [id, JSON.stringify({ day, expires: retry }), day, now]);
-  if (!owner.length) {
-    const [saved] = await sql<{payload:string}>("select payload from local_refresh where id=$1", [id]);
-    return saved ? decode<T>(saved.payload, day) : null;
+         greatest((previous.payload::jsonb->>'expires')::bigint,
+                  (previous.payload::jsonb->>'retryAt')::bigint) <= $4::bigint)
+     returning id`, [id, JSON.stringify(lease), day, now]);
+  if (!owner.length) return current(await read());
+  state.until = retryAt;
+  if (Date.now() >= retryAt) return null;
+
+  async function publish(entry: Entry) {
+    if (Date.now() >= retryAt) return false;
+    const rows = await sql(`update local_refresh set payload=$2, updated_at=now()
+       where id=$1 and (payload::jsonb->>'day') = $3::text
+         and (payload::jsonb->>'status') = 'refreshing'
+         and (payload::jsonb->>'attemptedAt')::bigint = $4::bigint
+         and (now() at time zone 'Asia/Seoul')::date = $3::text::date
+       returning id`, [id, JSON.stringify(entry), day, now]);
+    return rows.length > 0;
   }
-  const value = await load();
-  const expires = partial?.(value) ? retry : now + budget.success * HOUR;
-  const result: Entry = { day, expires, body: encode(value) };
-  await sql(`update local_refresh set payload=$2, updated_at=now()
-     where id=$1 and (payload::jsonb->>'day') = $3 and
-       (payload::jsonb->>'expires')::bigint = $4::bigint`,
-  [id, JSON.stringify(result), day, retry]);
-  return value;
+
+  let value: T, result: Entry;
+  try {
+    value = await load();
+    const body = encode(value);
+    result = incomplete(value)
+      ? { ...lease, status: "partial", reason: "incomplete", partialBody: body,
+          partialExpires: retryAt, partialCount: count(value) }
+      : { day, status: "ok", attemptedAt: now, successAt: Date.now(), retryAt: 0,
+          expires: Math.min(midnight, now + budget.success * HOUR), body, count: count(value) };
+  } catch (error) {
+    if (!await publish({ ...lease, status: "error", reason: reason(error) })) return current(await read());
+    throw Error("Public directory unavailable");
+  }
+  if (!await publish(result)) return current(await read());
+  const until = result.partialExpires ?? result.expires;
+  state.until = Math.min(until, Date.now() + 60_000);
+  return Date.now() < until ? value : null;
 }
 
-export function directoryRead<T>(name: Directory, day: string, load: () => Promise<T>, partial?: (data:T) => boolean) {
+export function directoryRead<T>(name: Directory, day: string, load: () => Promise<T>, partial?: (data:T) => boolean): Promise<T | null> {
   if (process.env.VERCEL_ENV !== "production") {
     // A preview may inherit settings. Keep it on its reviewed snapshot.
     if (process.env.VERCEL_ENV === "preview" || process.env.VERCEL === "1") return Promise.resolve(null);
     // Job sources already share their own local cache independently.
     return name === "jobs" ? load() : cached("directory-local:"+name+":"+day, limits[name].success * HOUR, load);
   }
-  return cached("directory:" + name + ":" + day, 60_000, () => shared(name, day, load, partial));
+  const now = Date.now(), start = Date.parse(day + "T00:00:00+09:00");
+  const midnight = start + 24 * HOUR;
+  if (!process.env.DATABASE_URL?.trim() || !(now >= start && now < midnight)) return Promise.resolve(null);
+  const hit = recent.get(name);
+  if (hit && hit.day === day && hit.until > now) return hit.pending as Promise<T | null>;
+  // One in-flight scan per process, then at most 60s of positive cache, never
+  // beyond the original expiry. A rejected DB operation has a short cooldown.
+  const state: Local = { day, until: midnight, pending: Promise.resolve(null) };
+  const task = shared(name, state, midnight, load, partial).catch(() => {
+    state.until = Math.min(midnight, Date.now() + 10_000);
+    throw Error("Public directory unavailable");
+  });
+  state.pending = task;
+  recent.set(name, state);
+  return task;
 }
 
-// Serve a dated, reviewed snapshot quickly when a refresh is slow. Keep a
-// single refresh alive after sending the response instead of abandoning the
-// work and starting another scan on the next tap.
+// Leave time for a cold connection to read an already populated shared cache.
+// A slow scan continues after the response instead of restarting on the next tap.
 export async function withinDirectoryDeadline<T>(request: Promise<T>, reviewed: boolean): Promise<T | null> {
   const task = request.catch(() => null);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = Symbol("deadline");
   try {
     const deadline = new Promise<typeof timeout>(resolve => {
-      timer = setTimeout(() => resolve(timeout), reviewed ? 650 : 6500);
+      timer = setTimeout(() => resolve(timeout), reviewed ? 3500 : 6500);
     });
     const value = await Promise.race([task, deadline]);
     if (value !== timeout) return value;

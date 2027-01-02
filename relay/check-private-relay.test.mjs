@@ -14,11 +14,11 @@ const {providerFetch} = await import("../src/lib/live/proxy.ts");
 const origin = "https://osan-twin-data.under-09.workers.dev";
 const paths = [
   "/gbis/arrival", "/gbis/location", "/tago/location", "/tago/locations", "/tago/routes",
-  "/its/traffic", "/its/events", "/its/cameras", "/airkorea", "/hrfco/waterlevel",
+  "/its/traffic", "/its/events", "/its/cameras", "/its/status", "/airkorea", "/hrfco/waterlevel",
   "/kma/ncst", "/kma/ultrafcst", "/kma/vilage", "/nmc/clinic", "/nmc/pharmacy", "/safekorea/sms",
 ];
 
-test("16개 중계 경로에서 인증 전에 캐시, 호출 제한기, 외부 API를 사용하지 않는다", async t => {
+test("17개 중계 경로에서 인증 전에 캐시, 호출 제한기, 외부 API를 사용하지 않는다", async t => {
   const reads = [];
   const env = new Proxy({OSAN_RELAY_TOKEN:relayToken},{
     get(target, key) {
@@ -84,4 +84,22 @@ test("운영 서버의 고정 주소로만 인증하고 전달하는 데이터�
     await assert.rejects(providerFetch(origin+"/its/traffic",init),/unavailable/);
   }
   assert.equal(calls.length,count);
+});
+
+test("인증된 상태 조회는 교통·돌발 캐시 통계만 읽고 관측을 요청하지 않는다",async t=>{
+  const calls=[];
+  t.mock.method(globalThis,"fetch",()=>assert.fail("upstream"));
+  const env={OSAN_RELAY_TOKEN:relayToken,RATE_LIMITER:{limit:async()=>({success:true})},
+    ITS_CACHE:{idFromName:id=>id,get:id=>({fetch:async url=>{
+      calls.push([id,url]);
+      return Response.json({used:id==="its-traffic"?13:4});
+    }})}};
+  const read=path=>worker.fetch(authorized(origin+path),env,{});
+  assert.equal((await read("/its/status?force=1")).status,400);
+  const res=await read("/its/status");
+  assert.equal(res.status,200);
+  assert.match(res.headers.get("Cache-Control"),/no-store/);
+  assert.deepEqual(await res.json(),{traffic:{used:13},events:{used:4}});
+  assert.deepEqual(calls,["traffic","events"].map(v=>["its-"+v,"https://its-cache/status?service="+v]));
+  assert.equal(globalThis.fetch.mock.callCount(),0);
 });

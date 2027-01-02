@@ -137,6 +137,9 @@ test("학원 명부 요청은 기기·동네 조건을 전달하지 않고 정�
   assert.equal(old.status,200);
   assert.equal((await old.json()).stale,true);
   assert.equal(requests,0);
+  when=now+12*3600_000-5_000;
+  assert.match((await fetchRoute()).headers.get("Cache-Control"),/s-maxage=5,/);
+  when=now;
   process.env.NEIS_API_KEY="fixture-key";
   const [a,b]=await Promise.all([fetchRoute(),fetchRoute()]);
   assert.equal(requests,2);
@@ -144,6 +147,9 @@ test("학원 명부 요청은 기기·동네 조건을 전달하지 않고 정�
   assert.doesNotMatch(await b.text(),/fixture-key/);
   when=now+16*86400000;
   assert.equal((await (await fetchRoute()).json()).items.some(row=>row.fees),false);
+  when=now+90*86400000+12*3600_000-1_000;
+  global.fetch=async()=>{when+=2_000;throw Error("fixture")};
+  assert.equal((await fetchRoute()).status,503);
   when=now+92*86400000;
   assert.equal((await fetchRoute()).status,503);
   assert.equal(seoulDay(new Date(now)).date,academy.asOf);

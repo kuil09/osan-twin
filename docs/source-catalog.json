@@ -69,7 +69,7 @@
     "title": "동네 가게·마트·다이소·지점",
     "guide": "map-data.md",
     "origin": "소상공인시장진흥공단 상가정보, 인허가, 체인 공식 매장과 검토한 안내",
-    "sources": ["https://www.data.go.kr/data/15083033/fileData.do"],
+    "sources": ["https://www.data.go.kr/data/15083033/fileData.do", "https://store.emart.com/branch/view.do?id=1070", "https://m.culture.lottemart.com/cu/gus/course/courseinfo/courseview.do?cls_cd=20260441011056"],
     "use": "지점·건물·주소를 대조한다. 음식점은 데이터에 남기되 독립 지도 모형을 만들지 않는다. 휴무일이 있으면 평소 영업시간보다 먼저 적용한다.",
     "files": ["data/stores.json", "src/lib/nearby-shops.json", "src/lib/live/restaurant-hours.json", "src/lib/map/branches.json", "src/lib/map/daiso.json", "src/lib/map/local-groceries.json", "src/lib/map/marts.json"],
     "routes": [],
@@ -203,7 +203,7 @@
     "use": "주제별 공식 링크를 분류하고 주차장·판매소·수거 권역은 이름과 도로명으로 대조한다. 예약 가능 여부는 추정하지 않는다.",
     "files": ["src/lib/osan-catalog.json", "src/lib/bag-stores.json", "src/lib/map/parking.json", "public/osan-portal-inventory.csv"],
     "routes": ["osan-catalog", "osan-catalog/[category]"],
-    "code": ["src/lib/catalog-sections.ts", "src/lib/waste.ts", "scripts/osan_catalog.py", "scripts/link-bag-stores.py", "scripts/check-portal-releases.mjs", "docs/osan-releases.json", "docs/osan-file-audit.json"],
+    "code": ["src/lib/catalog-sections.ts", "src/lib/waste.ts", "scripts/osan_catalog.py", "scripts/link-bag-stores.py", "scripts/check-portal-releases.mjs", "docs/osan-releases.json", "docs/osan-file-audit.json", "scripts/portal-release-core.mjs"],
     "tests": ["scripts/check-portal-inventory.test.mjs", "scripts/check-city-round3.test.mjs", "scripts/check-waste.test.mjs", "scripts/check-portal-releases.test.mjs", "scripts/check-city-info.mjs"],
     "views": ["src/components/OsanCatalog.tsx", "src/components/WasteGuide.tsx", "src/components/BusinessSupport.tsx", "src/components/osan-catalog.css"]
   },
@@ -229,8 +229,8 @@
     "use": "오산 단일 근무지·기간·기관 및 공고 ID로 걸러낸다. 완전한 공공 응답만 공공 저장본을 대체한다. 신청은 해당 공고 접수처에서 한다.",
     "files": ["src/lib/live/jobaba-open.json"],
     "routes": ["jobs"],
-    "code": ["src/lib/jobs.ts", "src/lib/job-locations.ts", "src/lib/job-view.ts", "src/lib/verified-jobs.ts", "src/lib/live/jobaba.ts", "scripts/import-jobaba.py"],
-    "tests": ["scripts/check-jobs.test.mjs"],
+    "code": ["src/lib/jobs.ts", "src/lib/job-locations.ts", "src/lib/job-view.ts", "src/lib/verified-jobs.ts", "src/lib/live/jobaba.ts", "scripts/import-jobaba.py", "src/lib/live/public-directory.ts", "src/lib/live/daily-directories.ts"],
+    "tests": ["scripts/check-jobs.test.mjs", "scripts/check-public-directory.test.mjs", "scripts/check-daily-directories.test.mjs"],
     "views": ["src/components/Jobs.tsx", "src/components/WorkplaceMap.tsx"]
   },
   {
@@ -242,8 +242,8 @@
     "use": "검토 목록의 서비스 ID로 구비서류와 수정일을 보강한다. 복지로 전체 안내와 분리하고 소득이나 건강 상태를 수집하지 않는다.",
     "files": ["data/welfare.json"],
     "routes": ["benefits"],
-    "code": ["src/lib/benefits.ts", "src/lib/live/benefits.ts", "src/app/welfare/page.tsx"],
-    "tests": ["scripts/check-benefits.test.mjs"],
+    "code": ["src/lib/benefits.ts", "src/lib/live/benefits.ts", "src/app/welfare/page.tsx", "src/lib/live/public-directory.ts", "src/lib/live/daily-check.ts"],
+    "tests": ["scripts/check-benefits.test.mjs", "scripts/check-public-directory.test.mjs", "scripts/check-daily-check.test.mjs"],
     "views": ["src/components/Benefits.tsx"]
   },
   {
@@ -268,8 +268,8 @@
     "use": "오산시 가맹 목록의 휴폐업·중복과 주소·좌표를 확인해 동·업종별로 안내한다. 장소 상세는 상호·주소를 모두 대조한다.",
     "files": ["src/lib/osaek-pay-data.json", "src/lib/live/osaek-reviewed.json"],
     "routes": ["osaek-pay"],
-    "code": ["src/lib/live/osaek-register.ts", "src/lib/live/osaek-directory.ts", "scripts/import-osaek-directory.mjs", "src/lib/osaek-search.ts", "src/lib/osaek-pay.ts", "scripts/build-osaek-pay.mjs"],
-    "tests": ["scripts/check-osaek-pay.test.mjs", "scripts/check-osaek-directory-api.test.mjs", "scripts/check-osaek-stores.test.mjs", "scripts/check-osaek-stores.mjs", "scripts/check-osaek-pay.mjs"],
+    "code": ["src/lib/live/osaek-register.ts", "src/lib/live/osaek-directory.ts", "scripts/import-osaek-directory.mjs", "src/lib/osaek-search.ts", "src/lib/osaek-pay.ts", "scripts/build-osaek-pay.mjs", "src/lib/live/public-directory.ts", "src/lib/live/daily-directories.ts", "src/lib/live/osaek-feed.ts"],
+    "tests": ["scripts/check-osaek-pay.test.mjs", "scripts/check-osaek-directory-api.test.mjs", "scripts/check-osaek-stores.test.mjs", "scripts/check-osaek-stores.mjs", "scripts/check-osaek-pay.mjs", "scripts/check-public-directory.test.mjs", "scripts/check-daily-directories.test.mjs"],
     "views": ["src/components/OsaekPay.tsx", "src/components/OsaekDirectory.tsx", "src/components/HomeApp.tsx", "src/components/CityMap.tsx"]
   },
   {
@@ -320,8 +320,8 @@
     "use": "관할과 실제 주소가 달라 경기도 전체를 오산시·화성시 조회와 대조한다. 금액이 공개된 과정과 대표 위치의 종류를 구분한다. 키와 휴대전화, 대표자 이름을 저장하지 않는다.",
     "files": ["src/lib/live/academy-directory.json"],
     "routes": ["academies"],
-    "code": ["src/lib/academies.ts", "src/lib/academy-records.ts", "src/lib/live/academy-directory.ts", "scripts/import-academies.mjs"],
-    "tests": ["scripts/check-academy-records.test.mjs", "scripts/check-education-directory.test.mjs", "scripts/check-education.mjs", "scripts/check-education-api.mjs"],
+    "code": ["src/lib/academies.ts", "src/lib/academy-records.ts", "src/lib/live/academy-directory.ts", "scripts/import-academies.mjs", "src/lib/live/public-directory.ts", "src/lib/live/daily-directories.ts", "src/lib/live/academy-feed.ts"],
+    "tests": ["scripts/check-academy-records.test.mjs", "scripts/check-education-directory.test.mjs", "scripts/check-education.mjs", "scripts/check-education-api.mjs", "scripts/check-public-directory.test.mjs", "scripts/check-daily-directories.test.mjs"],
     "views": ["src/components/Academies.tsx", "src/components/HomeApp.tsx"]
   },
   {
@@ -372,8 +372,8 @@
     "use": "기본·확장 동의를 나눠 메뉴와 활용도 등 일별 합계만 저장한다. 방문자 ID·주소·시설명·검색어·URL은 통계에 넣지 않는다.",
     "files": [],
     "routes": ["usage"],
-    "code": ["src/lib/usage.ts", "src/lib/usage-client.ts", "src/lib/request-budget.ts", "migrations/004_usage.sql", "migrations/005_usage_metrics.sql"],
-    "tests": ["scripts/check-usage.test.mjs", "scripts/check-usage-metrics.test.mjs", "scripts/check-request-budget.test.mjs", "scripts/check-usage-actions.mjs", "scripts/check-usage-dashboard.mjs", "scripts/check-usage-consent.mjs", "scripts/check-resident-privacy.mjs"],
+    "code": ["src/lib/usage.ts", "src/lib/usage-client.ts", "src/lib/request-budget.ts", "migrations/004_usage.sql", "migrations/005_usage_metrics.sql", "src/lib/live/freshness-view.ts", "src/lib/live/freshness.ts"],
+    "tests": ["scripts/check-usage.test.mjs", "scripts/check-usage-metrics.test.mjs", "scripts/check-request-budget.test.mjs", "scripts/check-usage-actions.mjs", "scripts/check-usage-dashboard.mjs", "scripts/check-usage-consent.mjs", "scripts/check-resident-privacy.mjs", "scripts/check-daily-check.test.mjs"],
     "views": ["src/components/PrivacyChoices.tsx", "src/components/ReviewedAdSlot.tsx", "src/components/HomePins.tsx", "src/components/HomeApp.tsx", "src/components/SharePlace.tsx", "src/components/Directions.tsx", "src/components/DirectionOptions.tsx"]
   },
   {
@@ -382,11 +382,11 @@
     "guide": "architecture.md",
     "origin": "저장소 내부 생성 기록·기술 구성",
     "sources": [],
-    "use": "manifest는 초기 패키지의 지정 파일만 검증한다. 파일 공개 허용 목록과 서버 전용 자료를 따로 검사한다. 중계기는 운영 서버를 인증한 뒤 캐시와 호출 예산을 확인한다. pilot과 cleanup은 초기 기획·감사 근거다.",
+    "use": "manifest는 초기 패키지의 지정 파일만 검증한다. 파일 공개 허용 목록과 서버 전용 자료를 따로 검사한다. 중계기는 운영 서버를 인증한 뒤 캐시와 호출 예산을 확인한다. pilot과 cleanup은 초기 기획·감사 근거다. 운영 전용 일일 점검은 자료별로 기존 캐시를 사용하고 배포 정보 차이를 기록한다. 읽기 전용 운영 보고서에서만 확인한다.",
     "files": ["public/robots.txt", "data/manifest.json", "data/pilot.json", "data/cleanup.json", "public/licenses/pretendard.txt", "public/file.svg", "public/globe.svg", "public/next.svg", "public/vercel.svg", "public/window.svg"],
-    "routes": [],
-    "code": ["src/lib/request-budget.ts", "src/lib/live/cache.ts", "src/lib/live/provider-request.ts", "src/lib/live/client-cache.ts", "src/lib/live/proxy.ts", "src/lib/live/service-key.ts", "src/lib/live/sanitize.ts", "src/lib/public-tools.ts", "relay/src/index.ts", "relay/src/xml.ts", "relay/wrangler.jsonc", "scripts/migrate.mjs", "next.config.ts", "vercel.json", "public/llms.txt", "public/webmcp.md", "src/lib/format.ts", "src/lib/labels.ts", "scripts/check-sources.mjs", "package.json", "scripts/check-source-site.mjs", "scripts/prepare-web-release.py", "relay/src/relay-guard.ts", "src/lib/live/provider-budget.ts", "src/lib/live/public-directory.ts"],
-    "tests": ["scripts/check-typeface.mjs", "scripts/check-traffic-cost.test.mjs", "scripts/check-request-budget.test.mjs", "relay/check-private-relay.test.mjs", "relay/test-auth.mjs", "scripts/check-mobile-navigation.mjs", "scripts/check-detail-journey.mjs", "scripts/check-daily-dates.mjs", "scripts/check-home-finder.mjs", "scripts/check-home-pins.mjs", "scripts/check-weather-ui.mjs", "scripts/check-traffic-ui.mjs", "scripts/check-theme.mjs", "scripts/check-live-cache.test.mjs", "scripts/check-provider-request.test.mjs", "scripts/check-public-tools.test.mjs", "scripts/check-webmcp.mjs", "scripts/check-source-dates.test.mjs", "scripts/check-source-catalog.test.mjs", "scripts/check-source-site.test.mjs", "scripts/check-web-release.test.mjs", "scripts/check-client-requests.test.mjs", "scripts/check-provider-budget.test.mjs", "scripts/check-public-directory.test.mjs"],
+    "routes": ["data-refresh"],
+    "code": ["src/lib/request-budget.ts", "src/lib/live/cache.ts", "src/lib/live/provider-request.ts", "src/lib/live/client-cache.ts", "src/lib/live/proxy.ts", "src/lib/live/service-key.ts", "src/lib/live/sanitize.ts", "src/lib/public-tools.ts", "relay/src/index.ts", "relay/src/xml.ts", "relay/wrangler.jsonc", "scripts/migrate.mjs", "next.config.ts", "vercel.json", "public/llms.txt", "public/webmcp.md", "src/lib/format.ts", "src/lib/labels.ts", "scripts/check-sources.mjs", "package.json", "scripts/check-source-site.mjs", "scripts/prepare-web-release.py", "relay/src/relay-guard.ts", "src/lib/live/provider-budget.ts", "src/lib/live/public-directory.ts", "src/lib/live/daily-check.ts", "src/lib/live/daily-directories.ts", "src/lib/live/freshness-view.ts", "src/lib/live/freshness.ts", "scripts/portal-release-core.mjs"],
+    "tests": ["scripts/check-typeface.mjs", "scripts/check-traffic-cost.test.mjs", "scripts/check-request-budget.test.mjs", "relay/check-private-relay.test.mjs", "relay/test-auth.mjs", "scripts/check-mobile-navigation.mjs", "scripts/check-detail-journey.mjs", "scripts/check-daily-dates.mjs", "scripts/check-home-finder.mjs", "scripts/check-home-pins.mjs", "scripts/check-weather-ui.mjs", "scripts/check-traffic-ui.mjs", "scripts/check-theme.mjs", "scripts/check-live-cache.test.mjs", "scripts/check-provider-request.test.mjs", "scripts/check-public-tools.test.mjs", "scripts/check-webmcp.mjs", "scripts/check-source-dates.test.mjs", "scripts/check-source-catalog.test.mjs", "scripts/check-source-site.test.mjs", "scripts/check-web-release.test.mjs", "scripts/check-client-requests.test.mjs", "scripts/check-provider-budget.test.mjs", "scripts/check-public-directory.test.mjs", "scripts/check-daily-check.test.mjs", "scripts/check-daily-directories.test.mjs"],
     "views": ["src/components/MapPage.tsx", "src/components/HomeApp.tsx", "src/components/usePanelStack.ts", "src/components/PublicTools.tsx", "src/components/AppShell.tsx", "src/app/layout.tsx", "src/app/page.tsx", "src/app/map/page.tsx", "src/app/search/page.tsx", "src/app/sources/page.tsx"]
   },
   {

@@ -78,9 +78,24 @@ test("사용자별 조건을 받지 않고 요청을 합치며 장애가 난 제
     assert.deepEqual(data,await (await read()).json());
     assert.deepEqual(ids,benefits.map(b=>b.id));
     assert.doesNotMatch(JSON.stringify(data),/local|not-public|private/);
-    assert.match(first.headers.get("CDN-Cache-Control"),/s-maxage=300,/);
+    assert.match(first.headers.get("CDN-Cache-Control"),/s-maxage=\d+,/);
+    assert.ok(Number(first.headers.get("CDN-Cache-Control").match(/s-maxage=(\d+)/)[1])<=300);
   }finally{
     global.fetch=original;
     if(old===undefined)delete process.env.ODCLOUD_SERVICE_KEY;else process.env.ODCLOUD_SERVICE_KEY=old;
   }
+});
+
+test("정부24 부가 안내의 CDN 기한은 한국 자정과 원본 수명 중 빠른 쪽까지다",t=>{
+  const now=Date.parse("2027-01-02T23:59:30+09:00");
+  t.mock.timers.enable({apis:["Date"],now});
+  const feed={checkedAt:new Date(now).toISOString(),items:[{}],partial:false};
+  assert.equal(feedTtl(feed),30);
+  assert.equal(feedTtl({...feed,partial:true}),30);
+  assert.equal(feedTtl({items:[],checkedAt:null,partial:true}),30);
+  assert.equal(feedTtl({...feed,checkedAt:"invalid"}),0);
+  assert.equal(feedTtl({...feed,checkedAt:new Date(now+1000).toISOString()}),0);
+  t.mock.timers.tick(30000);
+  assert.equal(feedTtl(feed),0);
+  assert.equal(feedTtl({...feed,checkedAt:new Date(now+30000).toISOString()}),43200);
 });

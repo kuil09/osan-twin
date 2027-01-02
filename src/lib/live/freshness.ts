@@ -1,0 +1,44 @@
+import { sql } from "@/lib/db";
+import { busProxyBase, providerFetch } from "@/lib/live/proxy";
+import { freshnessView, type FreshnessRow, type RelayStats } from "@/lib/live/freshness-view";
+
+// Filter by the primary key, then project only job times, status, counts
+// and release field names. No compressed directories or school data leave SQL.
+export async function summaries() {
+  return sql<FreshnessRow>(`with selected as (
+      select id, payload::jsonb as p, floor(extract(epoch from updated_at)*1000)::bigint as saved
+        from local_refresh where id in (
+          'daily-data-check-v1','public-directory-v1-jobs','public-directory-v1-pay',
+          'public-directory-v1-academies','public-directory-v1-benefits','neis-school-calendar-v1',
+          'origin-budget-v1-neis','origin-budget-v1-gg','origin-budget-v1-gov24'
+        )
+    )
+    select id, jsonb_build_object('saved',saved,'day',p->'day','successAt',p->'successAt') ||
+      case when id='daily-data-check-v1' then jsonb_build_object(
+        'startedAt',p->'startedAt','finishedAt',p->'finishedAt','partial',p->'partial',
+        'directories',p->'directories','portal',p->'portal','portalSuccessAt',p->'portalSuccessAt')
+      when id='neis-school-calendar-v1' then
+        (select jsonb_build_object('checked',count(*),'successful',count(*) filter (where value->>'status'='ok'))
+         from jsonb_each(p->'sources'))
+      when id like 'origin-budget-%' then jsonb_build_object('used',p->'used','until',p->'until')
+      else jsonb_build_object(
+        'status',p->'status','attemptedAt',p->'attemptedAt','retryAt',p->'retryAt',
+        'count',p->'count','expires',p->'expires','bodyPresent',p ? 'body',
+        'partialCount',p->'partialCount','partialExpires',p->'partialExpires','reason',p->'reason')
+      end as metrics from selected`);
+}
+
+async function relayStats():Promise<RelayStats|null> {
+  const base = busProxyBase("osan-twin.vercel.app");
+  if (!base) return null;
+  const res = await providerFetch(base+"/its/status",{
+    headers:{Accept:"application/json"}, signal:AbortSignal.timeout(4000), redirect:"error", cache:"no-store",
+  });
+  return res.ok ? await res.json() : null;
+}
+
+// An outage in either source must not take down the other or usage counts.
+export async function freshness() {
+  const [rows,relay] = await Promise.all([summaries().catch(()=>null),relayStats().catch(()=>null)]);
+  return freshnessView(Date.now(),rows,relay);
+}

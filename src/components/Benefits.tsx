@@ -3,9 +3,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { benefits, benefitsCheckedOn, type Benefit, type BenefitsFeed, type BenefitUpdate } from "@/lib/benefits";
+import { benefitExpiresAt, benefits, benefitsCheckedOn, type Benefit, type BenefitsFeed, type BenefitUpdate } from "@/lib/benefits";
 import { clayIcon } from "@/lib/clay-icons";
-import { cachedJson } from "@/lib/live/client-cache";
+import { cachedRequest } from "@/lib/live/client-cache";
 import styles from "./benefits.module.css";
 
 const scopes = ["전체", "오산시", "경기도", "전국"] as const;
@@ -90,13 +90,34 @@ export function Benefits() {
   const [updates, setUpdates] = useState<BenefitsFeed["items"]>([]);
 
   useEffect(() => {
-    let active = true;
-    void cachedJson<BenefitsFeed>("/api/benefits", 300_000).then(feed => {
-      if (active && Array.isArray(feed?.items)) setUpdates(feed.items);
-    }).catch(() => {
-      // The verified instructions, phone numbers and official links work independently.
-    });
-    return () => { active = false; };
+    let active = true, pending = false, due = 0, timer = 0;
+    const check = async () => {
+      if (!active || pending || document.visibilityState !== "visible" || Date.now()<due) return;
+      pending = true;
+      setUpdates([]);
+      window.clearTimeout(timer);
+      try {
+        const feed = await cachedRequest<BenefitsFeed>("/api/benefits",300_000,{
+          expiresAt:benefitExpiresAt, timeoutMs:20_000,
+        }).pending;
+        if (!active || !Array.isArray(feed?.items)) return;
+        due = benefitExpiresAt(feed);
+        if (due<=Date.now()) return;
+        setUpdates(feed.items);
+        timer = window.setTimeout(check,Math.max(0,due-Date.now()));
+      } catch {
+        // Verified instructions, phone numbers and official links stay available.
+      } finally {
+        pending = false;
+      }
+    };
+    void check();
+    document.addEventListener("visibilitychange",check);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange",check);
+    };
   }, []);
 
   return (

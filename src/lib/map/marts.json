@@ -1,7 +1,7 @@
 [
   {
     "id": "emart-osan",
-    "checkedAt": "2026-12-31",
+    "checkedAt": "2027-01-02",
     "name": "이마트 오산점",
     "address": "경기도 오산시 경기대로 181 (원동)",
     "lat": 37.140662,
@@ -12,7 +12,7 @@
       4
     ],
     "note": "매월 둘째·넷째 수요일 휴무. 비식품 층과 일부 매장은 22시 이후 미운영.",
-    "url": "https://emartapp.emart.com/branch/view.do?id=1070",
+    "url": "https://store.emart.com/branch/view.do?id=1070",
     "coordSource": "https://findby.co.kr/details/18143-413702012013-st-652c0f7af27008be2c5f6f14",
     "model": "mart",
     "category": "대형마트",
@@ -25,6 +25,10 @@
       "2027-01": [
         13,
         27
+      ],
+      "2027-02": [
+        10,
+        24
       ]
     }
   },
@@ -71,7 +75,6 @@
     "coordSource": "https://www.data.go.kr/data/15083033/fileData.do",
     "permitSource": "https://db114.kr/place/life/view/L05_4000000_2012400012507500002",
     "closureSource": "https://homeplus.kinfo.co.kr/지점/오산점/",
-    "regularClosureSource": "https://ismartopen.com/homeplus/osan-homeplus",
     "checkedAt": "2026-12-31",
     "referenceDate": "2026-12-08"
   },

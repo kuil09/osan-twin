@@ -1,0 +1,224 @@
+import { DAY_MS, seoulDay } from "@/lib/service-day";
+import { TRAFFIC_MAX_AGE } from "@/lib/live/traffic-time";
+import { policy } from "@/lib/live/provider-budget";
+import { fieldLabels } from "../../../scripts/portal-release-core.mjs";
+import catalog from "@/lib/osan-catalog.json";
+import jobs from "@/lib/live/jobaba-open.json";
+import pay from "@/lib/live/osaek-reviewed.json";
+import academies from "@/lib/live/academy-directory.json";
+import marts from "@/lib/map/marts.json";
+import metro from "@/lib/map/osan-metro.json";
+import rail from "@/lib/map/osan-rail.json";
+import { benefits, benefitsCheckedOn } from "@/lib/benefits";
+
+// Only enumerated labels and numbers may cross into the operator export.
+// Never echo a row, provider text, caller data or an unrecognized error.
+type State = "ok" | "waiting" | "attention" | "error";
+type Item = {
+  id:string; name:string; group:"정기 점검"|"생활 정보"|"교통"|"수동 검토";
+  state:State; status:string; detail:string; count?:number;
+  successAt?:number; attemptedAt?:number; retryAt?:number;
+};
+type Change = { id:string; name:string; kind:"changed"|"failed"; fields:string[] };
+type Budget = { name:string; used:number; limit:number; period:"일"|"월" };
+type Directory = "jobs"|"pay"|"academies"|"benefits";
+type Summary = {
+  day?:string|number; saved?:number; successAt?:number; attemptedAt?:number; retryAt?:number;
+  startedAt?:number; finishedAt?:number; partial?:boolean; portalSuccessAt?:number;
+  directories?:Partial<Record<Directory,string>>;
+  portal?:{total:number; attempted:number; changes:Array<{id:string; kind:string; fields:string[]}>};
+  status?:string; count?:number; expires?:number; bodyPresent?:boolean;
+  partialCount?:number; partialExpires?:number; reason?:string;
+  used?:number; until?:number; checked?:number; successful?:number;
+};
+export type FreshnessRow = { id:string; metrics:Summary };
+type Relay = { allowed?:number; used?:number; limit?:number; reason?:string; blocked?:string;
+  count?:number; observedAt?:number; attemptedAt?:number; successAt?:number; retryAt?:number };
+export type RelayStats = Partial<Record<"traffic"|"events",Relay|null>>;
+const HOUR = 3600000;
+const count = (n:unknown) => typeof n==="number" && Number.isSafeInteger(n) && n>=0 && n<=100_000_000 ? n : undefined;
+const time = (n:unknown) => typeof n==="number" && Number.isSafeInteger(n) && n>0 && n<1e14 ? n : undefined;
+const niceDate = (day:string) => day.replaceAll("-",".");
+const sourceNames = { neis:"나이스", gg:"경기데이터드림", gov24:"정부24" };
+const directoryNames = { jobs:"잡아바 채용", pay:"오색전 가맹점", academies:"학원·교습소", benefits:"정부24 생활 혜택" };
+const directoryHours = { jobs:6, pay:24, academies:12, benefits:12 };
+const lookup = (source:Record<string,string>, key?:string) => key && Object.hasOwn(source,key) ? source[key] : "";
+const problem = {
+  incomplete:"일부 자료만 받았습니다.", quota:"호출 한도에 도달했습니다.", denied:"제공기관이 요청을 거절했습니다.",
+  unavailable:"제공기관에서 응답을 받지 못했습니다.", timeout:"응답 대기 시간을 넘겼습니다.", capacity:"저장 크기 제한을 넘겼습니다.",
+  load:"목록을 검증하거나 저장하지 못했습니다.",
+};
+const failure = {
+  quota:"월 한도에 도달했습니다.", timeout:"응답 대기 시간을 넘겼습니다.", network:"연결에 실패했습니다.",
+  redirect:"제공기관의 주소 이동을 확인해야 합니다.", denied:"인증 또는 이용 권한을 확인하세요.",
+  rate:"제공기관의 호출 제한이 적용됐습니다.", expired:"최근 10분 이내 관측이 없습니다.", upstream:"제공기관 응답을 확인해야 합니다.",
+};
+
+function changesFor(report?:Summary["portal"]):Change[] {
+  if (!Array.isArray(report?.changes)) return [];
+  return catalog.items.flatMap<Change>(({id,name})=>{
+    const row = report.changes.find(c=>c?.id===id);
+    if (!row) return [];
+    const fields = Object.entries(fieldLabels).flatMap(([code,label])=>
+      Array.isArray(row.fields) && row.fields.includes(code) ? [label] : []);
+    return [{id,name,kind:row.kind==="changed"?"changed":"failed",fields}];
+  });
+}
+
+function fallback(name:Directory, day:string) {
+  if (name==="benefits") return niceDate(benefitsCheckedOn)+"에 검토한 혜택 "+benefits.length+"종의 기본 안내를 사용합니다.";
+  const [date,days] = name==="pay" ? [pay.asOf,31] : name==="jobs" ? [jobs.date,14] : [academies.asOf,91];
+  const age = (Date.parse(day)-Date.parse(date))/DAY_MS;
+  if (age<0 || age>=days) return "대체 자료의 사용 기간이 지났습니다.";
+  return niceDate(date)+" 검토본을 사용할 수 있습니다." +
+    (name==="academies" && age>14 ? " 교습비와 휴원 정보는 제외합니다." : "");
+}
+
+function directoryItem(id:Directory, row:Summary, outcome:string|undefined, day:string, now:number):Item {
+  const base = {id,name:directoryNames[id],group:"생활 정보" as const};
+  if (id==="pay" && pay.asOf===day)
+    return {...base,state:"ok",status:"오늘 검토본",detail:"당일 확인한 명부가 있어 가맹점 전체 조회를 생략했습니다.",count:pay.items.length};
+  const duration = directoryHours[id];
+  const current = row.day===day;
+  const old = !row.status && row.bodyPresent && time(row.saved);
+  // v1 previously stored partial job feeds with a two-hour expiry.
+  // A complete feed that crosses midnight may have a shorter visible lifetime.
+  const legacyPartial = old && id==="jobs" && (row.expires??0)-old < 3*HOUR;
+  const successAt = time(row.successAt) ?? (old && !legacyPartial ? old : undefined);
+  const attemptedAt = time(row.attemptedAt) ?? time(row.saved);
+  const retryAt = (row.retryAt??0)>now ? time(row.retryAt) : undefined;
+  const times = {attemptedAt,successAt,retryAt};
+  const extra = fallback(id,day);
+  if (outcome==="missing" && !current) return {...base,...times,state:"error",status:"연결 설정 필요",detail:extra};
+  if (current && (row.status==="partial" || legacyPartial)) {
+    const usable = (legacyPartial ? row.expires??0 : row.partialExpires??0)>now;
+    return {...base,...times,state:"attention",status:usable?"일부만 수신":"부분 자료 만료",
+      count:usable?count(row.partialCount):undefined,detail:"전체 목록을 받지 못했습니다. "+extra};
+  }
+  if (current && (row.status==="ok" || old) && (row.expires??0)>now && successAt && successAt<=now) {
+    return {...base,...times,state:"ok",status:"공유 자료 유효",count:count(row.count),
+      detail:"최대 "+duration+"시간, 오늘 자정까지 사용합니다. 이후 첫 조회나 정기 점검에서 갱신합니다."};
+  }
+  if (current && row.status==="error")
+    return {...base,...times,state:"error",status:"갱신 실패",detail:(lookup(problem,row.reason)||"갱신하지 못했습니다.")+" "+extra};
+  if (current && (row.status==="refreshing" || (!row.status && !row.bodyPresent && (row.expires??0)>now))) {
+    const stuck = !attemptedAt || now-attemptedAt>3*60_000;
+    return {...base,...times,state:stuck?"error":"waiting",status:stuck?"완료 기록 없음":"조회 중",
+      retryAt:retryAt??time(row.expires),detail:extra};
+  }
+  return {...base,...times,state:outcome==="error"?"error":"waiting",
+    status:outcome==="error"?"점검 실패":successAt?"유효기간 지남":"새 조회 대기",detail:extra};
+}
+
+function roadItem(id:"traffic"|"events", row:Relay|null|undefined, now:number, budgets:Budget[]):Item {
+  const name = id==="traffic"?"도로 소통":"돌발·도로공사";
+  const base = {id,name,group:"교통" as const};
+  if (!row || count(row.used)==null || count(row.limit)==null || count(row.allowed)==null)
+    return {...base,state:"error",status:"중계기 상태 조회 실패",detail:"원본 호출 없이 남은 한도와 관측 시각을 확인하지 못했습니다."};
+  budgets.push({name,used:row.used!,limit:row.limit!,period:"월"});
+  const observation = time(row.observedAt);
+  const valid = observation && observation<=now && now-observation<TRAFFIC_MAX_AGE;
+  const times = {successAt:time(row.successAt),attemptedAt:time(row.attemptedAt),
+    retryAt:(row.retryAt??0)>now ? time(row.retryAt) : undefined};
+  const reason = lookup(failure,row.reason);
+  const note = row.blocked==="pacing" ? "월 한도를 나눠 현재까지 "+row.allowed+"회만 허용합니다." :
+    row.blocked==="quota" ? "월 한도를 확인하세요." : row.blocked==="disabled" ? "중계기 설정을 확인하세요." : "";
+  const hold = row.blocked==="quota" || row.blocked==="disabled";
+  if (valid) return {...base,...times,count:count(row.count),state:reason||hold?"attention":"ok",
+    status:"10분 이내 관측",detail:[id==="traffic"?"자료 수는 관측한 도로 구간 수입니다.":"자료 수는 확인된 돌발·공사 내역 수입니다.",reason,note].filter(Boolean).join(" ")};
+  return {...base,...times,state:hold||reason?"error":"waiting",
+    status:hold?"수집 중단":reason?"최근 관측 없음":row.blocked==="pacing"?"다음 배정 대기":"새 관측 대기",
+    detail:[reason,note,"10분이 지난 관측은 지도에서 숨깁니다."].filter(Boolean).join(" ")};
+}
+
+function reviewItems(day:string):Item[] {
+  const month = day.slice(0,7);
+  const shops = marts.filter(m=>m.closedWednesdays?.length);
+  const absent = shops.filter(m=>!Object.hasOwn(m.closureCalendar??{},month));
+  const jobExpires = Date.parse(jobs.date)+14*DAY_MS;
+  const left = (jobExpires-Date.parse(day))/DAY_MS;
+  const expires = new Date(jobExpires).toISOString().slice(0,10);
+  return [{
+    id:"mart-calendar",group:"수동 검토",name:"대형마트 월별 휴점일",
+    state:absent.length?"attention":"ok",status:absent.length?"공식 일정 대조 필요":"이번 달 확인",
+    detail:absent.length ? absent.map(m=>m.name).join(" · ")+"은 "+month+" 월별 공지 확인 전입니다. 정기 휴무는 예정으로 표시합니다." :
+      month+" 월별 공지와 대조했습니다.",
+  },{
+    id:"jobs-archive",group:"수동 검토",name:"잡아바 예비 목록",
+    state:left<=0?"error":left<=3?"attention":"ok",
+    status:left<=0?"사용 기한 지남":left<=3?"교체 임박":"사용 가능",
+    detail:niceDate(jobs.date)+" 검토본입니다. "+niceDate(expires)+" 0시부터 대체 자료로 사용하지 않습니다.",
+  },{
+    id:"station-calendar",group:"수동 검토",name:"오산역 시간표",
+    state:[metro,rail].some(data=>Date.parse(day)-Date.parse(data.asOf)>=90*DAY_MS)?"attention":"ok",
+    status:"운행 개정 공지 대조",detail:"전철 "+niceDate(metro.asOf)+" · 일반열차 "+niceDate(rail.asOf)+
+      " 기준입니다. 개정 공지가 나오면 검토 후 교체합니다. 기준일이 90일 지나면 점검을 권합니다.",
+  }];
+}
+
+export function freshnessView(now:number, rows:FreshnessRow[]|null, relay:RelayStats|null) {
+  const day = seoulDay(new Date(now)).date;
+  const start = Date.parse(day+"T00:00:00+09:00");
+  const budgets:Budget[] = [], items:Item[] = [];
+  const byId = new Map(rows?.map(({id,metrics})=>[id,metrics]));
+  const info = (id:string):Summary => byId.get(id)??{};
+  const check = info("daily-data-check-v1");
+  const current = check.day===day;
+  const due = now>=start+6*HOUR+3*60_000;
+  const last = time(check.startedAt);
+  const running = current && !time(check.finishedAt);
+  const overdue = !rows || (running ? !last || now-last>3*60_000 : !current && due);
+  const next = start+5*HOUR+(current || due ? DAY_MS : 0);
+  const changes = changesFor(check.portal);
+  const changed = changes.filter(c=>c.kind==="changed").length;
+  const failed = changes.length-changed;
+  const missed = !rows || !check.portal || check.portal.total!==catalog.items.length;
+  const group = "정기 점검";
+  items.push({
+    id:"daily",group,name:"매일 오전 5시대 점검",attemptedAt:last,successAt:time(check.successAt),
+    retryAt:next>now?next:undefined,
+    state:overdue?"error":!current||running?"waiting":check.partial?"attention":"ok",
+    status:!rows?"저장 기록 조회 실패":overdue?running?"완료 기록 없음":"오늘 실행 기록 없음":
+      !current?"오늘 점검 대기":running?"진행 중":check.partial?"일부 점검 미완료":"점검 완료",
+    detail:"하루 한 번 네 목록과 학사일정을 점검하고, 포털 배포 정보를 대조합니다. 최근 성공은 해당 순번의 학사일정까지 모두 확인한 시각입니다.",
+  },{
+    id:"releases",group,name:"공공데이터포털 배포 정보",successAt:time(check.portalSuccessAt),attemptedAt:last,
+    state:failed||overdue?"error":changed?"attention":missed||running||!current?"waiting":"ok",
+    status:missed?"비교 기록 없음":running?"지난 결과":failed?"대조 미완료":changed?"변경 검토 필요":!current?"지난 결과":"변경 없음",
+    count:missed?undefined:catalog.items.length-failed,
+    detail:missed?"자료 기준일과 배포 정보 점검일을 구분합니다.":
+      "직전 대조 "+catalog.items.length+"건 중 변경 "+changed+"건, 확인 실패·보류 "+failed+"건입니다. 원본 파일은 검토 후 교체합니다.",
+  });
+  if (rows) {
+    for (const id of Object.keys(directoryNames) as Directory[])
+      items.push(directoryItem(id,info("public-directory-v1-"+id),current?check.directories?.[id]:undefined,day,now));
+    const calendar = info("neis-school-calendar-v1");
+    const checked = count(calendar.checked)??0, successful = count(calendar.successful)??0;
+    const stamp = time(calendar.saved);
+    const elapsed = stamp ? now-stamp : Infinity;
+    items.push({
+      id:"schools",group:"생활 정보",name:"나이스 학사일정",attemptedAt:stamp,
+      successAt:checked>0 && successful===checked ? stamp : undefined,
+      state:elapsed>=48*HOUR || !successful?"error":successful!==checked?"attention":elapsed>=2*HOUR?"waiting":"ok",
+      status:elapsed>=48*HOUR?"유효한 조회 없음":!successful?"조회 실패":successful!==checked?"일부 학교 조회 실패":
+        elapsed>=2*HOUR?"다음 순번 대기":"최근 순번 확인",
+      detail:"두 시간마다 최대 네 학교를 순서대로 확인합니다. 최근 "+checked+"곳 중 "+successful+"곳을 확인했습니다. 48시간 지난 일정은 숨깁니다.",
+    });
+    for (const id of Object.keys(policy) as Array<keyof typeof policy>) {
+      const row = info("origin-budget-v1-"+id);
+      const used = row.day===Math.floor(Date.parse(day)/DAY_MS)?count(row.used):0;
+      const limit = policy[id];
+      if (used!==undefined) budgets.push({name:sourceNames[id],used,limit,period:"일"});
+      const paused = (row.until??0)>now;
+      if (used===undefined || used>=limit || paused) items.push({
+        id:"budget-"+id,name:sourceNames[id]+" 호출 한도",group:"생활 정보",state:"error",
+        status:paused?"추가 호출 보류":used===undefined?"사용량 조회 실패":"일일 한도 도달",
+        detail:"오산 트윈이 정한 한도입니다. 선예약 수량을 포함합니다.",
+        retryAt:paused?time(row.until):used===undefined?undefined:start+DAY_MS,
+      });
+    }
+  }
+  for (const id of ["traffic","events"] as const) items.push(roadItem(id,relay?.[id],now,budgets));
+  items.push(...reviewItems(day));
+  return {items,budgets,changes};
+}

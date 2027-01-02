@@ -1,0 +1,212 @@
+// Synthetic portal, secrets and SQL only. The actual daily claim is exercised in PGlite.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomBytes, createHash } from "node:crypto";
+import { registerHooks } from "node:module";
+import { readFile } from "node:fs/promises";
+import { PGlite } from "@electric-sql/pglite";
+import { terms, getRelease, inspectReleases } from "./portal-release-core.mjs";
+import catalog from "../src/lib/osan-catalog.json" with { type:"json" };
+import evidence from "../docs/osan-releases.json" with { type:"json" };
+import config from "../vercel.json" with { type:"json" };
+
+const src = new URL("../src/",import.meta.url);
+const stub = body=>({url:"data:text/javascript,"+encodeURIComponent(body),shortCircuit:true});
+registerHooks({resolve(id,ctx,next) {
+  if (!ctx.parentURL?.startsWith(src.href)) return next(id,ctx);
+  if (id==="@/lib/db") return stub("export const sql=(...args)=>globalThis.mockSql(...args)");
+  if (id==="@/lib/live/daily-directories") return stub("export const refreshDirectories=async()=>globalThis.lists()");
+  if (id==="@/lib/live/local-refresh") return stub("export const kickLocalRefresh=async()=>globalThis.school()");
+  if (id==="@/lib/live/benefits") return stub("export const refreshBenefits=async()=>globalThis.gov()");
+  if (!id.startsWith("@/") && !id.startsWith(".")) return next(id,ctx);
+  const url = id.startsWith("@/") ? new URL(id.slice(2),src) : new URL(id,ctx.parentURL);
+  if (id.endsWith(".json")) return {url:url.href,importAttributes:{type:"json"},shortCircuit:true};
+  if (id.endsWith(".mjs")) return next(url.href,ctx);
+  return next(url.href+".ts",ctx);
+}});
+
+const { GET } = await import("../src/app/api/data-refresh/route.ts");
+const { freshnessView } = await import("../src/lib/live/freshness-view.ts");
+const { summaries, freshness } = await import("../src/lib/live/freshness.ts");
+const { GET: report } = await import("../src/app/api/usage/route.ts");
+const fixed = new URL("https://example.invalid/api/data-refresh");
+function dataset(id,patch={}) {
+  const item=catalog.items.find(x=>x.id===id);
+  const value=evidence.items[id];
+  return Response.json({
+    "@context":"https://schema.org","@type":"Dataset",identifier:id,url:item.url,creator:{name:item.provider},
+    isAccessibleForFree:true,encodingFormat:"CSV",license:terms[value.license],name:value.name,
+    alternateName:value.edition,datePublished:value.published,dateModified:value.modified,
+    variableMeasured:value.columns.map(name=>({name})),...patch,
+  });
+}
+const first=catalog.items[0].id;
+const next=catalog.items[1].id;
+
+test("배포 메타데이터의 구조 변경과 접속 실패를 구분하고 응답 원문과 비밀을 보관하지 않는다",async()=>{
+  let inFlight=0,peak=0;
+  const changes=await inspectReleases(catalog,evidence,evidence.checkedOn,async (url,init)=>{
+    assert.equal(init.redirect,"error");
+    assert.equal(init.cache,"no-store");
+    assert.deepEqual(Object.keys(init.headers),["Accept"]);
+    assert.match(url,/^https:\/\/www\.data\.go\.kr\/catalog\/[0-9]+\/fileData\.json$/);
+    peak=Math.max(peak,++inFlight);
+    await Promise.resolve();
+    inFlight--;
+    const id=url.split("/")[4];
+    if (id===first) return dataset(id,{license:{url:"untrusted"}});
+    if (id===next) return dataset(id,{alternateName:"new-output"});
+    if (id===catalog.items[2].id) return new Response("<html>untrusted</html>");
+    return dataset(id);
+  });
+  assert.equal(peak,2);
+  assert.equal(changes.attempted,catalog.items.length);
+  assert.equal(changes.changes.length,3);
+  assert.deepEqual(changes.changes.find(x=>x.id===first).fields,["license"]);
+  assert.deepEqual(changes.changes.find(x=>x.id===next).fields,["edition"]);
+  assert.equal(changes.changes.filter(x=>x.kind==="failed").length,1);
+  assert.doesNotMatch(JSON.stringify(changes),/new-output|untrusted/);
+  let attempts=0;
+  const outage=await inspectReleases(catalog,evidence,evidence.checkedOn,async()=>{ attempts++;throw Error("bad"); });
+  assert.ok(attempts>=4 && attempts<=5);
+  assert.equal(outage.changes.length,catalog.items.length);
+  assert.equal(outage.attempted,attempts);
+  for(const body of [null,{error:"점검 중"},{"@type":"Dataset",identifier:"another"}]) {
+    const unknown=await inspectReleases(catalog,evidence,evidence.checkedOn,async()=>Response.json(body));
+    assert.ok(unknown.attempted<=5);
+    assert.ok(unknown.changes.every(change=>change.kind==="failed"));
+  }
+  await assert.rejects(getRelease(catalog.items[0],evidence.checkedOn,async()=>new Response(new Uint8Array(524289))),/포털 응답 실패/);
+});
+
+test("조회 자격과 갱신 자격을 서로 사용할 수 없고 프리뷰·임의 입력은 저장소 접근 전 거절한다",async t=>{
+  const env=process.env, secret=randomBytes(32).toString("hex"), read=randomBytes(32).toString("hex");
+  let queries=0;
+  process.env={VERCEL_ENV:"production",VERCEL:"1",DATABASE_URL:"fixture",CRON_SECRET:secret,
+    OSAN_USAGE_REPORT_SHA256:createHash("sha256").update(read).digest("hex")};
+  globalThis.mockSql=async()=>{queries++;return [];};
+  t.after(()=>{process.env=env;delete globalThis.mockSql;});
+  t.mock.method(globalThis,"fetch",()=>assert.fail("real fetch"));
+  const run=(auth=secret,headers={},method="GET",query="")=>GET(new Request(fixed.href+query,{
+    headers:{authorization:"Bearer "+auth,...headers},method}));
+  for (const result of [await run(read),await run(""),await run(secret,{cookie:"a=b"}),await run(secret,{origin:fixed.origin}),
+    await run(secret,{referer:fixed.href}),await run(secret,{},"POST"),await run(secret,{},"GET","?force=1"),
+    await report(new Request("https://example.invalid/api/usage",{headers:{authorization:"Bearer "+secret,"x-osan-freshness":"1"}}))]){
+    assert.equal(result.status,404);
+    assert.match(result.headers.get("cache-control"),/no-store/);
+  }
+  delete process.env.CRON_SECRET;
+  assert.equal((await run()).status,404);
+  process.env.CRON_SECRET=secret;
+  process.env.VERCEL_ENV="preview";
+  assert.equal((await run()).status,404);
+  assert.equal(queries,0);
+  assert.equal(globalThis.fetch.mock.callCount(),0);
+  assert.deepEqual(config.crons,[{path:fixed.pathname,schedule:"0 20 * * *"}]);
+});
+
+test("동시 실행 중 한 건만 원본에 접근한다. 운영자 조회는 공개 목록·학교 코드·이용자 정보 없이 집계만 전달한다",async t=>{
+  const pg=new PGlite();
+  const env=process.env, token=randomBytes(32).toString("hex"), key=randomBytes(32).toString("hex");
+  const read=randomBytes(32).toString("hex");
+  process.env={VERCEL_ENV:"production",VERCEL:"1",DATABASE_URL:"fixture",CRON_SECRET:token,OSAN_RELAY_TOKEN:key,
+    OSAN_USAGE_REPORT_SHA256:createHash("sha256").update(read).digest("hex")};
+  t.after(async()=>{
+    await pg.close();process.env=env;
+    for(const k of ["mockSql","school","lists","gov"])delete globalThis[k];
+  });
+  let tries=0,schools=0,paid=0,gets=0,relay=0;
+  globalThis.mockSql=async (sql,params)=>sql.includes("usage_daily")?[]:(await pg.query(sql,params)).rows;
+  globalThis.school=()=>schools++;
+  globalThis.lists=()=>{tries++;return {jobs:"partial",academies:"ok",pay:"reviewed"};};
+  globalThis.gov=()=>{paid++;return "ok";};
+  await pg.exec(await readFile(new URL("../migrations/002_local_refresh.sql",import.meta.url),"utf8"));
+  const seed=(id,data)=>pg.query("insert into local_refresh(id,payload) values ($1,$2)",[id,JSON.stringify(data)]);
+  const day=new Date(Date.now()+9*3600000).toISOString().slice(0,10);
+  const yesterday=new Date(Date.now()-15*3600000).toISOString().slice(0,10);
+  await seed("daily-data-check-v1",{day:yesterday,successAt:1234,portalSuccessAt:2345,portal:{
+    changes:[{id:first,kind:"changed",fields:["license"]}],
+  }});
+  await seed("neis-school-calendar-v1",{items:["never-export"],sources:{"never-export":{status:"ok",titles:30},"other":{status:"failed"}}});
+  await seed("public-directory-v1-jobs",{day,partialBody:"never-export",body:"never-export",status:"partial",
+    partialExpires:Date.now()+60_000,partialCount:11,reason:"never-export"});
+  await seed("origin-budget-v1-gg",{day:Math.floor(Date.parse(day)/86400000),used:20,until:0});
+  const row={used:30,limit:900,allowed:30,blocked:"pacing",retryAt:Date.now()+180_000};
+  t.mock.method(globalThis,"fetch",async (url,req)=>{
+    if(url==="https://osan-twin-data.under-09.workers.dev/its/status"){
+      relay++;
+      assert.equal(req.headers.get("authorization"),"Bearer "+key);
+      assert.equal(req.redirect,"error");
+      return Response.json({traffic:{...row,reason:"never-export"},events:{...row,observedAt:Date.now(),count:0}});
+    }
+    gets++;
+    const id=url.split("/")[4];
+    if (id===first) throw Error("private");
+    return dataset(id,id===next?{name:"changed-data"}:{});
+  });
+  const call=()=>GET(new Request(fixed,{headers:{authorization:"Bearer "+token}}));
+  const res=await Promise.all([call(),call(),call()]);
+  for(const r of res)assert.equal(r.status,200);
+  const result=await Promise.all(res.map(r=>r.json()));
+  assert.deepEqual(result.map(x=>x.state).sort(),["duplicate","duplicate","partial"]);
+  assert.equal(gets,catalog.items.length);
+  assert.equal(result.find(x=>x.state==="partial").calendar,false);
+  assert.deepEqual([tries,schools,paid],[1,1,1]);
+  const summariesOnly=await summaries();
+  assert.doesNotMatch(JSON.stringify(summariesOnly),/never-export.*never-export|changed-data/);
+  const previous=summariesOnly.find(r=>r.id==="daily-data-check-v1").metrics;
+  assert.equal(previous.successAt,1234);
+  assert.equal(previous.portalSuccessAt,2345);
+  assert.deepEqual(previous.portal.changes.find(r=>r.id===first).fields,["license"]);
+  const get=(health={})=>report(new Request("https://example.invalid/api/usage",{headers:{authorization:"Bearer "+read,...health}}));
+  assert.equal((await (await get()).json()).freshness,undefined);
+  assert.equal(relay,0);
+  const response=await get({"x-osan-freshness":"1"});
+  assert.equal(response.status,200);
+  assert.match(response.headers.get("cache-control"),/no-store/);
+  const {freshness:view}=await response.json();
+  assert.equal(relay,1);
+  assert.equal(gets,catalog.items.length);
+  assert.equal(view.budgets.length,5);
+  assert.equal(view.budgets.find(x=>x.name==="경기데이터드림").used,20);
+  assert.equal(view.items.find(x=>x.id==="schools").state,"attention");
+  assert.equal(view.items.find(x=>x.id==="jobs").count,11);
+  assert.equal(view.items.find(x=>x.id==="traffic").state,"waiting");
+  assert.equal(view.items.find(x=>x.id==="events").count,0);
+  assert.equal(view.changes.length,2);
+  for(const word of [token,key,read,"never-export","changed-data","partialBody","payload"])assert.ok(!JSON.stringify(view).includes(word));
+  globalThis.mockSql=()=>Promise.reject(Error("private"));
+  const unhealthy=await freshness();
+  assert.equal(unhealthy.items.find(x=>x.id==="daily").state,"error");
+  assert.equal(unhealthy.items.find(x=>x.id==="traffic").state,"waiting");
+  assert.equal((await call()).status,503);
+  assert.equal(gets,catalog.items.length);
+});
+
+test("한국 오전 6시 3분에 미실행을 경고하고, 전날 명부와 월별 할당 대기를 성공으로 보이지 않는다",()=>{
+  const day="2027-01-02",start=Date.parse(day+"T00:00:00+09:00"), minute=60000;
+  const before=start+(6*60+2)*minute;
+  const row=(id,metrics)=>({id,metrics});
+  const old=row("public-directory-v1-academies",{day:"2027-01-01",status:"ok",successAt:start-minute,expires:before+minute*12});
+  const partial=row("public-directory-v1-jobs",{day,bodyPresent:true,saved:before-minute,expires:before+minute*119});
+  const used=row("origin-budget-v1-neis",{day:Math.floor(Date.parse(day)/86400000)-1,used:900});
+  const denied=row("origin-budget-v1-gg",{day:Math.floor(Date.parse(day)/86400000),used:240});
+  const get=(id,now=before,extra=[])=>freshnessView(now,[old,partial,used,denied,...extra],null).items.find(item=>item.id===id);
+  assert.equal(get("daily").state,"waiting");
+  assert.equal(get("daily",before+minute).state,"error");
+  const check=row("daily-data-check-v1",{day,startedAt:before,finishedAt:0});
+  assert.equal(get("daily",before+minute,[check]).state,"waiting");
+  assert.equal(get("daily",before+4*minute,[check]).state,"error");
+  assert.equal(get("academies").state,"waiting");
+  assert.equal(get("jobs").state,"attention");
+  assert.equal(get("jobs").successAt,undefined);
+  assert.equal(get("budget-neis"),undefined);
+  assert.equal(get("budget-gg").state,"error");
+  assert.equal(get("pay").status,"오늘 검토본");
+  const status=age=>freshnessView(before,[],{traffic:{used:1,allowed:1,limit:900,blocked:"pacing",count:2,observedAt:before-age}})
+    .items.find(item=>item.id==="traffic").state;
+  assert.equal(status(600000-1),"ok");
+  assert.equal(status(600000),"waiting");
+  assert.equal(status(-1),"waiting");
+  assert.equal(get("jobs-archive",Date.parse("2027-01-15T00:00:00+09:00")).state,"error");
+});

@@ -1,7 +1,7 @@
 const relayOrigin = "https://osan-twin-data.under-09.workers.dev";
 const relayData = new Set([
   "/gbis/arrival", "/gbis/location", "/tago/location", "/tago/locations", "/tago/routes",
-  "/its/traffic", "/its/events", "/its/cameras", "/airkorea", "/hrfco/waterlevel",
+  "/its/traffic", "/its/events", "/its/cameras", "/its/status", "/airkorea", "/hrfco/waterlevel",
   "/kma/ncst", "/kma/ultrafcst", "/kma/vilage", "/nmc/clinic", "/nmc/pharmacy", "/safekorea/sms",
 ]);
 

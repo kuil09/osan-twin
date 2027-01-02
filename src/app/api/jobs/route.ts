@@ -1,7 +1,6 @@
-import { directoryRead, withinDirectoryDeadline } from "@/lib/live/public-directory";
-import { providerKey } from "@/lib/live/provider-request";
+import { withinDirectoryDeadline } from "@/lib/live/public-directory";
 import {currentJobs} from "@/lib/jobs";
-import {jobabaFeed} from "@/lib/live/jobaba";
+import {jobabaDirectory,jobabaFeed} from "@/lib/live/jobaba";
 import {verifiedJobs,jobsCheckedAt} from "@/lib/verified-jobs";
 import {seoulDay} from "@/lib/service-day";
 
@@ -16,9 +15,8 @@ export async function GET(request: Request) {
   }
   const started=Date.now();
   const day=seoulDay(new Date(started)).date;
-  const live=providerKey(process.env.GG_OPENAPI_KEY) ? await withinDirectoryDeadline(
-    directoryRead("jobs",day,()=>jobabaFeed(started),value=>value.partial), true,
-  ) : await jobabaFeed(started);
+  const pending=jobabaDirectory(started);
+  const live=pending ? await withinDirectoryDeadline(pending,true) : await jobabaFeed(started);
   const now=Date.now();
   const regional=live && seoulDay(new Date(now)).date===day ? live : await jobabaFeed(now,true);
   const rows=currentJobs(verifiedJobs,regional.items,now);

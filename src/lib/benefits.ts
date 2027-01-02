@@ -133,3 +133,13 @@ export type BenefitsFeed = {
   checkedAt: string | null;
   partial: boolean;
 };
+
+// KST midnight and the age of the original response both limit the supplement.
+export function benefitExpiresAt(feed: BenefitsFeed, now = Date.now()) {
+  const day = 86_400_000, offset = 9*3_600_000;
+  const midnight = (Math.floor((now+offset)/day)+1)*day-offset;
+  if (!feed.checkedAt) return feed.items.length ? 0 : midnight;
+  const checked = Date.parse(feed.checkedAt);
+  if (!Number.isFinite(checked) || checked>now || checked<midnight-day) return 0;
+  return Math.min(midnight,checked + 12*3_600_000);
+}

@@ -112,8 +112,10 @@ export async function GET(request: Request) {
         select day,feature,total from usage_metrics_daily where day between $1::date - 89 and $1::date
       ) as all_counts where feature = any($2::text[]) group by day,feature order by day,feature`,
       [today,detailEvents]);
-    return Response.json({generatedAt,today,rows},{headers:{
-      "Cache-Control":"private, no-store", "Vary":"Authorization",
+    const health = request.headers.get("x-osan-freshness")==="1"
+      ? await import("@/lib/live/freshness").then(m=>m.freshness()).catch(()=>undefined) : undefined;
+    return Response.json({generatedAt,today,rows,freshness:health},{headers:{
+      "Cache-Control":"private, no-store", "Vary":"Authorization, X-Osan-Freshness",
       "X-Robots-Tag":"noindex, nofollow","X-Content-Type-Options":"nosniff",
     }});
   } catch {

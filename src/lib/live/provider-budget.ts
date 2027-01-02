@@ -4,7 +4,7 @@
 // service ID or provider response is ever included in a database parameter.
 import { sql } from "@/lib/db";
 
-const policy = {
+export const policy = {
   neis: 900,
   gg: 240,
   gov24: 54,

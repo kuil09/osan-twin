@@ -3,12 +3,12 @@
 import { useEffect, useState } from "react";
 import { formatDateTime, haversineM } from "@/lib/format";
 import { pollJson } from "@/lib/live/client-cache";
-import { itsExpiresAt } from "@/lib/live/traffic-time";
+import { itsExpiresAt, TRAFFIC_RECHECK_LIMIT, trafficPollBy } from "@/lib/live/traffic-time";
 import { isTrafficFresh } from "@/lib/map/traffic-lines";
 import { watchObservation } from "@/lib/live/watch-observation";
 export { Traffic, TrafficBar } from "./TrafficControls";
 
-export type RoadFeed = { roads: {road:string;speed:number}[]; fetchedAt:string|null; unavailable:boolean; stale:boolean };
+export type RoadFeed = { roads: {road:string;speed:number}[]; fetchedAt:string|null; unavailable:boolean; stale:boolean; retryAt?:number };
 type EventFeed = {
   fetched_at: string | null; stale?: boolean;
   items: Array<{ road: string; message: string; lat: number; lon: number }>;
@@ -19,13 +19,13 @@ export function useTraffic(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
     const empty = { roads: [], fetchedAt: null, stale: false, unavailable: true };
-    return pollJson<RoadFeed>("/api/traffic", 180_000, next => {
+    return pollJson<RoadFeed>("/api/traffic", TRAFFIC_RECHECK_LIMIT, next => {
       setFeed(previous => {
         if (isTrafficFresh(next) && (!isTrafficFresh(previous) ||
             itsExpiresAt(next?.fetchedAt) >= itsExpiresAt(previous?.fetchedAt))) return next;
         return isTrafficFresh(previous) ? previous : empty;
       });
-    }, 60_000, next => !isTrafficFresh(next), next => itsExpiresAt(next.fetchedAt) - 30_000);
+    }, 60_000, undefined, trafficPollBy);
   }, [enabled]);
   useEffect(() => watchObservation(feed?.fetchedAt, feed?.stale, () => {
     // A new reference updates both the legend and CityMap's redraw effect.

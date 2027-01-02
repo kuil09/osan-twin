@@ -520,3 +520,28 @@ test("크기 제한을 초과하는 성공 응답은 본문 처리와 추가 포
   assert.ok((await f.read("events")).stale);
   assert.equal(f.calls(),1);
 });
+
+test("운영 조회는 실제 원본 조회와 구분하며 대기·오류·원본 시각만 반환한다",async t=>{
+  const storage={get:async()=>({
+    month:"2027-03",calls:30,failures:1,nextAttemptAt:0,lastAttemptAt:start-8*minute,
+    lastSuccessAt:start-18*minute,lastError:"https:9443 timeout "+key,
+    snapshot:{fetchedAt:new Date(start-18*minute).toISOString(),upstream:{body:{items:[speed("20270228234300","숨긴 이름")]}},count:1}
+  }),put:()=>assert.fail("write")};
+  t.mock.method(globalThis,"fetch",()=>assert.fail("provider"));
+  t.mock.method(Date,"now",()=>start);
+  const cache=new ItsCache({storage},{ITS_API_KEY:key});
+  for (const target of ["traffic","events"]){
+    const res=await cache.fetch(new Request("https://test.invalid/status?service="+target));
+    const item=await res.json();
+    assert.equal(res.status,200);
+    assert.equal(item.reason,"timeout");
+    assert.equal(item.blocked,"pacing");
+    assert.equal(item.used,30);
+    assert.equal(item.allowed,30);
+    assert.equal(item.successAt,start-18*minute);
+    assert.equal(item.observedAt,null);
+    assert.ok(item.retryAt>start);
+    assert.ok(!JSON.stringify(item).includes(key));
+    assert.doesNotMatch(JSON.stringify(item),/숨긴|upstream|body|https/);
+  }
+});

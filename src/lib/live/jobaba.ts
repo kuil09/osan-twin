@@ -1,5 +1,6 @@
 import {ProviderFailure,providerJson, providerKey} from "./provider-request";
 import {cached} from "./cache";
+import {directoryRead} from "./public-directory";
 import {validWhen,type Job} from "../jobs";
 import {seoulDay,DAY_MS} from "../service-day";
 import file from "./jobaba-open.json";
@@ -175,7 +176,9 @@ async function load(table:Table,apiKey:string,date:string) {
     } catch (error) {
       const reason=error instanceof ProviderFailure ? error.reason : "invalid";
       const code=error instanceof ProviderFailure ? error.status || status : status;
-      if(code || reason==="invalid")console.warn("[jobs-feed]", table, page, phase, code, reason, Date.now()-started);
+      // Include network timeouts (no HTTP status). Never log a URL, key,
+      // requester, response text, raw error or stack.
+      console.warn("[jobs-feed]", table, page, phase, code, signal.aborted?"timeout":reason, Date.now()-started);
       throw Error("Regional jobs unavailable");
     }
   }
@@ -190,8 +193,11 @@ export async function jobabaFeed(now:number, reviewedOnly=false) {
   const sources=await Promise.all(tables.map(async(table,i)=>{
     const saved=usable?baseline[i]:[];
     if(!key)return {items:saved,at:null,partial:reviewedOnly};
-    // Merge concurrent requests and cap upstream failures as well as successes.
-    const live=await cached("jobaba:"+table+":"+today,6*3600_000,async()=>({...await load(table,key,today),at:Date.now()})).catch(()=>null);
+    // Production already admitted a complete scan through the shared lease.
+    // A second 6h cache here would replay partial pages at the 2h retry.
+    const scan=async()=>({...await load(table,key,today),at:Date.now()});
+    const live=await (process.env.VERCEL_ENV==="production" ? scan() :
+      cached("jobaba:"+table+":"+today,6*3600_000,scan)).catch(()=>null);
     const replace=table==="JobFndtnPublJob" && live?.complete;
     return {items:[...(live?.items??[]),...(replace?[]:saved)],at:live?.at??null,partial:!live || !live.complete};
   }));
@@ -200,4 +206,9 @@ export async function jobabaFeed(now:number, reviewedOnly=false) {
   return {items:sources.flatMap(s=>s.items),jobaba:{
     mode:api?"api" as const:"export" as const,date:api?today:file.date,
   },checkedAt:api?new Date(Math.min(...updates)).toISOString():null,partial:sources.some(s=>s.partial)};
+}
+
+export function jobabaDirectory(now:number) {
+  if (!providerKey(process.env.GG_OPENAPI_KEY)) return;
+  return directoryRead("jobs",seoulDay(new Date(now)).date,()=>jobabaFeed(now),value=>value.partial);
 }

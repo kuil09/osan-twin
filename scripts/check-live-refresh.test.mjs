@@ -14,7 +14,7 @@ let snapshot;
 registerHooks({
   resolve(id, ctx, next) {
     if (id === "@/lib/live/its" && ctx.parentURL?.endsWith("/api/traffic/route.ts")) {
-      const source = "export const getItsTraffic=async()=>globalThis.roadFixture(),roadAverages=rows=>rows";
+      const source = "export const getItsTraffic=async()=>globalThis.roadFixture(),roadAverages=rows=>rows,trafficRetryAt=()=>undefined";
       return {url:"data:text/javascript,"+encodeURIComponent(source),shortCircuit:true};
     }
     if (id === "@/lib/live/traffic-time") return next(new URL("../src/lib/live/traffic-time.ts", import.meta.url).href, ctx);
@@ -225,7 +225,7 @@ test("#138 부분 응답은 1분 뒤 합쳐서 다시 읽고 완전한 응답은
   visibility();await flush();
   assert.equal(calls,3);
 });
-const {trafficCache,itsExpiresAt}=await import("../src/lib/live/traffic-time.ts");
+const {trafficCache,itsExpiresAt,TRAFFIC_RECHECK_LIMIT,trafficPollBy}=await import("../src/lib/live/traffic-time.ts");
 
 test("#144 돌발 응답은 유효기간을 넘겨 CDN에 남지 않고 해제와 만료를 구분한다",async t=>{
   t.mock.timers.enable({apis:["Date"],now:morning});
@@ -263,10 +263,11 @@ test("#144 10분 만료 30초 전 재조회는 도중 재진입·동시 구독�
   const stamp=new Date(morning-480_000).toISOString();
   const visible=browser(t,async()=>{
     times.push(Date.now()-morning);
-    return Response.json({fetchedAt:times.length===1 ? stamp : new Date().toISOString()});
+    return Response.json({fetchedAt:times.length===1 ? stamp : new Date().toISOString(),
+      roads:[{road:"경기대로",speed:20}],stale:false,unavailable:false,retryAt:morning+3600000});
   });
-  const start=()=>pollJson("/api/traffic?test=early",180_000,
-    feed=>values.push(feed.fetchedAt),60_000,undefined,feed=>itsExpiresAt(feed.fetchedAt)-30_000);
+  const start=()=>pollJson("/api/traffic?test=early",TRAFFIC_RECHECK_LIMIT,
+    feed=>values.push(feed.fetchedAt),60_000,undefined,trafficPollBy);
   const stop=start();
   await flush();
   t.mock.timers.tick(50_000);
@@ -391,4 +392,45 @@ test("주변 요청 제한 대기 시간은 직접 재시도와 탭 복귀에도
   assert.equal(calls,2);
   assert.equal(received.ok,true);
   stop();
+});
+
+test("빈 도로 응답은 중계 재확인 시각에 한 번만 읽고 숨김·복귀 후 정상 주기로 돌아간다",async t=>{
+  const times=[];
+  const empty={roads:[],fetchedAt:null,unavailable:true,stale:false};
+  const visible=browser(t,async()=>{
+    times.push(Date.now()-morning);
+    if(times.length===1)return Response.json({...empty,retryAt:morning+2800000});
+    if(times.length===2)return Response.json({...empty,retryAt:"not-a-date"});
+    return Response.json({roads:[{road:"경기대로",speed:15}],unavailable:false,stale:false,fetchedAt:new Date().toISOString()});
+  });
+  const start=()=>pollJson("/api/traffic?test=hold",TRAFFIC_RECHECK_LIMIT,
+    ()=>{},60000,undefined,trafficPollBy);
+  const stop=start();
+  await flush();
+  t.mock.timers.tick(61000);
+  stop();
+  t.after(start());
+  t.after(start());
+  await flush();
+  visible(true);
+  t.mock.timers.tick(2700000);
+  visible();visible();
+  await flush();
+  t.mock.timers.tick(38999);
+  assert.deepEqual(times,[0]);
+  visible(true);
+  t.mock.timers.tick(1001);
+  assert.deepEqual(times,[0]);
+  visible();visible();
+  await flush();
+  assert.deepEqual(times,[0,2801000]);
+  t.mock.timers.tick(59999);
+  assert.equal(times.length,2);
+  t.mock.timers.tick(1);
+  await flush();
+  t.mock.timers.tick(180000);
+  assert.deepEqual(times,[0,2801000,2861000,3041000]);
+  assert.equal(trafficPollBy({...empty,retryAt:morning+86400000},morning),morning+3600000);
+  for(const retryAt of [0,-1,morning-1,"12345678",Infinity,1e23])
+    assert.equal(trafficPollBy({...empty,retryAt},morning),morning);
 });

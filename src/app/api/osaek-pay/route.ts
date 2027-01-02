@@ -1,32 +1,14 @@
-import { directoryRead, withinDirectoryDeadline } from "@/lib/live/public-directory";
-import { haversineM } from "@/lib/format";
-import { homeDistrict } from "@/lib/home-candidate";
+import { withinDirectoryDeadline } from "@/lib/live/public-directory";
 import archive from "@/lib/live/osaek-reviewed.json";
-import apartments from "../../../../data/apt_profiles.json";
-import addresses from "@/lib/home-addresses.json";
-import { providerJson, providerKey, retryHeaders } from "@/lib/live/provider-request";
-import { activeMerchant, readRegister } from "@/lib/live/osaek-register";
-import { type PayFeed, directoryEntry, makeStoreList, reviewDirectory, datedReview } from "@/lib/live/osaek-directory";
+import { retryHeaders } from "@/lib/live/provider-request";
+import { payDirectory } from "@/lib/live/osaek-feed";
+import { type PayFeed, datedReview } from "@/lib/live/osaek-directory";
 import { DAY_MS, seoulDay } from "@/lib/service-day";
 import { sharingFeed } from "@/lib/share-eligibility";
 
 export const preferredRegion = "icn1";
 export const maxDuration = 60;
 const noStore = { "Cache-Control":"no-store" };
-
-// One fixed input and one shared, sanitized result. Keep the key and the
-// provider's unfiltered pages out of both the data cache and error messages.
-async function loadDirectory(day:string) {
-  const {count,active} = await readRegister(process.env.GG_OPENAPI_KEY ?? "", {
-    request:{json:(url,init)=>providerJson("gg","RegionMnyFacltStus",url,init)},
-    project:row=>directoryEntry(row,activeMerchant),
-    signal:AbortSignal.timeout(42000),
-  });
-  return reviewDirectory({
-    asOf:day,registrations:count,
-    items:makeStoreList(active,addresses.rows,homeDistrict,haversineM),
-  },apartments.complexes,homeDistrict);
-}
 
 function response(data:PayFeed,day:string,archived=false) {
   const midnight = Date.parse(day+"T00:00:00+09:00")+DAY_MS;
@@ -43,11 +25,9 @@ export async function GET(request:Request) {
     return Response.json({error:"오산시 전체 가맹점만 제공합니다."},{status:400,headers:noStore});
   const day = seoulDay(new Date()).date;
   const reviewed = datedReview(archive, day);
-  // A verified list from this KST day already satisfies the daily refresh.
-  if (reviewed?.asOf === day) return response(reviewed,day,true);
-  const key = providerKey(process.env.GG_OPENAPI_KEY);
-  if (key) {
-    const pending = directoryRead("pay",day,() => loadDirectory(day));
+  const pending = payDirectory(day);
+  if (pending === "reviewed") return response(archive,day,true);
+  if (pending) {
     const data = await withinDirectoryDeadline(pending,Boolean(reviewed));
     const today = seoulDay(new Date()).date;
     if (data && datedReview(data,today)) return response(data,today);

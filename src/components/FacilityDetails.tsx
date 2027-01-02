@@ -82,7 +82,7 @@ function boardTitle(url: string) {
 
 // Schedules and notices from the sports operator (fmcs/21–23 and /108).
 // A room-specific construction notice does not close the entire facility.
-function SportsVisit({ item, today }: { item: Facility; today: string }) {
+function SportsVisit({ item, today, recent }: { item: Facility; today: string; recent: FacilityNotice[] }) {
   const osan = item.name === "오산스포츠센터";
   const wondong = item.name === "원동초 스포츠센터";
   const segyo = item.name === "세교복지타운 수영장";
@@ -94,15 +94,15 @@ function SportsVisit({ item, today }: { item: Facility; today: string }) {
   const january = today.startsWith("2027-01");
   const winter = today.startsWith("2026-12") || january;
   const closed = wondong && winter;
+  const notice = recent.find(n => /휴관|재개관|대관 중단/.test(n.title));
   const alert = closed
     ? "수영장 공사 휴관 · 2026년 12월 1일~2027년 1월 31일. 다목적실은 12월, 체육관은 1월에만 공사로 쉬어요."
     : osan && winter && today >= "2026-12-29" ? "2027년 1월 휴관 · 1일(신정), 3일·17일(정기 휴관)"
     : segyo && winter && today >= "2026-12-28" ? "2027년 1월 휴관 · 1일(신정), 10일·24일(정기 휴관)"
     : osaek && today >= "2026-11-29" && today <= "2027-03-31"
-      ? "대·소체육관 대관 중단 예정 · 2027년 1월 18일~3월 31일. 공사 일정에 따라 달라질 수 있어요."
-    : jukmi && winter ? "다목적체육관 재개관 예정일 · 2027년 1월 1일. 당일 이용은 공원에 문의하세요."
+      ? `대·소체육관 대관 중단 ${today < "2027-01-18" ? "예정" : "안내"} · 2027년 1월 18일~3월 31일. 공사 일정에 따라 달라질 수 있어요.`
+    : jukmi && notice?.through === "2027-01-01" ? "다목적체육관 재개관 예정일 · 2027년 1월 1일. 당일 이용은 공원에 문의하세요."
     : "";
-  const notice = item.notices?.find(n => n.date <= today && /휴관|재개관|대관 중단/.test(n.title));
   return <>
     {alert && <p className="sports-notice"><strong>{alert}</strong>{" "}
       {notice && <Link url={notice.url}>공식 공지</Link>}</p>}
@@ -137,7 +137,7 @@ function Services({ item, today, featured }: { item: Facility; today: string; fe
   return <>
     {item.placement && <p>{item.placement}</p>}
     {item.manager === "오산도시공사" && !camping
-      ? <SportsVisit item={item} today={today} />
+      ? <SportsVisit item={item} today={today} recent={recent} />
       : !camping && item.hours && <p>{item.hours}</p>}
     <FamilyVisit name={item.name} today={today} />
     {item.name === "오산시청" && <CityHallGuide />}

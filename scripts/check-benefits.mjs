@@ -26,7 +26,7 @@ try {
       if(url.pathname==="/api/benefits"){
         calls.push(url.pathname+url.search);
         if(width===320)return r.fulfill({status:503,json:{}});
-        if(width===1280)return r.fulfill({json:{items:[{id:"641000000137",updated:"2026-11-03",documents:["주민등록등본"]}],partial:true}});
+        if(width===1280)return r.fulfill({json:{checkedAt:new Date().toISOString(),items:[{id:"641000000137",updated:"2026-11-03",documents:["주민등록등본"]}],partial:true}});
       }
       return r.continue();
     });

@@ -81,6 +81,9 @@ test("#191 교통 503·돌발 429는 0건이 아니다. 각자 대기하고 복�
   const offline = (await snapshot()).its_traffic;
   assert.deepEqual([offline.connected,offline.status,offline.data], [true,"error",undefined]);
   assert.doesNotMatch(JSON.stringify(offline), /not-public|fixture-2|API_KEY/);
+  const held = await traffic(request("traffic"));
+  assert.equal(held.status,200);
+  assert.deepEqual(await held.json(),{roads:[],fetchedAt:null,unavailable:true,stale:false,retryAt:Date.now()+180000});
   recovered = true;
   for (let ms=10000;ms<60000;ms+=10000) {
     clock(ms);
@@ -163,4 +166,55 @@ test("#191 운영 중계 연결·키 미설정·명시적 버스 끄기를 구�
   const stopped=(await snapshot()).gbis_bus;
   assert.deepEqual([stopped.connected,stopped.status],[false,"disabled"]);
   assert.deepEqual(hits.sort(),["/its/events","/its/traffic"]);
+});
+
+test("도로 중계 429의 긴 대기는 한 시간씩 안내하되 서버는 제공처의 대기 전체를 지킨다",async t=>{
+  const {hits,clock}=fixture(t,6,path=>{
+    assert.equal(path,"/its/traffic");
+    return hits.length===1 ? new Response("private-diagnostics",{status:429,headers:{"Retry-After":"7200"}}) : road();
+  });
+  const start=Date.now();
+  const get=()=>traffic(request("traffic"));
+  const empty={roads:[],fetchedAt:null,unavailable:true,stale:false};
+  assert.deepEqual(await (await get()).json(),{...empty,retryAt:start+3600000});
+  clock(3600000);
+  assert.deepEqual(await (await get()).json(),{...empty,retryAt:start+7200000});
+  clock(7195000);
+  assert.match((await get()).headers.get("cache-control"),/s-maxage=4,/);
+  clock(7199999);
+  assert.equal((await get()).headers.get("cache-control"),"no-store");
+  assert.equal(hits.length,1);
+  clock(7200000);
+  const fresh=await (await get()).json();
+  assert.equal(fresh.unavailable,false);
+  assert.ok(!("retryAt" in fresh));
+  assert.equal(hits.length,2);
+});
+
+test("이전 도로 관측이 살아 있으면 재시도 시각을 노출하지 않고 원 시각 10분에 비운다",async t=>{
+  const {hits,clock}=fixture(t,7,()=>hits.length===1 ? road(509000) :
+    new Response(null,{status:503,headers:{"Retry-After":"900"}}));
+  const read=async()=> (await traffic(request("traffic"))).json();
+  const start=Date.now();
+  const first=await read();
+  assert.equal(first.unavailable,false);
+  for(const elapsed of [60000,90999]){
+    clock(elapsed);
+    assert.deepEqual(await read(),first);
+  }
+  clock(91000);
+  assert.deepEqual(await read(),{roads:[],fetchedAt:null,unavailable:true,stale:false,retryAt:start+960000});
+  assert.equal(hits.length,2);
+});
+
+test("잘못된 대기 헤더·오류 본문·기타 응답으로 도로 재시도 기한을 만들지 않는다",async t=>{
+  let response;
+  const {clock}=fixture(t,8,()=>response);
+  const body=JSON.stringify({error:"not-public",retryAt:Date.now()+800000,items:[],refresh:{monthlyCap:111}});
+  for(const [i,[status,value]] of [[503,"nonsense"],[503,"0"],[503,"-5"],[503,"9007199254740992"],
+    [429,new Date(Date.now()-1000).toUTCString()],[401,"900"],[200,"900"],[503,null],[503,"Jan 2030"]].entries()){
+    clock(i*60000);
+    response=new Response(body,{status,headers:value===null ? {} : {"Retry-After":value}});
+    assert.deepEqual(await (await traffic(request("traffic"))).json(),{roads:[],fetchedAt:null,unavailable:true,stale:false});
+  }
 });

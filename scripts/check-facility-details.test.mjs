@@ -135,8 +135,24 @@ test("대관 달력과 신청을 분리하고 오색 체육관, 죽미 재개관
     assert.match(html, /fmcs\/31"/);
     assert.match(html, /빈칸은 예약 가능 표시가 아니에요/);
   }
-  t.mock.timers.setTime(Date.parse("2027-04-01T00:00:00+09:00"));
-  assert.doesNotMatch(show("오산오색문화체육센터"), /대·소체육관 대관 중단 예정/);
+  t.mock.timers.setTime(Date.parse("2027-01-01T23:59:59+09:00"));
+  assert.match(show("죽미체육공원 1"), /다목적체육관 재개관 예정일/);
+  t.mock.timers.tick(1000);
+  const archived = show("죽미체육공원 1");
+  assert.doesNotMatch(archived, /sports-notice|다목적체육관 재개관 예정일|당일 이용은 공원에/);
+  assert.match(archived, /이전 공지.*1월 재개관 안내/);
+  assert.match(archived, /calendar\/3\/menu\/242/);
+
+  t.mock.timers.setTime(Date.parse("2027-01-17T23:59:59+09:00"));
+  assert.match(show("오산오색문화체육센터"), /대·소체육관 대관 중단 예정/);
+  t.mock.timers.tick(1000);
+  const during = show("오산오색문화체육센터");
+  assert.match(during, /대·소체육관 대관 중단 안내.*1월 18일~3월 31일/);
+  assert.doesNotMatch(during, /대·소체육관 대관 중단 예정/);
+  t.mock.timers.setTime(Date.parse("2027-03-31T23:59:59+09:00"));
+  assert.match(show("오산오색문화체육센터"), /대·소체육관 대관 중단 안내/);
+  t.mock.timers.tick(1000);
+  assert.doesNotMatch(show("오산오색문화체육센터"), /sports-notice|대·소체육관 대관 중단/);
 });
 
 test("모든 시 시설의 전화와 공식 링크를 제공하고 없는 장소는 비워 둔다", () => {

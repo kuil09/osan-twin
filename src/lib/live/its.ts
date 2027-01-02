@@ -1,6 +1,6 @@
 import { get } from "node:https";
 import { itsKey } from "@/lib/live/keys";
-import { TRAFFIC_MAX_AGE, itsExpiresAt } from "@/lib/live/traffic-time";
+import { TRAFFIC_MAX_AGE, itsExpiresAt, trafficRecheckAt } from "@/lib/live/traffic-time";
 import { cached, peekCache } from "@/lib/live/cache";
 import { dataProxyBase } from "@/lib/live/proxy";
 import { fetchGatewayText } from "@/lib/live/sanitize";
@@ -145,7 +145,7 @@ async function sharedTraffic(key: string): Promise<ItsTrafficPayload | null> {
   return fresh;
 }
 
-type RelayCheck<T> = { sample: T | null; retryAt: number };
+type RelayCheck<T> = { sample: T | null; retryAt: number; requestedHold?: boolean };
 
 // Cache attempts independently of sample time. Negative observations never
 // erase a prior good reading or move its original expiry forward.
@@ -154,7 +154,7 @@ async function relayObservation<T extends { fetchedAt: string | null }>(
 ): Promise<(T & { refreshFailed?: boolean }) | null> {
   const prior = peekCache<RelayCheck<T>>(key);
   const check = prior && prior.retryAt > Date.now() ? prior : await cached<RelayCheck<T>>(key, 60_000, async () => {
-    let retry = 0;
+    let retry = 0, requestedHold = false;
     try {
       const response = await fetchGatewayText(url, 15_000);
       if (response.ok) {
@@ -163,17 +163,31 @@ async function relayObservation<T extends { fetchedAt: string | null }>(
         if (sample) return { sample: raw?.lastRefreshError ? { ...sample, refreshFailed:true } : sample, retryAt: 0 };
       } else if (response.status === 429 || response.status === 503) {
         const raw = response.headers.get("Retry-After")?.trim() ?? "";
-        retry = /^\d+$/.test(raw) ? Date.now() + Number(raw) * 1000 :
+        const seconds = /^\d+$/.test(raw);
+        retry = seconds ? Date.now() + Number(raw) * 1000 :
           /^[a-z]{3,9},? /i.test(raw) ? Date.parse(raw) : 0;
+        // Date.parse also accepts arbitrary prose. Publish only delta-seconds
+        // or a canonical HTTP date while preserving the relay's own cooldown.
+        requestedHold = Number.isSafeInteger(retry) && (seconds || new Date(retry).toUTCString() === raw);
       }
     } catch {
       // Transport and decoding errors are not an observation of zero events.
     }
     const now = Date.now();
     const retryAt = Math.max(now + 60_000, Number.isSafeInteger(retry) ? Math.min(retry, now + 86_400_000) : 0);
-    return { sample: prior?.sample ?? null, retryAt };
+    return { sample: prior?.sample ?? null, retryAt, requestedHold: requestedHold && retry > now };
   });
   return check.sample && check.retryAt ? { ...check.sample, refreshFailed: true } : check.sample;
+}
+
+// Inspect only this relay's existing cache entry. Never issue a diagnostic
+// request, expose a reason, or apply an incident hold to the road feed.
+export function trafficRetryAt(host = "", now = Date.now()) {
+  if (process.env.DATABASE_URL?.trim() && itsKey()) return;
+  const base = relay(host);
+  if (!base) return;
+  const check = peekCache<RelayCheck<ItsTrafficPayload>>("its-traffic:" + base);
+  return check?.requestedHold ? trafficRecheckAt(check.retryAt, now) : undefined;
 }
 
 export async function getItsTraffic(host = ""): Promise<ItsTrafficPayload | null> {
