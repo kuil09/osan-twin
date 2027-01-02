@@ -9,7 +9,7 @@ registerHooks({ resolve(id, ctx, next) {
   if (!ctx.parentURL?.startsWith(src.href)) return next(id, ctx);
   if (id === "next/server") return fake("export const NextResponse = Response");
   if (id === "@/lib/data") return fake("export const readDataJson = () => { throw Error('Unexpected geometry request') }");
-  if (id === "@/lib/live/kma") return fake("export const getKmaWeather = async () => globalThis.feedWeather()");
+  if (id === "@/lib/live/kma") return fake("export const nextKmaIssue=()=>Infinity; export const getKmaWeather = async () => globalThis.feedWeather()");
   if (id === "@/lib/live/keys") return fake("export const itsKey=()=>'',airKoreaKey=itsKey,kmaKey=itsKey,hrfcoKey=itsKey");
   if (id === "@/lib/live/water") return fake("export const waterCacheTtl=n=>n,waterRetrySeconds=()=>undefined,waterRelayUrl=()=>'',getWaterLevel=()=>{throw Error('Unexpected water request')}");
   if (id.startsWith("@/")) return next(new URL(id.slice(2) + ".ts", src).href, ctx);
@@ -38,12 +38,12 @@ function fixture(t, hour, reply) {
   t.mock.method(Date, "now", () => now);
   const original = process.env;
   process.env = { DATA_PROXY_BASE: "https://fixture-" + hour + ".invalid" };
-  globalThis.feedWeather = () => ({temp_c: 3});
-  t.after(() => { process.env = original; delete globalThis.feedWeather; });
+  globalThis.feedWeather = () => ({temp_c: 3,observed_at:stamp(0)});
+  t.after(() => { process.env = original; delete globalThis.feedWeather; delete globalThis.feedAir; });
   const hits = [];
   t.mock.method(globalThis, "fetch", async input => {
     const path = new URL(input).pathname;
-    if (path === "/airkorea") return Response.json({response:{body:{items:[{pm10Value:"10"}]}}});
+    if (path === "/airkorea") return Response.json({response:{body:{items:globalThis.feedAir?.()??[{pm10Value:"10",dataTime:new Date(Date.now()+9*3600000).toISOString().slice(0,16).replace("T"," ")}]}}});
     hits.push(path);
     return reply(path);
   });
@@ -142,7 +142,8 @@ test("#191 실패한 갱신은 이전 관측의 시각을 바꾸지 않고 10분
 
 test("#191 다른 피드를 기다리던 중 10분이 지난 돌발 목록은 응답에서 뺀다",async t=>{
   const {clock}=fixture(t,4,path=>path==="/its/traffic"?road():events([{message:"통제"}],599000));
-  globalThis.feedWeather=()=>{clock(1000);return {temp_c:3};};
+  // Hold KMA until after the response timestamp on the independent ITS path.
+  globalThis.feedWeather=async()=>{await new Promise(resolve=>setImmediate(resolve));clock(1000);return {temp_c:3,observed_at:stamp(0)};};
   const result=(await snapshot()).its_traffic;
   assert.equal(result.status,"partial");
   assert.ok(result.data.traffic_available);
@@ -217,4 +218,60 @@ test("잘못된 대기 헤더·오류 본문·기타 응답으로 도로 재시�
     response=new Response(body,{status,headers:value===null ? {} : {"Retry-After":value}});
     assert.deepEqual(await (await traffic(request("traffic"))).json(),{roads:[],fetchedAt:null,unavailable:true,stale:false});
   }
+});
+
+
+test("기관별 요청을 동시에 시작하고 같은 시각의 30개 화면을 한 번씩만 읽는다", async t=>{
+  let release;
+  const gate = new Promise(resolve=>{release=resolve});
+  const {hits} = fixture(t,12,async path=>{await gate;return path==="/its/traffic"?road():events()});
+  let weather=0, air=0;
+  globalThis.feedWeather=async()=>{weather++;await gate;return {temp_c:2,observed_at:stamp(0)}};
+  globalThis.feedAir=()=>{air++;return [{dataTime:"2027-01-02 21:00",pm25Value:"0"}]};
+  const all=Promise.all(Array.from({length:30},snapshot));
+  await new Promise(resolve=>setImmediate(resolve));
+  try {
+    assert.deepEqual([weather,air],[1,1]);
+    assert.deepEqual(hits.sort(),["/its/events","/its/traffic"]);
+  } finally { release(); }
+  for (const item of await all) {
+    assert.deepEqual(Object.keys(item),["gbis_bus","its_traffic","kma_weather","airkorea","hrfco_water"]);
+    assert.equal(item.airkorea.data.latest.pm25Value,"0");
+    assert.equal(item.kma_weather.status,"active");
+  }
+});
+
+test("캐시에도 오산동 실측 3시간, 기상청 2시간을 넘기지 않고 잘못된 측정값과 미래 자료를 거른다",async t=>{
+  const {clock}=fixture(t,13,path=>path==="/its/traffic"?road():events());
+  let air=0;
+  const when=stamp(2*3600_000-1000);
+  globalThis.feedWeather=()=>({observed_at:when});
+  globalThis.feedAir=()=>{air++;return [
+    {dataTime:"2027-02-30 20:00",pm10Value:"4"},
+    {dataTime:"2027-01-02 22:01",pm10Value:5},
+    {dataTime:"2027-01-02 22:00",pm10Value:"점검중",pm25Value:"-1"},
+    {dataTime:"2027-01-02 21:00",pm10Value:"44",stationName:"다른 동"},
+    {dataTime:"2027-01-02 18:00",pm10Value:"20"},
+    {dataTime:"2027-01-02 19:01",pm10Value:0,pm25Value:"결측"}
+  ]};
+  const ready=await snapshot();
+  assert.equal(ready.kma_weather.status,"active");
+  assert.deepEqual(ready.airkorea.data.latest,{dataTime:"2027-01-02 19:01",pm10Value:0,pm25Value:null});
+  clock(1000);
+  assert.equal((await snapshot()).kma_weather.data,undefined);
+  clock(60_000);
+  const old=(await snapshot()).airkorea;
+  assert.deepEqual([old.status,old.data,air],["error",undefined,1]);
+});
+
+test("한국 자정 전후의 시간 표기를 검증하며 전날 실황의 은퇴 시각은 0시 40분이다",async t=>{
+  const {clock}=fixture(t,15,path=>path==="/its/traffic"?road():events());
+  globalThis.feedWeather=()=>({observed_at:"2027-01-02T23:00:00+09:00"});
+  globalThis.feedAir=()=>[{dataTime:"2027-01-02 24:01",pm10Value:"12"},{dataTime:"2027-01-02 24:00",pm10Value:"0"}];
+  clock(2399999);
+  const before=await snapshot();
+  assert.equal(before.airkorea.data.data_time,"2027-01-02 24:00");
+  assert.equal(before.kma_weather.status,"active");
+  clock(2400000);
+  assert.equal((await snapshot()).kma_weather.status,"error");
 });

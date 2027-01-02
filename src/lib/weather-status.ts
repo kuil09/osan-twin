@@ -39,7 +39,7 @@ export type MapWeather = {
 
 // KMA hourly observations become available around :40. Model "current" has
 // 15-minute resolution. Fade out sooner than the 3-hour forecast overview.
-export function mapWeatherExpiresAt(view?: WeatherView) {
+export function mapWeatherExpiresAt(view?: Pick<WeatherView,"observed_at" | "source">) {
   const stamp = weatherTime(view?.observed_at);
   if (!Number.isFinite(stamp) || (view?.source !== "kma" && view?.source !== "openmeteo")) return 0;
   const midnight = ((kstDate(stamp) + 1) * 24 - 9) * hour;

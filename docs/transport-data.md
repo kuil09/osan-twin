@@ -2,7 +2,7 @@
 
 [운영 중계기](../relay/README.md)는 서버 간 인증이 필요하다. Vercel 미리보기에서는 운영 중계와 직접 키를 모두 차단한다. 브라우저는 앱의 공개 API를 사용한다. 버스 위치는 TAGO 묶음의 일부 실패와 재시도 시각을 노선별로 적용해 정상 GBIS 노선을 함께 중단하지 않는다. ITS 소통·돌발·카메라의 HTTP 429·503 대기 시각은 재시작과 한국 시간 월 변경 시에도 유효하다. [호출 제한과 복구](traffic-budget.md)를 참고한다.
 
-2027-01-01 저장소 기준. 시각과 휴일은 한국 시간으로 읽는다. 여기 적은 호출 간격과 한도는 코드에 둔 값이다. 실제 운영 중계의 버전과 공급자 계정의 승인 범위는 [배포 기록](production.md)과 별도로 대조한다.
+2027-01-02 저장소 기준. 시각과 휴일은 한국 시간으로 읽는다. 여기 적은 호출 간격과 한도는 코드에 둔 값이다. 실제 운영 중계의 버전과 공급자 계정의 승인 범위는 [배포 기록](production.md)과 별도로 대조한다.
 
 ## 먼저 볼 곳
 
@@ -47,15 +47,16 @@
 
 ## 날씨와 대기질
 
-[`/api/live`](../src/app/api/live/route.ts)는 [날씨 조합부](../src/lib/live/openmeteo.ts)에서 기상청 실황을 먼저 시도하고 대기 모델을 병렬로 읽는다. CDN은 일반 결과 300초, `weather.source=snapshot`이면 60초다. `source_mode`는 날씨와 대기 연결 상태의 조합이므로 개별 값의 출처와 시각을 따로 본다.
+[`/api/live`](../src/app/api/live/route.ts)는 [날씨 조합부](../src/lib/live/openmeteo.ts)에서 기상청 실황을 먼저 시도하고 대기 모델을 병렬로 읽는다. CDN은 일반 결과 최대 300초, `weather.source=snapshot`이면 최대 60초다. 공개 응답 `validUntil`과 CDN은 기상청 실황의 다음 발표 경계(매시 40분)를 넘지 않는다. `source_mode`는 날씨와 대기 연결 상태의 조합이므로 개별 값의 출처와 시각을 따로 본다.
 
 | 원자료와 형식 | 중계와 가공 | 저장 시간 |
 |---|---|---|
 | [기상청 API허브](https://apihub.kma.go.kr/) `https://apihub.kma.go.kr/api/typ02/openApi/VilageFcstInfoService_2.0/` 아래 `getUltraSrtNcst`·`getUltraSrtFcst`·`getVilageFcst`, JSON | [중계 기준시각](../relay/src/kma.ts)과 [앱](../src/lib/live/kma.ts) 모두 시청 격자 62,118 기본. `/kma/ncst` 정시 실황은 40분부터, `/kma/ultrafcst` 30분 예보는 45분부터, `/kma/vilage` 02~23시 3시간 간격 예보는 발표 10분 뒤부터 선택 | 중계와 앱 각각 10분·10분·30분 |
 | [Open-Meteo 날씨](https://api.open-meteo.com/v1/forecast) JSON | 37.1498, 127.0772에서 `Asia/Seoul` 기준 현재·시간별·이틀 일별 예보. 기상청 실황이 실패하면 추정으로 표시 | 서버 15분 |
 | [Open-Meteo 대기](https://air-quality-api.open-meteo.com/v1/air-quality) JSON · [CAMS](https://atmosphere.copernicus.eu/) | 같은 대표점의 `pm2_5`·`pm10` 추정치. 둘 중 유효값이 있어야 하며 화면에서 3시간 이상 지난 값은 제외 | 서버 1시간 |
-| [에어코리아](https://www.data.go.kr/data/15073861/openapi.do) `getMsrstnAcctoRltmMesureDnsty`, JSON | [별도 피드](../src/lib/live/keyed.ts) `/api/feeds`의 `airkorea`. 명시한 중계 `/airkorea?stationName=오산동`은 5행, 직접 연결은 24행을 요청하고 PM 항목 중 하나가 빈칸·대시가 아닌 첫 행과 `dataTime`을 보존 | 중계·서버 10분. 캐시 시각과 측정 시각을 구분 |
+| [에어코리아](https://www.data.go.kr/data/15073861/openapi.do) `getMsrstnAcctoRltmMesureDnsty`, JSON | [별도 피드](../src/lib/live/keyed.ts) `/api/feeds`의 `airkorea`. 명시한 중계 `/airkorea?stationName=오산동`은 5행, 직접 연결은 24행을 요청하고 [같은 판독기](../src/lib/live/air-hour.ts)로 PM10·PM2.5 중 하나가 유효한 가장 최근 측정과 `dataTime`을 보존한다. 다음 날 자정을 뜻하는 24시를 허용한다. 잘못된 날짜, 미래, 다른 측정소, 음수·결측을 제외하고 측정부터 3시간이 지나면 공개하지 않는다 | 중계·서버 10분. 캐시 시각과 측정 시각을 구분 |
 
+- 전체 `/api/feeds`는 기관별로 독립 요청을 병렬로 시작하고 원래 순서를 유지한다. 같은 요청은 공유하며 전송 직전에 교통·대기·기상·수위의 시간을 다시 확인한다. `?only=water`는 수위만 요청한다. 기상청 실황·초단기예보·단기예보는 각 캐시가 남아도 매시 40분, 매시 45분, 02시 10분부터 세 시간 간격에 새 발표를 확인한다. 전체 피드가 조합본의 유효 시간을 늘리지 않는다.
 - 기상청은 명시한 중계, 직접 키, 운영 기본 중계 순으로 경로를 정한다. 예보 실패만으로 유효한 실황을 버리지 않는다. `T1H` 누락, 잘못된 시각, 미래·2시간 이상인 실황은 거른다. 날씨 공급처가 모두 실패하면 `data/live.json`의 저장본을 구분하며 대기 실패 시 `/api/live`의 `air_current`는 비운다. 지도·집 화면의 모델값을 에어코리아 실측으로 바꾸어 표시하지 않는다.
 - [지도 조회](../src/lib/live/use-map-weather.ts)는 기본 15분, 오류 시 5분이다. [표시 규칙](../src/lib/weather-status.ts)에서 현재 기상청 `PTY` 1·4·5는 비, 2·6은 진눈깨비, 3·7은 눈이다. Open-Meteo는 WMO 코드를 별도로 해석한다. 강수확률·누적량·저장본만으로 비나 눈을 만들지 않는다. 효과의 유효 시간은 기상청 2시간 이내이면서 다음 날 00시 40분 전까지, 모델 45분 이내이면서 자정 전까지다. 오늘·내일 요약은 당일 3시간 미만만 사용한다. [기상특보](https://www.weather.go.kr/w/wnuri-fct/weather/warning.do)는 별도 공식 링크다.
 

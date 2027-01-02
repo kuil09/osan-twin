@@ -19,7 +19,7 @@ registerHooks({
         compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext},
       }).outputText);
     }
-    if (id === "@/lib/live/kma") return mock("export function getKmaWeather(){throw Error()}");
+    if (id === "@/lib/live/kma") return mock("export const nextKmaIssue=()=>Infinity; export function getKmaWeather(){throw Error()}");
     if (id === "@/lib/live/keys") return mock("export const airKoreaKey=()=>'',gbisKey=airKoreaKey,hrfcoKey=()=>globalThis.waterConfig.direct??'',itsKey=airKoreaKey,kmaKey=airKoreaKey;");
     if (id === "./water-reading") return next(id+".ts",ctx);
     if (id.startsWith("@/")) return next(new URL("../src/"+id.slice(2)+".ts",import.meta.url).href,ctx);

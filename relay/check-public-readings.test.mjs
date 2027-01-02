@@ -565,3 +565,16 @@ test("빈 응답으로 거부된 명부는 기존 오류 상태를 유지하고 
   });
   assert.equal(f.calls.mock.callCount(),1);
 });
+
+test("오산동 응답 순서가 다르거나 일부 농도가 잘못된 경우 앱과 같은 유효 관측 시각을 기록한다",async t=>{
+  const f=environment(t,()=>Response.json({response:{header:{resultCode:"00"},body:{items:[
+    {dataTime:"2027-01-02 13:00",pm10Value:7},
+    {dataTime:"2027-01-02 12:00",pm10Value:"점검",pm25Value:-1},
+    {dataTime:"2027-01-02 09:00",pm10Value:4},
+    {dataTime:"2027-01-02 11:00",pm25Value:"0"},
+  ]}}}));
+  assert.equal((await f.request("/airkorea")).status,200);
+  const current=await status(f,"air");
+  assert.equal(current.observedAt,Date.parse("2027-01-02T11:00:00+09:00"));
+  assert.equal(current.used,1);
+});

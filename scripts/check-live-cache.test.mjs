@@ -65,3 +65,15 @@ test("TTL 0은 동시 호출만 병합하며 중계 서버가 보낸 갱신 일�
   assert.equal(peekCache("arrival"), a);
   assert.equal((await get()).expiresAt, 2);
 });
+
+test("다음 발표 전에 시작한 요청이 발표 후 도착해도 갱신 기한을 뒤로 미루지 않는다",async t=>{
+  let now=300;
+  t.mock.method(Date,"now",()=>now);
+  let calls=0;
+  const get=until=>cached("short",30_000,async()=>{now+=100;return ++calls},until);
+  assert.equal(await get(350),1);
+  assert.deepEqual(await Promise.all(Array.from({length:25},()=>get(10_000))),Array(25).fill(2));
+  assert.equal(await get(10_000),2);
+  now=10_000;
+  assert.equal(await get(11_000),3);
+});

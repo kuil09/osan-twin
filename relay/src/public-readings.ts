@@ -1,3 +1,4 @@
+import { latestAirReading } from "../../src/lib/live/air-hour.ts";
 import { DEFAULT_GRID, KMA_BASE, KMA_GRIDS, KMA_PATHS, kmaBaseTime } from "./kma.ts";
 import { StorageQueue, readBounded, retryDeadline } from "./relay-guard.ts";
 import { xmlToJson } from "./xml.ts";
@@ -116,18 +117,7 @@ function observedAt(target: Target, items: Row[]) {
       return Date.UTC(+date.slice(0,4), +date.slice(4,6)-1, +date.slice(6), +target.params.base_time.slice(0,2)) - KST;
     }
   }
-  if (target.family === "air") {
-    const present = (v: unknown) => !["", "-"].includes(String(v ?? "").trim());
-    const hour = items.find(r => present(r.pm10Value) || present(r.pm25Value))?.dataTime;
-    if (typeof hour !== "string" || !/^\d{4}-\d\d-\d\d (?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)$/.test(hour)) return;
-    // The final hourly reading may use the previous day's 24:00.
-    // Validate the original date before adding a day, including in February.
-    const date = hour.slice(0, 10);
-    const midnight = Date.parse(date);
-    if (Number.isFinite(midnight) && new Date(midnight).toISOString().slice(0,10) === date) {
-      return midnight - KST + Number(hour.slice(11,13)) * HOUR + Number(hour.slice(14)) * MINUTE;
-    }
-  }
+  if (target.family === "air") return latestAirReading(items)?.at;
 }
 
 // A published first page can still be unusable by fetchPlacePages in

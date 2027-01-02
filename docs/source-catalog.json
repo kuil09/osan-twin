@@ -164,8 +164,8 @@
     "use": "도시 격자·측정소·수위 관측소 단위로 읽는다. 실황과 모델 추정값을 분리한다. 조회 시각과 관측 시각을 구분하며 표본으로 현재값을 만들지 않는다.",
     "files": ["data/live.json"],
     "routes": ["live", "feeds"],
-    "code": ["src/lib/live/keyed.ts", "src/lib/live/keys.ts", "src/lib/live/kma.ts", "src/lib/live/openmeteo.ts", "src/lib/live/water.ts", "src/lib/live/water-reading.ts", "src/lib/live/use-map-weather.ts", "src/lib/map/precipitation.ts", "relay/src/hrfco.ts", "relay/src/kma.ts", "src/lib/weather-status.ts", "relay/src/public-readings.ts"],
-    "tests": ["scripts/check-weather.test.mjs", "scripts/check-water.test.mjs", "scripts/check-map-weather.test.mjs", "relay/check-hrfco.test.mjs", "relay/check-public-readings.test.mjs"],
+    "code": ["src/lib/live/keyed.ts", "src/lib/live/air-hour.ts", "src/lib/live/keys.ts", "src/lib/live/kma.ts", "src/lib/live/openmeteo.ts", "src/lib/live/water.ts", "src/lib/live/water-reading.ts", "src/lib/live/use-map-weather.ts", "src/lib/map/precipitation.ts", "relay/src/hrfco.ts", "relay/src/kma.ts", "src/lib/weather-status.ts", "relay/src/public-readings.ts"],
+    "tests": ["scripts/check-weather.test.mjs", "scripts/check-feed-status.test.mjs", "scripts/check-live-cache.test.mjs", "scripts/check-water.test.mjs", "scripts/check-map-weather.test.mjs", "relay/check-hrfco.test.mjs", "relay/check-public-readings.test.mjs"],
     "views": ["src/components/WeatherPanel.tsx", "src/components/WaterLevelPanel.tsx"]
   },
   {

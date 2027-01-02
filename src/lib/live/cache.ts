@@ -1,4 +1,4 @@
-type Entry<T> = { at: number; value: T };
+type Entry<T> = { at: number; value: T; expiresAt: number };
 
 const store = new Map<string, Entry<unknown>>();
 
@@ -20,9 +20,9 @@ function blockRetries(key: string, error: unknown) {
   failures.set(key, { retryAt: now + retryDelay, error });
 }
 
-export async function cached<T>(key: string, ttlMs: number, loader: () => Promise<T>): Promise<T> {
+export async function cached<T>(key: string, ttlMs: number, loader: () => Promise<T>, expiresAt = Infinity): Promise<T> {
   const hit = store.get(key) as Entry<T> | undefined;
-  if (hit && Date.now() - hit.at < ttlMs) return hit.value;
+  if (hit && Date.now() < hit.expiresAt && Date.now() - hit.at < ttlMs) return hit.value;
   const current = pending.get(key);
   if (current) return current as Promise<T>;
   const failure = failures.get(key);
@@ -34,7 +34,7 @@ export async function cached<T>(key: string, ttlMs: number, loader: () => Promis
   pending.set(key, request);
   try {
     const value = await request;
-    store.set(key, { at: Date.now(), value });
+    store.set(key, { at: Date.now(), value, expiresAt });
     return value;
   } catch (error) {
     blockRetries(key, error);

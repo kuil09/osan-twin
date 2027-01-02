@@ -180,6 +180,15 @@ function rainText(value: string | undefined) {
   return value;
 }
 
+// KST and UTC differ by a multiple of three hours. Keep cache deadlines
+// aligned to the same release slots as relay/src/kma.ts, even if a request
+// starts just before publication and finishes just after it.
+export function nextKmaIssue(feed:"ncst"|"ultra"|"vilage", now=Date.now()) {
+  const interval=(feed==="vilage"?180:60)*60_000;
+  const offset=(feed==="ncst"?40:feed==="ultra"?45:130)*60_000;
+  return now-((now-offset)%interval+interval)%interval+interval;
+}
+
 export async function getKmaWeather(host=""): Promise<KmaWeather> {
   const configured = dataProxyBase();
   const apiKey = configured ? "" : kmaKey();
@@ -189,9 +198,9 @@ export async function getKmaWeather(host=""): Promise<KmaWeather> {
   if (!apiKey && !relay) throw new Error("기상청 연결이 없습니다");
   const source={apiKey, relay};
   const [observation, short, daily] = await Promise.allSettled([
-    cached("kma-ncst", 10 * 60_000, () => loadNcst(source)),
-    cached("kma-ultra", 10 * 60_000, () => loadUltra(source)),
-    cached("kma-vilage", 30 * 60_000, () => loadVilage(source)),
+    cached("kma-ncst", 10 * 60_000, () => loadNcst(source), nextKmaIssue("ncst")),
+    cached("kma-ultra", 10 * 60_000, () => loadUltra(source), nextKmaIssue("ultra")),
+    cached("kma-vilage", 30 * 60_000, () => loadVilage(source), nextKmaIssue("vilage")),
   ]);
   // A forecast outage cannot erase observed rain or snow.
   if (observation.status==="rejected") throw observation.reason;

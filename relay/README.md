@@ -70,6 +70,8 @@ The bus endpoints return early in [handle](src/index.ts) and use their own Durab
 Generate 32 random bytes as 64 lowercase hex characters. Provision `OSAN_RELAY_TOKEN` as a [production-only Vercel Secret](https://vercel.com/docs/environment-variables/sensitive-environment-variables) and a [Worker secret](https://developers.cloudflare.com/workers/configuration/secrets/) using protected input. Never copy it to a URL, public variable, browser, repository or log. Only [the server helper](../src/lib/live/proxy.ts) attaches it to the exact HTTPS origin and allowed paths, with redirects disabled. Rotate both together during a maintenance window. A mismatch deliberately stops relay reads. Use Node 24 for Wrangler and preserve other bindings. See [release checks](../docs/production.md) and [the offline contract](check-private-relay.test.mjs).
 
 
+Build from the complete repository. The Worker and the application use the same [Osan-dong air observation parser](../src/lib/live/air-hour.ts) for measurement times, numeric values and midnight. Test both before publishing.
+
 `src/allowlist.ts` is already generated and committed. `generate-allowlist.py` reads `../package/bus_routes.json`, which is not in this repository, so skip regeneration unless that input is available.
 
 ```sh

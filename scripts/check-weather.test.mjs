@@ -175,3 +175,15 @@ test("내일 준비는 내일 기온을 먼저 보여 주고 오늘 정보를 �
   assert.match(renderTomorrow(),/내일 예보는 기상청/);
   assert.doesNotMatch(renderTomorrow(),/최고|맑음.*최저 -11/);
 });
+
+test("시청 격자 발표 시각 경계와 중계기의 요청 기준은 모든 분에서 일치한다",()=>{
+  const {nextKmaIssue}=load("lib/live/kma.ts");
+  const base=Date.parse("2027-01-01T00:00:00+09:00");
+  for(const [feed,first,step] of [["ncst",40,60],["ultra",45,60],["vilage",130,180]]) {
+    for(let m=0;m<1440;m++){
+      const expected=base+(first+Math.max(0,1+Math.floor((m-first)/step))*step)*60000;
+      assert.equal(nextKmaIssue(feed,base+m*60_000),expected);
+      assert.equal(nextKmaIssue(feed,base+m*60_000+59_999),expected);
+    }
+  }
+});

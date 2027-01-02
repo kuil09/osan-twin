@@ -1,5 +1,7 @@
+import { airStamp, currentAir, latestAirReading } from "@/lib/live/air-hour";
+import { mapWeatherExpiresAt, weatherTime } from "@/lib/weather-status";
 import { cached } from "@/lib/live/cache";
-import { getKmaWeather } from "@/lib/live/kma";
+import { getKmaWeather, nextKmaIssue } from "@/lib/live/kma";
 import { getWaterLevel, waterRelayUrl, waterCacheTtl } from "@/lib/live/water";
 import { airKoreaKey, hrfcoKey, kmaKey } from "@/lib/live/keys";
 import { arrivalsEnabled, busProxyBase, dataProxyBase, relayConfigured } from "@/lib/live/proxy";
@@ -44,7 +46,7 @@ const SPECS = [
     env: "KMA_APIHUB_KEY",
     cadence: "10~30분",
     signup: "https://apihub.kma.go.kr/",
-    ttl: 15 * 60_000,
+    ttl: 10 * 60_000,
   },
   {
     id: "airkorea",
@@ -117,7 +119,7 @@ function currentIts(feed: FeedState): FeedState {
 }
 
 async function fetchKma(apiKey: string) {
-  const base = new Date(Date.now() - 60 * 60 * 1000);
+  const base = new Date(Date.now() - 40 * 60_000);
   const kst = new Date(base.getTime() + 9 * 60 * 60 * 1000);
   const baseDate = `${kst.getUTCFullYear()}${String(kst.getUTCMonth() + 1).padStart(2, "0")}${String(kst.getUTCDate()).padStart(2, "0")}`;
   const baseTime = `${String(kst.getUTCHours()).padStart(2, "0")}00`;
@@ -138,18 +140,26 @@ async function fetchKma(apiKey: string) {
   }>(url, 10000);
   const items = obj.response?.body?.items?.item ?? [];
   const observations = Object.fromEntries(items.map((item) => [item.category ?? "", item.obsrValue ?? ""]));
-  if (!Object.keys(observations).length) throw new Error("기상청 실황 항목이 없습니다");
-  return { base_date: baseDate, base_time: baseTime, grid: { nx: KMA_NX, ny: KMA_NY }, observations };
+  if (!String(observations.T1H ?? "").trim() || !Number.isFinite(Number(observations.T1H))) throw new Error("기상청 실황 항목이 없습니다");
+  const observed_at=base.toISOString().slice(0,13)+":00:00.000Z";
+  return { observed_at, base_date: baseDate, base_time: baseTime, grid: { nx: KMA_NX, ny: KMA_NY }, observations };
 }
 
-function usableMeasure(value: unknown) {
-  if (value == null) return false;
-  const text = String(value).trim();
-  return text !== "" && text !== "-";
-}
-
-function lastValidAirHour(items: Array<Record<string, unknown>>) {
-  return items.find((item) => usableMeasure(item.pm10Value) || usableMeasure(item.pm25Value)) ?? null;
+// A successful read can still be older than the weather on the map.
+// Check again after the slowest parallel feed and on every cache hit.
+function currentFeed(feed:FeedState):FeedState {
+  if (feed.status!=="active") return feed;
+  if (feed.id==="kma_weather") {
+    const {observed_at} = feed.data as {observed_at?:string};
+    const now=Date.now();
+    if (!observed_at || !(weatherTime(observed_at)<=now && now<mapWeatherExpiresAt({source:"kma",observed_at}))) {
+      return {...feed,status:"error",data:undefined,note:"최근 기상청 실황이 없습니다."};
+    }
+  }
+  if (feed.id==="airkorea" && !currentAir(airStamp((feed.data as {data_time?:string}).data_time))) {
+    return {...feed,status:"error",data:undefined,note:"최근 3시간 이내 오산동 미세먼지 측정값이 없습니다."};
+  }
+  return currentIts(feed);
 }
 
 async function fetchAirKorea(apiKey: string, host: string) {
@@ -171,7 +181,7 @@ async function fetchAirKorea(apiKey: string, host: string) {
   if (!url) throw new Error("에어코리아 측정값이 없습니다");
   const obj = await fetchJson<{ response?: { body?: { items?: Array<Record<string, unknown>> } } }>(url, 10000);
   const items = obj.response?.body?.items ?? [];
-  const latest = lastValidAirHour(items);
+  const latest = latestAirReading(items)?.row;
   if (!latest) throw new Error("에어코리아 측정값이 없습니다");
   return { station: "오산동", latest, data_time: latest.dataTime ?? null };
 }
@@ -185,22 +195,22 @@ async function loadFeed(id: (typeof SPECS)[number]["id"], apiKey: string, host: 
 }
 
 export async function getKeyedFeeds(waterOnly = false, host = ""): Promise<FeedState[]> {
-  const out: FeedState[] = [];
-  for (const spec of SPECS) {
-    if (waterOnly && spec.id !== "hrfco_water") continue;
+  // Preserve the declared order. No inter-provider dependencies: a slow
+  // incident check must not postpone KMA, AirKorea or the river gauge.
+  const specs = SPECS.filter(spec => !waterOnly || spec.id === "hrfco_water");
+  const out = await Promise.all(specs.map(async (spec):Promise<FeedState> => {
     // GBIS arrivals belong to a chosen platform. Never spend quota on
     // unrelated stops or claim a successful observation in this directory.
     if (spec.id === "gbis_bus") {
       const enabled = arrivalsEnabled(host);
       const connected = enabled && relayConfigured(busProxyBase(host));
-      out.push({
+      return {
         id: spec.id, label: spec.label, env_var: spec.env, refresh_cadence: spec.cadence,
         signup_url: spec.signup, connected,
         status: !enabled ? "disabled" : connected ? "on_demand" : "needs_key",
         note: !enabled ? "버스 도착 조회가 꺼져 있습니다." : connected ?
           "정류장을 선택하면 해당 정류장 도착 정보를 조회합니다." : "버스 도착 정보를 연결하지 못했습니다.",
-      });
-      continue;
+      };
     }
     const apiKey = directKey(spec.env);
     const proxied = spec.id === "hrfco_water"
@@ -210,7 +220,7 @@ export async function getKeyedFeeds(waterOnly = false, host = ""): Promise<FeedS
         : Boolean(dataProxyBase());
     // Emergency messages use the dedicated, opt-in /api/safety route only.
     if ((spec.id === "its_traffic" && !relayConfigured(busProxyBase(host))) || (!apiKey && !proxied)) {
-      out.push({
+      return {
         id: spec.id,
         label: spec.label,
         env_var: spec.env,
@@ -219,13 +229,16 @@ export async function getKeyedFeeds(waterOnly = false, host = ""): Promise<FeedS
         refresh_cadence: spec.cadence,
         signup_url: spec.signup,
         note: "연결되지 않음",
-      });
-      continue;
+      };
     }
     try {
       const ttl = spec.id === "hrfco_water" && proxied ? waterCacheTtl(spec.ttl) : spec.ttl;
-      const data = await cached(`feed:${spec.id}`, ttl, () => loadFeed(spec.id, apiKey, host));
-      out.push({
+      // getKmaWeather already caches each forecast and observation separately.
+      // Wrapping that blend in another TTL used to hide the next issue.
+      const weather = spec.id==="kma_weather";
+      const data = await cached(`feed:${spec.id}`, weather && !apiKey ? 0 : ttl,
+        () => loadFeed(spec.id, apiKey, host), weather && apiKey ? nextKmaIssue("ncst") : undefined);
+      return {
         id: spec.id,
         label: spec.label,
         env_var: spec.env,
@@ -234,9 +247,9 @@ export async function getKeyedFeeds(waterOnly = false, host = ""): Promise<FeedS
         refresh_cadence: spec.cadence,
         signup_url: spec.signup,
         data,
-      });
+      };
     } catch (error) {
-      out.push({
+      return {
         id: spec.id,
         label: spec.label,
         env_var: spec.env,
@@ -245,8 +258,8 @@ export async function getKeyedFeeds(waterOnly = false, host = ""): Promise<FeedS
         refresh_cadence: spec.cadence,
         signup_url: spec.signup,
         note: sanitizeError(error, apiKey),
-      });
+      };
     }
-  }
-  return out.map(currentIts);
+  }));
+  return out.map(currentFeed);
 }
