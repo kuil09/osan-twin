@@ -315,3 +315,13 @@ test("정기 점검은 48개교 실적을 분리하고, 돌발 조회와 전날 
   assert.equal(row("schools",start+7*3600000,0).attemptedAt,undefined);
   assert.equal(row("schools",start+7*3600000,48,48,"2027-01-02").state,"error");
 });
+
+test("수위 조회 시간 초과는 승인된 형식과 단계만 운영자에게 알려준다",()=>{
+  const now = Date.parse("2027-01-02T20:30:00+09:00");
+  const item=timeoutAt=>freshnessView(now,[],null,{water:{attemptedAt:now,reason:"timeout",timeoutAt}})
+    .items.find(r=>r.id==="water");
+  assert.match(item("period-headers").detail,/24시간 수위 자료의 첫 응답/);
+  assert.match(item("latest-body").detail,/최근 수위 한 건의 전송/);
+  assert.doesNotMatch(item("unknown-value").detail,/unknown-value/);
+  assert.equal(item("latest-headers").state,"error");
+});

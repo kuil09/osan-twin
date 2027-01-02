@@ -116,7 +116,7 @@ test("운영 상태는 정해진 집계만 한 번씩 읽고 장애를 격리하
       if (id==="osan-clinic") throw Error(relayToken);
       if (id==="osan-air") return new Response(relayToken,{status:503});
       return Response.json({arrival:fields,location:fields,routes:fields,cameras:fields,
-        weather:fields,water:{reason:"timeout"},pharmacy:fields,secret:relayToken});
+        weather:fields,water:{reason:"timeout",timeoutAt:"latest-body"},pharmacy:fields,secret:relayToken});
     }}),
   };
   const env={OSAN_RELAY_TOKEN:relayToken,RATE_LIMITER:{limit:async()=>({success:true})},
@@ -129,7 +129,7 @@ test("운영 상태는 정해진 집계만 한 번씩 읽고 장애를 격리하
   assert.match(result.headers.get("cache-control"),/no-store/);
   const safe={used:1,limit:12,allowed:4,count:0,attemptedAt:1234};
   assert.deepEqual(await result.json(),{gbisArrival:safe,gbisLocation:safe,tagoLocation:safe,tagoRoutes:safe,
-    cameras:safe,water:{reason:"timeout"},weather:safe,air:null,clinic:null,pharmacy:safe});
+    cameras:safe,water:{reason:"timeout",timeoutAt:"latest-body"},weather:safe,air:null,clinic:null,pharmacy:safe});
   assert.deepEqual(calls,[
     ["gbis","https://gbis-cache/status"],["tago","https://tago-cache/status"],
     ["osan-directory","https://camera-cache/status"],["hrfco-1101645","https://gauge.internal/status"],

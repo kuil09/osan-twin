@@ -25,7 +25,7 @@ function fixture(t) {
     },
     waitUntil:pending=>waiting.push(pending),
   };
-  const source={levels:()=>reply(point),info:()=>reply(station),reads:0,metadata:0};
+  const source={levels:()=>reply(point),info:()=>reply(station),reads:0,metadata:0,modes:[]};
   t.mock.method(globalThis,"fetch",async(url,opts)=>{
     assert.equal(opts.redirect,"manual");
     assert.equal(new URL(url).hostname,"api.hrfco.go.kr");
@@ -34,6 +34,7 @@ function fixture(t) {
       return source.info();
     }
     source.reads++;
+    source.modes.push(url.endsWith("/"+gauge+".json")?"latest":"period");
     assert.ok(url.includes("/waterlevel/list/10M/"+gauge));
     return source.levels();
   });
@@ -387,4 +388,51 @@ test("수위 진단은 과거 숫자형 시도·진행 중·중단·실패를 �
   }
   assert.equal(f.source.reads,0);
   assert.equal(f.source.metadata,0);
+});
+
+test("기간 요청이 멈추면 재시작 후 다음 배정에서만 단건을 조회하고 성공하면 기간으로 복귀한다",async t=>{
+  const f=fixture(t);
+  f.source.levels=()=>{throw new DOMException(key,"TimeoutError")};
+  assert.equal((await f.read()).status,503);
+  await f.finish();
+  assert.equal((await f.status()).timeoutAt,"period-headers");
+  f.restore();
+  t.mock.timers.tick(10*minute-1);
+  await f.read();
+  assert.deepEqual(f.source.modes,["period"]);
+  t.mock.timers.tick(1);
+  f.source.levels=()=>reply({...point,ymdhm:"202703010010"});
+  const batch=await Promise.all(Array.from({length:25},()=>f.read()));
+  assert.ok(batch.every(r=>r.status===200));
+  await f.finish();
+  assert.equal((await f.status()).timeoutAt,undefined);
+  assert.deepEqual(f.source.modes,["period","latest"]);
+  f.restore();
+  t.mock.timers.tick(10*minute);
+  f.source.levels=()=>reply({...point,ymdhm:"202703010020"});
+  await f.read();
+  assert.deepEqual(f.source.modes,["period","latest","period"]);
+});
+
+test("단건도 실패하면 전송 단계를 내부에만 남기고 한 회차에 하나만 요청한다",async t=>{
+  const f=fixture(t);
+  f.source.levels=()=>reply();
+  await f.read();
+  await f.finish();
+  f.restore();
+  t.mock.timers.tick(10*minute);
+  f.source.levels=()=>new Response(new ReadableStream({
+    start(c){c.error(new DOMException(key,"TimeoutError"));}
+  }));
+  const result=await f.read();
+  await f.finish();
+  const data=await result.json();
+  assert.equal(data.diagnostic.reason,"timeout");
+  assert.equal(data.diagnostic.timeoutAt,undefined);
+  assert.equal((await f.status()).timeoutAt,"latest-body");
+  assert.equal(JSON.stringify([data,[...f.db],await f.status()]).includes(key),false);
+  t.mock.timers.tick(10*minute);
+  f.source.levels=()=>reply({...point,ymdhm:"202702282200"});
+  assert.equal((await f.read()).status,503);
+  assert.deepEqual(f.source.modes,["period","latest","period"]);
 });

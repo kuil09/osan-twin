@@ -32,7 +32,7 @@ type Summary = {
   used?:number; until?:number; coverageDay?:string; checked?:number; successful?:number; timedOut?:number;
 };
 export type FreshnessRow = { id:string; metrics:Summary };
-type Relay = { allowed?:number; used?:number; limit?:number; reason?:string; blocked?:string;
+type Relay = { allowed?:number; used?:number; limit?:number; reason?:string; blocked?:string; timeoutAt?:string;
   count?:number; observedAt?:number; attemptedAt?:number; successAt?:number; retryAt?:number };
 export type RelayStats = Partial<Record<"traffic"|"events",Relay|null>>;
 const HOUR = 3600000;
@@ -47,6 +47,12 @@ const problem = {
   incomplete:"일부 자료만 받았습니다.", quota:"호출 한도에 도달했습니다.", denied:"제공기관이 요청을 거절했습니다.",
   unavailable:"제공기관에서 응답을 받지 못했습니다.", timeout:"응답 대기 시간을 넘겼습니다.", capacity:"저장 크기 제한을 넘겼습니다.",
   load:"목록을 검증하거나 저장하지 못했습니다.",
+};
+const waterTimeout = {
+  "period-headers":"24시간 수위 자료의 첫 응답이 늦었습니다.",
+  "period-body":"24시간 수위 자료의 전송이 끝나지 않았습니다.",
+  "latest-headers":"최근 수위 한 건의 첫 응답이 늦었습니다.",
+  "latest-body":"최근 수위 한 건의 전송이 끝나지 않았습니다.",
 };
 const failure = {
   quota:"월 한도에 도달했습니다.", timeout:"응답 대기 시간을 넘겼습니다.", network:"연결에 실패했습니다.",
@@ -156,7 +162,8 @@ function serviceItem(key:Service, row:Relay|null|undefined, now:number, budgets:
   const spent = key!=="water" && used!+(camera?2:1)>limit!;
   const paced = (bus||camera) && !spent && used!+(camera?2:1)>allowed!;
   const pacingOnly = bus && paced && row.reason==="quota";
-  const reason = pacingOnly ? "" : lookup(problem,row.reason);
+  const timeout = key==="water" && row.reason==="timeout" ? lookup(waterTimeout,row.timeoutAt) : "";
+  const reason = pacingOnly ? "" : timeout || lookup(problem,row.reason);
   const note = [reason,spent ? (camera?"월":"일")+" 한도에 도달했습니다." :
     paced ? "다음 배정부터 다시 요청할 수 있습니다." : ""].filter(Boolean).join(" ");
   if (bus) {

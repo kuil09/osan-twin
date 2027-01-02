@@ -154,6 +154,9 @@ async function extraStatus(env: Env) {
         }
         const reason=raw.reason;
         if (typeof reason==="string" && ["quota","denied","timeout","unavailable","incomplete"].includes(reason)) values.reason=reason;
+        if (name === "water" && reason === "timeout" && typeof raw.timeoutAt === "string" &&
+            ["period-headers","period-body","latest-headers","latest-body"].includes(raw.timeoutAt))
+          values.timeoutAt = raw.timeoutAt;
         result[name]=values;
       }
     } catch { /* Fail just this group without exposing internal errors. */ }
@@ -177,9 +180,7 @@ async function extraStatus(env: Env) {
   return Response.json(Object.assign({},...parts),{headers:{"Cache-Control":"private, no-store"}});
 }
 
-type ReadingsEnv = Env & { PUBLIC_READINGS_CACHE?: DurableObjectNamespace };
-
-async function publicReading(url: URL, env: ReadingsEnv, ctx: ExecutionContext, target: NonNullable<ReturnType<typeof readingTarget>>) {
+async function publicReading(url: URL, env: Env, ctx: ExecutionContext, target: NonNullable<ReturnType<typeof readingTarget>>) {
   if (target.family === "kma" ? !env.KMA_AUTHKEY?.trim() : !env.DATA_GO_KR_KEY) {
     return error(503, "Service credential is not configured");
   }

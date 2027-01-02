@@ -21,7 +21,9 @@ const REASONS = [
   "invalid-response", "no-recent-observation", "pending", "interrupted", "unavailable",
 ] as const;
 type Reason = typeof REASONS[number];
-type Attempt = {at: number; reason: Reason; retryAt?: number};
+type Mode = "period" | "latest";
+type Phase = "headers" | "body";
+type Attempt = {at: number; reason: Reason; retryAt?: number; mode?: Mode; phase?: Phase};
 type Diagnostic = {reason: Reason; attemptedAt: string; retryAfterSeconds: number};
 
 function diagnostic(at: number, reason: Reason, retryAt = 0): Diagnostic {
@@ -38,9 +40,11 @@ function diagnostic(at: number, reason: Reason, retryAt = 0): Diagnostic {
 class UpstreamError extends Error {
   reason: Reason;
   retryAt?: number;
-  constructor(reason: Reason, retryAt?: number) {
+  phase?: Phase;
+  constructor(reason: Reason, retryAt?: number, phase?: Phase) {
     super("HRFCO request failed");
     this.reason = reason;
+    this.phase = phase;
     this.retryAt = retryAt;
   }
 }
@@ -106,6 +110,7 @@ function scrub(text: string, env: unknown): string {
 async function request(env: HrfcoEnv, suffix: string, signal = AbortSignal.timeout(12_000)): Promise<Row[]> {
   const key = env.HRFCO_API_KEY?.trim();
   if (!key) throw new UpstreamError("unavailable");
+  let phase: Phase = "headers";
   try {
     const res = await fetch("https://api.hrfco.go.kr/" + encodeURIComponent(key) + "/" + suffix, {
       method: "GET",
@@ -113,6 +118,7 @@ async function request(env: HrfcoEnv, suffix: string, signal = AbortSignal.timeo
       headers: { "User-Agent": "osan-digital-twin/2.0", Accept: "application/json" },
       signal,
     });
+    phase = "body";
     if (!res.ok) {
       await res.body?.cancel().catch(()=>{});
       const retry = res.headers.get("Retry-After");
@@ -153,7 +159,7 @@ async function request(env: HrfcoEnv, suffix: string, signal = AbortSignal.timeo
   } catch (e) {
     if (e instanceof UpstreamError) throw e;
     const timeout = signal.aborted || (e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError"));
-    throw new UpstreamError(timeout ? "timeout" : "network");
+    throw new UpstreamError(timeout ? "timeout" : "network", undefined, phase);
   }
 }
 
@@ -232,21 +238,27 @@ async function gaugeInfo(env: HrfcoEnv): Promise<GaugeInfo | null> {
   }
 }
 
-async function loadSeries(env: HrfcoEnv): Promise<Point[]> {
+// One observation request per slot across both official formats. When a
+// period query stalls, try just this gauge's latest reading in the NEXT
+// slot. A short response must meet the same station, age and ordering rules.
+function nextMode(previous: Attempt | number | undefined, sample?: Snapshot): Mode {
+  if (typeof previous !== "object" || previous.at <= (sample?.fetched ?? 0) ||
+      previous.mode === "latest") return "period";
+  return ["timeout", "network", "no-recent-observation", "invalid-response"].includes(previous.reason)
+    ? "latest" : "period";
+}
+
+async function loadSeries(env: HrfcoEnv, mode: Mode): Promise<Point[]> {
   const end = Math.floor(Date.now() / TEN_MINUTES) * TEN_MINUTES;
   const suffix = "waterlevel/list/10M/" + GAUGE;
-  // One budget across both shapes. A timeout or an HTTP failure on this host
-  // should never trigger another request to it in the same refresh.
-  const signal = AbortSignal.timeout(12_000);
-  const rows = await request(env, suffix + "/" + stamp(end - 24 * 60 * 60 * 1000) + "/" + stamp(end) + ".json", signal);
-  const series = points(rows);
-  if (series.length) {
-    const unique = new Map<string, Point>();
-    for (const p of series) unique.set(p.observedAt, p);
-    return [...unique.values()].sort((a, b) => Date.parse(a.observedAt) - Date.parse(b.observedAt));
+  const start = end - 24 * 60 * 60 * 1000;
+  const range = mode === "period" ? "/" + stamp(start) + "/" + stamp(end) : "";
+  const rows = await request(env, suffix + range + ".json");
+  const unique = new Map<string, Point>();
+  for (const p of points(rows)) {
+    if (Date.parse(p.observedAt) >= start) unique.set(p.observedAt, p);
   }
-  const latest = points(await request(env, suffix + ".json", signal));
-  return latest.sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt));
+  return [...unique.values()].sort((a,b)=>Date.parse(a.observedAt)-Date.parse(b.observedAt));
 }
 
 function levelStatus(level: number, info: GaugeInfo | null): string | null {
@@ -319,7 +331,8 @@ export class HrfcoCache {
       }
       return {sample, info, hit:true, problem};
     }
-    await store.put("attempt", {at:now, reason:"pending"});
+    const mode = nextMode(attempted, sample);
+    await store.put("attempt", {at:now, reason:"pending",mode});
     let metadata = info;
     if (!metadata) {
       // A metadata outage must neither poll the daily listing every ten
@@ -340,7 +353,7 @@ export class HrfcoCache {
       };
       this.state.waitUntil(refreshInfo().catch(()=>{}));
     }
-    const refresh = this.update(now, sample);
+    const refresh = this.update(now, mode, sample);
     this.state.waitUntil(refresh.catch(()=>{}));
     // Return before the 8s downstream deadline, even on a cold start.
     // The object keeps the original request alive to store a late observation.
@@ -355,9 +368,9 @@ export class HrfcoCache {
     }
   }
 
-  private async update(at: number, sample?: Snapshot): Promise<Result> {
+  private async update(at: number, mode: Mode, sample?: Snapshot): Promise<Result> {
     try {
-      const series = await loadSeries(this.env);
+      const series = await loadSeries(this.env, mode);
       const checked = Date.now();
       const measured = Date.parse(series.at(-1)?.observedAt ?? "");
       if (!Number.isFinite(measured) || measured > checked || checked-measured >= 6*TEN_MINUTES ||
@@ -368,7 +381,8 @@ export class HrfcoCache {
     } catch (error) {
       const reason = error instanceof UpstreamError ? error.reason : "unavailable";
       const retryAt = error instanceof UpstreamError ? error.retryAt : undefined;
-      await this.state.storage.put("attempt", {at,reason,retryAt});
+      const phase = error instanceof UpstreamError && reason === "timeout" ? error.phase : undefined;
+      await this.state.storage.put("attempt", {at,reason,retryAt,mode,phase});
       return {sample, hit:true, problem:diagnostic(at,reason,retryAt)};
     }
   }
@@ -397,7 +411,9 @@ export class HrfcoCache {
       failed?.reason === "http-429" ? "quota" :
       failed?.reason === "http-401" || failed?.reason === "http-403" ? "denied" :
       failed?.reason === "timeout" ? "timeout" : "unavailable";
-    return { attemptedAt, successAt, observedAt, count, reason, retryAt: next > now ? next : undefined };
+    const timeoutAt = reason === "timeout" && (failed?.mode === "period" || failed?.mode === "latest") &&
+      (failed.phase === "headers" || failed.phase === "body") ? `${failed.mode}-${failed.phase}` : undefined;
+    return { attemptedAt, successAt, observedAt, count, reason, timeoutAt, retryAt: next > now ? next : undefined };
   }
 
   async fetch(request: Request): Promise<Response> {
