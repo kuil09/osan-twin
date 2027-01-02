@@ -302,7 +302,11 @@ test("동네 학사일정은 앞서 조회한 네 곳을 포함해 하루 48개�
     reset();
   });
   await pg.exec(await readFile(new URL("../migrations/002_local_refresh.sql",import.meta.url),"utf8"));
-  const sql=globalThis.fakeNoticeSql=async(text,values)=>(await pg.query(text,values)).rows;
+  let reservations=0;
+  const sql=globalThis.fakeNoticeSql=async(text,values)=>{
+    if (text.includes("as current_budget")) reservations++;
+    return (await pg.query(text,values)).rows;
+  };
   const [{day}]=await sql("select (now() at time zone 'Asia/Seoul')::date::text as day");
   const read=async id=>(await sql("select payload::jsonb as p from local_refresh where id=$1",[id]))[0]?.p;
   const calendar=()=>read("neis-school-calendar-v1");
@@ -340,6 +344,7 @@ test("동네 학사일정은 앞서 조회한 네 곳을 포함해 하루 48개�
   assert.deepEqual(new Set(who),new Set(mealSchools.map(x=>x.code)));
   assert.ok(max<=4 && max>0);
   assert.equal((await origin()).used,48);
+  assert.equal(reservations,12);
   assert.deepEqual(await admissions(),{day,round:12,busy:false,roster:calendarRoster});
   assert.doesNotMatch(JSON.stringify(completed),/fixture-secret|비공개 상세 내용/);
   reset();
@@ -439,4 +444,33 @@ test("DB와 제공처 대기로 자정·점검 기한을 넘긴 요청은 다음
   await assert.rejects(providerJson("neis","SchoolSchedule","https://example.invalid",{},undefined,
       {deadline:midnight,sent:()=>assert.fail("unfunded")}),/unavailable/);
   assert.equal(send.mock.callCount(),0);
+});
+
+test("학사일정은 백그라운드에서 9초까지 기다리고 전송 후 만료된 학교만 따로 집계한다",async t=>{
+  configure(t,"fixture-secret");
+  delete globalThis.osanOriginLanes;
+  t.after(()=>{delete globalThis.osanOriginLanes});
+  const deadlines=[];
+  const signals=new Map();
+  t.mock.method(AbortSignal,"timeout",ms=>{
+    deadlines.push(ms);
+    const controller=new AbortController();
+    signals.set(controller.signal,controller);
+    return controller.signal;
+  });
+  let n=0;
+  t.mock.method(globalThis,"fetch",async (url,init)=>{
+    if (++n===1) {
+      signals.get(init.signal).abort(new DOMException("time","TimeoutError"));
+      throw init.signal.reason;
+    }
+    return Response.json({RESULT:{CODE:"INFO-200"}});
+  });
+  const prev=await collectNotices(undefined,now,1);
+  assert.deepEqual(deadlines,[9000,9000,9000,9000]);
+  assert.deepEqual(prev.progress,{day:today,round:1,checked:4,successful:3,timedOut:1});
+  delete globalThis.osanOriginLanes;
+  const next=await collectNotices(prev,now,2);
+  assert.deepEqual(next.progress,{day:today,round:2,checked:8,successful:7,timedOut:1});
+  assert.equal(n,8);
 });

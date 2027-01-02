@@ -3,6 +3,9 @@
   "crons": [{ "path": "/api/data-refresh", "schedule": "0 20 * * *" }],
   "functions": {
     "src/app/api/data-refresh/route.ts": { "regions": ["icn1"] },
+    "src/app/api/calendar/route.ts": { "regions": ["icn1"] },
+    "src/app/api/life/route.ts": { "regions": ["icn1"] },
+    "src/app/api/nearby/route.ts": { "regions": ["icn1"] },
     "src/app/api/osaek-pay/route.ts": { "regions": ["icn1"] },
     "src/app/api/jobs/route.ts": { "regions": ["icn1"] },
     "src/app/api/school-meals/route.ts": { "regions": ["icn1"] },

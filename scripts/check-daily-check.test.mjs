@@ -102,6 +102,9 @@ test("조회 자격과 갱신 자격을 서로 사용할 수 없고 프리뷰·�
   assert.equal((await run()).status,404);
   assert.equal(queries,0);
   assert.equal(globalThis.fetch.mock.callCount(),0);
+  for (const route of ["data-refresh","calendar","nearby","life","school-calendar"]) {
+    assert.deepEqual(config.functions["src/app/api/"+route+"/route.ts"].regions,["icn1"]);
+  }
   assert.deepEqual(config.crons,[{path:fixed.pathname,schedule:"0 20 * * *"}]);
 });
 
@@ -279,6 +282,10 @@ test("교통·공공 원본 관측과 단순 호출 기록은 구분하고 시�
 test("정기 점검은 48개교 실적을 분리하고, 돌발 조회와 전날 기상·의료·CCTV를 정상으로 오인하지 않는다",()=>{
   const day="2027-01-03", start=Date.parse(day+"T00:00:00+09:00");
   const provider={used:1,limit:900,allowed:5};
+  const timeouts=freshnessView(start,[
+    {id:"neis-school-calendar-v1",metrics:{coverageDay:day,checked:8,successful:6,timedOut:1,saved:start}},
+  ],{},{}).items.find(item=>item.id==="schools");
+  assert.match(timeouts.detail,/1곳은 응답 대기 시간을/);
   const items=(now,checked=48,successful=checked,coverageDay=day)=>freshnessView(now,[
     {id:"neis-school-calendar-v1",metrics:{coverageDay,checked,successful,saved:start}},
   ],{events:{...provider,observedAt:start,successAt:start,count:0}},{

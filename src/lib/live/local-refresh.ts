@@ -17,7 +17,7 @@ const VERSION = "neis-school-calendar-v1";
 const BATCH = 4;
 const ROUNDS = 12;
 export const calendarCapacity = BATCH * ROUNDS;
-type Progress = { day:string; round:number; checked:number; successful:number };
+type Progress = { day:string; round:number; checked:number; successful:number; timedOut?:number };
 type Health = { status: "ok" | "failed" | "denied"; titles: number; checked_at: string };
 type Refresh = {
   version: typeof VERSION;
@@ -26,7 +26,7 @@ type Refresh = {
   items: Notice[];
   turn: number;
   progress?: Progress;
-  results?: Record<string,boolean>;
+  results?: Record<string,boolean|"timeout">;
 };
 const memory = globalThis as unknown as {
   osanNoticeRead?: { result: Promise<boolean>; ready: Promise<void> };
@@ -75,14 +75,14 @@ export function refreshHealth() {
   return { refreshed_at: state?.refreshed_at ?? null, sources: state?.sources ?? {} };
 }
 
-async function readSchedule(school: CalendarSchool, from: string, to: string, key: string, deadline:number, sent:()=>void) {
+async function readSchedule(school: CalendarSchool, from: string, to: string, key: string, deadline:number, signal:AbortSignal, sent:()=>void) {
   const url = new URL(scheduleEndpoint);
   url.search = new URLSearchParams({
     Type: "json", KEY: key, ATPT_OFCDC_SC_CODE: "J10", SD_SCHUL_CODE: school.code, pSize: "1000",
     AA_FROM_YMD: from.replaceAll("-", ""), AA_TO_YMD: to.replaceAll("-", ""),
   }).toString();
   return providerJson<ScheduleReply>("neis", "SchoolSchedule", url, {
-    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(Math.max(1,Math.min(4_000,deadline-Date.now()))),
+    cache: "no-store", redirect: "error", signal,
   }, undefined, {deadline,sent});
 }
 
@@ -104,17 +104,20 @@ export async function collectNotices(previous: Refresh | undefined, now: Date, r
   const selected = Array.from({ length: BATCH }, (_, i) => schools[(turn * BATCH + i) % schools.length]);
   const rows: Notice[] = [];
   const replace = new Set<string>();
-  const results:Record<string,boolean> = {};
+  const results:Record<string,boolean|"timeout"> = {};
   if (round!==undefined && old?.progress?.day===from && old.progress.round<round) {
     for (const {code} of schools) {
       const outcome = old.results?.[code];
-      if (typeof outcome==="boolean") results[code]=outcome;
+      if (typeof outcome==="boolean" || outcome==="timeout") results[code]=outcome;
     }
   }
   let denied = false;
   await Promise.all(selected.map(async school => {
+    // The standard school API budget includes SQL admission, TLS and body
+    // transfer. Background work never stalls the public calendar response.
+    const signal=AbortSignal.timeout(Math.max(1,Math.min(9_000,deadline-Date.now())));
     try {
-      const data = await readSchedule(school, from, to, key, deadline, ()=>{ results[school.code]=false; });
+      const data = await readSchedule(school, from, to, key, deadline, signal, ()=>{ results[school.code]=false; });
       const items = scheduleNotices(data, school, checked, from, to, reviewed);
       results[school.code]=true;
       state.sources[school.code] = { status: "ok", titles: items.length, checked_at: checked };
@@ -122,6 +125,7 @@ export async function collectNotices(previous: Refresh | undefined, now: Date, r
       replace.add(school.name);
       rows.push(...items);
     } catch (error) {
+      if (signal.aborted && results[school.code]===false) results[school.code]="timeout";
       const restricted = error instanceof ProviderFailure && error.reason === "denied";
       if (restricted) denied = true;
       state.sources[school.code] = {
@@ -132,7 +136,9 @@ export async function collectNotices(previous: Refresh | undefined, now: Date, r
   if (round!==undefined) {
     state.results = results;
     state.progress = {day:from, round, checked:Object.keys(results).length,
-      successful:Object.values(results).filter(Boolean).length};
+      successful:Object.values(results).filter(v=>v===true).length};
+    const timedOut=Object.values(results).filter(v=>v==="timeout").length;
+    if (timedOut) state.progress.timedOut=timedOut;
   }
   if (denied) return state;
   const retained = active(old, now).filter(row => !replace.has(row.place ?? ""));

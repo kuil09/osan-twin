@@ -131,7 +131,11 @@ export async function providerJson<T = unknown>(provider: Provider, service: Ser
       const budget = await import("./provider-budget");
       let expires: number;
       try {
-        expires = await budget.claimOrigin(provider, provider === "gg" || service === "acaInsTiInfo",dispatch?.deadline);
+        // Only the calendar batch owns a dispatch counter. A single school
+        // detail still reserves one request. Four simultaneous calendar reads
+        // share one SQL reservation, including on a cold cross-region start.
+        const bulk = provider==="gg" || service==="acaInsTiInfo" || (service==="SchoolSchedule" && !!dispatch);
+        expires = await budget.claimOrigin(provider, bulk, dispatch?.deadline);
       } catch (error) {
         const until = error instanceof budget.BudgetWait ? error.until : Date.now() + 60_000;
         return pause(state, service, "quota", 503, String(Math.max(1,Math.ceil((until-Date.now())/1000))));

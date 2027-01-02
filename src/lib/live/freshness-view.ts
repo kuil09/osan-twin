@@ -29,7 +29,7 @@ type Summary = {
   portal?:{total:number; attempted:number; changes:Array<{id:string; kind:string; fields:string[]}>};
   status?:string; count?:number; expires?:number; bodyPresent?:boolean;
   partialCount?:number; partialExpires?:number; reason?:string;
-  used?:number; until?:number; coverageDay?:string; checked?:number; successful?:number;
+  used?:number; until?:number; coverageDay?:string; checked?:number; successful?:number; timedOut?:number;
 };
 export type FreshnessRow = { id:string; metrics:Summary };
 type Relay = { allowed?:number; used?:number; limit?:number; reason?:string; blocked?:string;
@@ -273,6 +273,7 @@ export function freshnessView(now:number, rows:FreshnessRow[]|null, relay:RelayS
       items.push(directoryItem(id,info("public-directory-v1-"+id),current?check.directories?.[id]:undefined,day,now));
     const calendar = info("neis-school-calendar-v1");
     const checked = count(calendar.checked)??0, successful = count(calendar.successful)??0;
+    const timedOut = Math.min(Math.max(0,checked-successful),count(calendar.timedOut)??0);
     const stamp = time(calendar.saved);
     const elapsed = stamp ? now-stamp : Infinity;
     const all = checked===48 && successful===48 && !!calendar.coverageDay;
@@ -289,7 +290,8 @@ export function freshnessView(now:number, rows:FreshnessRow[]|null, relay:RelayS
         all?"48개교 확인":"일부 학교 점검 누락",
       count:successful,
       detail:(legacy?"직전 순번":former?"지난 점검":"오늘 48개교")+
-        " 중 "+checked+"곳을 조회해 "+successful+"곳을 확인했습니다. 48시간 지난 일정은 숨깁니다.",
+        " 중 "+checked+"곳을 조회해 "+successful+"곳을 확인했습니다. "+
+        (timedOut ? timedOut+"곳은 응답 대기 시간을 넘겼습니다. " : "")+"48시간 지난 일정은 숨깁니다.",
     });
     for (const id of Object.keys(policy) as Array<keyof typeof policy>) {
       const row = info("origin-budget-v1-"+id);

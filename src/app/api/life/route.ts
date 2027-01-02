@@ -2,6 +2,7 @@ import { after, NextResponse } from "next/server";
 import { loadNeighborhood } from "@/lib/local-data";
 import { prepareLocalNotices, kickLocalRefresh, refreshHealth, refreshedNotices } from "@/lib/live/local-refresh";
 
+export const preferredRegion = "icn1";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {

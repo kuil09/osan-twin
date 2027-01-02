@@ -5,6 +5,7 @@ import { homeDistrict } from "@/lib/home-candidate";
 import { HOME_RADIUS_M, SHOP_RADIUS_M } from "@/lib/home-range";
 import { nearbyAround } from "@/lib/nearby";
 
+export const preferredRegion = "icn1";
 export const dynamic = "force-dynamic";
 
 function coordinate(params: URLSearchParams, key: "lat" | "lon") {

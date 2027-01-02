@@ -3,6 +3,7 @@ import { readDataJson, type EventsFile } from "@/lib/data";
 import { loadNeighborhood, regionalNews } from "@/lib/local-data";
 import { prepareLocalNotices, kickLocalRefresh, refreshedNotices } from "@/lib/live/local-refresh";
 
+export const preferredRegion = "icn1";
 export const dynamic = "force-dynamic";
 
 // A shared calendar link doesn't require a residential point. It uses the
