@@ -172,7 +172,10 @@ test("일일 점검과 사용자 요청이 같은 예약·예산을 쓰고 잡�
   assert.equal(entry.retryAt,now+10*hour);
   assert.equal(entry.partialBody,undefined);
   assert.equal(entry.partialCount,undefined);
-  t.mock.timers.tick(2*hour-1);
+  // An outage fallback still expires when the provider can be tried again.
+  t.mock.timers.tick(2*hour-15000);
+  await assertRemaining(15);
+  t.mock.timers.tick(14999);
   await Promise.all(Array.from({length:25},jobs));
   assert.equal(calls.length,before+2);
   t.mock.timers.tick(1);

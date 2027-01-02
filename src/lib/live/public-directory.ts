@@ -69,11 +69,20 @@ function usable<T>(value:T,until:number) {
   return value;
 }
 
-type Local = { day: string; until: number; pending: Promise<unknown>; jobReview?:JobReview };
+type Local = { day: string; until: number; pending: Promise<unknown>; jobReview?:JobReview; failedUntil?:number };
 const recent = new Map<Directory, Local>();
 
 export function currentJobReview() {
   return recent.get("jobs")?.jobReview;
+}
+
+// A reviewed response is constructed outside shared(), so it has no body
+// in the WeakMap. Bound it by the failure retry, even on cold SQL hits.
+// While publication is pending, allow the UI to see the result within a minute.
+export function jobFallbackExpiry(day:string, now:number) {
+  const state=recent.get("jobs");
+  if (!state || state.day!==day) return Infinity;
+  return state.failedUntil ?? now+60_000;
 }
 
 async function shared<T>(name: Directory, state: Local, midnight: number, load: () => Promise<T>, partial?: (data: T) => boolean) {
@@ -110,6 +119,7 @@ async function shared<T>(name: Directory, state: Local, midnight: number, load: 
     state.until = 0; // A concurrent owner may publish immediately after this read.
     if (!item || now >= midnight) return null;
     if (item.status === "error") {
+      state.failedUntil = item.retryAt;
       state.until = Math.min(midnight, item.retryAt ?? 0, now + 60_000);
       return null;
     }
@@ -171,6 +181,7 @@ async function shared<T>(name: Directory, state: Local, midnight: number, load: 
           expires: Math.min(midnight, now + budget.success * HOUR), body, count: count(value) };
   } catch (error) {
     if (!await publish({ ...lease, status: "error", reason: reason(error) })) return current(await read());
+    state.failedUntil = retryAt;
     throw Error("Public directory unavailable");
   }
   if (!await publish(result)) return current(await read());

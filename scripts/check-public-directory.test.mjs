@@ -264,6 +264,7 @@ test("검토본에서 폐기된 공고 번호만 이전하고 원본 장애와 �
   const a=await fresh("job-review");
   const journal={edition:"2027-01-01",excluded:[]};
   const response=await a.directoryRead("jobs",day,async()=>{
+    assert.equal(a.jobFallbackExpiry(day,Date.now()),Date.now()+60_000);
     journal.excluded.push("jobaba-123");
     return {items:[{id:"other"}],partial:false};
   },partial,journal);
@@ -278,9 +279,12 @@ test("검토본에서 폐기된 공고 번호만 이전하고 원본 장애와 �
     throw Error("unavailable");
   },partial,empty),/Public directory unavailable/);
   assert.deepEqual(b.currentJobReview(),journal);
+  assert.equal(b.jobFallbackExpiry(day,Date.now()),(await row("jobs")).retryAt);
   assert.deepEqual((await row("jobs")).jobReview,journal);
   const c=await fresh("different-edition");
   const newer={edition:"2027-01-02",excluded:[]};
   assert.equal(await c.directoryRead("jobs",day,()=>assert.fail(),partial,newer),null);
   assert.deepEqual(c.currentJobReview().excluded,[]);
+  assert.equal(c.jobFallbackExpiry(day,Date.now()),(await row("jobs")).retryAt);
+  assert.equal(c.jobFallbackExpiry("2099-02-01",Date.now()),Infinity);
 });
