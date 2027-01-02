@@ -3,6 +3,7 @@
 import "./source-nav.css";
 import "./brand.css";
 import { Directions } from "./Directions";
+import { useEffect } from "react";
 import Image from "next/image";
 import { UsagePageView, recordUsage } from "./PrivacyChoices";
 import { useHomePins } from "@/lib/home-pins";
@@ -10,7 +11,31 @@ import { PinIcon } from "./PinButton";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+// Keep the external stylesheet out of the HTML render path. A slow font CDN
+// must not prevent the local UI, map and buttons from becoming usable.
+function loadTypeface() {
+  if (document.getElementById("osan-typeface")) return;
+  const style=document.createElement("link");
+  style.id="osan-typeface";
+  style.rel="stylesheet";
+  // WebKit can suspend layout of *new* nodes under a pending stylesheet.
+  // Only match the screen after the stylesheet has finished loading.
+  style.media="print";
+  style.onload=()=>{
+    style.onload=null;
+    // Updating the link attribute re-fetches the sheet in some WebKit builds.
+    if (style.sheet) style.sheet.media.mediaText="all";
+    else style.media="all";
+  };
+  style.crossOrigin="anonymous";
+  style.referrerPolicy="no-referrer";
+  style.integrity="sha384-2nNKoOPayicGa+aRguOQuiZP+RqQ4G3jalfDeOgftkKD7zBM2gJXTwcFqCZltdv0";
+  style.href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.css";
+  document.head.appendChild(style);
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
+  useEffect(loadTypeface, []);
   const pathname = usePathname();
   const pins = useHomePins();
   const home = pathname === "/";

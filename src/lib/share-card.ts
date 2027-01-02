@@ -3,7 +3,7 @@ import {clayIcon,placeIcon} from "./clay-icons";
 import {shareHref, type SharedPlace} from "./share";
 
 const ink="#163448", teal="#096779";
-const fonts='Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
+const fonts='"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
 
 // Draw full modules at integral pixels. A four-module quiet zone remains
 // inside every exported image, including the compact QR on the place card.
@@ -83,7 +83,9 @@ export async function sharePng(place:SharedPlace, qrOnly:boolean) {
   if(qrOnly) drawCode(ctx,url,0,0,1080);
   else {
     const [logo,art]=await Promise.all([
-      picture("/clay/osan-twin.png"),picture(illustration(place)),document.fonts.ready,
+      picture("/clay/osan-twin.png"),picture(illustration(place)),
+      // Do not hold a share sheet open on a delayed third-party font.
+      Promise.race([document.fonts.ready, new Promise(resolve=>setTimeout(resolve,200))]),
     ]);
     const gradient=ctx.createLinearGradient(0,0,1080,1080);
     gradient.addColorStop(0,"#e8fbf5");

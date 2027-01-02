@@ -123,7 +123,8 @@ export function DataLicenses() {
             <span>Copyright © 2010-2025 three.js authors · <a href="/licenses/three.txt">MIT 전문</a></span>
           </li>
           <li>
-            글꼴 · <a href="https://github.com/orioncactus/pretendard/tree/v1.3.9">Pretendard 1.3.9</a>
+            글꼴 · <a href="https://github.com/orioncactus/pretendard/tree/v1.3.9">Pretendard Variable 1.3.9</a>
+            <span>화면에 필요한 글자 묶음만 jsDelivr에서 받습니다. 연결이 늦으면 기기 글꼴로 표시합니다.</span>
             <span>Copyright (c) 2021, Kil Hyung-jin · <a href="/licenses/pretendard.txt">SIL Open Font License 1.1 전문</a></span>
           </li>
           <li>공유용 QR 코드 · <a href="https://github.com/soldair/node-qrcode">node-qrcode</a>

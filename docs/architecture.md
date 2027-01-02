@@ -179,3 +179,9 @@ node scripts/check-school-meals.mjs http://localhost:3000
 ### 생활시설과 장소 공유
 
 [생활시설](local-services.md)의 공식 자료 10종은 오산 행만 가공한다. 화면을 열 때 필요한 분류만 불러오고 집 기준 거리 계산은 기기 안에서 처리한다. [장소 공유](sharing.md)에서는 공개 코드와 등록부를 대조해 수신 화면과 링크 미리보기를 결정한다. 생활시설을 추가하거나 식별자를 바꿀 때 주소 호환성·지도 표시·출처·WebMCP를 함께 확인한다.
+
+## 글꼴과 첫 화면
+
+제목·메뉴·지도는 시스템 글꼴로도 동작해야 한다. [AppShell](../src/components/AppShell.tsx)은 화면이 준비된 뒤 [Pretendard 1.3.9 공식 가변 서브셋](https://github.com/orioncactus/pretendard/blob/v1.3.9/README.md)을 문서당 한 번 요청한다. jsDelivr의 고정 버전 원본 CSS만 사용하고 주소와 SHA-384를 함께 대조한다. 동적 압축 CSS는 빌드에 따라 해시가 달라질 수 있다. 폰트 파일은 표시하는 문자의 유니코드 범위에 따라 브라우저가 요청한다. [고지와 라이선스](../public/licenses/pretendard.txt)를 유지한다.
+
+`node scripts/check-typeface.mjs http://localhost:3000`에서 지연·실패 중 메뉴와 지도가 동작하는지 본다. `--live-font`는 공개 CDN에서 무결성 검사와 실제 파일 전송량을 확인한다. 첫 방문과 브라우저 캐시를 분리하고, 글꼴은 Vercel 전송량 합계에서 분리한다. 한글 공유 이미지 생성 시 글꼴 대기는 최대 200ms다. QR 단독 생성은 글꼴이 필요 없다.
