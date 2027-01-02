@@ -126,6 +126,9 @@ test("인증 전에는 외부 호출이 없고, 인증 후 공식 API에만 묶�
     const data=await result[0].json();
     assert.equal(data.partial,true);
     assert.equal(data.items.length,35);
+    assert.deepEqual([data.jobaba.enterprise,data.jobaba.government,data.jobaba.received],["complete","unavailable",1]);
+    assert.equal(data.items.find(j=>j.id==="jobaba-83811").jobaba.checkedAt,new Date(epoch).toISOString());
+    assert.equal(data.items.find(j=>j.id==="jobaba-94152").jobaba.checkedAt,undefined);
     assert.equal(data.items.filter(j=>j.id==="jobaba-83811").length,1);
     assert.ok(data.items.some(j=>j.id==="jobaba-94152"));
     assert.doesNotMatch(JSON.stringify(data),/test-fixture|www.work.go.kr|api=232/);
@@ -159,4 +162,53 @@ test("마감 그래프는 서울의 오늘부터 7일, 접수 예정인 공고�
   assert.equal(jobTiming(teacher,"2027-01-07").label,"오늘 마감");
   assert.equal(jobTiming(teacher,"2027-01-06").label,"내일 마감");
   assert.equal(deadlineWeek(snapshot,"2027-01-07")[0].count,1);
+});
+
+test("검토본 유효기간은 한국 자정에 끝나며 API 공고는 조회일을 넘기지 않는다",()=>{
+  const expiry=Date.parse("2027-01-15T00:00:00+09:00");
+  const active=ok({RCPT_END_DE:"20270220"});
+  assert.equal(currentJobs([],[active],expiry-1).length,1);
+  assert.equal(currentJobs([],[active],expiry).length,0);
+  active.jobaba.checkedAt=new Date(epoch).toISOString();
+  const tomorrow=Date.parse("2027-01-02T00:00:00+09:00");
+  assert.equal(currentJobs([],[active],tomorrow-1).length,1);
+  assert.equal(currentJobs([],[active],tomorrow).length,0);
+});
+
+test("일찍 끝나거나 취소된 공고는 보관본에서도 제외한다. 공공 두 번째 페이지 누락은 전체로 처리하지 않는다",async t=>{
+  const {default:archive}=await import("../src/lib/live/jobaba-open.json",{with:{type:"json"}});
+  const day="2027-01-02", at=Date.parse(day+"T08:00:00+09:00");
+  t.mock.timers.enable({apis:["Date"],now:at});
+  const original=process.env;
+  process.env={GG_OPENAPI_KEY:"fixture-jobs"};
+  delete globalThis.osanOriginLanes;
+  t.after(()=>{process.env=original;delete globalThis.osanOriginLanes});
+  const [closed,cancelled,valid]=archive[table];
+  let requests=0;
+  t.mock.method(globalThis,"fetch",async input=>{
+    const u=new URL(input),name=u.pathname.slice(1),page=Number(u.searchParams.get("pIndex"));
+    requests++;
+    if(page===2)return Response.json({RESULT:{CODE:"INFO-200"}});
+    const row=name===table?[{...closed,RCPT_END_DE:"20270101"},
+      {...cancelled,PBANC_CONT:"채용 취소"},valid,valid]:Array.from({length:1000},()=>({PBLANC_TITLE:"[수원시] 모집"}));
+    return Response.json({[name]:[{head:[{list_total_count:name===table?4:1001},{RESULT:{CODE:"INFO-000"}}]},{row}]});
+  });
+  const review={edition:archive.date,excluded:[]};
+  const data=await jobabaFeed(at,false,review);
+  assert.equal(requests,3);
+  const fallback=await jobabaFeed(at,true,review);
+  const older=fallback.items.map(job=>job.id);
+  assert.ok(!older.includes("jobaba-K180012612210064") && !older.includes("jobaba-K180012612210066"));
+  assert.ok(older.includes("jobaba-K180522612140056"));
+  assert.doesNotMatch(JSON.stringify(data),/excluded|jobReview/);
+  assert.equal(data.partial,true);
+  assert.equal(data.jobaba.government,"partial");
+  assert.equal(data.jobaba.received,1);
+  const ids=data.items.map(j=>j.id);
+  assert.equal(new Set(ids).size,ids.length);
+  assert.ok(!ids.includes("jobaba-K180012612210064"));
+  assert.ok(!ids.includes("jobaba-K180012612210066"));
+  assert.ok(ids.includes("jobaba-K180522612140056"));
+  assert.ok(ids.includes("jobaba-94152"));
+  assert.ok(ids.length>5);
 });

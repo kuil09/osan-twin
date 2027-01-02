@@ -73,6 +73,7 @@ test("일일 점검과 사용자 요청이 같은 예약·예산을 쓰고 잡�
         REFINE_WGS84_LAT:"37.15",REFINE_WGS84_LOGT:127.03+(i%8)*.01,
       })),5000);
     }
+    if (Date.now()>=now+8*hour && Date.now()<now+10*hour) return new Response("unavailable",{status:503});
     if (table==="GGJOBABARECRUSTM" && Date.now()<now+2*hour)
       return respond(Array.from({length:1000},()=>({})),3001);
     assert.ok(["GGJOBABARECRUSTM","JobFndtnPublJob"].includes(table));
@@ -102,12 +103,27 @@ test("일일 점검과 사용자 요청이 같은 예약·예산을 쓰고 잡�
   const [report,list,schools,stores]=await Promise.all([run(),jobs(),academies(),pay()]);
   assert.deepEqual(report,{jobs:"partial",academies:"error",pay:"reviewed"});
   assert.equal(list.partial,true);
+  assert.equal(list.jobaba.enterprise,"partial");
+  assert.equal(list.jobaba.government,"complete");
+  assert.equal(list.jobaba.received,0);
+  const cached=async()=>(await pg.query("select payload::jsonb p from local_refresh where id='public-directory-v1-jobs'")).rows[0].p;
+  assert.equal((await cached()).partialCount,0);
+  const {GET:jobsResponse}=await import("../src/app/api/jobs/route.ts");
+  const currentResponse=()=>jobsResponse(new Request("https://example.invalid/api/jobs"));
+  const assertRemaining=async(seconds)=>{
+    const response=await currentResponse();
+    const data=await response.json();
+    assert.equal(data.validUntil,Date.now()+seconds*1000);
+    assert.equal(response.headers.get("CDN-Cache-Control"),"public, s-maxage="+seconds+", must-revalidate");
+  };
   assert.equal(schools.stale,true);
   assert.equal(stores.archived,true);
   assert.equal(calls.filter(s=>s==="acaInsTiInfo").length,2);
   assert.equal(calls.filter(s=>s==="GGJOBABARECRUSTM").length,3);
   assert.equal(calls.filter(s=>s==="JobFndtnPublJob").length,1);
-  t.mock.timers.tick(2*hour-1);
+  t.mock.timers.tick(2*hour-15000);
+  await assertRemaining(15);
+  t.mock.timers.tick(14999);
   assert.deepEqual(await run(),{jobs:"partial",academies:"waiting",pay:"reviewed"});
   assert.equal(fetch.mock.callCount(),6);
   t.mock.timers.tick(1);
@@ -136,6 +152,35 @@ test("일일 점검과 사용자 요청이 같은 예약·예산을 쓰고 잡�
   assert.ok(loaded.has("apt_profiles.json") && loaded.has("home-addresses.json"));
   const reservations=(await pg.query("select payload::jsonb->>'used' as n from local_refresh where id like 'origin-budget-v1-%' order by id")).rows;
   assert.deepEqual(reservations.map(r=>r.n),["16","8"]);
+
+  // The combined API and archived response cannot be kept past the shared
+  // six-hour deadline even when fetched seconds before expiry.
+  t.mock.timers.tick(3*hour-15000);
+  await assertRemaining(15);
+  t.mock.timers.tick(15000);
+  const before=calls.length;
+  const [failure,safe]=await Promise.all([run(),jobs()]);
+  assert.equal(failure.jobs,"error");
+  assert.equal(safe.partial,true);
+  assert.equal(safe.checkedAt,null);
+  assert.equal(safe.jobaba.mode,"export");
+  assert.equal(safe.jobaba.received,0);
+  const entry=await cached();
+  assert.equal(entry.status,"error");
+  assert.equal(entry.reason,"unavailable");
+  assert.equal(entry.successAt,now+2*hour);
+  assert.equal(entry.retryAt,now+10*hour);
+  assert.equal(entry.partialBody,undefined);
+  assert.equal(entry.partialCount,undefined);
+  t.mock.timers.tick(2*hour-1);
+  await Promise.all(Array.from({length:25},jobs));
+  assert.equal(calls.length,before+2);
+  t.mock.timers.tick(1);
+  const recovered=await jobs();
+  assert.equal(recovered.jobaba.mode,"api");
+  assert.equal(recovered.partial,false);
+  assert.equal((await cached()).count,0);
+  assert.equal(calls.length,before+4);
 });
 
 test("정부24는 9종을 한 번만 조회하고 공개용 필드로 공유하며 불완전한 응답은 4시간 뒤 갱신한다",async t=>{

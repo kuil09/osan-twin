@@ -1,7 +1,7 @@
 import {ProviderFailure,providerJson, providerKey} from "./provider-request";
 import {cached} from "./cache";
-import {directoryRead} from "./public-directory";
-import {validWhen,type Job} from "../jobs";
+import {directoryRead,currentJobReview,type JobReview} from "./public-directory";
+import {currentJobs, jobsArchiveDays, validWhen,type Job,type JobsCoverage} from "../jobs";
 import {seoulDay,DAY_MS} from "../service-day";
 import file from "./jobaba-open.json";
 
@@ -124,19 +124,31 @@ export function jobabaRows(table:Table,payload:unknown) {
   const count=Number(head?.head?.find(h=>"list_total_count" in h)?.list_total_count);
   const result=head?.head?.find(h=>"RESULT" in h)?.RESULT as {CODE?:string}|undefined;
   const rows=(data.find(v=>v && typeof v==="object" && "row" in v) as {row:Row[]}|undefined)?.row;
-  if(result?.CODE!=="INFO-000" || !Number.isInteger(count) || count<0 || !Array.isArray(rows) ||
-    rows.length>1000 || rows.length>count || rows.some(row=>!row || typeof row!=="object") ||
+  if(result?.CODE!=="INFO-000" || !Number.isSafeInteger(count) || count<0 || !Array.isArray(rows) ||
+    rows.length>1000 || rows.length>count || rows.some(row=>!row || typeof row!=="object" || Array.isArray(row)) ||
     (!rows.length && count>0)) throw Error("Invalid regional job data");
   return {count,rows};
 }
 
-function normalize(table:Table,rows:Row[],day:string) {
-  const jobs=new Map<string,Job>();
-  for(const row of rows){
+function selection(table:Table,rows:Row[],day:string,complete:boolean) {
+  // An explicit cancellation, shortened deadline or change of workplace must
+  // also supersede the archive. Compare trusted source IDs before filtering.
+  const government=table==="JobFndtnPublJob";
+  const seen=new Set<string>();
+  const invalid=new Set<string>();
+  const items=new Map<string,Job>();
+  for (const row of rows) {
+    const dest=destination(government?row.DETAIL_PAGE_URL:row.URL,government,"잡아바");
+    if (!dest) continue;
+    const id="jobaba-"+dest.id;
+    seen.add(id);
     const job=jobabaJob(table,row,day);
-    if(job)jobs.set(job.id,job);
+    if (!job) {
+      invalid.add(id);
+      items.delete(id);
+    } else if (!invalid.has(id)) items.set(id,job);
   }
-  return Array.from(jobs.values());
+  return {items:Array.from(items.values()),seen,complete};
 }
 
 // The enterprise API has only company and title filters. "오산" in a title
@@ -146,6 +158,7 @@ async function load(table:Table,apiKey:string,date:string) {
   const rows:Row[]=[];
   const started=Date.now();
   const signal=AbortSignal.timeout(15_000);
+  let total:number|undefined;
   for(let page=1;page<=3;page++){
     const query=new URLSearchParams({KEY:apiKey,Type:"json",pIndex:String(page),pSize:"1000"});
     if(table==="GGJOBABARECRUSTM")query.set("PBANC_CONT","오산");
@@ -170,45 +183,79 @@ async function load(table:Table,apiKey:string,date:string) {
       });
       phase="schema";
       const result=jobabaRows(table,payload);
+      total ??= result.count;
+      if(result.count!==total || result.rows.length!==Math.min(1000,total-rows.length))
+        throw Error("Unexpected jobs page");
       rows.push(...result.rows);
-      if(rows.length>=result.count)return {items:normalize(table,rows,date),complete:true};
-      if(result.rows.length<1000)throw Error("Unexpected page size");
+      if(rows.length===total)return selection(table,rows,date,true);
     } catch (error) {
       const reason=error instanceof ProviderFailure ? error.reason : "invalid";
       const code=error instanceof ProviderFailure ? error.status || status : status;
       // Include network timeouts (no HTTP status). Never log a URL, key,
       // requester, response text, raw error or stack.
       console.warn("[jobs-feed]", table, page, phase, code, signal.aborted?"timeout":reason, Date.now()-started);
+      // Retain validated pages, never mark an interrupted scan complete.
+      if (rows.length) break;
+      if (signal.aborted) throw new DOMException("Job feed timeout","TimeoutError");
+      if (error instanceof ProviderFailure) throw error;
       throw Error("Regional jobs unavailable");
     }
   }
-  return {items:normalize(table,rows,date),complete:false};
+  return selection(table,rows,date,false);
 }
 
-const baseline=tables.map(table=>normalize(table,file[table],file.date));
-export async function jobabaFeed(now:number, reviewedOnly=false) {
+const baseline=tables.map(table=>selection(table,file[table],file.date,true).items);
+export async function jobabaFeed(now:number, reviewedOnly=false, review?:JobReview) {
   const today=seoulDay(new Date(now)).date;
   const key=reviewedOnly ? undefined : providerKey(process.env.GG_OPENAPI_KEY);
-  const usable=file.date<=today && Date.parse(today)-Date.parse(file.date)<14*DAY_MS;
+  const usable=file.date<=today && Date.parse(today)-Date.parse(file.date)<jobsArchiveDays*DAY_MS;
+  const prior=review ?? (reviewedOnly ? currentJobReview() : undefined);
+  const omitted=new Set(prior?.edition===file.date ? prior.excluded : []);
+  const failures:unknown[]=[];
   const sources=await Promise.all(tables.map(async(table,i)=>{
-    const saved=usable?baseline[i]:[];
-    if(!key)return {items:saved,at:null,partial:reviewedOnly};
-    // Production already admitted a complete scan through the shared lease.
-    // A second 6h cache here would replay partial pages at the 2h retry.
+    const saved=usable?baseline[i].filter(job=>!omitted.has(job.id)):[];
+    if(!key)return {items:saved,at:null,state:"unavailable" as const};
+    // The shared lease is the cache in production. Never extend a partial
+    // result with a second process-level TTL.
     const scan=async()=>({...await load(table,key,today),at:Date.now()});
     const live=await (process.env.VERCEL_ENV==="production" ? scan() :
-      cached("jobaba:"+table+":"+today,6*3600_000,scan)).catch(()=>null);
-    const replace=table==="JobFndtnPublJob" && live?.complete;
-    return {items:[...(live?.items??[]),...(replace?[]:saved)],at:live?.at??null,partial:!live || !live.complete};
+      cached("jobaba:"+table+":"+today,6*3600_000,scan)).catch(error=>{failures.push(error);return null});
+    if (!live) return {items:saved,at:null,state:"unavailable" as const};
+    const checkedAt=new Date(live.at).toISOString();
+    const fresh=live.items.map(job=>({...job,jobaba:{...job.jobaba!,checkedAt}}));
+    // Title search covers only a subset of private jobs. Only the public
+    // directory is a true replacement after every page has been checked.
+    const authoritative=table==="JobFndtnPublJob" && live.complete;
+    // If a source withdraws or shortens a posting, its old dates must not
+    // resurface during the next outage. A later live row can still appear.
+    for (const job of saved) {
+      if (!authoritative && !live.seen.has(job.id)) continue;
+      const replacement=fresh.find(row=>row.id===job.id);
+      if (!replacement || replacement.end<job.end || replacement.start>job.start) omitted.add(job.id);
+    }
+    const older=authoritative ? [] : saved.filter(job=>!live.seen.has(job.id));
+    const state:JobsCoverage=live.complete?"complete":"partial";
+    return {items:[...fresh,...older],at:live.at,state};
   }));
   const updates=sources.flatMap(s=>s.at==null?[]:[s.at]);
+  // Both providers failed. Let the shared directory publish the failure.
+  // The HTTP route can still serve an independently dated, unexpired export.
+  if (key && !updates.length) {
+    throw failures.find(e=>e instanceof ProviderFailure && (e.reason==="denied"||e.reason==="quota")) ??
+      failures.find(e=>e instanceof Error && e.name==="TimeoutError") ?? failures[0] ?? new ProviderFailure("unavailable");
+  }
+  if (review) review.excluded=usable ? baseline.flat().filter(job=>omitted.has(job.id)).map(job=>job.id) : [];
   const api=updates.length>0;
-  return {items:sources.flatMap(s=>s.items),jobaba:{
+  const items=currentJobs([],sources.flatMap(s=>s.items),now).map(row=>row.job);
+  return {items,jobaba:{
     mode:api?"api" as const:"export" as const,date:api?today:file.date,
-  },checkedAt:api?new Date(Math.min(...updates)).toISOString():null,partial:sources.some(s=>s.partial)};
+    enterprise:sources[0].state,government:sources[1].state,received:items.filter(job=>job.jobaba?.checkedAt).length,
+  },checkedAt:api?new Date(Math.min(...updates)).toISOString():null,
+    partial:key ? sources.some(s=>s.state!=="complete") : reviewedOnly || process.env.VERCEL_ENV==="production"};
 }
 
 export function jobabaDirectory(now:number) {
   if (!providerKey(process.env.GG_OPENAPI_KEY)) return;
-  return directoryRead("jobs",seoulDay(new Date(now)).date,()=>jobabaFeed(now),value=>value.partial);
+  const review:JobReview={edition:file.date,excluded:[]};
+  return directoryRead("jobs",seoulDay(new Date(now)).date,()=>jobabaFeed(now,false,review),value=>value.partial,review);
 }

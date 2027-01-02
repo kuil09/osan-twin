@@ -237,7 +237,7 @@ test("pay directory search and job eligibility dates stay local, limited and qua
     if(url==="/api/osaek-pay") return {asOf:"2026-12-31",stale:false,archived:false,
       items:Array.from({length:21},(_,i)=>({name:"원동맑은약국"+i,industry:"약국",address:"오산로 "+i,legal:"원동",
         point:{lat:37,lon:127,dong:"대원1동",complex:"private"}}))};
-    if(url==="/api/jobs") return {partial:true,jobaba:{date:"2026-12-29"},items:[
+    if(url==="/api/jobs") return {partial:true,checkedAt:"2027-01-01T00:05:00+09:00",jobaba:{date:"2026-12-29"},items:[
       {...job,id:"past",end:"2026-12-31"}, {...job,id:"open"}, {...job,id:"open"},
       {...job,id:"next",start:"2027-01-03",end:"2027-01-07",posted:undefined,jobaba:{date:"2026-12-31"}},
     ]};
@@ -251,6 +251,7 @@ test("pay directory search and job eligibility dates stay local, limited and qua
   const jobs=await search.osan_jobs({query:"기술",category:"공공"});
   assert.equal(jobs.total,2);
   assert.equal(jobs.items[1].jobabaDate,"2026-12-31");
+  assert.equal(jobs.items[1].checkedAt,null);
   assert.equal(jobs.items[1].posted,undefined);
   assert.match(jobs.note,/일부/);
   assert.doesNotMatch(JSON.stringify(jobs),/private|phone/);
@@ -280,5 +281,29 @@ test("public queries coalesce transient failures for 30 seconds and recover",asy
   assert.equal(p.asOf,"2026-12-15");
   assert.equal(p.checkedAt,"2026-12-31");
   assert.equal(p.lon,undefined);
+  assert.equal(calls,2);
+});
+
+test("WebMCP는 잡아바 개별 조회 시각을 구분하고 서버 만료 시각에 다시 읽는다",async t=>{
+  t.mock.timers.enable({apis:["Date"],now});
+  let calls=0;
+  t.mock.method(globalThis,"fetch",async()=>{
+    calls++;
+    const checkedAt=new Date(Date.now()).toISOString();
+    const item={title:"일자리",employer:"오산",category:"민간",start:"2027-01-01",end:"2027-01-30",url:"https://job.gg.go.kr/"};
+    return Response.json({partial:false,checkedAt,validUntil:Date.now()+15000,items:[
+      {...item,id:"fresh",jobaba:{date:"2027-01-01",checkedAt}},
+      {...item,id:"review",jobaba:{date:"2026-12-31"}},
+    ]});
+  });
+  const {osan_jobs:jobs}=invoke(publicTools());
+  const a=await jobs({});
+  assert.equal(a.items.find(i=>i.jobabaDate==="2027-01-01").checkedAt,new Date(now).toISOString());
+  assert.equal(a.items.find(i=>i.jobabaDate==="2026-12-31").checkedAt,null);
+  t.mock.timers.tick(14999);
+  await jobs({});
+  assert.equal(calls,1);
+  t.mock.timers.tick(1);
+  await jobs({});
   assert.equal(calls,2);
 });

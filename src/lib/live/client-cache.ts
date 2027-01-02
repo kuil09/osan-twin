@@ -41,9 +41,14 @@ export function cachedRequest<T>(url: string, ttlMs: number, options: {
   }).then(value => {
     if (controller.signal.aborted || value == null) throw new Error("No valid feed");
     const at = Date.now();
+    // Public directory responses can carry an absolute Seoul-day, record
+    // or shared-cache deadline. A late packet must not restart the TTL.
+    const limit=(value as {validUntil?:unknown}).validUntil;
+    const until=typeof limit==="number" && Number.isSafeInteger(limit) ? limit : Infinity;
+    if (until<=at) throw new Error("Feed expired in transit");
     const deadline = options.expiresAt?.(value, at);
     entry.finishedAt = at;
-    entry.expiresAt = deadline != null && Number.isFinite(deadline) ? Math.min(at + ttlMs, deadline) : at + ttlMs;
+    entry.expiresAt = Math.min(until,at + ttlMs,deadline != null && Number.isFinite(deadline) ? deadline : Infinity);
     return value;
   }).catch(error => {
     entry.failed = true;

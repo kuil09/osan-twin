@@ -90,15 +90,16 @@ function directoryItem(id:Directory, row:Summary, outcome:string|undefined, day:
   const retryAt = next && next>now ? next : undefined;
   const times = {attemptedAt,successAt,retryAt};
   const extra = fallback(id,day);
+  const originCount=id==="jobs"?" 건수는 이번에 받은 오산 공고만 중복 없이 집계합니다.":"";
   if (outcome==="missing" && !current) return {...base,...times,state:"error",status:"연결 설정 필요",detail:extra};
   if (current && (row.status==="partial" || legacyPartial)) {
     const usable = (legacyPartial ? row.expires??0 : row.partialExpires??0)>now;
     return {...base,...times,state:"attention",status:usable?"일부만 수신":"부분 자료 만료",
-      count:usable?count(row.partialCount):undefined,detail:"전체 목록을 받지 못했습니다. "+extra};
+      count:usable?count(row.partialCount):undefined,detail:"전체 목록을 받지 못했습니다. "+extra+originCount};
   }
   if (current && (row.status==="ok" || old) && (row.expires??0)>now && successAt && successAt<=now) {
     return {...base,...times,state:"ok",status:"공유 자료 유효",count:count(row.count),
-      detail:"최대 "+duration+"시간, 오늘 자정까지 사용합니다. 이후 첫 조회나 정기 점검에서 갱신합니다."};
+      detail:"최대 "+duration+"시간, 오늘 자정까지 사용합니다. 이후 첫 조회나 정기 점검에서 갱신합니다."+originCount};
   }
   if (current && row.status==="error")
     return {...base,...times,state:"error",status:"갱신 실패",detail:(lookup(problem,row.reason)||"갱신하지 못했습니다.")+" "+extra};

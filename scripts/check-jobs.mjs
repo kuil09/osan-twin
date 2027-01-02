@@ -176,6 +176,22 @@ try {
     name:"우리집",lat:37.159429,lon:127.076737,dong:"중앙동",address:"경기도 오산시"
   })));
   await page.unroute("**/api/jobs");
+  const prior={...snapshot,partial:true};
+  await page.route("**/api/jobs",r=>r.fulfill({json:prior}));
+  await page.goto(base.origin+"/?jobs-export#jobs",{waitUntil:"domcontentloaded"});
+  await panel.getByText(/이전 공고 중 마감 전/).waitFor();
+  await panel.getByText("1월 1일 기준",{exact:true}).first().waitFor();
+  assert.equal(await panel.getByRole("button",{name:"다시 시도"}).count(),0);
+  await shot("reviewed");
+  await page.unroute("**/api/jobs");
+  const mixed={...prior,checkedAt:"2027-01-01T10:15:00Z",
+    jobaba:{...prior.jobaba,mode:"api",enterprise:"complete",government:"unavailable"}};
+  await page.route("**/api/jobs",r=>r.fulfill({json:mixed}));
+  await page.goto(base.origin+"/?jobs-partial#jobs",{waitUntil:"domcontentloaded"});
+  await panel.getByText(/잡아바 공공 채용은 일부 공고/).waitFor();
+  await panel.getByText("일부 19:15 조회",{exact:true}).waitFor();
+  await shot("partial");
+  await page.unroute("**/api/jobs");
   await page.route("**/api/jobs",r=>r.fulfill({status:503,json:{}}));
   await page.goto(base.origin+"/?jobs-test",{waitUntil:"domcontentloaded"});
   await click(page.getByRole("button",{name:"일자리·지원",exact:true}));

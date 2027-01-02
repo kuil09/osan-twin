@@ -3,7 +3,7 @@
 import Image from "next/image";
 import dynamic from "next/dynamic";
 import {workplaceFor} from "@/lib/job-locations";
-import {jobTiming,deadlineWeek,jobImage} from "@/lib/job-view";
+import {jobTiming,deadlineWeek,jobImage,jobCoverage,jobCheckedTime} from "@/lib/job-view";
 import {useEffect,useState} from "react";
 import {currentJobs,jobDate,cityHiring,type JobFilter,type CityJobs} from "@/lib/jobs";
 import {verifiedJobs,jobsCheckedAt} from "@/lib/verified-jobs";
@@ -59,7 +59,7 @@ function JobRow({entry,today}:{entry:Row;today:string}) {
         <a {...external} href={job.url}>{job.jobaba ? "잡아바에서 지원 방법 보기" : job.apply ? "오산시 공고" : job.url.startsWith("https://apply.jobaba.net/") ? "잡아바 접수 안내" : "채용 공고"} ↗</a>
         {job.apply && <a {...external} href={job.apply}>잡아바 신청 ↗</a>}
       </div>
-      {job.jobaba ? <small>경기도일자리재단 잡아바 · {job.jobaba.date.replaceAll("-",".")} 자료</small> :
+      {job.jobaba ? <small>경기도일자리재단 잡아바 · {job.jobaba.date.replaceAll("-",".")} {job.jobaba.checkedAt?jobCheckedTime(job.jobaba.checkedAt)+" 조회":"기준"}</small> :
         job.posted && <small>{job.employer} · {job.posted.replaceAll("-",".")} 공고</small>}
     </div>
   </details>;
@@ -98,12 +98,13 @@ function DeadlineWeek({week,selected,choose}:{
 export function Jobs({filter,change,day,chooseDay,scope,setScope}:Selection) {
   const now=useLocalClock();
   const {date:today}=seoulDay(now);
-  const [more,setMore]=useState<CityJobs>();
+  const [data,setMore]=useState<CityJobs>();
+  const more=data?.validUntil && data.validUntil<=now.getTime() ? undefined : data;
   const [failed,setFailed]=useState(false);
   const [attempt,retry]=useState(0);
   useEffect(()=>pollJson<CityJobs>("/api/jobs",30*60_000,value=>{
     setMore(value && Array.isArray(value.items) ? value : undefined);
-    setFailed(!value || !Array.isArray(value.items) || value.partial);
+    setFailed(!value || !Array.isArray(value.items));
   },5*60_000,value=>!Array.isArray(value.items) || value.partial),[attempt]);
   const jobs=currentJobs(verifiedJobs,more?.items??[],now.getTime());
   const matches=(f:JobFilter,row:Row)=>f==="전체" || (f==="접수 예정" ? row.upcoming : row.job.category===f);
@@ -132,8 +133,10 @@ export function Jobs({filter,change,day,chooseDay,scope,setScope}:Selection) {
       <button type="button" aria-pressed={scope.regional} onClick={toggleRegional}>
         {scope.regional?"✓ ":""}잡아바 공고만 보기 <b>{regional.length}</b>
       </button>
-      {more?.jobaba && <span>{jobDate(more.jobaba.date)} 자료</span>}
+      {more?.jobaba && regional.length>0 && <span>{more.jobaba.mode==="export" ?
+        jobDate(more.jobaba.date)+" 기준" : (more.partial?"일부 ":"")+jobCheckedTime(more.checkedAt)+" 조회"}</span>}
     </div>}
+    {more?.partial && <p className={styles.coverage} role="status">{jobCoverage(more)}</p>}
     {all.length>0 && <div className={styles.filters} role="group" aria-label="채용 공고 구분">
       {filters.map(f=>{
         const count=all.filter(row=>matches(f,row)).length;
@@ -165,7 +168,7 @@ export function Jobs({filter,change,day,chooseDay,scope,setScope}:Selection) {
       </section>;
     })}
     {!shown.length && jobs.length>0 && <p role="status">이 조건에 맞는 공고가 없어요. <button className={styles.retry} type="button" onClick={()=>{selectFilter("전체");setScope({regional:false,map:false,street:""})}}>전체 보기</button></p>}
-    {!jobs.length && more && !failed && <p role="status">지금 안내할 수 있는 오산 지역 채용 공고가 없어요.</p>}
+    {!jobs.length && more && !more.partial && !failed && <p role="status">지금 안내할 수 있는 오산 지역 채용 공고가 없어요.</p>}
     {!jobs.length && !failed && more===undefined && <p role="status">오산 채용 공고를 불러오고 있어요.</p>}
     {failed && <p className={styles.failure} role="status">
       {jobs.length ? "잡아바 최신 공고를 모두 불러오지 못했어요." : "오산 채용 공고를 불러오지 못했어요."}{" "}

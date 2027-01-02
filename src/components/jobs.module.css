@@ -89,6 +89,8 @@
 .sourceBar {display:flex;min-height:44px;align-items:center;gap:4px 10px;justify-content:space-between;margin:0 0 10px;flex-wrap:wrap}
 .sourceBar span {font-size:.8rem;color:var(--muted)}
 .sourceBar button {font-size:.83rem;border:1px solid var(--line);border-radius:18px;padding:5px 12px;background:var(--surface)}
+.coverage {margin:0 0 10px; padding:9px 12px; border-radius:12px; line-height:1.5;
+  background:var(--surface-soft);color:var(--primary-strong);font-size:.86rem;word-break:keep-all;overflow-wrap:anywhere}
 .sourceBar b {font-variant-numeric:tabular-nums}
 .sourceBar button[aria-pressed=true] {color:var(--on-primary);background:var(--primary)}
 .title em {font-style:normal;color:var(--primary-strong);font-weight:750;margin-right:6px}

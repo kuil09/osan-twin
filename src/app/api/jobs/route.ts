@@ -1,4 +1,4 @@
-import { withinDirectoryDeadline } from "@/lib/live/public-directory";
+import { directoryExpiry, withinDirectoryDeadline } from "@/lib/live/public-directory";
 import {currentJobs} from "@/lib/jobs";
 import {jobabaDirectory,jobabaFeed} from "@/lib/live/jobaba";
 import {verifiedJobs,jobsCheckedAt} from "@/lib/verified-jobs";
@@ -20,12 +20,12 @@ export async function GET(request: Request) {
   const now=Date.now();
   const regional=live && seoulDay(new Date(now)).date===day ? live : await jobabaFeed(now,true);
   const rows=currentJobs(verifiedJobs,regional.items,now);
-  const payload={
-    ...regional,items:rows.map(row=>row.job),reviewedAt:jobsCheckedAt,
-  };
   const midnight=Date.parse(seoulDay(new Date(now)).date+"T00:00:00+09:00")+86400000;
-  const boundary=Math.min(midnight,...rows.map(row=>row.upcoming?row.from:row.to));
-  const remaining=Math.max(0,Math.min(regional.partial?300:3600,Math.floor((boundary-now)/1000)));
+  // A CDN miss seconds before the shared scan expires must not add an hour.
+  // The same absolute ceiling also bounds the browser and WebMCP cache.
+  const validUntil=Math.min(midnight,directoryExpiry(regional),...rows.map(row=>row.upcoming?row.from:row.to));
+  const payload={...regional,items:rows.map(row=>row.job),reviewedAt:jobsCheckedAt,validUntil};
+  const remaining=Math.max(0,Math.min(regional.partial?300:3600,Math.floor((validUntil-now)/1000)));
   return Response.json(payload,{headers:{
     "Cache-Control":"public, max-age=0, must-revalidate",
     "CDN-Cache-Control":"public, s-maxage="+remaining+", must-revalidate",

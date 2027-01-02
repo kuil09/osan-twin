@@ -1,5 +1,5 @@
 import {DAY_MS, seoulDay} from "./service-day";
-import type {currentJobs, Job} from "./jobs";
+import type {CityJobs,currentJobs, Job} from "./jobs";
 import {clayIcon} from "./clay-icons";
 
 type Entry=ReturnType<typeof currentJobs>[number];
@@ -44,4 +44,28 @@ export function deadlineWeek(rows:Entry[],today:string) {
     const {date,month,dayOfMonth,name}=seoulDay(new Date(start+DAY_MS*index));
     return {date,month,dayOfMonth,name,count:counts.get(date)??0};
   });
+}
+
+export function jobCheckedTime(iso?:string|null) {
+  if (!iso || !Number.isFinite(Date.parse(iso))) return "";
+  const {minute}=seoulDay(new Date(iso));
+  return [Math.floor(minute/60),minute%60].map(v=>String(v).padStart(2,"0")).join(":");
+}
+
+// A private title search may be supplemented with older verified listings.
+// Only make freshness claims about a category actually returned by Jobaba.
+export function jobCoverage(data:CityJobs) {
+  if (!data.partial) return "";
+  const source=data.jobaba;
+  if (source?.mode==="export") {
+    return data.items.some(item=>item.jobaba)
+      ? "잡아바 최신 목록을 받지 못해 이전 공고 중 마감 전인 것만 표시해요."
+      : "지금은 잡아바 공고를 불러올 수 없어요.";
+  }
+  const gaps=[
+    source?.enterprise && source.enterprise!=="complete" ? "민간" : "",
+    source?.government && source.government!=="complete" ? "공공" : "",
+  ].filter(Boolean);
+  return gaps.length ? "잡아바 "+gaps.join("·")+" 채용은 일부 공고가 빠질 수 있어요." :
+    "잡아바 최신 공고를 모두 불러오지 못했어요.";
 }

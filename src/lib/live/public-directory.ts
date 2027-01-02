@@ -11,7 +11,11 @@ const limits = {
   benefits: { success: 12, retry: 4 },
 } as const;
 type Directory = keyof typeof limits;
+// Only identifiers already in the reviewed public jobs file may be omitted.
+// The exclusion list is tied to that edition and survives a failed rescan.
+export type JobReview = { edition:string; excluded:string[] };
 type Entry = {
+  jobReview?: JobReview;
   day: string; expires: number; body?: string;
   // Absent on legacy v1 rows, where expires also represented a reservation.
   status?: "refreshing" | "ok" | "partial" | "error";
@@ -45,12 +49,32 @@ function reason(error: unknown): Entry["reason"] {
 }
 
 function count(value: unknown) {
+  // A regional job list can also contain an editorial supplement. The
+  // operator's received count describes only verified, distinct API items.
+  const received=(value as {jobaba?:{received?:number}} | null)?.jobaba?.received;
+  if (typeof received==="number" && Number.isSafeInteger(received) && received>=0) return received;
   const items = (value as {items?:unknown} | null)?.items;
   return Array.isArray(items) ? items.length : 0;
 }
 
-type Local = { day: string; until: number; pending: Promise<unknown> };
+// Tie a public response to the original SQL expiry on cache hits and misses.
+// The private lease and failure diagnostics stay out of the response body.
+const expiries=new WeakMap<object,number>();
+export function directoryExpiry(value:object) {
+  return expiries.get(value) ?? Infinity;
+}
+function usable<T>(value:T,until:number) {
+  if(Date.now()>=until) return null;
+  if(value && typeof value==="object") expiries.set(value,until);
+  return value;
+}
+
+type Local = { day: string; until: number; pending: Promise<unknown>; jobReview?:JobReview };
 const recent = new Map<Directory, Local>();
+
+export function currentJobReview() {
+  return recent.get("jobs")?.jobReview;
+}
 
 async function shared<T>(name: Directory, state: Local, midnight: number, load: () => Promise<T>, partial?: (data: T) => boolean) {
   const { sql } = await import("@/lib/db");
@@ -65,6 +89,8 @@ async function shared<T>(name: Directory, state: Local, midnight: number, load: 
     if (!row) return;
     const item = JSON.parse(row.payload) as Entry;
     if (item.day > day) return;
+    if (state.jobReview && item.jobReview?.edition===state.jobReview.edition &&
+        Array.isArray(item.jobReview.excluded)) state.jobReview.excluded=item.jobReview.excluded;
     if (!item.status && item.body && (item.day !== day || item.expires <= Date.now())) {
       // Legacy jobs used body for partial results too. Inspect only at
       // renewal so a normal hit still needs just one decompression.
@@ -94,7 +120,7 @@ async function shared<T>(name: Directory, state: Local, midnight: number, load: 
     if (!body || !(until > now)) return null;
     const value = decode<T>(body);
     state.until = Math.min(until, now + 60_000);
-    return Date.now() < until ? value : null;
+    return usable(value,until);
   }
 
   const previous = await read();
@@ -107,7 +133,7 @@ async function shared<T>(name: Directory, state: Local, midnight: number, load: 
   const budget = limits[name];
   const retryAt = Math.min(midnight, now + HOUR * budget.retry);
   const lease: Entry = {
-    day, status: "refreshing", attemptedAt: now, retryAt,
+    day, status: "refreshing", attemptedAt: now, retryAt, jobReview:state.jobReview,
     body: previous?.body, expires: previous?.body ? previous.expires : 0,
     successAt: previous?.successAt ?? 0, count: previous?.count ?? 0,
   };
@@ -141,7 +167,7 @@ async function shared<T>(name: Directory, state: Local, midnight: number, load: 
     result = incomplete(value)
       ? { ...lease, status: "partial", reason: "incomplete", partialBody: body,
           partialExpires: retryAt, partialCount: count(value) }
-      : { day, status: "ok", attemptedAt: now, successAt: Date.now(), retryAt: 0,
+      : { day, jobReview:state.jobReview, status: "ok", attemptedAt: now, successAt: Date.now(), retryAt: 0,
           expires: Math.min(midnight, now + budget.success * HOUR), body, count: count(value) };
   } catch (error) {
     if (!await publish({ ...lease, status: "error", reason: reason(error) })) return current(await read());
@@ -150,10 +176,10 @@ async function shared<T>(name: Directory, state: Local, midnight: number, load: 
   if (!await publish(result)) return current(await read());
   const until = result.partialExpires ?? result.expires;
   state.until = Math.min(until, Date.now() + 60_000);
-  return Date.now() < until ? value : null;
+  return usable(value,until);
 }
 
-export function directoryRead<T>(name: Directory, day: string, load: () => Promise<T>, partial?: (data:T) => boolean): Promise<T | null> {
+export function directoryRead<T>(name: Directory, day: string, load: () => Promise<T>, partial?: (data:T) => boolean, jobReview?:JobReview): Promise<T | null> {
   if (process.env.VERCEL_ENV !== "production") {
     // A preview may inherit settings. Keep it on its reviewed snapshot.
     if (process.env.VERCEL_ENV === "preview" || process.env.VERCEL === "1") return Promise.resolve(null);
@@ -168,6 +194,11 @@ export function directoryRead<T>(name: Directory, day: string, load: () => Promi
   // One in-flight scan per process, then at most 60s of positive cache, never
   // beyond the original expiry. A rejected DB operation has a short cooldown.
   const state: Local = { day, until: midnight, pending: Promise.resolve(null) };
+  if (name==="jobs" && jobReview) {
+    const previous=hit?.jobReview;
+    if (previous?.edition===jobReview.edition) jobReview.excluded=previous.excluded;
+    state.jobReview=jobReview;
+  }
   const task = shared(name, state, midnight, load, partial).catch(() => {
     state.until = Math.min(midnight, Date.now() + 10_000);
     throw Error("Public directory unavailable");

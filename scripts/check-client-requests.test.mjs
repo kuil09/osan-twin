@@ -340,3 +340,22 @@ test("집 앞 버스는 분 경계, 상세는 30초, 원본 유효시간은 양�
   t.mock.timers.tick(20_000);await flush();
   assert.deepEqual(seen.at(-1),["230001151",50_000]);
 });
+
+test("공고의 절대 만료가 탭의 30분 재사용과 5분 재시도보다 우선한다",async t=>{
+  const times=[],received=[];
+  browser(t,async()=>{
+    times.push(Date.now());
+    return Response.json({partial:times.length===1,validUntil:Date.now()+15_000,items:[times.length]});
+  });
+  const stop=pollJson("/api/jobs-absolute",1800_000,value=>received.push(value),300_000,data=>data.partial);
+  t.after(stop);
+  await flush();
+  for (let i=1;i<=2;i++) {
+    t.mock.timers.tick(14_999);
+    assert.equal(times.length,i);
+    t.mock.timers.tick(1);
+    await flush();
+    assert.equal(times.length,i+1);
+  }
+  assert.deepEqual(received.map(v=>v.items[0]),[1,2,3]);
+});

@@ -258,3 +258,29 @@ test("KST rollover keeps only the last successful timestamp, never yesterday's r
     assert.equal(await (await fresh("tomorrow-"+name)).directoryRead(name,day,fail),null);
   }
 });
+
+test("검토본에서 폐기된 공고 번호만 이전하고 원본 장애와 재시작 뒤에도 이전 기한을 살리지 않는다",async t=>{
+  const {day,row,at}=await fixture(t);
+  const a=await fresh("job-review");
+  const journal={edition:"2027-01-01",excluded:[]};
+  const response=await a.directoryRead("jobs",day,async()=>{
+    journal.excluded.push("jobaba-123");
+    return {items:[{id:"other"}],partial:false};
+  },partial,journal);
+  assert.doesNotMatch(JSON.stringify(response),/excluded|jobaba-123/);
+  const saved=await row("jobs");
+  assert.deepEqual(saved.jobReview,journal);
+  at(saved.expires);
+  const b=await fresh("job-review-restart");
+  const empty={edition:"2027-01-01",excluded:[]};
+  await assert.rejects(b.directoryRead("jobs",day,async()=>{
+    assert.deepEqual(empty,journal);
+    throw Error("unavailable");
+  },partial,empty),/Public directory unavailable/);
+  assert.deepEqual(b.currentJobReview(),journal);
+  assert.deepEqual((await row("jobs")).jobReview,journal);
+  const c=await fresh("different-edition");
+  const newer={edition:"2027-01-02",excluded:[]};
+  assert.equal(await c.directoryRead("jobs",day,()=>assert.fail(),partial,newer),null);
+  assert.deepEqual(c.currentJobReview().excluded,[]);
+});

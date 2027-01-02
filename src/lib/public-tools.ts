@@ -56,11 +56,17 @@ export function publicReader():Client {
         signal:AbortSignal.timeout(12_000)}).then(response=>{
           if (!response.ok) throw new Error("Public feed unavailable");
           return response.json();
+        }).then(value=>{
+          if (Number.isSafeInteger(value?.validUntil) && value.validUntil<=Date.now()) throw new Error("Expired feed");
+          return value;
         });
       const next={data,until:Infinity};
       cache.set(url,next);
       entry=next;
-      void data.then(()=>{next.until=Date.now()+seconds*1000;},()=>{next.until=Date.now()+30_000;});
+      void data.then(value=>{
+        const expires=Number.isSafeInteger(value?.validUntil) ? value.validUntil : Infinity;
+        next.until=Math.min(expires,Date.now()+seconds*1000);
+      },()=>{next.until=Date.now()+30_000;});
     }
     // One cancelled reader must not kill another reader's shared request.
     const value = await entry.data;
@@ -247,7 +253,7 @@ export function publicTools(read=publicReader()) {
           .map(({job,upcoming})=>({
             title:job.title,employer:job.employer,category:job.category,start:job.start,end:job.end,
             status:upcoming?"접수 예정":"접수 기간",posted:job.posted,jobabaDate:job.jobaba?.date,
-            checkedAt:job.jobaba ? data.checkedAt : data.reviewedAt,url:job.url,
+            checkedAt:job.jobaba ? job.jobaba.checkedAt??null : data.reviewedAt,url:job.url,
           }));
         if (!rows.length && data.partial) return reply([],"일부 채용 자료를 불러오지 못했습니다. 공고 목록을 다시 확인하세요.","#jobs","unavailable");
         return reply(rows,(data.partial?"일부 공고가 빠질 수 있습니다. ":"")+
