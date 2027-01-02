@@ -364,7 +364,7 @@ test("동네 학사일정은 앞서 조회한 네 곳을 포함해 하루 48개�
   // admitted, and missing coverage cannot be reported as a full success.
   reset();
   await sql("delete from local_refresh where id='neis-school-calendar-v1'");
-  await sql("update local_refresh set payload=$1,updated_at=now()-interval '4 minutes' where id='neis-calendar-lease-v1'",
+  await sql("update local_refresh set payload=$1,updated_at=now()-interval '41 seconds' where id='neis-calendar-lease-v1'",
     [JSON.stringify({day,round:11,busy:true,roster:calendarRoster})]);
   await sweepCalendar(day);
   assert.deepEqual((await calendar()).progress,{day,round:12,checked:4,successful:4});
@@ -434,6 +434,17 @@ test("DB와 제공처 대기로 자정·점검 기한을 넘긴 요청은 다음
   const send=t.mock.method(globalThis,"fetch",()=>assert.fail("no late requests"));
   await sweepCalendar(today);
   assert.equal(claims,1);
+  // A suspended visitor can return from a reservation after its own
+  // dispatch window has closed. It must not race the next active owner.
+  globalThis.fakeNoticeSql=async text=>{
+    if (text.startsWith("insert into local_refresh as lease")) {
+      t.mock.timers.tick(25_001);
+      return [{round:3}];
+    }
+    throw Error("expired lease used");
+  };
+  await sweepCalendar(today);
+  assert.equal(send.mock.callCount(),0);
   const midnight=Date.parse(today+"T00:00:00+09:00")+24*hr;
   t.mock.timers.setTime(midnight-1);
   // A slow file-system read crosses the deadline before provider admission.
@@ -473,4 +484,63 @@ test("학사일정은 백그라운드에서 9초까지 기다리고 전송 후 �
   const next=await collectNotices(prev,now,2);
   assert.deepEqual(next.progress,{day:today,round:2,checked:8,successful:7,timedOut:1});
   assert.equal(n,8);
+});
+
+test("일시 장애 후에는 남은 학교만 확인하고 공통 한도·인증 실패나 긴 대기에는 중단한다",async t=>{
+  const env=process.env;
+  process.env={DATABASE_URL:"fixture",NEIS_API_KEY:"fixture-secret"};
+  const reset=()=>{
+    for(const k of ["fakeNoticeSql","osanNoticeState","osanNextNoticeCheck","osanOriginLanes"])delete globalThis[k];
+  };
+  t.after(()=>{process.env=env;reset()});
+  t.mock.timers.enable({apis:["Date"],now:+now});
+  let elapsed=[];
+  t.mock.method(globalThis,"setTimeout",(run,ms)=>{
+    elapsed.push(ms);
+    assert.ok(elapsed.length<12);
+    t.mock.timers.tick(ms);
+    run();
+    return 1;
+  });
+  let outcome,who,failAt;
+  t.mock.method(globalThis,"fetch",async input=>{
+    who.push(new URL(input).searchParams.get("SD_SCHUL_CODE"));
+    if(who.length===failAt) return outcome;
+    return Response.json({RESULT:{CODE:"INFO-200"}});
+  });
+  async function run(response,index=1,abandoned=false) {
+    reset();
+    elapsed=[];
+    who=[];
+    outcome=response;
+    failAt=index;
+    const start=Date.now();
+    let n=abandoned?1:0, state, claims=0;
+    globalThis.fakeNoticeSql=async (query,args)=>{
+      if(query.startsWith("insert into local_refresh as lease")){
+        assert.ok(++claims<22);
+        if(abandoned && Date.now()<start+10_000)return [];
+        return [{round:++n}];
+      }
+      if (query.includes("as busy"))return [{busy:true,round:n}];
+      if(query.startsWith("select payload"))return state?[{payload:state}]:[];
+      if(query.startsWith("with owner")){state=args[1];return [{id:"ok"}]}
+      throw Error("unexpected SQL");
+    };
+    await sweepCalendar(today);
+    assert.equal(new Set(who).size,who.length);
+    return JSON.parse(state).progress;
+  }
+  for (const index of [1,6]) {
+    assert.deepEqual(await run(new Response(null,{status:503}),index),
+      {day:today,round:12,checked:48,successful:47});
+    assert.deepEqual(elapsed,[10_000]);
+  }
+  for(const [status,after] of [[429,1],[403,0],[503,60]]) {
+    const result=await run(new Response(null,{status,headers:{"Retry-After":String(after)}}));
+    assert.deepEqual(result,{day:today,round:1,checked:4,successful:3});
+    assert.deepEqual(elapsed,[]);
+  }
+  assert.deepEqual(await run(null,0,true),{day:today,round:12,checked:44,successful:44});
+  assert.deepEqual(elapsed,[1500,3000,6000]);
 });

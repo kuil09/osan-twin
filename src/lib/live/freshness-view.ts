@@ -316,16 +316,18 @@ export function freshnessView(now:number, rows:FreshnessRow[]|null, relay:RelayS
     const all = checked===48 && successful===48 && !!calendar.coverageDay;
     const legacy = !calendar.coverageDay;
     const former = !legacy && calendar.coverageDay!==day;
-    const pending = !former && !legacy && checked<48 && (running || (!current && !due));
+    const canWait = !overdue && (!current || running);
+    const pending = !former && !legacy && checked<48 && canWait;
     items.push({
       id:"schools",group:"생활 정보",name:"나이스 학사일정",attemptedAt:checked?stamp:undefined,
       successAt:all ? stamp : undefined,
-      state:elapsed>=48*HOUR || (!successful && !pending)?"error":former?(due?"error":"waiting"):
+      state:elapsed>=48*HOUR?"error":former?(canWait?"waiting":"error"):
+        !successful && (checked || !pending)?"error":
         successful<checked?"attention":pending?"waiting":all?"ok":"attention",
-      status:elapsed>=48*HOUR?"유효한 조회 없음":former?"오늘 점검 대기":!successful&&checked?"조회 실패":
+      status:elapsed>=48*HOUR?"유효한 조회 없음":former?(canWait?"오늘 점검 대기":"오늘 조회 누락"):!successful&&checked?"조회 실패":
         !checked&&!pending?"조회 기록 없음":legacy?"직전 순번만 기록":successful<checked?"일부 학교 조회 실패":pending?"나머지 학교 점검 대기":
         all?"48개교 확인":"일부 학교 점검 누락",
-      count:successful,
+      count:former?0:successful,
       detail:(legacy?"직전 순번":former?"지난 점검":"오늘 48개교")+
         " 중 "+checked+"곳을 조회해 "+successful+"곳을 확인했습니다. "+
         (timedOut ? timedOut+"곳은 응답 대기 시간을 넘겼습니다. " : "")+"48시간 지난 일정은 숨깁니다.",

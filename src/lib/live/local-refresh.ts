@@ -15,6 +15,10 @@ const TTL = 2 * 60 * 60 * 1000;
 const MAX_AGE = 48 * 60 * 60 * 1000;
 const VERSION = "neis-school-calendar-v1";
 const BATCH = 4;
+const REQUEST_MS = 9_000;
+// Bound dispatch before the 40 s recovery threshold, even if a visitor's
+// function was suspended while reserving a group or reading the last result.
+const BATCH_WINDOW_MS = 25_000;
 const ROUNDS = 12;
 export const calendarCapacity = BATCH * ROUNDS;
 type Progress = { day:string; round:number; checked:number; successful:number; timedOut?:number };
@@ -115,7 +119,7 @@ export async function collectNotices(previous: Refresh | undefined, now: Date, r
   await Promise.all(selected.map(async school => {
     // The standard school API budget includes SQL admission, TLS and body
     // transfer. Background work never stalls the public calendar response.
-    const signal=AbortSignal.timeout(Math.max(1,Math.min(9_000,deadline-Date.now())));
+    const signal=AbortSignal.timeout(Math.max(1,Math.min(REQUEST_MS,deadline-Date.now())));
     try {
       const data = await readSchedule(school, from, to, key, deadline, signal, ()=>{ results[school.code]=false; });
       const items = scheduleNotices(data, school, checked, from, to, reviewed);
@@ -209,6 +213,7 @@ function deferLeaseRetry() {
 async function claim(day:string, sweep:boolean) {
   if (schools.length!==calendarCapacity || new Set(schools.map(s=>s.code)).size!==calendarCapacity)
     throw Error("Unexpected school roster");
+  const deadline = Date.now()+BATCH_WINDOW_MS;
   const [record] = await sql<{round:number}>(`insert into local_refresh as lease (id,payload,updated_at)
     select 'neis-calendar-lease-v1',jsonb_build_object('day',$1::text,'round',1,'busy',true,'roster',$4::text)::text,now()
      where (now() at time zone 'Asia/Seoul')::date=$1::text::date
@@ -216,11 +221,11 @@ async function claim(day:string, sweep:boolean) {
        payload=jsonb_build_object('day',$1::text,'busy',true,'roster',$4::text,'round',
          case when lease.payload::jsonb->>'day'=$1::text then (lease.payload::jsonb->>'round')::int+1 else 1 end)::text
     where (lease.updated_at<=now()-interval '2 hours' or ($2::boolean and
-           (lease.payload::jsonb->>'busy'='false' or lease.updated_at<=now()-interval '3 minutes')))
+           (lease.payload::jsonb->>'busy'='false' or lease.updated_at<=now()-interval '40 seconds')))
       and (lease.payload::jsonb->>'day' is null or lease.payload::jsonb->>'day'<$1::text or
            (lease.payload::jsonb->>'day'=$1::text and lease.payload::jsonb->>'roster'=$4::text and (lease.payload::jsonb->>'round')::int between 1 and $3::int-1))
     returning (payload::jsonb->>'round')::int as round`,[day,sweep,ROUNDS,calendarRoster]);
-  return record?.round;
+  return record && {round:record.round,deadline};
 }
 
 async function publishBatch(day:string,round:number,stop=Infinity) {
@@ -252,13 +257,23 @@ async function publishBatch(day:string,round:number,stop=Infinity) {
 export async function sweepCalendar(day:string) {
   if (!apiKey() || !process.env.DATABASE_URL?.trim()) return;
   const stop = Math.min(Date.now()+120_000,Date.parse(day+"T00:00:00+09:00")+86400000);
-  const delay = () => new Promise(resolve=>setTimeout(resolve,Math.max(0,Math.min(1500,stop-Date.now()))));
-  let claims=0;
-  while (Date.now()<stop && claims<ROUNDS) {
-    if (blockedUntil("neis","SchoolSchedule")>Date.now() || seoulToday()!==day) return;
-    const round = await claim(day,true);
+  const delay = (ms:number) => new Promise(resolve=>setTimeout(resolve,ms));
+  let claims=0, busyDelay=1500;
+  while (claims<ROUNDS) {
+    const now = Date.now();
+    // Credential/quota holds apply provider-wide and are never retried here.
+    // A 503 or timeout pauses only this service. Wait before reserving the
+    // next untouched group, without re-sending even one failed school.
+    if (now+REQUEST_MS>=stop || seoulToday()!==day || blockedUntil("neis")>now) return;
+    const pause = blockedUntil("neis","SchoolSchedule")-now;
+    if (pause>0) {
+      if (pause>30_000 || now+pause+REQUEST_MS>=stop) return;
+      await delay(pause);
+      continue;
+    }
+    const lease = await claim(day,true);
     if (Date.now()>=stop) return;
-    if (!round) {
+    if (!lease) {
       // The public writer can finish between the rejected claim and this
       // read. Inspect the actual remaining work, independent of wait count.
       const [state] = await sql<{busy:boolean;round:number}>(`select
@@ -266,12 +281,16 @@ export async function sweepCalendar(day:string) {
          from local_refresh where id='neis-calendar-lease-v1'
          and payload::jsonb->>'day'=$1::text and payload::jsonb->>'roster'=$2::text`,[day,calendarRoster]);
       if (!state || !Number.isInteger(state.round) || state.round<1 || state.round>ROUNDS) return;
-      if (state.busy) await delay();
-      else if (state.round===ROUNDS) return;
+      if (state.busy) {
+        if (Date.now()+busyDelay+REQUEST_MS>=stop) return;
+        await delay(busyDelay);
+        busyDelay=Math.min(8000,busyDelay*2);
+      } else if (state.round===ROUNDS) return;
       continue;
     }
     claims++;
-    if (!await publishBatch(day,round,stop) || round===ROUNDS) return;
+    busyDelay=1500;
+    if (!await publishBatch(day,lease.round,Math.min(stop,lease.deadline)) || lease.round===ROUNDS) return;
   }
 }
 
@@ -302,9 +321,9 @@ async function refresh() {
   // snapshot, subsequent misses back off without adding any DB statements.
   if (memory.osanLeaseMisses === 1) return deferLeaseRetry();
   const day = seoulToday();
-  const round = await claim(day,false);
-  if (!round) return deferLeaseRetry();
-  if (!await publishBatch(day,round)) memory.osanNextNoticeCheck = Date.now()+TTL;
+  const lease = await claim(day,false);
+  if (!lease) return deferLeaseRetry();
+  if (!await publishBatch(day,lease.round,lease.deadline)) memory.osanNextNoticeCheck = Date.now()+TTL;
 }
 
 export function kickLocalRefresh() {

@@ -256,6 +256,17 @@ test("한국 오전 6시 3분에 미실행을 경고하고, 전날 명부와 월
   const check=row("daily-data-check-v1",{day,startedAt:before,finishedAt:0});
   assert.equal(get("daily",before+minute,[check]).state,"waiting");
   assert.equal(get("daily",before+4*minute,[check]).state,"error");
+  const first=row("neis-school-calendar-v1",{coverageDay:day,checked:4,successful:4,saved:before});
+  const prior=row("neis-school-calendar-v1",{coverageDay:"2027-01-01",checked:48,successful:48,saved:start-minute});
+  const stopped=row("daily-data-check-v1",{day,startedAt:before-minute,finishedAt:before,partial:true});
+  assert.equal(get("schools",before+minute,[check,first]).state,"waiting");
+  assert.equal(get("schools",before+4*minute,[check,first]).status,"일부 학교 점검 누락");
+  assert.equal(get("schools",before,[prior]).status,"오늘 점검 대기");
+  for (const [at,rows] of [[before,[stopped,prior]],[before+4*minute,[check,prior]],[before+minute,[prior]]]) {
+    const item=get("schools",at,rows);
+    assert.deepEqual([item.state,item.status,item.count],["error","오늘 조회 누락",0]);
+    assert.match(item.detail,/지난 점검 중 48곳/);
+  }
   assert.equal(get("academies").state,"waiting");
   assert.equal(get("jobs").state,"attention");
   assert.equal(get("jobs").successAt,undefined);
