@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { useMarketView } from "./useMarketView";
 import { destinationHref } from "@/lib/format";
+import parking from "../../../lib/map/parking.json";
 import { areas, asOf, buildings, facilities, streetHint, shopCount, shopGroups, type Building, type Facility, type Location, type Shop } from "./guide";
 import { MarketMap } from "./MarketMap";
 import s from "./market.module.css";
@@ -29,6 +30,24 @@ function Directions({ name, point, building }: {name:string;point:Location & {ad
     target="_blank" rel="noopener noreferrer">길찾기 ↗</a>;
 }
 
+function visitCard(place: Facility) {
+  const access = {label:"찾는 길",value:place.access};
+  const lot = parking.rows.find(row=>row.name==="오색시장 "+place.name);
+  if (lot) return {category:"오색시장 공영주차장",asOf:lot.referenceDate,facts:[
+    access,
+    {label:"규모",value:lot.spaces+"면 · "+lot.hours+" 운영"},
+    {label:"요금",value:lot.free},
+  ]};
+  if (place.id==="center") return {category:"오색시장 이용 안내",facts:[
+    access,
+    {label:"편의시설",value:"수유실 · 쉼터"},
+    {label:"대여",value:"카트 · 휠체어는 센터에 문의"},
+  ]};
+  const route = place.id==="bus-south" ? "오산역 방면 승차 · 행선지 확인" :
+    place.id==="bus-north" ? "오산역에서 출발해 중원사거리 지나 하차" : "";
+  return {category:"오색시장 교통",facts:[access,...(route ? [{label:"33번",value:route}] : [])]};
+}
+
 function VisitDetails({ place }: { place:Facility }) {
   return <>
     <div className={s.heading}>
@@ -39,7 +58,7 @@ function VisitDetails({ place }: { place:Facility }) {
       <Directions name={place.name} point={place}/>
     </div>
     <p>{place.access}</p>
-    <SharePlace kind="visit" id={place.id} name={place.name} address={place.address}/>
+    <SharePlace kind="visit" id={place.id} name={place.name} address={place.address} {...visitCard(place)}/>
     <p>{place.description}</p>
     {place.toilet && <p className={s.wc}><b>화장실</b>{place.toilet}</p>}
     {place.phone && <a className={s.phone} href={"tel:"+place.phone}>센터에 전화하기 · {place.phone}</a>}
@@ -71,7 +90,12 @@ function AddressDetails({ building, shop, choose }: { building:Building; shop?:s
       <Directions name={chosen?.name ?? "오산시 "+building.address} point={building} building/>
     </div>
     <p className={s.blockHint}>{streetHint(building)}</p>
-    {chosen && <SharePlace kind="market" id={building.id+"/"+chosen.name} name={chosen.name} address={["오산오색시장",building.address,chosen.unit].filter(Boolean).join(" · ")}/>}
+    {chosen && <SharePlace kind="market" id={building.id+"/"+chosen.name} name={chosen.name} address={["오산오색시장",building.address,chosen.unit].filter(Boolean).join(" · ")}
+      category="오색시장 점포" asOf={asOf.replaceAll(".", "-")} facts={[
+        {label:"품목",value:chosen.item},
+        {label:"골목",value:streetHint(building)},
+        {label:"등록",value:"온누리상품권 가맹점"},
+      ]}/>}
     {chosen && <OsaekPay name={chosen.name} address={[building.address, chosen.unit].filter(Boolean).join(", ")}/>}
     {chosen && others.length>0 && <h3 className={s.others}>같은 건물의 다른 가게 {others.length}곳</h3>}
     {others.length>0 && <ul className={s.tenants}>

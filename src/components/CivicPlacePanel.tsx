@@ -1,5 +1,6 @@
 import { AroundFacility,type ShowService } from "./ServiceLinks";
 import { SharePlace } from "./SharePlace";
+import { civicShare } from "@/lib/share-visit";
 import { useState } from "react";
 import { PinButton } from "./PinButton";
 import { WorkDetail } from "./WorkGuide";
@@ -44,7 +45,7 @@ export function CivicPlacePanel({ showService, marker, home, compact, excludeNot
     {note && (school || !city) && <p className="small">{note}</p>}
     <div className="visit-actions">
       <VisitLink name={name} address={roadAddress(address)} lat={marker.lat} lon={marker.lon}/>
-      <SharePlace kind={school ? "school" : "office"} id={name} name={name} address={roadAddress(address)}/>
+      <SharePlace kind={school ? "school" : "office"} id={name} name={name} address={roadAddress(address)} {...civicShare(name,school)}/>
       {links.map(entry=><a key={entry.name} target="_blank" rel="noopener noreferrer" href={entry.url}>
         {links.length>1 ? entry.name : school ? "학교 홈페이지" : "센터 안내"} ↗
       </a>)}

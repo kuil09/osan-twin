@@ -63,8 +63,8 @@ try {
       await trigger.press("Enter");
       const dialog=page.getByRole("dialog",{name:"오산시청 공유하기"});
       await dialog.getByAltText("오산시청 안내 이미지").waitFor();
-      await dialog.getByRole("button",{name:"기본 QR",exact:true}).press("Enter");
-      await dialog.getByAltText("오산시청 기본 QR").waitFor();
+      await dialog.getByRole("button",{name:"이름 QR",exact:true}).press("Enter");
+      await dialog.getByAltText("오산시청 이름 QR").waitFor();
       await page.keyboard.press("Escape");
       await dialog.waitFor({state:"detached"});
       assert.deepEqual(errors,[]);

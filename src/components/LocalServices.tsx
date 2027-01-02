@@ -4,6 +4,7 @@ import {useLocalClock} from "@/lib/use-local-clock";
 import {distanceText,roadAddress} from "@/lib/place-format";
 import {serviceInfo,type GuideView,type Service} from "@/lib/local-services/guide";
 import {visitDays,hoursFor,type Hours,type ServiceGroup,type ServiceRow,type VisitDay,type Catalog} from "@/lib/local-services/catalog";
+import {kioskHelpPhone,serviceShareFacts} from "@/lib/local-services/share-facts";
 import {SharePlace} from "./SharePlace";
 import {OsaekPay,VisitLink} from "./PlaceDetails";
 import {ServiceIcon} from "./ServiceLinks";
@@ -109,7 +110,7 @@ function RowDetails({row,day,point,choose,anchorName}:{row:ServiceRow;anchorName
         <TimeTable hours={row.hours} day={day}/>
         {row.service==="kiosk" ? <>
           <p>건물 출입과 서류별 발급 시간은 다를 수 있어요.</p>
-          <Call phone="031-8036-8036" label="오산시 대표"/>
+          <Call phone={kioskHelpPhone} label="오산시 대표"/>
           {row.accessibility.length>0 && <details><summary>이용 편의 기능</summary>
             <p>{row.accessibility.join(" · ")}</p></details>}
         </> : <p>실내에 있다면 건물 출입 시간을 먼저 확인하세요.</p>}
@@ -194,7 +195,7 @@ function ServiceDetail({view,result,change,day}:Props & {day:VisitDay}) {
         <VisitLink name={group.title} address={roadAddress(row.address)} precision={isKiosk ? "건물 대표 위치" : undefined} lat={row.lat} lon={row.lon}>{isKiosk ? "건물 길찾기" : "길찾기"}</VisitLink>}
       <SharePlace kind={row.service} id={endpoint?.id ?? row.id}
         name={endpoint ? row.name+" · "+endpoint.label : row.name}
-        address={[address,location].filter(Boolean).join(" · ")}/>
+        address={[address,location].filter(Boolean).join(" · ")} {...serviceShareFacts(row)}/>
     </div>
     <RowDetails anchorName={result.anchor?.name} row={row} day={day} point={marker} choose={point=>change({point})}/>
     {result.data?.mobility && <Mobility item={result.data.mobility}/>}
@@ -264,7 +265,7 @@ export default function LocalServices(props:Props) {
         {narrowed ? "검색 결과 중 "+school.name : "이 학교"}에서 직선 400m 이내에 등록된 옐로카펫은{" "}
         <strong>{nearbyPads ? nearbyPads+"곳이에요." : "없어요."}</strong>
       </>}</p>
-      {kind==="kiosk" && hourCount===0 && groups.length>0 && <Call phone="031-8036-8036" label="오산시 대표"/>}
+      {kind==="kiosk" && hourCount===0 && groups.length>0 && <Call phone={kioskHelpPhone} label="오산시 대표"/>}
       {kind==="shelter" && data.rows[0]?.service==="shelter" && <a className={s.out} {...target} href={data.rows[0].lookupUrl}>국민안전24 대피시설 지도 ↗</a>}
       {kind==="care" && <a className={s.out} {...target} href={governmentCare}>정부24 온동네돌봄 ↗</a>}
       <div className={s.count}>

@@ -102,13 +102,14 @@ function Details({choice,rows,open,linked,through}:{choice:PayChoice;through?:st
     } catch {copyState("manual")}
   };
   const group=payCategory(shop.industry);
+  const industry=industryLabel(shop.industry);
   return <article className={styles.detail} aria-label="오색전 사용처">
     <header className={styles.head}>
       <Image unoptimized alt="" width={48} height={48} src={clayIcon(payIcon(group,shop.industry))}/>
       <div>
         <div className={styles.kicker}>
           <span className={pay.card} aria-hidden="true"/>
-          {["오색전 가맹점",industryLabel(shop.industry)].filter(Boolean).join(" · ")}
+          {["오색전 가맹점",industry].filter(Boolean).join(" · ")}
         </div>
         <h2>{shop.name}</h2>
       </div>
@@ -125,7 +126,12 @@ function Details({choice,rows,open,linked,through}:{choice:PayChoice;through?:st
       </a>}
       <button type="button" onClick={copy}>{copied==="done" ? "주소 복사 완료" : "주소 복사"}</button>
     </div>
-    {shareAddress && <SharePlace kind="pay" id={payKey(shop)} name={shop.name} address={shareAddress}/>}
+    {shareAddress && <SharePlace kind="pay" id={payKey(shop)} name={shop.name} address={shareAddress}
+      category="오색전 가맹점" asOf={choice.day} facts={[
+        ...(industry ? [{label:"업종",value:industry}] : []),
+        ...(!point || point.complex ? [{label:"위치",value:point ? "단지 대표 위치 기준" : "주소로만 안내"}] : []),
+        {label:"결제",value:"방문 전 오색전 사용 가능 여부 확인"},
+      ]}/>}
     {linked && <button type="button" className={styles.linked} onClick={linked.visit}>{linked.label} ›</button>}
     {copied==="manual" && <label className={styles.manual}>길게 누르거나 선택해서 복사하세요.
       <input aria-label="복사할 주소" readOnly value={street} onFocus={e=>e.target.select()}/>

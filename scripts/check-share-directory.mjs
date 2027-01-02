@@ -5,7 +5,8 @@ import { readFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { registerHooks } from "node:module";
 import { chromium, webkit } from "playwright-core";
-import QRCode from "qrcode";
+import jsQR from "jsqr";
+import {PNG} from "pngjs";
 import ts from "typescript";
 
 const args = process.argv.slice(2);
@@ -71,29 +72,20 @@ assert.equal(new Set(cases.map(place => shareHref(place))).size,cases.length);
 const browser = engine === "webkit" ? await webkit.launch() :
   await chromium.launch({channel:"chrome",args:["--enable-unsafe-swiftshader"]});
 
-async function verifyImage(image, expected, qr) {
+async function verifyImage(image, expected) {
   await image.waitFor();
-  const { modules } = QRCode.create(expected,{errorCorrectionLevel:"Q"});
-  const valid = await image.evaluate(async (img, {size, modules, qr}) => {
+  const src=await image.evaluate(async img=>{
     await img.decode();
-    if (!img.src.startsWith("blob:") || img.naturalWidth !== 1080 || img.naturalHeight !== 1080) return false;
-    const canvas = document.createElement("canvas");
-    canvas.width = canvas.height = 1080;
-    const ctx = canvas.getContext("2d");
-    ctx.drawImage(img,0,0);
-    const region = qr ? 1080 : 360;
-    const unit = Math.floor(region / (size + 8));
-    const offset = Math.floor((region - size * unit) / 2 + unit / 2);
-    const pixels = ctx.getImageData(0,0,1080,1080).data;
-    for (let row=0;row<size;row++) for (let col=0;col<size;col++) {
-      const x = (qr ? 0 : 652) + offset + col * unit;
-      const y = (qr ? 0 : 659) + offset + row * unit;
-      const i = (1080 * y + x) * 4;
-      if ((pixels[i] < 128) !== !!modules[row * size + col] || pixels[i+3] !== 255) return false;
-    }
-    return true;
-  }, {size:modules.size,modules:Array.from(modules.data),qr});
-  assert.ok(valid,"The visible PNG must encode the exact canonical place link");
+    if(!img.src.startsWith("blob:")||img.naturalWidth!==1080||img.naturalHeight!==1080)return "";
+    const canvas=document.createElement("canvas");
+    canvas.width=canvas.height=1080;
+    canvas.getContext("2d").drawImage(img,0,0);
+    return canvas.toDataURL().split(",")[1];
+  });
+  assert.ok(src);
+  const {data,width,height}=PNG.sync.read(Buffer.from(src,"base64"));
+  assert.equal(jsQR(new Uint8ClampedArray(data),width,height)?.data,expected,
+    "The visible PNG must encode the exact canonical place link");
 }
 
 async function check(place) {
@@ -118,6 +110,7 @@ async function check(place) {
       requested.push(u.pathname+u.search);
       return route.fulfill({json:feeds.get(u.pathname)});
     }
+    if (/^\/fonts\/gaegu-qr-[a-f0-9]+\.woff2$/.test(u.pathname)) return route.continue();
     if (!request.isNavigationRequest() && ["xhr","fetch","eventsource","ping"].includes(request.resourceType()))
       return route.abort();
     return route.continue();
@@ -156,13 +149,13 @@ async function check(place) {
     await snapshot("detail");
     await share.tap();
     await dialog.waitFor();
-    await verifyImage(dialog.getByAltText(name+" 안내 이미지",{exact:true}),url.href,false);
+    await verifyImage(dialog.getByAltText(name+" 안내 이미지",{exact:true}),url.href);
     await button("링크 복사",dialog).tap();
     await page.waitForFunction(()=>Boolean(window.__shareClipboard));
     assert.equal(await page.evaluate(()=>window.__shareClipboard),url.href);
     await snapshot("card");
-    await button("기본 QR",dialog).tap();
-    await verifyImage(dialog.getByAltText(name+" 기본 QR",{exact:true}),url.href,true);
+    await button("이름 QR",dialog).tap();
+    await verifyImage(dialog.getByAltText(name+" 이름 QR",{exact:true}),url.href);
     await snapshot("qr");
     if (kind==="visit") await button("닫기",dialog).tap();
     else await page.goBack();

@@ -203,6 +203,7 @@ test("생활 가게·병의원·약국 상세에 상호와 도로명이 맞는 �
   const { PlaceDetails } = load("../src/components/PlaceDetails.tsx", {
     ...viewDeps, "./places.css": {}, "./PlaceVideos": {VenueVideos:hidden},
     "./SharePlace": sharePlace,
+    "@/lib/share-visit": {nearbyShare:()=>({})},
     "./ServiceLinks": load("../src/components/ServiceLinks.tsx", {
       "./services.module.css": {},
       "@/lib/local-services/guide": load("../src/lib/local-services/guide.ts", {
@@ -210,7 +211,7 @@ test("생활 가게·병의원·약국 상세에 상호와 도로명이 맞는 �
       }),
     }),
     "./FacilityDetails": {hasFacilityDetails:()=>false, FacilityDetails:hidden},
-    "./OpeningHours": {OpeningHours:hidden}, "@/lib/service-day": {},
+    "./OpeningHours": {OpeningHours:hidden, useOpeningSchedule:()=>({})}, "@/lib/service-day": {},
     "@/lib/place-format": load("../src/lib/place-format.ts"),
     "@/lib/public-exposure": load("../src/lib/public-exposure.ts"),
   });

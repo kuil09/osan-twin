@@ -208,3 +208,50 @@ test("Live-only, moved, renamed or ambiguous rows cannot issue a broken link", t
   assert.equal(sharingFeed("academy",collision,[original],asOf).items[0].shareable,false);
   assert.equal(archivedPlace("academy",archive,code).address,"경기도 오산시 예시로 11-1");
 });
+
+const {siteShare,civicShare,nearbyShare}=await import("../src/lib/share-visit.ts");
+const {visitDay}=await import("../src/lib/visit-day.ts");
+const {publicPhone}=await import("../src/lib/share.ts");
+const when=date=>new Date(date+"T12:00:00+09:00");
+
+test("안내 이미지에는 공개한 시설 연락처와 선택한 진료 일정만 담는다",()=>{
+  assert.equal(publicPhone("010-1111-2222"),undefined);
+  assert.equal(publicPhone("031-000-1234 내선 5"),undefined);
+  assert.equal(publicPhone("1588-1234"),"1588-1234");
+  const clinic={kind:"clinic",name:"의원",tel:"031-000-1234",checked_at:"2026-12-01",hours:{"1":"0930-1830","6":"0800-1100"},breaks:{"1":"1230-1330"}};
+  const make=(place,date)=>nearbyShare(place,visitDay(when(date),undefined,place));
+  const card=make(clinic,"2027-01-04");
+  assert.deepEqual(card.facts.map(r=>r.value),["2027.01.04 (월)  09:30–18:30","12:30–13:30","031-000-1234"]);
+  assert.deepEqual(make({...clinic,lat:37,lon:127,dist_m:4,query:"secret",open:true,activity:{text:"30분 남음"}},"2027-01-04"),card);
+  assert.match(make(clinic,"2027-01-02").facts[0].value,/08:00–11:00/);
+  const holiday=make(clinic,"2027-01-01");
+  assert.doesNotMatch(JSON.stringify(holiday),/휴진|휴무|09:30/);
+  assert.match(JSON.stringify(holiday),/전화 문의/);
+  assert.doesNotMatch(JSON.stringify(make({...clinic,tel:"010-1234-5678"},"2027-01-04")),/010-/);
+});
+
+test("시설 종류에 따라 제각각인 창구, 공휴일 예외와 확정 휴점일을 구별한다",()=>{
+  const regular=sites.find(s=>s.model==="mart");
+  const site={...regular,closureCalendar:{"2027-01":[13]},hoursByDate:{"2027-01-01":"1200-1700"}};
+  const rows=date=>siteShare(site,visitDay(when(date),site)).facts;
+  assert.match(rows("2027-01-13")[0].value,/2027\.01\.13 .+휴점$/);
+  assert.match(rows("2027-01-01")[0].value,/12:00–17:00/);
+  const office=civicShare("중앙동 행정복지센터",false);
+  assert.deepEqual(office.facts.at(-1),{label:"오산시 대표",value:"031-8036-8036"});
+  assert.match(office.facts[0].value,/공휴일 제외/);
+  const station=sites.find(s=>s.id==="sema-station");
+  assert.equal(siteShare(station).facts.at(-1).label,"역 유실물");
+});
+
+test("지도 시설의 카드에는 오래 남기기 적절한 이용 정보를 세 행 이내로 제공한다",()=>{
+  const at=when("2027-01-02");
+  for(const site of sites) {
+    if(isWorkSite(site)&&!workAt(site.name,seoulDay(at).date))continue;
+    const info=siteShare(site,visitDay(at,site));
+    assert.ok(info.facts.length>=1&&info.facts.length<=3,site.name);
+    for(const row of info.facts){
+      assert.ok(row.label && row.value,site.name);
+      assert.doesNotMatch(row.value,/010-\d{3,4}-\d{4}|우리집|집에서|미확인|undefined|영업 중|분 후 도착/);
+    }
+  }
+});

@@ -1,6 +1,7 @@
 "use client";
 
 import { SharePlace } from "./SharePlace";
+import { busShare } from "@/lib/bus-share";
 import { useEffect, useMemo, useState } from "react";
 import { invalidateJson, pollJson } from "@/lib/live/client-cache";
 import { GBIS_SEARCH } from "@/lib/live/bus-positions";
@@ -32,6 +33,7 @@ export function StopDetails({data,stop,all,select,home,pins,initialDate,onPin,cl
   data:ReturnType<typeof useArrivals>; stop?:Platform; all:Platform[];
   select:(stop:BusStop)=>void; home:boolean; pins:string[]; initialDate?:string; onPin?:()=>void;
 }) {
+  const share=useMemo(()=>stop?.boarding ? busShare(stop) : undefined,[stop]);
   const near=useMemo(()=>stop ? alternatives(all,stop,home) : [],[all,stop,home]);
   if(!stop) return <p role="status">정류장 위치를 불러오고 있어요.</p>;
   const pin=<><PinButton key={stop.station_id} pins={pins} id={stopKey(stop)} name={stopName(stop)} changed={onPin}/>{closeButton}</>;
@@ -46,7 +48,7 @@ export function StopDetails({data,stop,all,select,home,pins,initialDate,onPin,cl
     <div className="visit-actions">
       <a href={GBIS_SEARCH} rel="noopener noreferrer" target="_blank">경기버스에서 확인 ↗</a>
       <VisitLink name={stop.name} precision={stop.station_no ? "정류장 "+stop.station_no : undefined} lat={stop.lat} lon={stop.lon}/>
-      <SharePlace kind="stop" id={stop.station_id} name={stop.name} address={[stop.station_no,stopDirection(stop)].filter(Boolean).join(" · ")}/>
+      <SharePlace kind="stop" id={stop.station_id} name={stop.name} address="" {...share}/>
     </div>
     {!!near.length && <h3>가까운 승차 정류장</h3>}
     {near.map(s=><button type="button" key={s.station_id} className="today-row" onClick={()=>select(s)}>

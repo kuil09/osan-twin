@@ -247,14 +247,87 @@ function isolated(file,refs){
   return output;
 }
 
+const cards=await import("../src/lib/local-services/share-facts.ts");
+const {serviceShareFacts}=cards;
+const factValues=row=>serviceShareFacts(row).facts.map(f=>f.value);
+
+test("생활시설 공유카드는 공개된 항목 세 줄과 원자료 날짜만 사용한다",()=>{
+  for(const kind of kinds)for(const row of rows(kind)){
+    const card=serviceShareFacts(row);
+    assert.deepEqual(Object.keys(card).sort(),["asOf","category","facts"]);
+    assert.equal(card.asOf,row.asOf);
+    assert.match(card.asOf,/^\d{4}-\d{2}-\d{2}$/);
+    assert.ok(card.category && card.category.length<=15);
+    assert.ok(card.facts.length>=1 && card.facts.length<=3);
+    for(const fact of card.facts){
+      assert.deepEqual(Object.keys(fact).sort(),["label","value"]);
+      assert.ok(fact.label.trim() && fact.label.length<=6);
+      assert.ok(fact.value.trim() && fact.value.length<=32,fact.value);
+      assert.doesNotMatch(fact.value,/…|영업 중|현재 개방|남은 자리|미확인|우리집|오늘|거리순/);
+    }
+    // Inject context that must have no influence on a public image.
+    assert.deepEqual(serviceShareFacts({...row,lat:37.1234567,lon:127.9876543,nearbySchools:[{name:"test-school",meters:128}],
+      anchor:{name:"test-home"},distance:9876,query:"test-query",day:"2050-01-01"}),card);
+    if(row.phone)assert.ok(factValues(row).includes(row.phone));
+  }
+  assert.doesNotMatch(JSON.stringify(serviceShareFacts({...rows("care")[0],phone:"010-0000-0000"})),/010-/);
+});
+
+test("발급기·충전기는 평일과 공휴일, 정기 휴무, 동시 충전 대수를 구별한다",()=>{
+  const kiosk=name=>rows("kiosk").find(r=>r.name===name);
+  for(const name of ["롯데마트","이마트"]){
+    const facts=factValues(kiosk(name));
+    assert.ok(facts.includes("평일·공휴일 10:00–23:00"));
+    assert.ok(facts.includes("매월 둘째·넷째 수요일 휴무"));
+  }
+  assert.ok(factValues(kiosk("오산시 보건소")).includes("공휴일 휴무"));
+  assert.ok(factValues(kiosk("신장2동 행정복지센터")).includes("평일 09:00–18:00"));
+  assert.ok(factValues(kiosk("오산시청 (내부)")).includes("평일·공휴일 24시간"));
+  for(const row of rows("kiosk")){
+    assert.ok(factValues(row).includes("등기사항증명서 발급 "+(row.documents.registry?"가능":"불가")));
+    if(!row.hoursNote)assert.ok(factValues(row).includes("031-8036-8036"));
+  }
+  for(const row of rows("charger")){
+    const [hours,hardware]=factValues(row);
+    assert.equal(hours,row.hours.saturday?"평일·토·공휴일 05:00–23:00":"평일 09:00–18:00");
+    assert.ok(hardware.includes("동시 충전 "+row.capacity+"대"));
+    assert.equal(hardware.includes("공기 주입"),row.air);
+    assert.equal(hardware.includes("휴대전화 충전"),row.mobile);
+  }
+});
+
+test("도로·돌봄·대피·자동차검사 정보는 등록 범위와 이용 조건을 보존한다",()=>{
+  for(const row of rows("inspection")){
+    assert.deepEqual(factValues(row),[row.services.join("·"),row.hoursText,row.phone]);
+  }
+  for(const row of rows("grit")){
+    assert.ok(factValues(row).includes("이 지점에 제설함 "+row.count+"개"));
+    assert.match(factValues(row).join(" "),/현장/);
+  }
+  for(const row of rows("yellow")){
+    const text=serviceShareFacts(row).facts.map(f=>f.label+" "+f.value).join(" ");
+    assert.equal(text.includes("횡단보도"),row.crossingCoincident);
+    assert.equal(text.includes("인근"),!!row.roads.length && !row.crossingCoincident);
+    assert.doesNotMatch(text,/초등학교|직선|[0-9]m/);
+  }
+  assert.match(factValues(rows("ice")[0]).join(" "),/결빙·통제 여부는 별도로 확인/);
+  assert.match(factValues(rows("shelter")[0]).join(" "),/출입구 개방 여부/);
+  assert.match(factValues(rows("care")[0]).join(" "),/학년과 돌봄이 필요한 시간/);
+});
+
 const view=isolated("LocalServices.tsx",{
+  "@/lib/local-services/share-facts":cards,
   "react/jsx-runtime":await import("react/jsx-runtime"),
   "@/lib/use-local-clock":{useLocalClock:()=>new Date("2027-01-02T03:00:00Z")},
   "@/lib/local-services/guide":guide,"@/lib/local-services/catalog":catalog,
   "@/lib/place-format":await import("../src/lib/place-format.ts"),
   "./SharePlace":{SharePlace:props=>{
-    assert.deepEqual(Object.keys(props).sort(),["address","id","kind","name"]);
-    return createElement("aside",null,props.name,props.address);
+    assert.deepEqual(Object.keys(props).sort(),["address","asOf","category","facts","id","kind","name"]);
+    const original=rows(props.kind).find(r=>r.id===props.id || r.points?.some(p=>p.id===props.id));
+    assert.ok(original);
+    const {category,facts,asOf}=props;
+    assert.deepEqual({category,facts,asOf},serviceShareFacts(original));
+    return createElement("aside",null,JSON.stringify(props));
   }},
   "./PlaceDetails":{VisitLink:({children})=>createElement("a",null,children),OsaekPay:()=>null},
   "./ServiceLinks":{ServiceIcon:()=>null},"./services.module.css":{default:{}},
@@ -264,6 +337,23 @@ function render(kind,point,props={}){
   const result={groups,markers:groups.flatMap(g=>g.markers),data:data[kind],selected,...props};
   return renderToStaticMarkup(createElement(view,{view:{kind,point},result}));
 }
+
+test("공유 정보는 날짜·출발지·검색어에 관계없이 같은 기기와 결빙 지점을 가리킨다",()=>{
+  const anchor={name:"test-home",lat:37.1387,lon:127.0274};
+  for(const kind of kinds){
+    const groups=list(kind,{},anchor);
+    const selected=groups.find(g=>g.items.length===2) ?? groups[0];
+    const point=selected.markers.at(-1);
+    const id=kind==="ice" ? point.id : selected.items.at(-1).id;
+    const result={groups,selected,point,data:data[kind],anchor};
+    const image=patch=>renderToStaticMarkup(createElement(view,{view:{kind,point:id,...patch},result}))
+      .split("<aside>")[1].split("</aside>")[0];
+    const card=image({});
+    assert.ok(card.includes(id));
+    assert.doesNotMatch(card,/test-home|37\.1387|127\.0274/);
+    assert.equal(image({from:anchor,day:"2027-01-04",query:"test-query"}),card);
+  }
+});
 
 test("학교에서 연 옐로카펫은 400m 내 등록 수와 시 전체 거리순을 구별한다",()=>{
   const schools=JSON.parse(read("../data/facilities.geojson")).features

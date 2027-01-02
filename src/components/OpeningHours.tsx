@@ -6,32 +6,25 @@ export { useLocalClock };
 import { DAY_MS, checkedDay, seoulDay } from "@/lib/service-day";
 import { activity, hourText, hoursBasis, openState, type HoursMap, type Activity } from "@/lib/live/hours";
 import type { Site } from "@/lib/map/sites";
-import { siteActivity, siteSchedule, nextClosure } from "@/lib/map/site-status";
-import { isCityLibrary, libraryBreak, libraryClass, libraryDay, libraryNotes } from "@/lib/map/libraries";
+import { siteActivity, nextClosure } from "@/lib/map/site-status";
+import { visitDay } from "@/lib/visit-day";
+import { libraryBreak, libraryClass, libraryNotes } from "@/lib/map/libraries";
 
 type Place = { kind:string; checked_at?:string; tel?:string; name?:string; hours?:HoursMap; breaks?:HoursMap; hours_text?:string|null; activity?:Activity };
-export function OpeningHours({site,place,initialDate,showClass=true}: {site?:Site;place?:Place;initialDate?:string;showClass?:boolean}) {
+export function useOpeningSchedule({site,place,initialDate}: {site?:Site;place?:Place;initialDate?:string}) {
   const now = useLocalClock();
   const today = seoulDay(now);
   const [chosen, choose] = useState(()=>({ date:today.date, offset:initialDate===seoulDay(new Date(now.getTime()+DAY_MS)).date ? 1 : 0 }));
   const offset = chosen.date === today.date ? chosen.offset : 0;
-  const kind = site?.model === "small_library" ? "library" : site?.model ?? place?.kind ?? "";
-  const clinic = kind === "clinic" || kind === "vet";
-  const name = site?.name ?? place?.name ?? "";
-  const library = kind === "library" && isCityLibrary(name) ? name : "";
-  const course = showClass && library && libraryClass(library, today.date);
-  const verb = clinic ? "진료" : kind === "library" ? "이용" : "영업";
-  const closed = clinic ? "휴진" : kind === "library" ? "휴관" : "휴무";
-  const days = Array.from({length:10},(_,i) => {
-    const date = new Date(now.getTime()+i*DAY_MS);
-    const d = seoulDay(date);
-    const plan = site && siteSchedule(site,date);
-    const hours = plan ? plan.hours : library ? libraryDay(library,date) : place?.hours?.[d.day];
-    const off = plan ? plan.closed : hours===null;
-    return { ...d, at:date, hours, off, reason:off?(plan?.reason || closed):"",
-      pause:hours && (library ? libraryBreak(library) : site?.breakHours ?? place?.breaks?.[d.day]) };
-  });
+  const days = Array.from({length:10},(_,i)=>visitDay(new Date(now.getTime()+i*DAY_MS),site,place));
+  const {kind,clinic,library,verb}=days[offset];
   const day = days[offset];
+  return {site,place,now,today,offset,choose,kind,clinic,library,verb,day,days};
+}
+
+export function OpeningHours({schedule,showClass=true}: {schedule:ReturnType<typeof useOpeningSchedule>;showClass?:boolean}) {
+  const {site,place,now,today,offset,choose,kind,clinic,library,verb,day,days}=schedule;
+  const course = showClass && library && libraryClass(library, today.date);
   const live = site ? siteActivity(site,now)
     : library ? activity(openState({[today.day]:days[0].hours},now,{[today.day]:libraryBreak(library)}),kind) : place?.hours
     ? activity(openState(place.hours,now,place.breaks),kind) : place?.activity;

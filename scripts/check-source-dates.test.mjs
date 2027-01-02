@@ -28,7 +28,10 @@ registerHooks({
 });
 
 const { default: SourcesPage } = await import("../src/app/sources/page.tsx");
-const { OpeningHours } = await import("../src/components/OpeningHours.tsx");
+const { OpeningHours: HourPanel, useOpeningSchedule } = await import("../src/components/OpeningHours.tsx");
+function OpeningHours(props) {
+  return createElement(HourPanel,{schedule:useOpeningSchedule(props)});
+}
 const { LifeContent } = await import("../src/components/LifeContent.tsx");
 const { loadNeighborhood } = await import("../src/lib/local-data.ts");
 const { facilities } = await import("../src/lib/map/municipal.ts");

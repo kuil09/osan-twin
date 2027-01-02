@@ -15,8 +15,8 @@ if(dir)await mkdir(dir,{recursive:true});
 const read=async name=>JSON.parse(await readFile(new URL("../src/lib/"+name+".json",import.meta.url),"utf8"));
 const {buildings}=await read("map/osaek-shops");
 const {shelters,kiosks}=await read("local-services/civic");
-const {inspections}=await read("local-services/daily");
-const {yellow}=await read("local-services/street");
+const {inspections,chargers,care}=await read("local-services/daily");
+const {yellow,grit}=await read("local-services/street");
 const longest=list=>list.reduce((a,b)=>a.name.length>b.name.length?a:b);
 const building=buildings.find(b=>b.shops.length>1);
 const shop=building.shops.at(-1);
@@ -24,6 +24,10 @@ const clinic=longest(JSON.parse(await readFile(new URL("../data/clinics.json",im
 const cases=[
   ["station","site","osan-station","오산역"],
   ["hall","site","osan-city-hall","오산시청"],
+  ["bus","stop","223000267","대우푸르지오"],
+  ["health","site","osan-health-center","오산시보건소"],
+  ["camp","site","malgeumteo-camping","맑음터공원 캠핑장"],
+  ["office","office","중앙동 행정복지센터"],
   ["market","site","osaek-market","오산오색시장"],
   ["park","site","goindol-park","고인돌공원"],
   ["forest","site","mulhyanggi-arboretum","물향기수목원"],
@@ -34,15 +38,15 @@ const cases=[
   ["pharmacy","pharmacy","C2107602","고현약국"],
   ["shop","market",building.address.replace(" ","-")+"/"+shop.name,shop.name],
   ["center","visit","center","고객지원센터"],
-  ...Object.entries({inspection:longest(inspections),shelter:longest(shelters),kiosk:longest(kiosks),
+  ...Object.entries({care:care[0],grit:grit[0],charger:chargers[0],inspection:longest(inspections),shelter:longest(shelters),kiosk:longest(kiosks),
     yellow:yellow.find(row=>row.nearbySchools.some(s=>s.name==="매홀초등학교"))})
     .map(([key,row])=>[key,key,row.id,row.name]),
 ];
 
-async function verify(buffer,url) {
+async function verify(buffer,url,style) {
   const {width,height,format}=await sharp(buffer).metadata();
   assert.deepEqual([width,height,format],[1080,1080,"png"]);
-  for(const side of [1080,270,180]) {
+  for(const side of style==="card"?[1080,540,360]:[1080,270,180]) {
     let image=sharp(buffer).flatten({background:"#fff"}).resize(side,side);
     if(side===180)image=sharp(await image.jpeg({quality:65}).toBuffer());
     const data=await image.ensureAlpha().raw().toBuffer();
@@ -77,9 +81,18 @@ async function check([id,kind,source,label=source],offline=false){
   await page.addInitScript(()=>{
     const fill=CanvasRenderingContext2D.prototype.fillText;
     window.ink=[];
+    window.words=[];
+    window.boundary=[];
     CanvasRenderingContext2D.prototype.fillText=function(text,...rest){
       if(this.canvas.width===1080&&this.canvas.height===1080&&this.fillStyle==="#074758"){
         window.ink.push({text,center:this.getTransform().f<800});
+      }
+      if(this.canvas.width===1080&&this.canvas.height===1080){
+        window.words.push(text);
+        const [x,y]=rest;
+        const m=this.measureText(text);
+        if(x-m.actualBoundingBoxLeft<0 || x+m.actualBoundingBoxRight>1080 ||
+            y-m.actualBoundingBoxAscent<0 || y+m.actualBoundingBoxDescent>1080)window.boundary.push(text);
       }
       return fill.call(this,text,...rest);
     };
@@ -90,9 +103,28 @@ async function check([id,kind,source,label=source],offline=false){
     await page.getByRole("button",{name:label+" 공유하기",exact:true}).first().click();
     const dialog=page.getByRole("dialog",{name:label+" 공유하기",exact:true});
     await dialog.getByAltText(label+" 안내 이미지",{exact:true}).waitFor();
-    const styles=offline?["pen"]:["standard","pen"];
+    const choices=dialog.getByRole("group",{name:"공유 형식"}).getByRole("button");
+    assert.deepEqual(await choices.allTextContents(),["안내 이미지","이름 QR"]);
+    const {words,boundary}=await page.evaluate(()=>({words:window.words,boundary:window.boundary}));
+    assert.deepEqual(boundary,[]);
+    const printed=trim(words.join(""));
+    assert.ok(printed.includes(trim(label)),name+" incomplete place name");
+    assert.doesNotMatch(printed,/집에서|직선거리|검색어|실시간도착|010-\d{3,4}-\d{4}/);
+    const expected={
+      station:["전철1호선","일반열차","공항버스","8848","8834"],
+      bus:["24379","53번","5200번","다음정류장"],
+      hall:["031-8036-8036","민원창구"], health:["진료접수","031-8036-6064"],
+      market:["장날","오일장","28일"],camp:["입실","퇴실","031-8036-6891"],
+      school:["학교문의","학교정보"],office:["민원창구","오산시대표"],
+      clinic:["진료","031-373-2366"],pharmacy:["영업","031-663-3210"],
+      inspection:["검사항목"],shelter:["대피"],care:["돌봄신청","경기도오산시제공"],
+      yellow:["경기도오산시제공"],grit:["경기도오산시제공"],charger:["충전"],
+      kiosk:["발급서류"],shop:["품목","골목"],library:["도서관문의"],
+    };
+    for(const required of expected[id]??[])assert.ok(printed.includes(required),name+" missing "+required);
+    const styles=offline?["pen"]:["card","pen"];
     for(const style of styles){
-      const type=style==="pen"?"이름 QR":"기본 QR";
+      const type=style==="pen"?"이름 QR":"안내 이미지";
       assert.equal(requests.length,0,"Unexpected preceding handwriting request");
       await dialog.getByRole("button",{name:type,exact:true}).tap();
       const img=dialog.getByAltText(label+" "+type,{exact:true});
@@ -108,7 +140,7 @@ async function check([id,kind,source,label=source],offline=false){
         });
       });
       const bytes=Buffer.from(src.split(",")[1],"base64");
-      await verify(bytes,href);
+      await verify(bytes,href,style);
       const save=dialog.getByRole("link",{name:type+" 저장",exact:true});
       assert.equal(await save.getAttribute("href"),await img.getAttribute("src"));
       if(style==="pen"){
@@ -125,7 +157,7 @@ async function check([id,kind,source,label=source],offline=false){
       if(dir){
         const file=join(dir,name+"-"+style+".png");
         await writeFile(file,bytes);
-        manifest.push({id:name,label,url:href,style,file});
+        if(style==="pen")manifest.push({id:name,label,url:href,style,file});
       }
     }
     assert.deepEqual(errors,[]);

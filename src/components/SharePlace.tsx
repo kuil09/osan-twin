@@ -2,39 +2,37 @@
 
 import Image from "next/image";
 import { useEffect, useId, useRef, useState } from "react";
-import { shareHref, type SharedPlace } from "@/lib/share";
+import { shareHref, type CardPlace, type ShareFormat } from "@/lib/share";
 import { useMediaDialog, useMediaViewer } from "./useMediaDialog";
 import { startUsageAction } from "@/lib/usage-client";
 import s from "./share-place.module.css";
 
-type Props = Pick<SharedPlace,"kind"|"id"|"name"|"address">;
+const labels={card:"안내 이미지",named:"이름 QR"} as const satisfies Record<ShareFormat,string>;
+const formats=Object.keys(labels) as ShareFormat[];
 
-const labels={card:"안내 이미지",named:"이름 QR",qr:"기본 QR"} as const;
-type Format=keyof typeof labels;
-const formats=Object.keys(labels) as Format[];
-
-function ShareDialog({place,close,onUse}:{place:Props;close:()=>void;onUse:()=>void}) {
+function ShareDialog({place,close,onUse}:{place:CardPlace;close:()=>void;onUse:()=>void}) {
   const dialog=useMediaDialog(close,true);
   const title=useId();
+  const summary=useId();
   const manual=useRef<HTMLInputElement>(null);
-  const [format,setFormat]=useState<Format>("card");
+  const [format,setFormat]=useState<ShareFormat>("card");
   const [attempt,retry]=useState(0);
   const [notice,setNotice]=useState("");
   const [copyByHand,setManual]=useState(false);
-  const [result,setResult]=useState<{file:File;src:string;canSend:boolean;format:Format}|null>();
+  const [result,setResult]=useState<{file:File;description:string;src:string;canSend:boolean;format:ShareFormat}|null>();
   const url=shareHref(place);
-  const {name,address,kind,id}=place;
+  const {name}=place;
   useEffect(()=>{
     let active=true, src="";
-    import("@/lib/share-card").then(m=>m.sharePng({name,address,kind,id},format)).then(file=>{
+    import("@/lib/share-card").then(m=>m.sharePng(place,format)).then(({file,description})=>{
       if (!active) return;
       src=URL.createObjectURL(file);
       let canSend=false;
       try { canSend=!!navigator.share && !!navigator.canShare?.({files:[file]}) } catch {}
-      setResult({file,src,canSend,format});
+      setResult({file,description,src,canSend,format});
     }).catch(()=>{if(active)setResult(null)});
     return ()=>{active=false;if(src) URL.revokeObjectURL(src)};
-  },[name,address,kind,id,format,attempt]);
+  },[place,format,attempt]);
   useEffect(()=>{
     if (copyByHand) {manual.current?.focus();manual.current?.select()}
   },[copyByHand]);
@@ -70,11 +68,12 @@ function ShareDialog({place,close,onUse}:{place:Props;close:()=>void;onUse:()=>v
           onClick={()=>{if(format!==key){setResult(undefined);setFormat(key);setNotice("");setManual(false)}}}>{labels[key]}</button>)}
       </div>
       <div className={s.preview}>
-        {ready ? <Image unoptimized width={360} height={360} alt={name+" "+type} src={ready.src}/> :
+        {ready ? <Image unoptimized width={360} height={360} alt={name+" "+type} aria-describedby={ready.description ? summary : undefined} src={ready.src}/> :
           result===null ? <div role="alert">이미지를 만들지 못했어요.
             <button type="button" onClick={()=>{setResult(undefined);retry(v=>v+1)}}>다시 시도</button></div>
             : <span role="status">이미지를 만들고 있어요.</span>}
       </div>
+      {ready?.description && <span hidden id={summary}>{ready.description}</span>}
       <div className={s.actions}>
         {ready?.canSend && <button type="button" className={s.primary} onClick={()=>send([ready.file])}>{type} 공유</button>}
         {ready && <a className={ready.canSend ? "" : s.primary} download={ready.file.name} href={ready.src} onClick={()=>onUse()}>{type} 저장</a>}
@@ -89,16 +88,17 @@ function ShareDialog({place,close,onUse}:{place:Props;close:()=>void;onUse:()=>v
   </dialog>;
 }
 
-export function SharePlace(place:Props) {
+export function SharePlace(place:CardPlace) {
   const key=shareHref(place);
-  // Each dialog keeps its own callback even if a native share resolves after reopening.
-  const [action,setAction]=useState<{onUse:()=>void}>();
+  // Freeze the public fields at open. Refreshing a timetable in the background
+  // must not revoke a file being sent or change the date on the preview.
+  const [action,setAction]=useState<{place:CardPlace;onUse:()=>void}>();
   const {viewer,openViewer,openButton,closeViewer}=useMediaViewer(key,"osanPageViewer");
   return <>
     <button ref={openButton} type="button" className={s.share} aria-haspopup="dialog"
       aria-label={place.name+" 공유하기"} onClick={()=>{
         if (viewer) return;
-        setAction({onUse:startUsageAction("share")});
+        setAction({place,onUse:startUsageAction("share")});
         openViewer();
       }}>
       <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
@@ -106,6 +106,6 @@ export function SharePlace(place:Props) {
         <path d="M12 15V3m-5 5 5-5 5 5M6 11H4v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9h-2"/>
       </svg>공유하기
     </button>
-    {viewer===key && action && <ShareDialog place={place} close={closeViewer} onUse={action.onUse}/>}
+    {viewer===key && action && <ShareDialog place={action.place} close={closeViewer} onUse={action.onUse}/>}
   </>;
 }

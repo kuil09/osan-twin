@@ -2,7 +2,7 @@
 // request, a household, pins or a live provider when generating a shared page.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { shareCode, type SharedPlace } from "@/lib/share";
+import { publicPhone, shareCode, type SharedPlace } from "@/lib/share";
 import { readDataJson, type EventsFile } from "./data";
 import { loadBoardingStops } from "./boarding-stops";
 import boarding from "./live/boarding-index.json";
@@ -30,13 +30,6 @@ type Medical = {
   collected_at: string;
   items: { id: string; name: string; addr: string; tel?: string; lat: number; lon: number; hours: HoursMap }[];
 };
-
-function publicPhone(value?: string | null) {
-  // Only published facility lines and national service numbers, never mobile numbers.
-  const tel = value?.trim();
-  return tel && /^(?:0(?:2|31|32|33|4[1-4]|5[1-5]|6[1-4]|70)[- ]?\d{3,4}|1[568]\d{2})[- ]?\d{4}$/.test(tel)
-    ? tel : undefined;
-}
 
 function shared(place: Place, at: Date): SharedPlace {
   const { kind, id, name, addr: address, hours, breaks } = place;

@@ -6,7 +6,8 @@ import type { FloodData } from "./FloodGuide";
 import type { FeatureCollection } from "geojson";
 import { destinationHref } from "@/lib/format";
 import { SharePlace } from "./SharePlace";
-import type { SharedPlace } from "@/lib/share";
+import { nearbyShare, civicShare } from "@/lib/share-visit";
+import type { CardPlace } from "@/lib/share";
 import { localGround,type LocalPoint } from "@/lib/map/local-points";
 import { markerCaption, markerDetail, officialMapUrl } from "@/lib/map/city-markers";
 import { municipalEntries } from "@/lib/map/municipal";
@@ -92,7 +93,7 @@ function waterDetail(gauge: GaugePayload): Detail {
 }
 
 type Detail = {
-  share?: (Pick<SharedPlace,"name"|"kind"|"id"|"address"> & {lat:number|null;lon:number|null})[];
+  share?: (CardPlace & {lat:number|null;lon:number|null})[];
   title: string; lines: string[]; tag?: string; href?: string;
   layer?: LayerKey; routeId?: string; retryRoute?: boolean; vehicleRoute?: string; vehicleId?: string; retryLayer?: LayerKey; placeId?: string; activityText?: string; tel?: string;
 };
@@ -122,9 +123,9 @@ type OpenPlace = {
   closes_at: string | null;
 };
 
-function placeShare(place:Pick<NearbyPlace,"shareable"|"kind"|"id"|"name"|"addr"|"lat"|"lon">) {
+function placeShare(place:Pick<NearbyPlace,"shareable"|"kind"|"id"|"name"|"addr"|"lat"|"lon"|"checked_at"|"tel"|"breaks"|"hours"|"profile"|"child_ok">) {
   if(place.shareable===false)return;
-  return [{kind:place.kind,id:place.id,name:place.name,address:place.addr,lat:place.lat,lon:place.lon}];
+  return [{kind:place.kind,id:place.id,name:place.name,address:place.addr,lat:place.lat,lon:place.lon,...nearbyShare(place)}];
 }
 
 function livePlaceDetail(place: OpenPlace): Detail {
@@ -2099,6 +2100,7 @@ export function CityMap({
           tag: props.kind === "school" ? "학교" : "주민센터",
           share:String(props.name).split(" · ").map(name=>({
             kind:props.kind==="school"?"school":"office",id:name,name,address:String(props.addr),lat:Number(props.lat),lon:Number(props.lon),
+            ...civicShare(name,props.kind==="school"),
           })),
           layer:"civic",
           href:officialMapUrl(municipalEntries(String(props.name)).main?.homepage),
@@ -3437,7 +3439,8 @@ export function CityMap({
             {(detail.share?.length ?? 0)>1 && <strong>{item.name} </strong>}
             {item.lat!=null && item.lon!=null && Number.isFinite(item.lat) && Number.isFinite(item.lon) && <a data-directions="" aria-haspopup="dialog" data-address={item.address}
               href={destinationHref(item.name,item.lat,item.lon)} target="_blank" rel="noopener noreferrer">길찾기 ↗</a>}{" "}
-            <SharePlace kind={item.kind} id={item.id} name={item.name} address={item.address}/>
+            <SharePlace kind={item.kind} id={item.id} name={item.name} address={item.address}
+              category={item.category} facts={item.facts} asOf={item.asOf} checkedAt={item.checkedAt}/>
           </div>)}
           {detail.tel && <p><a href={"tel:" + detail.tel}>전화 {detail.tel}</a></p>}
           {detail.href && officialMapUrl(detail.href) &&

@@ -1,5 +1,6 @@
 import { AroundFacility,type ShowService } from "./ServiceLinks";
 import { SharePlace } from "./SharePlace";
+import { nearbyShare } from "@/lib/share-visit";
 import type { PlaceVideo } from "@/lib/map/post-label";
 import { VenueVideos } from "./PlaceVideos";
 import { destinationHref } from "@/lib/format";
@@ -8,7 +9,7 @@ import Image from "next/image";
 import { distanceText, paragraphs, priceRows, roadAddress, type Price } from "@/lib/place-format";
 import type { NearbyPlace } from "./HomeApp";
 import { FacilityDetails, hasFacilityDetails } from "./FacilityDetails";
-import { OpeningHours, useLocalClock } from "./OpeningHours";
+import { OpeningHours, useLocalClock, useOpeningSchedule } from "./OpeningHours";
 import { seoulDay, DAY_MS } from "@/lib/service-day";
 import { isDining, isLocalShop } from "@/lib/public-exposure";
 import "./places.css";
@@ -64,6 +65,7 @@ export function PlaceDetails({showService,place,icon,initialDate,pinControl,vide
   news?:{items:{title:string;url?:string|null}[];content:React.ReactNode};
 }) {
   const {profile} = place;
+  const schedule=useOpeningSchedule({place,initialDate});
   const city = hasFacilityDetails(place.name);
   const bits = [profile?.category, profile?.designation, place.child_ok && "아이 동반 가능"].filter(Boolean);
   const description = profile?.description ?? paragraphs(place.summary);
@@ -77,12 +79,12 @@ export function PlaceDetails({showService,place,icon,initialDate,pinControl,vide
       {pinControl}
     </div>
     {bits.length>0 && <p className="place-bits">{bits.join(" · ")}</p>}
-    <OpeningHours key={place.id+(initialDate ?? "")} place={place} initialDate={initialDate}
+    <OpeningHours schedule={schedule}
       showClass={!news?.items.some(item=>item.title.replace(/\s/g,"").includes("겨울독서문화교실"))} />
     <div className="visit-actions place-actions">
       {place.tel && !city && <a href={"tel:"+place.tel}>전화 {place.tel}</a>}
       <VisitLink name={place.name} lat={place.lat} lon={place.lon} address={roadAddress(place.addr)}/>
-      {place.shareable!==false && <SharePlace kind={place.kind} id={place.id} name={place.name} address={roadAddress(place.addr)}/>}
+      {place.shareable!==false && <SharePlace kind={place.kind} id={place.id} name={place.name} address={roadAddress(place.addr)} {...nearbyShare(place,schedule.day)}/>}
     </div>
     {place.kind==="library" && place.lat!=null && place.lon!=null &&
       <AroundFacility open={showService} point={{name:place.name,lat:place.lat,lon:place.lon}} kinds={["charger"]}/>}

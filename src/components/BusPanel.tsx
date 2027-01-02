@@ -2,8 +2,8 @@
 
 import { SharePlace } from "./SharePlace";
 import Image from "next/image";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { stopDirection } from "@/lib/stop-directory";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { busShare, publicNumber } from "@/lib/bus-share";
 import { clayIcon } from "@/lib/clay-icons";
 import { formatClock } from "@/lib/format";
 import { DAY_MS, seoulDay } from "@/lib/service-day";
@@ -214,10 +214,6 @@ function useBusDates() {
   return {today,tomorrow};
 }
 
-function publicNumber(stop:BusStop) {
-  return /^\d{5}$/.test(stop.station_no ?? "") ? stop.station_no : undefined;
-}
-
 function PlatformLabel({stop,current,home}:{stop:BusStop; current:boolean; home:boolean}) {
   const number=publicNumber(stop);
   const routes=[...new Set(stop.routes.map(route=>route.route_no))];
@@ -260,6 +256,7 @@ export function BusPanel({ data, stop, stops = [], onSelect, initialDate, pinCon
   }) : sameDay ? data.routes : [];
   const scheduleDay = next?.day ?? (sameDay ? data.scheduleDay : "");
   const scheduleAt = next?.collected ?? data.scheduleAt;
+  const share=useMemo(()=>stop && busShare(stop),[stop]);
   if (!stop) return <h2>가까운 정류장을 찾고 있어요</h2>;
   const soonest = !planning && arrivalStatus === "ok" && arrivals[0]?.route_name ? arrivals[0] : null;
   const title=home && selectedNearby ? "집 근처 정류장" : "버스 정류장";
@@ -324,8 +321,7 @@ export function BusPanel({ data, stop, stops = [], onSelect, initialDate, pinCon
           <b>{stop.name} {publicNumber(stop)}</b>
           <a data-directions="" aria-haspopup="dialog" data-precision={stop.station_no ? "정류장 "+stop.station_no : undefined}
             href={`https://map.kakao.com/link/to/${encodeURIComponent(stop.name)},${stop.lat},${stop.lon}`} target="_blank" rel="noopener noreferrer">정류장 길찾기 ↗</a>
-          <SharePlace kind="stop" id={stop.station_id} name={stop.name}
-            address={[publicNumber(stop),stopDirection(stop)].filter(Boolean).join(" · ") || "오산시 버스 정류장"}/>
+          <SharePlace kind="stop" id={stop.station_id} name={stop.name} address="" {...share}/>
         </div>
         <RouteBoard showList={showList} key={stop.station_id+":"+date.date}
           stop={stop} routes={routes} arrivals={planning || arrivalStatus!=="ok" ? [] : arrivals} arrivalAt={arrivalAt}

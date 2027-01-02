@@ -5,6 +5,7 @@ import { serviceInfo,serviceHash,serviceRoute,type GuideView,type Service } from
 import { AroundFacility,ServiceMenu,type ShowService } from "./ServiceLinks";
 import { useServices } from "./useServices";
 import { SharePlace } from "./SharePlace";
+import { siteShare } from "@/lib/share-visit";
 import { homeCandidate, type Apartment } from "@/lib/home-candidate";
 import { HOME_RADIUS_M, orderForHome, shopDirectory, locationMatch } from "@/lib/home-range";
 import type { JobFilter } from "@/lib/jobs";
@@ -70,7 +71,7 @@ import { sites, type Site } from "@/lib/map/sites";
 import { invalidateJson, pollJson } from "@/lib/live/client-cache";
 import { daisoTenants } from "@/lib/map/daiso";
 import { DaisoDetails, DaisoTenant } from "./Daiso";
-import { OpeningHours } from "./OpeningHours";
+import { OpeningHours, useOpeningSchedule } from "./OpeningHours";
 import { replacedWorkIds, workAt, isWorkSite } from "@/lib/map/works";
 import { WorkDetail, WorkList } from "./WorkGuide";
 import { GBIS_SEARCH, selectedVehicle } from "@/lib/live/bus-positions";
@@ -323,6 +324,7 @@ function SitePanel({ site, videos, pins, showService, onClose, onBack, previous,
   const municipal = hasFacilityDetails(site.name);
   const market = site.model === "market";
   const standalone=isWorkSite(site);
+  const schedule=useOpeningSchedule({site});
   const work=workAt(site.name,seoulDay(new Date()).date);
   const otherArticles=work ? articles?.filter(item=>item.url!==work.work.url) : articles;
   return (
@@ -344,13 +346,13 @@ function SitePanel({ site, videos, pins, showService, onClose, onBack, previous,
       )}
       <p className="small muted">{!standalone && site.category+" · "}{roadAddress(site.address)}{site.daiso && " · "+site.daiso.floors+"층"}</p>
       <div className="visit-actions site-links">
-        <SharePlace kind="site" id={site.id} name={site.name} address={roadAddress(site.address)}/>
+        <SharePlace kind="site" id={site.id} name={site.name} address={roadAddress(site.address)} {...siteShare(site,schedule.day)}/>
         {!standalone && !market && <VisitLink name={site.name} address={roadAddress(site.address)} lat={site.lat} lon={site.lon}/>}
         {site.phone && !municipal && !standalone && !market && <a href={"tel:" + site.phone}>{site.phoneLabel || "전화"} {site.phone}</a>}
       </div>
       {tenant && <DaisoTenant shop={tenant}/>}
       {(standalone || work) && <WorkDetail name={site.name} standalone={standalone}/>}
-      {!standalone && <OpeningHours site={site} />}
+      {!standalone && <OpeningHours schedule={schedule} />}
       {["vet","grocery","mart"].includes(site.model) && <OsaekPay name={site.name} address={site.address}/>}
       {site.id==="jobs-centre" && previous!=="오산 일자리" && <a href="#jobs" className="jobs-entry">오산 일자리 · 채용 공고 보기 ›</a>}
       {market && <MarketDays />}
@@ -985,7 +987,7 @@ export function HomeApp({
       setStopId(s.station_id);
       if (registered && s.dist_m<=HOME_RADIUS_M) setChoice(s.station_id);
     }}/>;
-  const placePanel=(articles?:LifeItem[])=>sheet==="place" && place && <PlaceDetails showService={showService} videos={videos} place={place}
+  const placePanel=(articles?:LifeItem[])=>sheet==="place" && place && <PlaceDetails key={place.kind+":"+place.id+":"+placeDate} showService={showService} videos={videos} place={place}
     icon={markerImage(place)} initialDate={placeDate}
     news={articles?.length ? {items:articles,content:<VenueArticles items={articles} open={openArticle}/>} : undefined}
     pinControl={<>{place.kind!=="shop" && <PinButton key={place.id} id={placeKey(place)} name={place.name} pins={pins}/>}{inlineClose}</>}/>;

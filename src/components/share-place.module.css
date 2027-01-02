@@ -44,7 +44,5 @@ button.share:hover, .body :is(button,a):hover {border-color: var(--primary)}
 .body input {min-width:0;width:100%;padding:10px;font-size:1rem}
 @media(max-width:360px) {
   .body {padding:12px;gap:9px}
-  .tabs {gap:3px}
-  .tabs button {padding-inline:2px; font-size:.85rem}
   .actions :is(button,a) {font-size:.84rem}
 }

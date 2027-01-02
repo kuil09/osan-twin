@@ -22,7 +22,7 @@ function choices(items: Academy[], field: "dong" | "category" | "course") {
   return [...new Set(items.map(item => item[field]).filter((v): v is string => Boolean(v)))].sort(byName.compare);
 }
 
-function AcademyRow({ item, through, focused = false }: { item: Academy; through?: string; focused?: boolean }) {
+function AcademyRow({ item, asOf, through, focused = false }: { item: Academy; asOf: string; through?: string; focused?: boolean }) {
   const [expanded, setExpanded] = useState(focused);
   const shareAddress = expanded && canShareRow(through, item) && sharedStreet(item.address);
   const fees = item.fees?.filter(fee => fee.name && Number.isSafeInteger(fee.won) && fee.won > 0);
@@ -51,7 +51,13 @@ function AcademyRow({ item, through, focused = false }: { item: Academy; through
           <a href={"tel:" + phone} aria-label={item.name + " 전화 " + item.phone}>전화 {item.phone}</a>
         )}
         </div>
-        {shareAddress && <SharePlace kind="academy" id={item.id} name={item.name} address={shareAddress}/>}
+        {shareAddress && <SharePlace kind="academy" id={item.id} name={item.name} address={shareAddress}
+          category={item.kind} asOf={asOf} facts={[
+            ...(item.paused ? [{label:"상태",value:"휴원 등록"}] : []),
+            {label:"분야",value:item.category},
+            ...(item.course && item.course !== item.category ? [{label:"과정",value:item.course}] : []),
+            ...(!item.paused && fees?.length ? [{label:"교습비",value:fees.length + "개 항목 공개"}] : []),
+          ]}/>}
         {item.loaded && <small className={styles.sourceDay}>나이스 연계일 <time dateTime={item.loaded}>{item.loaded}</time></small>}
         {fees && fees.length > 0 && (
           <div className={styles.fees}>
@@ -127,7 +133,7 @@ function Directory({ feed }: { feed: DirectoryFeed }) {
         <p className={styles.message}>{items.length ? "조건에 맞는 곳이 없어요. 동네나 분야를 바꿔 보세요." : "공개된 학원·교습소가 없어요."}</p>
       ) : (
         <div key={JSON.stringify(filters)}>
-          {matches.slice(0, limit).map(item => <AcademyRow item={item} key={item.id} through={feed.shareThrough}/>)}
+          {matches.slice(0, limit).map(item => <AcademyRow item={item} key={item.id} asOf={feed.asOf} through={feed.shareThrough}/>)}
           {remaining > 0 && (
             <button type="button" className={styles.more} onClick={() => setLimit(limit + pageSize)}>
               {Math.min(pageSize, remaining)}곳 더 보기 <span>{limit} / {matches.length}곳</span>
@@ -165,7 +171,7 @@ export function Academies({ sharedId }: { sharedId?: string } = {}) {
           <small className={styles.sourceDay}>
             나이스 · <time dateTime={feed.asOf}>{feed.asOf}</time> 조회{feed.stale && " · 마지막으로 저장한 목록"}
           </small>
-          <AcademyRow key={item.id} item={item} through={feed.shareThrough} focused/>
+          <AcademyRow key={item.id} item={item} asOf={feed.asOf} through={feed.shareThrough} focused/>
         </> : <p className={styles.message} role="status">공유받은 학원·교습소를 현재 명부에서 확인할 수 없어요.</p>}
       </> : feed ? <Directory feed={feed}/> : failed ? (
         <div className={styles.message}>

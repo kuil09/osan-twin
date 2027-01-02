@@ -129,9 +129,9 @@ try {
   await flush(4,3,0,0);
 
   await openShare();
-  await button("기본 QR").click();
+  await button("이름 QR").click();
   const saved=page.waitForEvent("download");
-  await modal.getByRole("link",{name:"기본 QR 저장"}).click();
+  await modal.getByRole("link",{name:"이름 QR 저장"}).click();
   await (await saved).delete();
   await close();
   await flush(5,4,0,0);

@@ -151,16 +151,24 @@ try {
       await button(dialog,"다시 시도").click();
     }
     await dialog.getByAltText("오산역 안내 이미지").waitFor();
-    for (const [i,kind] of ["안내 이미지","이름 QR","기본 QR"].entries()) {
+    const preview=dialog.getByAltText("오산역 안내 이미지");
+    const summary=await preview.evaluate(el=>document.getElementById(el.getAttribute("aria-describedby"))?.textContent);
+    assert.match(summary,/공항버스/);
+    assert.doesNotMatch(summary,/private-home|37\.138489|127\.085036|집에서/);
+    const formats=["안내 이미지","이름 QR"];
+    const choices=dialog.getByRole("group",{name:"공유 형식"}).getByRole("button");
+    assert.deepEqual(await choices.allTextContents(),formats);
+    for (const [i,kind] of formats.entries()) {
       if (i)await button(dialog,kind).click();
+      assert.equal(await choices.nth(i).getAttribute("aria-pressed"),"true");
       const image=dialog.getByAltText("오산역 "+kind);
       await image.waitFor();
       await image.evaluate(img=>img.decode());
       await fit(page);
-      const label=["card","name-qr","qr"][i];
+      const label=["card","name-qr"][i];
       await shot(page,mode+"-"+label);
       const link=dialog.getByRole("link",{name:kind+" 저장",exact:true});
-      const file=["osan-place.png","osan-name-qr.png","osan-qr.png"][i];
+      const file=["osan-place.png","osan-name-qr.png"][i];
       assert.equal(await link.getAttribute("download"),file);
       if (mode==="native") {
         await button(dialog,kind+" 공유").click();
@@ -187,7 +195,7 @@ try {
       await page.evaluate(()=>window.cancelSend=true);
       await button(dialog,"링크 공유").click();
       const payloads=await page.evaluate(()=>window.shared.map(({file,title,url})=>({file,title,url})));
-      assert.deepEqual(payloads[3],{file:undefined,title:"오산역 · 오산 트윈",url:href});
+      assert.deepEqual(payloads[formats.length],{file:undefined,title:"오산역 · 오산 트윈",url:href});
       assert.equal(await dialog.getByRole("alert").count(),0);
     }
     await button(dialog,"링크 복사").click();
@@ -234,9 +242,24 @@ try {
     await page.waitForFunction(link=>document.querySelector('link[rel="canonical"]')?.href===link,url);
     assert.equal(await page.title(),place.name+" · 오산 트윈");
     await fit(page);
+    let visit;
+    if(place.kind==="clinic"){
+      const days=page.getByRole("group",{name:"진료 날짜 선택"}).getByRole("button");
+      await days.nth(2).click();
+      const plan=page.locator(".opening-plan").first();
+      const date=await plan.locator("time").getAttribute("datetime");
+      const hours=await plan.locator("b").allTextContents();
+      visit={date:date.replaceAll("-","."),hours:hours[0] || "방문 전 전화 문의"};
+    }
     await target.click();
     const dialog=page.locator("dialog[open]");
-    await dialog.getByAltText(place.name+" 안내 이미지").waitFor();
+    const card=dialog.getByAltText(place.name+" 안내 이미지");
+    await card.waitFor();
+    if(visit){
+      const text=await card.evaluate(el=>document.getElementById(el.getAttribute("aria-describedby"))?.textContent);
+      assert.ok(text.includes(visit.date) && text.includes(visit.hours),"Printed date and hours must match the chosen visit");
+      await shot(page,"chosen-visit");
+    }
     await fit(page);
     await button(dialog,"링크 복사").click();
     await page.waitForFunction(()=>window.copied.length===1);

@@ -6,7 +6,7 @@ const family='"Osan QR", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic",
 let loading: Promise<void> | undefined;
 
 // Only the explicit name option requests the local lettering. A stalled or
-// unavailable font must not prevent saving, or delay the other two formats.
+// unavailable font must not prevent saving, or delay the information card.
 async function loadLettering() {
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),1500);
