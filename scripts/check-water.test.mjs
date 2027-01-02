@@ -209,3 +209,131 @@ test("일시적인 수위 오류는 1분 뒤 공유 갱신하고 정상 관측�
   await step(1);
   assert.equal(calls,3);
 });
+
+
+test("수위 503 대기 시간은 원문 없이 공유하고 60분이 지난 이전 값은 즉시 가린다", async t=>{
+  let now=start+12*3600000;
+  const base=now, calls=[], warnings=[];
+  const config=globalThis.waterConfig={VERCEL:"1",VERCEL_ENV:"production",OSAN_RELAY_TOKEN:"c".repeat(64)};
+  t.mock.method(Date,"now",()=>now);
+  t.mock.method(console,"warn",(...args)=>warnings.push(args));
+  t.mock.method(globalThis,"fetch",async (url,init)=>{
+    calls.push({url,redirect:init.redirect,auth:new Headers(init.headers).has("Authorization")});
+    if (calls.length===2) return new Response("PRIVATE_SOURCE_ERROR", {status:503,headers:{"Retry-After":"7200"}});
+    return Response.json({...sample,observedAt:new Date(now).toISOString()});
+  });
+  t.after(()=>{delete globalThis.waterConfig});
+  const read=async () => {
+    const response=await GET(new Request("https://osan-twin.vercel.app/api/feeds?only=water",{headers:{host:"osan-twin.vercel.app"}}));
+    assert.equal(response.headers.get("cache-control"),"no-store");
+    return (await response.json()).feeds[0];
+  };
+  const first=await read();
+  assert.equal(first.status,"active");
+  assert.equal(first.retryAfterSeconds,undefined);
+  now+=10*min;
+  const fallback=await read();
+  assert.equal(fallback.data.stale,true);
+  assert.equal(fallback.retryAfterSeconds,7200);
+  const many=await Promise.all(Array.from({length:100},read));
+  assert.ok(many.every(feed=>feed.data.stale && feed.retryAfterSeconds===7200));
+  now=base+60*min;
+  const expired=await read();
+  assert.equal(expired.status,"error");
+  assert.equal(expired.data,undefined);
+  assert.equal(expired.retryAfterSeconds,4200);
+  assert.doesNotMatch(JSON.stringify([warnings,expired,fallback]),/PRIVATE_SOURCE_ERROR|Bearer|workers\.dev|diagnostic/);
+  assert.ok(!JSON.stringify([warnings,expired,fallback]).includes(config.OSAN_RELAY_TOKEN));
+  assert.equal(warnings.length,1);
+  now=base+130*min-1;
+  assert.equal((await read()).retryAfterSeconds,1);
+  assert.equal(calls.length,2);
+  now++;
+  const results=await Promise.all(Array.from({length:100},read));
+  assert.ok(results.every(feed=>feed.status==="active" && !feed.data.stale && feed.retryAfterSeconds===undefined));
+  assert.equal(calls.length,3);
+  assert.ok(calls.every(call=>call.url==="https://osan-twin-data.under-09.workers.dev/hrfco/waterlevel" &&
+    call.redirect==="error" && call.auth));
+});
+
+test("수위 갱신 중 이전 관측은 1분 뒤에 다시 확인하고 정상 관측은 10분간 유지한다",async t=>{
+  let now=start+24*3600000, calls=0;
+  globalThis.waterConfig={DATA_PROXY_BASE:"https://relay.invalid"};
+  t.after(()=>{delete globalThis.waterConfig});
+  t.mock.method(Date,"now",()=>now);
+  t.mock.method(globalThis,"fetch",async()=>{
+    calls++;
+    if (calls===1) return Response.json({...sample,observedAt:new Date(now-10*min).toISOString(),
+      stale:true,diagnostic:{reason:"pending",secret:"PRIVATE_INFORMATION"}});
+    return Response.json({...sample,observedAt:new Date(now).toISOString(),currentLevel:1.9});
+  });
+  const read=async()=> (await (await GET(new Request("https://example.invalid/api/feeds?only=water"))).json()).feeds[0];
+  const prior=await read();
+  assert.equal(prior.data.stale,true);
+  assert.equal(prior.retryAfterSeconds,60);
+  assert.doesNotMatch(JSON.stringify(prior),/pending|diagnostic|PRIVATE_INFORMATION/);
+  now+=min-1;
+  assert.equal((await read()).retryAfterSeconds,1);
+  assert.equal(calls,1);
+  now++;
+  const latest=await read();
+  assert.equal(latest.data.currentLevel,1.9);
+  assert.equal(latest.retryAfterSeconds,undefined);
+  now+=10*min-1;
+  assert.equal((await read()).data.stale,false);
+  assert.equal(calls,2);
+});
+
+test("503·429의 유효한 대기 시간만 반영하며 중계기 확인 시각에 맞춰 재개한다",async t=>{
+  let now=start+36*3600000,calls=0;
+  globalThis.waterConfig={DATA_PROXY_BASE:"https://relay.invalid"};
+  t.after(()=>{delete globalThis.waterConfig});
+  t.mock.method(Date,"now",()=>now);
+  t.mock.method(console,"warn",()=>{});
+  const errors=[[503,"100000"],[503,"-4"],[503,"1.5"],[500,"120"],[429,"90"],[503,"10"]];
+  t.mock.method(globalThis,"fetch",async()=>{
+    const error=errors[calls++];
+    if (error) return new Response("secret",{status:error[0],headers:{"Retry-After":error[1]}});
+    return Response.json({...sample,observedAt:new Date(now).toISOString()});
+  });
+  const read=async()=> (await (await GET(new Request("https://example.invalid/api/feeds?only=water"))).json()).feeds[0];
+  for(const seconds of [undefined,undefined,undefined,undefined,90,10]){
+    const feed=await read();
+    assert.equal(feed.status,"error");
+    assert.equal(feed.retryAfterSeconds,seconds);
+    now+=(seconds??10)*1000;
+  }
+  assert.equal((await read()).status,"active");
+  assert.equal(calls,7);
+});
+
+test("브라우저는 확정 실패 때 중계기 대기를 반영하며 1분보다 짧게 재요청하지 않는다",async t=>{
+  let now=start+48*3600000,calls=0;
+  t.mock.method(Date,"now",()=>now);
+  t.mock.method(globalThis,"fetch",async()=>{
+    calls++;
+    return Response.json({feeds:[{id:"hrfco_water",status:"error",retryAfterSeconds:[595,10,86400][calls-1]}]});
+  });
+  globalThis.document=Object.assign(new EventTarget(),{visibilityState:"visible"});
+  globalThis.window={setTimeout:()=>1,clearTimeout:()=>{}};
+  const first=watchWater(()=>{}), second=watchWater(()=>{});
+  t.after(()=>{first();second();delete globalThis.document;delete globalThis.window});
+  const step=async ms=>{
+    now+=ms;
+    document.dispatchEvent(new Event("visibilitychange"));
+    await new Promise(resolve=>setImmediate(resolve));
+  };
+  await step(0);
+  await step(595000-1);
+  assert.equal(calls,1);
+  await step(1);
+  assert.equal(calls,2);
+  await step(min-1);
+  assert.equal(calls,2);
+  await step(1);
+  assert.equal(calls,3);
+  await step(10*min-1);
+  assert.equal(calls,3);
+  await step(1);
+  assert.equal(calls,4);
+});

@@ -139,7 +139,7 @@
     "files": [],
     "routes": ["its", "traffic"],
     "code": ["src/lib/live/its.ts", "src/lib/live/traffic-time.ts", "src/lib/map/traffic-lines.ts", "src/lib/map/works.ts", "src/lib/map/work-model.ts", "relay/src/its.ts", "migrations/003_its_traffic.sql", "src/lib/live/watch-observation.ts"],
-    "tests": ["scripts/check-its.test.mjs", "scripts/check-traffic-lines.test.mjs", "scripts/check-works.test.mjs", "relay/check-its.test.mjs"],
+    "tests": ["scripts/check-feed-status.test.mjs", "scripts/check-its.test.mjs", "scripts/check-traffic-lines.test.mjs", "scripts/check-works.test.mjs", "relay/check-its.test.mjs"],
     "views": ["src/components/Traffic.tsx", "src/components/TrafficControls.tsx", "src/components/WorkGuide.tsx"]
   },
   {

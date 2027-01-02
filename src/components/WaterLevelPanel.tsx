@@ -6,7 +6,11 @@ import {
   ALERT_URL, WATER_INTERVAL, WATER_URL, observationKst, validReading, type Reading,
 } from "@/lib/live/water-reading";
 
-type WaterFeed = { feeds: { id: string; status: string; data?: Reading }[] };
+type WaterFeed = { feeds: { id: string; status: string; retryAfterSeconds?: number; data?: Reading }[] };
+function waterWait(payload: WaterFeed) {
+  const seconds = payload.feeds?.find(item=>item.id==="hrfco_water")?.retryAfterSeconds;
+  return seconds && Number.isSafeInteger(seconds) && seconds > 0 && seconds <= 86400 ? seconds : 0;
+}
 export type WaterView = { reading: Reading | null; offline: boolean };
 
 // Map and today sheet use the same shared request. Re-age locally at each
@@ -36,7 +40,11 @@ export function watchWater(receive: (view: WaterView) => void) {
     // A transient gateway error is not a ten-minute observation. Remounts
     // still coalesce and a disabled connection keeps the normal cadence.
     const feed=payload?.feeds?.find(item=>item.id==="hrfco_water");
+    if (waterWait(payload)) return false;
     return feed?.status!=="needs_key" && (feed?.status!=="active" || !validReading(feed.data));
+  }, payload => {
+    const seconds = waterWait(payload);
+    return seconds ? Date.now()+seconds*1000 : NaN;
   });
   document.addEventListener("visibilitychange", refresh);
   return () => {

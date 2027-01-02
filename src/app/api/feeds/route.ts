@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { validReading, type Reading } from "@/lib/live/water-reading";
+import { waterRetrySeconds } from "@/lib/live/water";
 import { peekCache } from "@/lib/live/cache";
 import { getKeyedFeeds, type FeedState } from "@/lib/live/keyed";
 
@@ -32,7 +33,8 @@ export async function GET(request: Request) {
       status: feed.status,
       refresh_cadence: feed.refresh_cadence,
       note: feed.note,
-      data: feed.status === "active" ? feed.data : undefined,
+      retryAfterSeconds: feed.id === "hrfco_water" && feed.status !== "needs_key" ? waterRetrySeconds() || undefined : undefined,
+      data: feed.status === "active" || feed.status === "partial" ? feed.data : undefined,
     })),
   }, { headers: { "Cache-Control": "no-store" } });
 }

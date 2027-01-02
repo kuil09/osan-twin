@@ -1,6 +1,6 @@
 import { isFinalOnly } from "@/lib/osan-stops";
 import { cached, peekCache } from "@/lib/live/cache";
-import { busProxyBase } from "@/lib/live/proxy";
+import { arrivalsEnabled, busProxyBase } from "@/lib/live/proxy";
 import { fetchGatewayText } from "@/lib/live/sanitize";
 import { gatewayCode } from "@/lib/live/service-key";
 import { stationTimetable, type StationRoute } from "@/lib/live/bus-schedule";
@@ -16,16 +16,8 @@ export type ArrivalItem = {
   destination: string | null;
 };
 
-function localHost(host: string) {
-  const name = host.split(",")[0]?.trim().split(":")[0]?.toLowerCase() ?? "";
-  return !name || name === "localhost" || name === "127.0.0.1" || name === "::1" || name.endsWith(".local");
-}
-
 function arrivalUrl(stationId: string, host: string) {
-  const flag = process.env.OSAN_LIVE_BUSES?.trim();
-  if (process.env.OSAN_DISABLE_LIVE_BUSES?.trim() === "1" || flag === "0") return "";
-  if (localHost(host) && flag !== "1") return "";
-  const base = busProxyBase(host);
+  const base = arrivalsEnabled(host) && busProxyBase(host);
   return base ? base + "/gbis/arrival?stationId=" + stationId : "";
 }
 

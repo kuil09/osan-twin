@@ -3,7 +3,7 @@ import { itsKey } from "@/lib/live/keys";
 import { TRAFFIC_MAX_AGE, itsExpiresAt } from "@/lib/live/traffic-time";
 import { cached, peekCache } from "@/lib/live/cache";
 import { dataProxyBase } from "@/lib/live/proxy";
-import { fetchJson } from "@/lib/live/sanitize";
+import { fetchGatewayText } from "@/lib/live/sanitize";
 
 export type ItsTrafficItem = {
   roadName?: string;
@@ -14,6 +14,7 @@ export type ItsTrafficItem = {
 };
 
 export type ItsTrafficPayload = {
+  refreshFailed?: boolean;
   fetchedAt: string | null;
   ageSeconds: number | null;
   stale: boolean;
@@ -22,6 +23,7 @@ export type ItsTrafficPayload = {
 };
 
 export type ItsEventsPayload = {
+  refreshFailed?: boolean;
   fetchedAt: string | null;
   items: Array<Record<string, unknown>>;
   unavailable?: boolean;
@@ -143,40 +145,70 @@ async function sharedTraffic(key: string): Promise<ItsTrafficPayload | null> {
   return fresh;
 }
 
+type RelayCheck<T> = { sample: T | null; retryAt: number };
+
+// Cache attempts independently of sample time. Negative observations never
+// erase a prior good reading or move its original expiry forward.
+async function relayObservation<T extends { fetchedAt: string | null }>(
+  key: string, url: string, parse: (raw: unknown) => T | null,
+): Promise<(T & { refreshFailed?: boolean }) | null> {
+  const prior = peekCache<RelayCheck<T>>(key);
+  const check = prior && prior.retryAt > Date.now() ? prior : await cached<RelayCheck<T>>(key, 60_000, async () => {
+    let retry = 0;
+    try {
+      const response = await fetchGatewayText(url, 15_000);
+      if (response.ok) {
+        const raw = JSON.parse(response.text);
+        const sample = parse(raw);
+        if (sample) return { sample: raw?.lastRefreshError ? { ...sample, refreshFailed:true } : sample, retryAt: 0 };
+      } else if (response.status === 429 || response.status === 503) {
+        const raw = response.headers.get("Retry-After")?.trim() ?? "";
+        retry = /^\d+$/.test(raw) ? Date.now() + Number(raw) * 1000 :
+          /^[a-z]{3,9},? /i.test(raw) ? Date.parse(raw) : 0;
+      }
+    } catch {
+      // Transport and decoding errors are not an observation of zero events.
+    }
+    const now = Date.now();
+    const retryAt = Math.max(now + 60_000, Number.isSafeInteger(retry) ? Math.min(retry, now + 86_400_000) : 0);
+    return { sample: prior?.sample ?? null, retryAt };
+  });
+  return check.sample && check.retryAt ? { ...check.sample, refreshFailed: true } : check.sample;
+}
+
 export async function getItsTraffic(host = ""): Promise<ItsTrafficPayload | null> {
   // A local/in-memory DB cannot enforce the shared production call budget.
   const key = process.env.DATABASE_URL?.trim() ? itsKey() : "";
   const base = key ? "" : relay(host);
   if (!key && !base) return null;
   const cacheKey = key ? "its-traffic:shared" : `its-traffic:${base}`;
-  const snapshot = await cached(cacheKey, 60_000, async () => {
-    if (key) {
-      const data = await sharedTraffic(key);
-      if (!data) throw new Error("No current traffic");
-      return data;
-    }
-    const payload = await fetchJson<ItsTrafficPayload>(`${base}/its/traffic`, 15_000);
-    const now = Date.now();
-    const checked = Date.parse(payload.fetchedAt ?? "");
-    if (payload.stale || !Array.isArray(payload.items) || itsExpiresAt(payload.fetchedAt, now) <= now) return null;
-    return currentSpeeds(payload.items, now, checked);
-  }).catch(() => peekCache<ItsTrafficPayload>(cacheKey));
-  return snapshot && !snapshot.stale ? currentSpeeds(snapshot.items, Date.now()) : null;
+  const snapshot = key ? await cached(cacheKey, 60_000, async () => {
+    const data = await sharedTraffic(key);
+    if (!data) throw new Error("No current traffic");
+    return data;
+  }).catch(() => peekCache<ItsTrafficPayload>(cacheKey)) :
+    await relayObservation<ItsTrafficPayload>(cacheKey, `${base}/its/traffic`, raw => {
+      const payload = raw as ItsTrafficPayload & { error?: string; unavailable?: boolean };
+      const now = Date.now();
+      if (payload.error || payload.unavailable || payload.stale || !Array.isArray(payload.items) ||
+          itsExpiresAt(payload.fetchedAt, now) <= now) return null;
+      return currentSpeeds(payload.items, now, Date.parse(payload.fetchedAt ?? ""));
+    });
+  const fresh = snapshot && !snapshot.stale ? currentSpeeds(snapshot.items, Date.now()) : null;
+  return fresh && snapshot?.refreshFailed ? { ...fresh, refreshFailed: true } : fresh;
 }
 
 export async function getItsEvents(host = ""): Promise<ItsEventsPayload | null> {
   const base = relay(host);
   if (!base) return null;
-  const cacheKey = `its-events:${base}`;
-  const snapshot = await cached(cacheKey, 60_000, async () => {
-    const payload = await fetchJson<ItsEventsPayload & { body?: { items?: ItsEventsPayload["items"] }; error?: string }>(
-      `${base}/its/events`, 15_000,
-    );
+  const snapshot = await relayObservation<ItsEventsPayload>(`its-events:${base}`, `${base}/its/events`, raw => {
+    const payload = raw as ItsEventsPayload & { body?: { items?: ItsEventsPayload["items"] }; error?: string };
     const items = payload.items ?? payload.body?.items;
     if (payload.error || payload.unavailable || payload.stale || !Array.isArray(items) ||
+        items.some(item => !item || typeof item !== "object" || Array.isArray(item) || item.stale) ||
         itsExpiresAt(payload.fetchedAt) <= Date.now()) return null;
     return { fetchedAt: payload.fetchedAt, items, stale: false };
-  }).catch(() => peekCache<ItsEventsPayload>(cacheKey));
+  });
   return snapshot && itsExpiresAt(snapshot.fetchedAt) > Date.now() ? snapshot : null;
 }
 

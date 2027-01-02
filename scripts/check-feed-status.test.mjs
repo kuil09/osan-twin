@@ -1,0 +1,166 @@
+// Offline contract checks. All provider URLs, clocks and tokens are fixtures.
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import { test } from "node:test";
+
+const src = new URL("../src/", import.meta.url);
+const fake = source => ({ url: "data:text/javascript," + encodeURIComponent(source), shortCircuit: true });
+registerHooks({ resolve(id, ctx, next) {
+  if (!ctx.parentURL?.startsWith(src.href)) return next(id, ctx);
+  if (id === "next/server") return fake("export const NextResponse = Response");
+  if (id === "@/lib/data") return fake("export const readDataJson = () => { throw Error('Unexpected geometry request') }");
+  if (id === "@/lib/live/kma") return fake("export const getKmaWeather = async () => globalThis.feedWeather()");
+  if (id === "@/lib/live/keys") return fake("export const itsKey=()=>'',airKoreaKey=itsKey,kmaKey=itsKey,hrfcoKey=itsKey");
+  if (id === "@/lib/live/water") return fake("export const waterCacheTtl=n=>n,waterRetrySeconds=()=>undefined,waterRelayUrl=()=>'',getWaterLevel=()=>{throw Error('Unexpected water request')}");
+  if (id.startsWith("@/")) return next(new URL(id.slice(2) + ".ts", src).href, ctx);
+  return next(id, ctx);
+}});
+const { GET: feeds } = await import("../src/app/api/feeds/route.ts");
+const { GET: traffic } = await import("../src/app/api/traffic/route.ts");
+const { GET: incidents } = await import("../src/app/api/its/route.ts");
+const host = "osan-twin.vercel.app";
+const request = path => new Request("https://app.invalid/api/" + path, { headers: { host } });
+const snapshot = async () => {
+  const res = await feeds(request("feeds"));
+  assert.equal(res.headers.get("cache-control"), "no-store");
+  const rows = (await res.json()).feeds;
+  return Object.fromEntries(rows.map(row => [row.id, row]));
+};
+const stamp = age => new Date(Date.now() - age).toISOString();
+const road = (age=0, speed=50) => Response.json({ fetchedAt: stamp(0), items: [{
+  roadName: "경기대로", speed: String(speed),
+  createdDate: new Date(Date.now() - age + 9*3_600_000).toISOString().slice(0,19).replace(/\D/g, ""),
+}] });
+const events = (items=[], age=0) => Response.json({ fetchedAt: stamp(age), items });
+function fixture(t, hour, reply) {
+  const start = Date.UTC(2027, 0, 2, hour);
+  let now = start;
+  t.mock.method(Date, "now", () => now);
+  const original = process.env;
+  process.env = { DATA_PROXY_BASE: "https://fixture-" + hour + ".invalid" };
+  globalThis.feedWeather = () => ({temp_c: 3});
+  t.after(() => { process.env = original; delete globalThis.feedWeather; });
+  const hits = [];
+  t.mock.method(globalThis, "fetch", async input => {
+    const path = new URL(input).pathname;
+    if (path === "/airkorea") return Response.json({response:{body:{items:[{pm10Value:"10"}]}}});
+    hits.push(path);
+    return reply(path);
+  });
+  return { hits, clock: elapsed => { now = start + elapsed; } };
+}
+
+test("#191 정상 관측에서 정체와 돌발이 모두 0건일 수 있다. 지도와 상태 요청은 통신을 공유한다", async t => {
+  const {hits} = fixture(t, 1, path => path === "/its/traffic" ? road() : events());
+  const [directory, roads, active] = await Promise.all([
+    snapshot(), traffic(request("traffic")).then(r => r.json()),
+    incidents(request("its?only=events")).then(r => r.json()),
+    ...Array.from({length: 12}, snapshot),
+  ]);
+  const {its_traffic: its, gbis_bus: bus} = directory;
+  assert.equal(its.status, "active");
+  assert.deepEqual(its.data.traffic_links, []);
+  assert.deepEqual(its.data.incidents, []);
+  assert.ok(its.data.traffic_available && its.data.incidents_available);
+  assert.equal(its.data.fetched_at, roads.fetchedAt);
+  assert.equal(its.data.incidents_fetched_at, active.events.fetched_at);
+  assert.deepEqual(roads.roads, [{road:"경기대로",speed:50}]);
+  assert.deepEqual([bus.connected, bus.status, bus.data], [true, "on_demand", undefined]);
+  assert.deepEqual(hits.sort(), ["/its/events", "/its/traffic"]);
+  assert.equal((await feeds(request("feeds?only=traffic"))).status, 400);
+});
+
+test("#191 교통 503·돌발 429는 0건이 아니다. 각자 대기하고 복구하며 GBIS를 조회하지 않는다", async t => {
+  let recovered = false;
+  const {hits,clock} = fixture(t, 2, path => {
+    const speed = path === "/its/traffic";
+    if (recovered) return speed ? road(0, 12) : events();
+    return new Response("not-public", { status: speed ? 503 : 429,
+      headers: { "Retry-After": speed ? new Date(Date.now()+180000).toUTCString() : "60" } });
+  });
+  const offline = (await snapshot()).its_traffic;
+  assert.deepEqual([offline.connected,offline.status,offline.data], [true,"error",undefined]);
+  assert.doesNotMatch(JSON.stringify(offline), /not-public|fixture-2|API_KEY/);
+  recovered = true;
+  for (let ms=10000;ms<60000;ms+=10000) {
+    clock(ms);
+    assert.equal((await snapshot()).its_traffic.status,"error");
+  }
+  assert.equal(hits.length,2);
+  clock(60000);
+  const partial = (await snapshot()).its_traffic;
+  assert.equal(partial.status, "partial");
+  assert.equal(partial.data.traffic_available, false);
+  assert.equal(partial.data.fetched_at, null);
+  assert.equal(partial.data.incidents_available, true);
+  assert.deepEqual(partial.data.incidents, []);
+  clock(179999);
+  assert.equal((await (await traffic(request("traffic"))).json()).unavailable,true);
+  assert.equal(hits.filter(path=>path==="/its/traffic").length,1);
+  clock(180000);
+  const ok = (await snapshot()).its_traffic;
+  assert.equal(ok.status,"active");
+  assert.deepEqual(ok.data.traffic_links,[{road:"경기대로",speed:12}]);
+  assert.equal(hits.filter(path=>path==="/its/traffic").length,2);
+});
+
+test("#191 실패한 갱신은 이전 관측의 시각을 바꾸지 않고 10분에 만료하며 유효한 돌발 0건은 통제를 해제한다",async t=>{
+  const row={roadName:"경기대로",message:"통제",coordX:127.1,coordY:37.15};
+  let phase=0;
+  const {clock,hits}=fixture(t,3,path=>{
+    if(path==="/its/events") {
+      if(!phase)return events([row]);
+      if(phase===1)throw new Error("offline");
+      return events();
+    }
+    return !phase ? road(509000,16) : Response.json({items:[],fetchedAt:stamp(0),stale:true});
+  });
+  const first=(await snapshot()).its_traffic;
+  phase=1;
+  clock(60000);
+  const fallback=(await snapshot()).its_traffic;
+  assert.equal(fallback.status,"partial");
+  assert.deepEqual(fallback.data,first.data);
+  clock(90999);
+  assert.equal((await snapshot()).its_traffic.data.traffic_available,true);
+  clock(91000);
+  const expired=(await snapshot()).its_traffic;
+  assert.deepEqual(expired.data.traffic_links,[]);
+  assert.equal(expired.data.fetched_at,null);
+  assert.deepEqual(expired.data.incidents,[row]);
+  assert.equal(hits.length,4);
+  phase=2;
+  clock(120000);
+  const clear=(await snapshot()).its_traffic;
+  assert.equal(clear.status,"partial");
+  assert.equal(clear.data.incidents_available,true);
+  assert.deepEqual(clear.data.incidents,[]);
+});
+
+test("#191 다른 피드를 기다리던 중 10분이 지난 돌발 목록은 응답에서 뺀다",async t=>{
+  const {clock}=fixture(t,4,path=>path==="/its/traffic"?road():events([{message:"통제"}],599000));
+  globalThis.feedWeather=()=>{clock(1000);return {temp_c:3};};
+  const result=(await snapshot()).its_traffic;
+  assert.equal(result.status,"partial");
+  assert.ok(result.data.traffic_available);
+  assert.equal(result.data.incidents_available,false);
+  assert.equal(result.data.incidents_fetched_at,null);
+  assert.deepEqual(result.data.incidents,[]);
+});
+
+test("#191 운영 중계 연결·키 미설정·명시적 버스 끄기를 구분하며 임의 정류장을 호출하지 않는다",async t=>{
+  const {hits}=fixture(t,5,path=>path==="/its/traffic"?road():events());
+  process.env={VERCEL:"1",VERCEL_ENV:"production"};
+  const missing=await snapshot();
+  for(const id of ["gbis_bus","its_traffic"])assert.deepEqual([missing[id].status,missing[id].connected],["needs_key",false]);
+  assert.equal(hits.length,0);
+  process.env.OSAN_RELAY_TOKEN="a".repeat(64);
+  const connected=await snapshot();
+  assert.equal(connected.gbis_bus.status,"on_demand");
+  assert.equal(connected.its_traffic.status,"active");
+  assert.doesNotMatch(JSON.stringify(connected),/a{64}|OSAN_RELAY_TOKEN|apiKey/);
+  process.env.OSAN_LIVE_BUSES="0";
+  const stopped=(await snapshot()).gbis_bus;
+  assert.deepEqual([stopped.connected,stopped.status],[false,"disabled"]);
+  assert.deepEqual(hits.sort(),["/its/events","/its/traffic"]);
+});

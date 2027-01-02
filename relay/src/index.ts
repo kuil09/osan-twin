@@ -392,6 +392,7 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
         "Content-Type": "application/json; charset=utf-8",
         "X-Content-Type-Options": "nosniff",
         "Cache-Control": "no-store",
+        ...(res.status === 503 ? { "Retry-After": res.headers.get("Retry-After") || "60" } : {}),
         ...CORS,
       },
     });

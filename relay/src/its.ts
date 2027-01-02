@@ -46,6 +46,8 @@ type Snapshot = {
   count: number;
 };
 
+type Port = 9443 | 443;
+
 type State = {
   snapshot?: Snapshot;
   lastAttemptAt?: number;
@@ -58,11 +60,14 @@ type State = {
   retryAt?: number;
   lastError?: string;
   lastTransport?: string;
+  preferredPort?: Port;
+  singleProbe?: boolean;
 };
 
 export type ItsResult = {
   status: number;
   body: Record<string, unknown>;
+  retrySeconds?: number;
 };
 
 function kstMonth(now: number): string {
@@ -93,6 +98,16 @@ function pacedCap(now: number, limit: number) {
   const initial = Math.min(limit, 30);
   // [start,end) never reaches 100%. Include a final interval at the full cap.
   return Math.min(limit, initial + Math.floor((limit - initial + 1) * (now - start) / (end - start)));
+}
+
+// The next cumulative slot is deterministic. An empty relay need not be
+// re-polled every minute while waiting for the same slot to become available.
+function nextBudgetAt(now: number, used: number, limit: number) {
+  if (used < pacedCap(now, limit)) return now;
+  const { start, end } = monthBounds(now);
+  if (used >= limit) return end;
+  const initial = Math.min(limit, 30);
+  return start + Math.ceil((used + 1 - initial) * (end - start) / (limit - initial + 1));
 }
 
 function releaseDenial(st: State) {
@@ -152,7 +167,7 @@ function observation(service: ItsService, snapshot: Snapshot | undefined, now: n
   const rows = itemsOf(snapshot.upstream);
   if (!rows) return null;
   if (service === "events") {
-    if (rows.some(row => !row || typeof row !== "object" || (row as { stale?: boolean }).stale)) return null;
+    if (rows.some(row => !row || typeof row !== "object" || Array.isArray(row) || (row as { stale?: boolean }).stale)) return null;
     return { items: rows, stamp: checked };
   }
   let stamp = checked;
@@ -189,14 +204,19 @@ function itemsOf(data: unknown): unknown[] | null {
     | undefined;
   if (!body) return null;
   const items = body.items;
-  if (Array.isArray(items)) return items;
+  // An incomplete page must not clear a previously reported incident.
+  // A null/missing list requires an explicit zero, never Number(null).
+  const zero = body.totalCount === 0 || body.totalCount === "0";
+  const list = (rows: unknown[]) =>
+    rows.length || body.totalCount === undefined || zero ? rows : null;
+  if (Array.isArray(items)) return list(items);
   if (items && typeof items === "object") {
     const inner = (items as Record<string, unknown>).item;
-    if (Array.isArray(inner)) return inner;
+    if (Array.isArray(inner)) return list(inner);
     if (inner) return [inner];
-    return inner === null ? [] : null;
+    return inner === null && zero ? [] : null;
   }
-  if (items === null || items === "" || (items === undefined && Number(body.totalCount) === 0)) return [];
+  if (zero && (items == null || items === "")) return [];
   return null;
 }
 
@@ -223,23 +243,30 @@ function denialBody(text: string) {
 }
 
 type FetchOutcome =
-  | { ok: true; data: unknown; transport: string }
-  | { ok: false; error: string; transport: string; quota?: boolean; retryAt?: number };
+  | { ok: true; data: unknown; transport: string; port: Port }
+  | { ok: false; error: string; transport: string; quota?: boolean; retryAt?: number; nextPort?: Port; singleProbe?: boolean };
 
 // Each transport consumes budget, even on timeout. Never follow a redirect or
 // copy its Location, response text or exception message into diagnostics.
-async function fetchIts(service: ItsService, key: string, reserve: () => Promise<boolean>): Promise<FetchOutcome> {
+async function fetchIts(service: ItsService, key: string, state: State, reserve: () => Promise<boolean>): Promise<FetchOutcome> {
   const spec = SERVICES[service];
   const query = new URLSearchParams({ apiKey: key, ...spec.params, ...bboxParams(spec.bbox) });
   const failures: string[] = [];
-  let transport = "https:9443";
+  // An allowlisted transport that worked for this service goes first.
+  // After both timed out, alternate one probe per backoff until one responds.
+  const first = state.preferredPort === 443 ? 443 : 9443;
+  const other: Port = first === 9443 ? 443 : 9443;
+  const ports: Port[] = state.singleProbe ? [first] : [first,other];
+  const attempted: Port[] = [];
+  let transportErrors = 0;
   let retryAt: number | undefined;
-  for (const port of [9443, 443]) {
+  for (const port of ports) {
     if (!await reserve()) {
       failures.push("monthly upstream call cap reached");
       break;
     }
-    transport = "https:" + port;
+    attempted.push(port);
+    const transport = "https:" + port;
     const quota = { ok: false, error: "ITS monthly quota exceeded", transport, quota: true } as const;
     try {
       const res = await fetch("https://" + ITS_HOST + ":" + port + spec.path + "?" + query, {
@@ -262,8 +289,9 @@ async function fetchIts(service: ItsService, key: string, reserve: () => Promise
         await res.body?.cancel();
         continue;
       }
-      const text = (await res.text()).replace(/^\uFEFF/, "").trim();
-      if (text.length > MAX_BODY) {
+      let text: string;
+      try { text = await readBounded(res, MAX_BODY); }
+      catch {
         failures.push(transport + " invalid response");
         break;
       }
@@ -287,13 +315,20 @@ async function fetchIts(service: ItsService, key: string, reserve: () => Promise
         failures.push(transport + " invalid result");
         break;
       }
-      return { ok: true, data, transport };
+      return { ok: true, data, transport, port };
     } catch (e) {
+      transportErrors++;
       const timeout = e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
       failures.push(transport + (timeout ? " timeout" : " connection failed"));
     }
   }
-  return { ok: false, error: failures.join("; "), retryAt, transport: transport === "https:443" ? "https:9443,443" : transport };
+  const offline = transportErrors === attempted.length && transportErrors > 0;
+  const exhausted = attempted.length === 1 && failures.length > 1;
+  return {
+    ok: false, error: failures.join("; "), retryAt, transport:"https:"+attempted.join(","),
+    singleProbe: offline && (attempted.length === 2 || state.singleProbe),
+    nextPort: (offline && attempted.length === 1) || exhausted ? other : first,
+  };
 }
 
 export class ItsCache {
@@ -316,7 +351,10 @@ export class ItsCache {
     const run = this.chain.then(() => this.get(service));
     this.chain = run.catch(() => undefined);
     const result = await run;
-    return Response.json(result.body, { status: result.status });
+    return Response.json(result.body, {
+      status: result.status,
+      headers: result.retrySeconds ? { "Retry-After": String(result.retrySeconds) } : undefined,
+    });
   }
 
   private async get(service: ItsService): Promise<ItsResult> {
@@ -327,6 +365,9 @@ export class ItsCache {
       month: kstMonth(now),
       calls: 0,
     };
+    // A damaged counter cannot authorize unmetered attempts. The next
+    // verified month boundary resets it as usual.
+    if (!Number.isSafeInteger(st.calls) || st.calls < 0) st.calls = MAX_USEFUL_CAP;
     const configured = approvedLimit(this.env, service);
     const limit = configured ?? DEFAULT_MONTHLY_CAP;
     const previousDeadline = st.nextAttemptAt;
@@ -351,7 +392,7 @@ export class ItsCache {
       } else if (st.calls >= pacedCap(now, limit)) {
         refreshError = "monthly upstream call budget not available";
       } else {
-        const outcome = await fetchIts(service, key, async () => {
+        const outcome = await fetchIts(service, key, st, async () => {
           const attempt = Date.now();
           rollMonth(st, attempt);
           if (st.calls >= pacedCap(attempt, limit)) return false;
@@ -361,6 +402,8 @@ export class ItsCache {
           return true;
         });
         st.lastTransport = outcome.transport;
+        if (!outcome.ok && outcome.nextPort) st.preferredPort = outcome.nextPort;
+        st.singleProbe = !outcome.ok && !!outcome.singleProbe;
         const completed = Date.now();
         if (!outcome.ok && outcome.retryAt !== undefined && outcome.retryAt > completed) st.retryAt = outcome.retryAt;
         else delete st.retryAt;
@@ -368,7 +411,8 @@ export class ItsCache {
           fetchedAt: new Date(completed).toISOString(), upstream: outcome.data, count: itemsOf(outcome.data)!.length,
         } : undefined;
         const sample = observation(service, candidate, completed);
-        if (sample && candidate) {
+        if (sample && candidate && outcome.ok) {
+          st.preferredPort = outcome.port;
           // A confirmed empty incident list clears the old one.
           st.snapshot = candidate;
           st.lastSuccessAt = completed;
@@ -407,7 +451,10 @@ export class ItsCache {
     const sample = observation(service, st.snapshot, at);
     const error = refreshError ?? st.lastError;
     if (!sample || !st.snapshot) {
-      return {status: 503, body: {
+      const next = Math.max(st.nextAttemptAt, (st.lastAttemptAt ?? last) + REFRESH,
+        nextBudgetAt(at, st.calls, limit));
+      const retrySeconds = Math.min(86400,Math.max(60, Math.ceil((next-at)/1000)));
+      return {status: 503, retrySeconds, body: {
         ...meta, error: "No recent ITS observation", reason: error ?? "observation unavailable",
         fetchedAt: null, observedAt: null, ageSeconds: null, stale: true, count: 0, items: [],
       }};

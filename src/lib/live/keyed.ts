@@ -1,23 +1,20 @@
 import { cached } from "@/lib/live/cache";
 import { getKmaWeather } from "@/lib/live/kma";
-import { getWaterLevel, waterRelayUrl } from "@/lib/live/water";
-import { airKoreaKey, gbisKey, hrfcoKey, itsKey, kmaKey } from "@/lib/live/keys";
-import { busProxyBase, dataProxyBase, proxyUrl } from "@/lib/live/proxy";
-import { fetchJson, fetchText, sanitizeError } from "@/lib/live/sanitize";
-import { dataGoKrUrl } from "@/lib/live/service-key";
+import { getWaterLevel, waterRelayUrl, waterCacheTtl } from "@/lib/live/water";
+import { airKoreaKey, hrfcoKey, kmaKey } from "@/lib/live/keys";
+import { arrivalsEnabled, busProxyBase, dataProxyBase, relayConfigured } from "@/lib/live/proxy";
+import { fetchJson, sanitizeError } from "@/lib/live/sanitize";
+import { itsExpiresAt } from "@/lib/live/traffic-time";
 
 const KMA_NX = 62;
 const KMA_NY = 118;
-
-// collect_live.py에 적힌 거점 정류장 번호. 실시간 키 검증 전제이며, 응답이 없으면 도착 정보를 만들지 않습니다.
-const GBIS_STATIONS = ["223000537", "223000126", "223000437", "223000345", "223000329"];
 
 export type FeedState = {
   id: string;
   label: string;
   env_var: string;
   connected: boolean;
-  status: "needs_key" | "active" | "error";
+  status: "needs_key" | "active" | "error" | "partial" | "on_demand" | "disabled";
   refresh_cadence: string;
   signup_url: string;
   note?: string;
@@ -68,10 +65,8 @@ const SPECS = [
 ] as const;
 
 function keyOf(name: string) {
-  if (name === "GBIS_API_KEY") return gbisKey();
   if (name === "AIRKOREA_API_KEY") return airKoreaKey();
   if (name === "KMA_APIHUB_KEY") return kmaKey();
-  if (name === "ITS_API_KEY") return itsKey();
   if (name === "HRFCO_API_KEY") return hrfcoKey();
   return "";
 }
@@ -81,58 +76,43 @@ function directKey(name: string) {
   return keyOf(name);
 }
 
-function textOrNull(value: unknown) {
-  if (value == null) return null;
-  const text = String(value).trim();
-  return text ? text : null;
-}
-
-async function fetchGbis(apiKey: string) {
-  const arrivals: Array<Record<string, string | null>> = [];
-  const errors: string[] = [];
-  for (const stationId of GBIS_STATIONS) {
-    const url = dataProxyBase()
-      ? proxyUrl("/gbis/arrival", { stationId })
-      : apiKey
-        ? dataGoKrUrl("https://apis.data.go.kr/6410000/busarrivalservice/v2/getBusArrivalListv2", apiKey, {
-            stationId,
-            format: "json",
-          })
-        : "";
-    if (!url) throw new Error("버스 도착 응답이 없습니다");
-    try {
-      const text = await fetchText(url, 10000);
-      if (text.trim().startsWith("{")) {
-        const obj = JSON.parse(text) as {
-          response?: { msgBody?: { busArrivalList?: Array<Record<string, unknown>> | Record<string, unknown> } };
-        };
-        const raw = obj.response?.msgBody?.busArrivalList ?? [];
-        const items = Array.isArray(raw) ? raw : [raw];
-        for (const item of items.slice(0, 8)) {
-          arrivals.push({
-            station_id: stationId,
-            station_name: textOrNull(item.stationName ?? item.stationNm1),
-            route_name: textOrNull(item.routeName),
-            predict_min_1: textOrNull(item.predictTime1),
-            remain_stops_1: textOrNull(item.locationNo1),
-          });
-        }
-      }
-    } catch (error) {
-      errors.push(sanitizeError(error, apiKey));
-    }
-  }
-  if (!arrivals.length) throw new Error(errors[0] || "버스 도착 응답이 없습니다");
-  return { arrivals: arrivals.slice(0, 30) };
-}
-
 async function fetchIts(host: string) {
   const { getItsEvents, getItsTraffic, slowRoads } = await import("@/lib/live/its");
-  const [traffic, events] = await Promise.all([getItsTraffic(host), getItsEvents(host)]);
+  const [traffic, events] = await Promise.all([
+    getItsTraffic(host).catch(() => null),
+    getItsEvents(host).catch(() => null),
+  ]);
   return {
     traffic_links: traffic ? slowRoads(traffic.items, 12) : [],
     incidents: events?.items.slice(0, 12) ?? [],
-    fetched_at: traffic?.fetchedAt ?? null,
+    fetched_at: traffic && !traffic.stale && traffic.items.length ? traffic.fetchedAt : null,
+    incidents_fetched_at: events && !events.stale && !events.unavailable ? events.fetchedAt : null,
+    retrying: Boolean(traffic?.refreshFailed || events?.refreshFailed),
+  };
+}
+
+// A concurrent request or another feed may have delayed serialization.
+// An empty slow-road list or a confirmed zero-incident check is valid.
+function currentIts(feed: FeedState): FeedState {
+  if (feed.id !== "its_traffic" || feed.status !== "active") return feed;
+  const data = feed.data as Awaited<ReturnType<typeof fetchIts>>;
+  const now = Date.now();
+  const roads = itsExpiresAt(data.fetched_at, now) > now;
+  const events = itsExpiresAt(data.incidents_fetched_at, now) > now;
+  if (!roads && !events) return { ...feed, status: "error", data: undefined, note: "최근 10분 이내 소통·돌발 자료를 받지 못했습니다." };
+  return {
+    ...feed,
+    status: roads && events && !data.retrying ? "active" : "partial",
+    note: !roads ? "최근 10분 이내 도로 소통 자료를 받지 못했습니다." :
+      !events ? "최근 10분 이내 돌발 상황 자료를 받지 못했습니다." :
+      data.retrying ? "갱신이 늦어져 최근 10분 이내의 이전 관측을 표시합니다." : undefined,
+    data: {
+      traffic_links: roads ? data.traffic_links : [],
+      incidents: events ? data.incidents : [],
+      fetched_at: roads ? data.fetched_at : null,
+      incidents_fetched_at: events ? data.incidents_fetched_at : null,
+      traffic_available: roads, incidents_available: events,
+    },
   };
 }
 
@@ -197,7 +177,6 @@ async function fetchAirKorea(apiKey: string, host: string) {
 }
 
 async function loadFeed(id: (typeof SPECS)[number]["id"], apiKey: string, host: string) {
-  if (id === "gbis_bus") return fetchGbis(apiKey);
   if (id === "its_traffic") return fetchIts(host);
   if (id === "kma_weather") return apiKey && !dataProxyBase() ? fetchKma(apiKey) : getKmaWeather(host);
   if (id === "airkorea") return fetchAirKorea(apiKey, host);
@@ -209,6 +188,20 @@ export async function getKeyedFeeds(waterOnly = false, host = ""): Promise<FeedS
   const out: FeedState[] = [];
   for (const spec of SPECS) {
     if (waterOnly && spec.id !== "hrfco_water") continue;
+    // GBIS arrivals belong to a chosen platform. Never spend quota on
+    // unrelated stops or claim a successful observation in this directory.
+    if (spec.id === "gbis_bus") {
+      const enabled = arrivalsEnabled(host);
+      const connected = enabled && relayConfigured(busProxyBase(host));
+      out.push({
+        id: spec.id, label: spec.label, env_var: spec.env, refresh_cadence: spec.cadence,
+        signup_url: spec.signup, connected,
+        status: !enabled ? "disabled" : connected ? "on_demand" : "needs_key",
+        note: !enabled ? "버스 도착 조회가 꺼져 있습니다." : connected ?
+          "정류장을 선택하면 해당 정류장 도착 정보를 조회합니다." : "버스 도착 정보를 연결하지 못했습니다.",
+      });
+      continue;
+    }
     const apiKey = directKey(spec.env);
     const proxied = spec.id === "hrfco_water"
       ? Boolean(waterRelayUrl(host, apiKey))
@@ -216,7 +209,7 @@ export async function getKeyedFeeds(waterOnly = false, host = ""): Promise<FeedS
         ? Boolean(busProxyBase(host))
         : Boolean(dataProxyBase());
     // Emergency messages use the dedicated, opt-in /api/safety route only.
-    if (spec.id === "gbis_bus" || (spec.id === "its_traffic" && !proxied) || (!apiKey && !proxied)) {
+    if ((spec.id === "its_traffic" && !relayConfigured(busProxyBase(host))) || (!apiKey && !proxied)) {
       out.push({
         id: spec.id,
         label: spec.label,
@@ -230,7 +223,8 @@ export async function getKeyedFeeds(waterOnly = false, host = ""): Promise<FeedS
       continue;
     }
     try {
-      const data = await cached(`feed:${spec.id}`, spec.ttl, () => loadFeed(spec.id, apiKey, host));
+      const ttl = spec.id === "hrfco_water" && proxied ? waterCacheTtl(spec.ttl) : spec.ttl;
+      const data = await cached(`feed:${spec.id}`, ttl, () => loadFeed(spec.id, apiKey, host));
       out.push({
         id: spec.id,
         label: spec.label,
@@ -254,5 +248,5 @@ export async function getKeyedFeeds(waterOnly = false, host = ""): Promise<FeedS
       });
     }
   }
-  return out;
+  return out.map(currentIts);
 }

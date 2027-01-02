@@ -4,6 +4,7 @@ import { retryDeadline } from "./relay-guard.ts";
 const GAUGE = "1101645";
 const TTL = 600;
 const INFO_TTL = 24 * 60 * 60;
+const PENDING_MS = 15_000;
 const TEN_MINUTES = TTL * 1000;
 
 type Row = Record<string, unknown>;
@@ -24,10 +25,13 @@ type Attempt = {at: number; reason: Reason; retryAt?: number};
 type Diagnostic = {reason: Reason; attemptedAt: string; retryAfterSeconds: number};
 
 function diagnostic(at: number, reason: Reason, retryAt = 0): Diagnostic {
+  // The upstream attempt remains locked for ten minutes. A pending relay read
+  // can finish in the background, so clients may check the stored result sooner.
+  const interval = reason === "pending" ? PENDING_MS : TEN_MINUTES;
   return {
     reason,
     attemptedAt: new Date(at).toISOString(),
-    retryAfterSeconds: Math.max(0, Math.ceil((Math.max(at + TEN_MINUTES, retryAt) - Date.now()) / 1000)),
+    retryAfterSeconds: Math.max(0, Math.ceil((Math.max(at + interval, retryAt) - Date.now()) / 1000)),
   };
 }
 
@@ -308,7 +312,7 @@ export class HrfcoCache {
       let problem: Diagnostic | undefined;
       if (!sample || at > sample.fetched) {
         let reason = typeof attempted === "object" ? attempted.reason : "unavailable";
-        if (reason === "pending" && now - at > 15_000) reason = "interrupted";
+        if (reason === "pending" && now - at >= PENDING_MS) reason = "interrupted";
         problem = diagnostic(at, reason, retryAt);
       } else if (now - currentTime(sample) >= 6 * TEN_MINUTES) {
         problem = diagnostic(last, "no-recent-observation");

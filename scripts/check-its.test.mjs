@@ -13,7 +13,7 @@ const fake = {
   "@/lib/live/keys": "export const itsKey = () => globalThis.itsTest.credential;",
   "@/lib/db": "export const sql = (...args) => globalThis.itsTest.sql(...args);",
   "@/lib/live/proxy": "export const dataProxyBase = () => 'https://test.invalid';",
-  "@/lib/live/sanitize": "export const fetchJson = () => globalThis.itsTest.relay();",
+  "@/lib/live/sanitize": "export const fetchGatewayText = async () => ({ok:true, text:JSON.stringify(await globalThis.itsTest.relay())});",
 };
 registerHooks({
   resolve(name, context, next) {
@@ -211,23 +211,27 @@ test("#144 돌발 0건은 이전 통제 해제이며 실패시 마지막 유효 
   assert.deepEqual(initial.items,[incident]);
   t.mock.timers.tick(60_000);
   load.mock.mockImplementation(()=>{throw Error("offline")});
-  assert.deepEqual(await Promise.all([getItsEvents(),getItsEvents()]),[initial,initial]);
+  const prior={...initial,refreshFailed:true};
+  assert.deepEqual(await Promise.all([getItsEvents(),getItsEvents()]),[prior,prior]);
   assert.equal(load.mock.callCount(),2);
   t.mock.timers.tick(1_000);
   assert.equal(await getItsEvents(),null);
   assert.equal(load.mock.callCount(),2);
-  t.mock.timers.tick(9_000);
-  load.mock.mockImplementation(()=>({fetchedAt:at(70_000),items:[incident]}));
+  t.mock.timers.tick(58_999);
+  assert.equal(await getItsEvents(),null);
+  assert.equal(load.mock.callCount(),2);
+  t.mock.timers.tick(1);
+  load.mock.mockImplementation(()=>({fetchedAt:at(120_000),items:[incident]}));
   assert.deepEqual((await getItsEvents()).items,[incident]);
   t.mock.timers.tick(60_000);
-  load.mock.mockImplementation(()=>({fetchedAt:at(130_000),body:{items:[]}}));
+  load.mock.mockImplementation(()=>({fetchedAt:at(180_000),body:{items:[]}}));
   const clear=await getItsEvents();
-  assert.deepEqual(clear,{items:[],fetchedAt:at(130_000),stale:false});
+  assert.deepEqual(clear,{items:[],fetchedAt:at(180_000),stale:false});
   assert.deepEqual(await getItsEvents(),clear);
   assert.equal(load.mock.callCount(),4);
   for(const invalid of [{},{items:null},{items:[],error:"offline"},{items:[],unavailable:true},
-    {items:[],stale:true},{items:[],fetchedAt:at(131_000)},{items:[],fetchedAt:undefined}]){
-    load.mock.mockImplementation(()=>({fetchedAt:at(130_000),...invalid}));
+    {items:[],stale:true},{items:[],fetchedAt:at(181_000)},{items:[],fetchedAt:undefined}]){
+    load.mock.mockImplementation(()=>({fetchedAt:at(180_000),...invalid}));
     assert.equal(await (await worker()).getItsEvents(),null);
   }
 });

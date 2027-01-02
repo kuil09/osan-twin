@@ -9,7 +9,7 @@ const speed = (createdDate, roadName="시험로") => ({roadName, createdDate, sp
 const ok = items => Response.json({body:{items}});
 
 function fixture(t, handler, prior, time=start, env={}) {
-  let state=prior, now=time;
+  let state=prior, now=time, retry;
   t.mock.method(Date, "now", () => now);
   const send=t.mock.method(globalThis,"fetch",handler);
   const storage={get:async()=>structuredClone(state),put:async(_,s)=>{state=structuredClone(s)}};
@@ -18,6 +18,7 @@ function fixture(t, handler, prior, time=start, env={}) {
   return {
     read:async(service="traffic")=>{
       const res=await cache.fetch(new Request("https://test.invalid/?service="+service));
+      retry=res.headers.get("Retry-After");
       const data=await res.json();
       assert.equal(JSON.stringify([data,state]).includes(key),false);
       assert.equal("upstream" in data,false);
@@ -27,6 +28,7 @@ function fixture(t, handler, prior, time=start, env={}) {
     restart:()=>{cache=new ItsCache({storage},env)},
     advance:ms=>{now+=ms},
     calls:()=>send.mock.callCount(),
+    retry:()=>retry,
     state:()=>structuredClone(state),
   };
 }
@@ -426,4 +428,95 @@ test("503 본문을 읽을 수 없어도 제공처의 대기 중에는 다른 �
   await f.read();
   assert.equal(f.calls(),1);
   assert.equal(f.state().nextAttemptAt,start+30*minute);
+});
+
+test("대체 포트에서 유효한 돌발을 받으면 재시작 후에도 성공한 주소를 먼저 쓴다",async t=>{
+  const ports=[];
+  const f=fixture(t,url=>{
+    ports.push(new URL(url).port || "443");
+    return ports.length===1 ? new Response(null,{status:502}) : ok([]);
+  });
+  assert.equal((await f.read("events")).stale,false);
+  assert.deepEqual(ports,["9443","443"]);
+  assert.equal(f.retry(),null);
+  f.restart();
+  f.advance(5*minute);
+  assert.equal((await f.read("events")).refresh.upstreamCallsThisMonth,3);
+  assert.deepEqual(ports,["9443","443","443"]);
+});
+
+test("두 연결이 모두 시간 초과면 한 포트씩 번갈아 확인하고 복구 후 선호 포트를 갱신한다",async t=>{
+  const ports=[];
+  const f=fixture(t,url=>{
+    ports.push(new URL(url).port || "443");
+    if (ports.length<4) throw new DOMException("timeout","TimeoutError");
+    return ok([]);
+  });
+  await Promise.all(Array.from({length:80},()=>f.read("events")));
+  assert.deepEqual(ports,["9443","443"]);
+  assert.equal(f.retry(),"300");
+  f.advance(5*minute);
+  await f.read("events");
+  assert.deepEqual(ports,["9443","443","9443"]);
+  assert.equal(f.retry(),"600");
+  f.advance(10*minute);
+  assert.equal((await f.read("events")).stale,false);
+  assert.equal(f.state().singleProbe,false);
+  f.advance(5*minute);
+  await f.read("events");
+  assert.deepEqual(ports,["9443","443","9443","443","443"]);
+});
+
+test("월 중 다음 사용 가능 시각 전 503은 남은 대기를 알려 주고 포트를 바꿔도 초과하지 않는다",async t=>{
+  const ports=[];
+  const f=fixture(t,url=>{
+    ports.push(new URL(url).port || "443");
+    if (ports.length===1) throw Error("refused");
+    return ok([]);
+  },{calls:29,month:"2027-03",failures:0,nextAttemptAt:0});
+  await f.read("events");
+  const delta=Math.ceil(31*86_400_000/871)-minute;
+  assert.equal(f.retry(),String(Math.ceil(delta/1000)));
+  assert.equal(f.calls(),1);
+  f.advance(delta-1);
+  assert.equal((await f.read("events")).stale,true);
+  assert.equal(f.calls(),1);
+  f.advance(1);
+  assert.equal((await f.read("events")).refresh.upstreamCallsThisMonth,31);
+  assert.deepEqual(ports,["9443","443"]);
+});
+
+for (const [label,body] of [
+  ["누락된 총계",{items:null}],["비어 있는 총계",{totalCount:null}],
+  ["널 목록",{totalCount:1,items:null}],["빈 배열",{totalCount:"1",items:[]}],
+  ["비어 있는 하위 목록",{totalCount:4,items:{item:null}}],["중첩 배열",{items:[[]]}],
+]) test("돌발 "+label+" 응답으로 기존 통제 정보를 지우지 않는다",async t=>{
+  let step=0;
+  const f=fixture(t,()=>++step===1 ? ok([{message:"통제"}]) : Response.json({body}));
+  const first=await f.read("events");
+  f.advance(5*minute);
+  const second=await f.read("events");
+  assert.deepEqual(first.items,second.items);
+  assert.equal(second.observedAt,first.observedAt);
+  assert.ok(second.lastRefreshError);
+});
+test("제공자가 명시한 0건과 확인 건수가 양수인 빈 목록을 구별한다",async t=>{
+  const f=fixture(t,()=>Response.json({body:{items:null,totalCount:"0"}}));
+  const sample=await f.read("events");
+  assert.equal(sample.stale,false);
+  assert.equal(sample.count,0);
+});
+test("손상된 당월 카운터로는 요청하지 않고 다음 달에는 정상화한다",async t=>{
+  const f=fixture(t,()=>ok([]),{month:"2027-03",failures:0,nextAttemptAt:0});
+  assert.ok((await f.read("events")).stale);
+  assert.equal(f.retry(),"86400");
+  assert.equal(f.calls(),0);
+  f.advance(31*86_400_000);
+  assert.equal((await f.read("events")).refresh.upstreamCallsThisMonth,1);
+});
+
+test("크기 제한을 초과하는 성공 응답은 본문 처리와 추가 포트 요청을 중단한다",async t=>{
+  const f=fixture(t,()=>Response.json({body:{items:[]}},{headers:{"Content-Length":"9000000"}}));
+  assert.ok((await f.read("events")).stale);
+  assert.equal(f.calls(),1);
 });

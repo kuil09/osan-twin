@@ -1,5 +1,5 @@
 import { GAUGE_CODE, GAUGE_NAME, observation, waterAge, WATER_INTERVAL } from "./water-reading";
-import { busProxyBase, proxyUrl } from "@/lib/live/proxy";
+import { busProxyBase, providerFetch, proxyUrl } from "@/lib/live/proxy";
 import { fetchJson } from "@/lib/live/sanitize";
 
 export type WaterPoint = {
@@ -40,6 +40,7 @@ export type WaterLevel = {
 };
 
 type ProxyWater = {
+  diagnostic?: {reason?: string};
   stale?: boolean;
   source?: string;
   gauge?: {
@@ -167,20 +168,60 @@ export function waterRelayUrl(host: string, apiKey: string) {
   return base ? base + "/hrfco/waterlevel" : "";
 }
 
-// feed:hrfco_water owns the ten-minute cache and request coalescing. The relay
-// already retries upstream failures. Never multiply those attempts here.
+// One public gauge, one shared server deadline. A failed refresh cannot
+// overwrite the previous observation. Keep an elapsed deadline until the next
+// success so that a pending sample cannot regain the normal ten-minute TTL.
+let relayCheck: { at:number; failed:boolean } | undefined;
+
+export function waterRetrySeconds() {
+  return relayCheck ? Math.max(0, Math.ceil((relayCheck.at-Date.now())/1000)) : undefined;
+}
+
+export function waterCacheTtl(normal: number) {
+  if (!relayCheck) return normal;
+  if (relayCheck.at <= Date.now()) return 0;
+  // A blocked call must not restart the generic 10s failure cache.
+  if (relayCheck.failed) throw new Error("최근 오산천 수위 조회 실패");
+  return normal;
+}
+
+async function relayWater(url: string) {
+  const response = await providerFetch(url, {
+    cache:"no-store", redirect:"error", signal:AbortSignal.timeout(8000),
+    headers:{Accept:"application/json"},
+  });
+  if (!response.ok) {
+    // Only accept the relay's bounded delta-seconds. Do not forward the
+    // upstream error body, URL, headers or credentials to the browser.
+    const raw = response.headers.get("Retry-After")?.trim() ?? "";
+    const seconds = /^\d{1,5}$/.test(raw) ? Number(raw) : 0;
+    if ((response.status === 429 || response.status === 503) && seconds > 0 && seconds <= 86400) {
+      relayCheck = {at: Date.now() + seconds * 1000, failed:true};
+    }
+    await response.body?.cancel().catch(()=>{});
+    throw new Error("Water relay unavailable");
+  }
+  const payload = await response.json() as ProxyWater;
+  const reading = normalize(payload);
+  relayCheck = payload.diagnostic?.reason === "pending" ? {at:Date.now()+60_000, failed:false} : undefined;
+  return reading;
+}
+
+// feed:hrfco_water coalesces requests. The relay owns upstream retries.
 export async function getWaterLevel(apiKey = "", host = "") {
+  const url = waterRelayUrl(host, apiKey);
   const started = Date.now();
   try {
-    const url = waterRelayUrl(host, apiKey);
-    if (url) return normalize(await fetchJson<ProxyWater>(url, 8000));
+    if (url) return await relayWater(url);
     if (!apiKey) throw new Error("오산천 수위 연결이 없습니다");
     const base = "https://api.hrfco.go.kr/" + encodeURIComponent(apiKey) + "/waterlevel/";
     const [levels, stations] = await Promise.all([
       fetchJson<{content?:RawRow[]}>(base + "list/10M.json", 8000),
       fetchJson<{content?:RawRow[]}>(base + "info.json", 5000).catch(()=>null),
     ]);
-    return directWater(levels.content ?? [], stations?.content ?? []);
+    const reading = directWater(levels.content ?? [], stations?.content ?? []);
+    relayCheck = undefined;
+    return reading;
   } catch (error) {
     const timeout = error instanceof Error && ["AbortError","TimeoutError"].includes(error.name);
     console.warn("[hrfco_water]", { timeout, elapsedMs: Date.now()-started });

@@ -99,7 +99,7 @@ test("하류 8초 시간 초과 후에도 관측값을 보존하고 보조 정�
   t.mock.timers.tick(5000);
   const early=await abandoned;
   assert.equal(early.status,503);
-  assert.equal(early.headers.get("Retry-After"),"595");
+  assert.equal(early.headers.get("Retry-After"),"10");
   assert.equal((await early.json()).diagnostic.reason,"pending");
   t.mock.timers.tick(3100);
   levels(reply(point));
@@ -240,6 +240,24 @@ test("진행 중 표시 뒤 실제 시간 초과 진단으로 바뀌고 중복 �
     reason:"timeout",attemptedAt:new Date(start).toISOString(),retryAfterSeconds:588,
   });
   assert.equal(f.source.reads,1);
+});
+
+test("진행 중 대기 종료 시각에도 중계기 재시작이 원기관 10분 제한을 풀지 않는다", async t=>{
+  const f=fixture(t);
+  f.db.set("attempt",{at:start,reason:"pending"});
+  t.mock.timers.tick(5000);
+  assert.equal((await f.read()).headers.get("Retry-After"),"10");
+  f.restore();
+  t.mock.timers.tick(10000);
+  const response=await f.read();
+  assert.equal(response.headers.get("Retry-After"),"585");
+  assert.equal((await response.json()).diagnostic.reason,"interrupted");
+  assert.equal(f.source.reads,0);
+  t.mock.timers.tick(585000);
+  f.source.levels=()=>reply({...point,ymdhm:"202703010010"});
+  assert.equal((await f.read()).status,200);
+  assert.equal(f.source.reads,1);
+  await f.finish();
 });
 
 test("기존 숫자 형태의 시도 기록도 배포 뒤 남은 제한시간을 보존한다",async t=>{
