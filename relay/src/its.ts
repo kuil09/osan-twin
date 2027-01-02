@@ -35,7 +35,9 @@ const ERROR_BACKOFF_MAX = HOUR;
 const DEFAULT_MONTHLY_CAP = 900;
 // Two HTTPS transports per five-minute slot in the longest possible month.
 const MAX_USEFUL_CAP = 2 * 31 * 24 * HOUR / REFRESH;
-const UPSTREAM_TIMEOUT = 6000; // Both attempts must fit the 15s app deadline.
+// Leave room for the app and gateway within the 15s caller deadline.
+const UPSTREAM_TIMEOUT = 6000;
+const SINGLE_TIMEOUT = 11000;
 const MAX_BODY = 5 * 1024 * 1024;
 
 type Bbox = typeof OSAN;
@@ -248,7 +250,7 @@ type FetchOutcome =
 
 // Each transport consumes budget, even on timeout. Never follow a redirect or
 // copy its Location, response text or exception message into diagnostics.
-async function fetchIts(service: ItsService, key: string, state: State, reserve: () => Promise<boolean>): Promise<FetchOutcome> {
+async function fetchIts(service: ItsService, key: string, state: State, limit: number, reserve: () => Promise<boolean>): Promise<FetchOutcome> {
   const spec = SERVICES[service];
   const query = new URLSearchParams({ apiKey: key, ...spec.params, ...bboxParams(spec.bbox) });
   const failures: string[] = [];
@@ -256,7 +258,10 @@ async function fetchIts(service: ItsService, key: string, state: State, reserve:
   // After both timed out, alternate one probe per backoff until one responds.
   const first = state.preferredPort === 443 ? 443 : 9443;
   const other: Port = first === 9443 ? 443 : 9443;
-  const ports: Port[] = state.singleProbe ? [first] : [first,other];
+  // When pacing leaves one slot, give it the unused fallback time. A
+  // month/slot boundary crossed in flight must not trigger a second call.
+  const single = state.singleProbe || state.calls + 1 >= pacedCap(Date.now(),limit);
+  const ports: Port[] = single ? [first] : [first,other];
   const attempted: Port[] = [];
   let transportErrors = 0;
   let retryAt: number | undefined;
@@ -273,7 +278,7 @@ async function fetchIts(service: ItsService, key: string, state: State, reserve:
         method: "GET",
         redirect: "manual",
         headers: { "User-Agent": "osan-digital-twin/2.0", Accept: "application/json" },
-        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT),
+        signal: AbortSignal.timeout(single ? SINGLE_TIMEOUT : UPSTREAM_TIMEOUT),
       });
       if (!res.ok) {
         failures.push(transport + " HTTP " + res.status);
@@ -323,7 +328,8 @@ async function fetchIts(service: ItsService, key: string, state: State, reserve:
     }
   }
   const offline = transportErrors === attempted.length && transportErrors > 0;
-  const exhausted = attempted.length === 1 && failures.length > 1;
+  const exhausted = attempted.length === 1 &&
+    (failures.length > 1 || (single && !retryAt && /HTTP [35]\d\d/.test(failures[0])));
   return {
     ok: false, error: failures.join("; "), retryAt, transport:"https:"+attempted.join(","),
     singleProbe: offline && (attempted.length === 2 || state.singleProbe),
@@ -428,7 +434,7 @@ export class ItsCache {
       } else if (st.calls >= pacedCap(now, limit)) {
         refreshError = "monthly upstream call budget not available";
       } else {
-        const outcome = await fetchIts(service, key, st, async () => {
+        const outcome = await fetchIts(service, key, st, limit, async () => {
           const attempt = Date.now();
           rollMonth(st, attempt);
           if (st.calls >= pacedCap(attempt, limit)) return false;

@@ -133,6 +133,15 @@ test("동시 실행 중 한 건만 원본에 접근한다. 운영자 조회는 �
   await seed("origin-budget-v1-gg",{day:Math.floor(Date.parse(day)/86400000),used:20,until:0});
   const row={used:30,limit:900,allowed:30,blocked:"pacing",retryAt:Date.now()+180_000};
   t.mock.method(globalThis,"fetch",async (url,req)=>{
+    if(url==="https://osan-twin-data.under-09.workers.dev/ops/status"){
+      relay++;
+      assert.equal(req.headers.get("authorization"),"Bearer "+key);
+      assert.equal(req.redirect,"error");
+      assert.equal(req.cache,"no-store");
+      const metric={used:1,limit:100,allowed:20,reason:key,system:token,stop:read,attemptedAt:Date.now()-1000};
+      const data=Object.fromEntries(["gbisArrival","gbisLocation","tagoLocation","tagoRoutes","weather","air","cameras","clinic","pharmacy"].map(k=>[k,metric]));
+      return Response.json({...data,water:{observedAt:Date.now()-1200000,successAt:Date.now()-1000,count:50,location:key}});
+    }
     if(url==="https://osan-twin-data.under-09.workers.dev/its/status"){
       relay++;
       assert.equal(req.headers.get("authorization"),"Bearer "+key);
@@ -168,6 +177,7 @@ test("동시 실행 중 한 건만 원본에 접근한다. 운영자 조회는 �
   assert.equal(relay,1);
   assert.equal(gets,catalog.items.length);
   assert.equal(view.budgets.length,5);
+  assert.match(view.items.find(x=>x.id==="daily").detail,/점검 당시 잡아바 채용 · 학사일정 · 공공데이터포털/);
   assert.equal(view.budgets.find(x=>x.name==="경기데이터드림").used,20);
   assert.equal(view.items.find(x=>x.id==="schools").state,"attention");
   assert.equal(view.items.find(x=>x.id==="jobs").count,11);
@@ -175,6 +185,16 @@ test("동시 실행 중 한 건만 원본에 접근한다. 운영자 조회는 �
   assert.equal(view.items.find(x=>x.id==="events").count,0);
   assert.equal(view.changes.length,2);
   for(const word of [token,key,read,"never-export","changed-data","partialBody","payload"])assert.ok(!JSON.stringify(view).includes(word));
+  const v2=await get({"x-osan-freshness":"2"});
+  assert.equal(v2.status,200);
+  const {freshness:extended}=await v2.json();
+  assert.equal(extended.items.length,view.items.length+10);
+  assert.ok(extended.items.every(item=>/^[a-z0-9-]{1,40}$/.test(item.id)));
+  assert.equal(extended.budgets.length,14);
+  assert.equal(extended.items.find(x=>x.id==="water").state,"attention");
+  assert.equal(extended.items.find(x=>x.id==="gbis-arrival").attemptedAt,undefined);
+  assert.equal(relay,3);
+  for(const word of [token,key,read,"never-export","changed-data","partialBody","payload"])assert.ok(!JSON.stringify(extended).includes(word));
   globalThis.mockSql=()=>Promise.reject(Error("private"));
   const unhealthy=await freshness();
   assert.equal(unhealthy.items.find(x=>x.id==="daily").state,"error");
@@ -200,6 +220,7 @@ test("한국 오전 6시 3분에 미실행을 경고하고, 전날 명부와 월
   assert.equal(get("academies").state,"waiting");
   assert.equal(get("jobs").state,"attention");
   assert.equal(get("jobs").successAt,undefined);
+  assert.equal(get("jobs").retryAt,before+119*minute);
   assert.equal(get("budget-neis"),undefined);
   assert.equal(get("budget-gg").state,"error");
   assert.equal(get("pay").status,"오늘 검토본");
@@ -209,4 +230,29 @@ test("한국 오전 6시 3분에 미실행을 경고하고, 전날 명부와 월
   assert.equal(status(600000),"waiting");
   assert.equal(status(-1),"waiting");
   assert.equal(get("jobs-archive",Date.parse("2027-01-15T00:00:00+09:00")).state,"error");
+});
+
+test("교통·공공 원본 관측과 단순 호출 기록은 구분하고 시각과 건수는 유효한 값만 쓴다",()=>{
+  const now=Date.parse("2027-01-02T18:00:00+09:00"), h=3600000;
+  const base={used:1,limit:12,allowed:5};
+  const view=freshnessView(now,[],null,{
+    gbisArrival:{...base,used:5,reason:"quota",count:45,successAt:now},
+    gbisLocation:{...base,used:12,reason:"quota"},tagoRoutes:{...base,used:0},
+    tagoLocation:{...base,reason:"unavailable"},water:{observedAt:now-h,successAt:now,count:72},
+    cameras:{...base,count:9,attemptedAt:now-2*h},weather:{...base,observedAt:now-2*h,successAt:now-h},
+    clinic:{...base,count:0,successAt:now-12*h+1},pharmacy:{...base,successAt:now-12*h},
+    air:{...base,observedAt:now+1,successAt:now},
+  });
+  const item=id=>view.items.find(r=>r.id===id);
+  for(const [id,state] of Object.entries({"gbis-arrival":"waiting","gbis-location":"error","tago-routes":"waiting",
+    "tago-location":"error",water:"attention",cameras:"waiting",weather:"attention",clinic:"ok",pharmacy:"waiting",air:"waiting"}))
+    assert.equal(item(id).state,state,id);
+  assert.equal(item("gbis-arrival").successAt,undefined);
+  assert.equal(item("gbis-arrival").count,undefined);
+  assert.equal(item("cameras").count,undefined);
+  assert.equal(item("clinic").count,0);
+  assert.equal(item("air").observedAt,undefined);
+  assert.equal(item("weather").observedAt,now-2*h);
+  const missing=freshnessView(now,[],null,null);
+  assert.equal(missing.items.filter(x=>x.status==="중계기 상태 조회 실패").length,12);
 });

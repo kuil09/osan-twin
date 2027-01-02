@@ -1,6 +1,6 @@
 import { sql } from "@/lib/db";
 import { busProxyBase, providerFetch } from "@/lib/live/proxy";
-import { freshnessView, type FreshnessRow, type RelayStats } from "@/lib/live/freshness-view";
+import { freshnessView, type FreshnessRow, type RelayStats, type ServiceStats } from "@/lib/live/freshness-view";
 
 // Filter by the primary key, then project only job times, status, counts
 // and release field names. No compressed directories or school data leave SQL.
@@ -16,7 +16,7 @@ export async function summaries() {
     select id, jsonb_build_object('saved',saved,'day',p->'day','successAt',p->'successAt') ||
       case when id='daily-data-check-v1' then jsonb_build_object(
         'startedAt',p->'startedAt','finishedAt',p->'finishedAt','partial',p->'partial',
-        'directories',p->'directories','portal',p->'portal','portalSuccessAt',p->'portalSuccessAt')
+        'directories',p->'directories','calendar',p->'calendar','portal',p->'portal','portalSuccessAt',p->'portalSuccessAt')
       when id='neis-school-calendar-v1' then
         (select jsonb_build_object('checked',count(*),'successful',count(*) filter (where value->>'status'='ok'))
          from jsonb_each(p->'sources'))
@@ -28,17 +28,22 @@ export async function summaries() {
       end as metrics from selected`);
 }
 
-async function relayStats():Promise<RelayStats|null> {
+async function readRelay<T>(path:"/its/status"|"/ops/status"):Promise<T|null> {
   const base = busProxyBase("osan-twin.vercel.app");
   if (!base) return null;
-  const res = await providerFetch(base+"/its/status",{
-    headers:{Accept:"application/json"}, signal:AbortSignal.timeout(4000), redirect:"error", cache:"no-store",
+  const res = await providerFetch(base+path,{
+    headers:{Accept:"application/json"}, signal:AbortSignal.timeout(5000), redirect:"error", cache:"no-store",
   });
   return res.ok ? await res.json() : null;
 }
 
 // An outage in either source must not take down the other or usage counts.
-export async function freshness() {
-  const [rows,relay] = await Promise.all([summaries().catch(()=>null),relayStats().catch(()=>null)]);
-  return freshnessView(Date.now(),rows,relay);
+export async function freshness(extended=false) {
+  const [rows,relay,services] = await Promise.all([
+    summaries().catch(()=>null),
+    readRelay<RelayStats>("/its/status").catch(()=>null),
+    // v1 of the Mac viewer accepts at most twelve budget counters.
+    extended ? readRelay<ServiceStats>("/ops/status").catch(()=>null) : undefined,
+  ]);
+  return freshnessView(Date.now(),rows,relay,services);
 }

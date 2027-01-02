@@ -367,3 +367,142 @@ test("손상된 카운터는 예산을 초기화하지 않고 중단한다", asy
   assert.equal((await f.request("/airkorea")).status, 503);
   assert.equal(f.calls.mock.callCount(), 1);
 });
+
+async function status(f, family) {
+  const db = f.stores.get("osan-" + family);
+  const before = structuredClone(db);
+  const calls = f.calls.mock.callCount();
+  const ns = f.env.PUBLIC_READINGS_CACHE;
+  const res = await ns.get(ns.idFromName("osan-" + family)).fetch("https://readings.internal/status?family=" + family);
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get("Cache-Control"), /no-store/);
+  assert.equal(f.calls.mock.callCount(), calls);
+  assert.deepEqual(f.stores.get("osan-" + family), before ?? new Map());
+  const payload = await res.json();
+  const name = family === "kma" ? "weather" : family;
+  assert.deepEqual(Object.keys(payload), [name]);
+  return payload[name];
+}
+
+test("진단은 원본 조각과 인증 정보 없이 예산 장부 한 건만 읽고 가족·메서드를 고정한다", async t => {
+  const calls = t.mock.method(globalThis, "fetch", () => assert.fail("provider call"));
+  const reads = [];
+  const storage = {
+    async get(k) { reads.push(k); },
+    async put() { assert.fail("write"); }, async delete() { assert.fail("delete"); },
+  };
+  const cache = new PublicReadingCache({storage}, {});
+  const get = (q, method = "GET") => cache.fetch(new Request("https://readings.internal/status" + q, {method}));
+  for (const q of ["", "?family=weather", "?family=__proto__", "?family=air&family=air", "?family=air&nx=61"]) {
+    assert.equal((await get(q)).status, 400);
+  }
+  assert.equal((await get("?family=kma", "POST")).status, 400);
+  assert.deepEqual(reads, []);
+  assert.deepEqual(await (await get("?family=air")).json(), {air:{used:0, limit:168, reason:null}});
+  assert.deepEqual(reads, ["ledger"]);
+  storage.get = async () => { throw Error(fake); };
+  const outage = await get("?family=kma");
+  assert.equal(outage.status, 503);
+  assert.deepEqual(await outage.json(), {});
+  assert.equal(calls.mock.callCount(), 0);
+});
+
+test("시청 실황과 예보·인근 격자를 분리하고 재시작·한국 자정에도 원본 예약을 늘리지 않는다", async t => {
+  const nearMidnight = Date.parse("2027-01-02T23:58:00+09:00");
+  const f = environment(t, kma, nearMidnight);
+  await f.request("/kma/ultrafcst");
+  await f.request("/kma/ncst?nx=61&ny=118");
+  assert.deepEqual(await status(f,"kma"), {used:2,limit:504,reason:null});
+  await f.request("/kma/ncst");
+  f.advance(minute);
+  await f.request("/kma/vilage");
+  f.restart();
+  const details = {
+    attemptedAt:nearMidnight, successAt:nearMidnight, observedAt:Date.parse("2027-01-02T23:00:00+09:00"),
+    retryAt:Date.parse("2027-01-03T00:40:00+09:00"), limit:504, reason:null,
+  };
+  assert.deepEqual(await status(f,"kma"), {...details,used:4});
+  f.advance(minute);
+  assert.deepEqual(await status(f,"kma"), {...details,used:0});
+  assert.equal(f.calls.mock.callCount(),4);
+});
+
+test("오산동 PM 관측과 수신 시각을 나누고 최신 조회 실패·가족 공통 제한을 별도로 보고한다", async t => {
+  const replies = [
+    () => Response.json({response:{header:{resultCode:"00"}, body:{items:[
+      {dataTime:"2027-01-02 12:00",pm10Value:"-",pm25Value:" "},
+      {dataTime:"2027-01-02 11:00",pm10Value:"0",pm25Value:"-"},
+    ]}}}),
+    () => {throw new DOMException(fake,"TimeoutError");},
+    () => new Response(fake, {status:429,headers:{"Retry-After":"3100"}}),
+    () => new Response(fake, {status:403}),
+  ];
+  const f = environment(t, () => replies.shift()());
+  await f.request("/airkorea");
+  const base = {limit:168, successAt:start, observedAt:Date.parse("2027-01-02T11:00:00+09:00")};
+  assert.deepEqual(await status(f,"air"), {...base,used:1,attemptedAt:start,reason:null,retryAt:start+10*minute});
+  f.advance(10*minute);
+  await f.request("/airkorea");
+  assert.deepEqual(await status(f,"air"), {...base,used:2,attemptedAt:f.time(),reason:"timeout",retryAt:f.time()+minute});
+  f.advance(minute);
+  await f.request("/airkorea");
+  f.restart();
+  assert.deepEqual(await status(f,"air"), {...base,used:3,attemptedAt:f.time(),reason:"quota",retryAt:f.time()+3100000});
+  await f.request("/nmc/pharmacy?pageNo=2");
+  assert.deepEqual(await status(f,"pharmacy"), {used:1,limit:16,reason:"denied",retryAt:f.time()+30*minute});
+});
+
+test("미래·불가능한 시각과 기온 없는 실황은 관측 성공이 아니다", async t => {
+  const f = environment(t, async url => {
+    if (url.includes("Ncst")) {
+      const body = await kma(url).json();
+      body.response.body.items.item[0].category = "PTY";
+      return Response.json(body);
+    }
+    const body = await air().json();
+    body.response.body.items[0].dataTime = f.time() === start ? "2026-02-30 12:00" : "2027-01-02 13:00";
+    return Response.json(body);
+  });
+  for (const family of ["kma","air","air"]) {
+    await f.request(family==="air"?"/airkorea":"/kma/ncst");
+    const metric = await status(f,family);
+    assert.equal(metric.observedAt,undefined);
+    assert.equal(metric.successAt,undefined);
+    assert.equal(metric.reason,"unavailable");
+    if (family==="air") f.advance(10*minute);
+  }
+});
+
+test("대기 24시 정각은 다음날 자정으로 처리하고 개별 일 예산 소진 시 재개 시각을 보존한다", async t => {
+  const f = environment(t, async () => {
+    const data = await air().json();
+    data.response.body.items[0].dataTime = "2027-01-01 24:00";
+    return Response.json(data);
+  });
+  await f.request("/airkorea");
+  assert.equal((await status(f,"air")).observedAt, Date.parse("2027-01-02T00:00:00+09:00"));
+  f.stores.get("osan-air").get("ledger").calls.osan = 168;
+  f.advance(10*minute);
+  assert.equal((await status(f,"air")).reason, "quota");
+  assert.equal((await status(f,"air")).retryAt, Date.parse("2027-01-03T00:00:00+09:00"));
+  assert.equal(f.calls.mock.callCount(),1);
+});
+
+test("병의원과 약국은 오산 첫 쪽 행수와 전체 예약 수를 분리하고 구형 명부·잘못된 사유를 안전하게 처리한다", async t => {
+  const f = environment(t, url => url.includes("getParmacy") ? Response.json({response:{header:{resultCode:"03"}}}) :
+    Response.json({response:{header:{resultCode:"00"},body:{totalCount:2,items:{item:[
+      {dutyName:"병원",dutyAddr:"경기도 오산시"}, {dutyName:"다른 지역",dutyAddr:"화성시"},
+    ]}}}}));
+  await f.request("/nmc/clinic");
+  await f.request("/nmc/pharmacy");
+  f.advance(minute);
+  await f.request("/nmc/clinic?pageNo=4");
+  const base = {limit:16,attemptedAt:start,successAt:start,retryAt:start+720*minute,reason:null};
+  assert.deepEqual(await status(f,"clinic"), {...base,count:1,used:2});
+  assert.deepEqual(await status(f,"pharmacy"), {...base,count:0,used:1});
+  const ledger = f.stores.get("osan-clinic").get("ledger");
+  ledger.records["/nmc/clinic:1"] = {parts:1,expires:start+720*minute,retryAt:0,failures:0};
+  assert.deepEqual(await status(f,"clinic"), {limit:16,used:2,successAt:start,retryAt:start+720*minute,reason:null});
+  Object.assign(ledger.records["/nmc/clinic:1"], {reason:fake,count:fake,attemptedAt:fake,observedAt:fake});
+  assert.deepEqual(await status(f,"clinic"), {limit:16,used:2,successAt:start,retryAt:start+720*minute,reason:"unavailable"});
+});

@@ -128,9 +128,54 @@ const PATHS = new Set([
   "/its/events",
   "/its/cameras",
   "/its/status",
+  "/ops/status",
   "/hrfco/waterlevel",
   "/safekorea/sms",
 ]);
+
+// Read only fixed aggregate rows. An unavailable family must not obscure
+// a different provider. Do not forward any field that is not a counter,
+// timestamp, or enumerated reason, even during a rolling deployment.
+async function extraStatus(env: Env) {
+  async function metric(source:()=>Promise<Response>, keys:Record<string,string>) {
+    const result:Record<string,Record<string,number|string>|null> = {};
+    for (const name of Object.values(keys)) result[name]=null;
+    try {
+      const res=await source();
+      if (!res.ok) return result;
+      const rows=await res.json<Record<string,Record<string,unknown>>>();
+      for (const [key,name] of Object.entries(keys)) {
+        const raw=rows?.[key];
+        if (!raw || typeof raw!=="object" || Array.isArray(raw)) continue;
+        const values:Record<string,number|string>={};
+        for (const field of ["used","limit","allowed","attemptedAt","successAt","observedAt","retryAt","count"]) {
+          const n=raw[field];
+          if (typeof n==="number" && Number.isSafeInteger(n) && n>=0 && n<1e14) values[field]=n;
+        }
+        const reason=raw.reason;
+        if (typeof reason==="string" && ["quota","denied","timeout","unavailable"].includes(reason)) values.reason=reason;
+        result[name]=values;
+      }
+    } catch { /* Fail just this group without exposing internal errors. */ }
+    return result;
+  }
+  const read=(family:string,key:string)=>metric(()=>{
+    const ns=env.PUBLIC_READINGS_CACHE;
+    return ns.get(ns.idFromName("osan-"+family)).fetch("https://readings.internal/status?family="+family);
+  },{[key]:key});
+  const parts=await Promise.all([
+    metric(()=>env.GBIS_CACHE.get(env.GBIS_CACHE.idFromName("gbis")).fetch("https://gbis-cache/status"),
+      {arrival:"gbisArrival",location:"gbisLocation"}),
+    metric(()=>env.TAGO_CACHE.get(env.TAGO_CACHE.idFromName("tago")).fetch("https://tago-cache/status"),
+      {location:"tagoLocation",routes:"tagoRoutes"}),
+    metric(()=>env.CAMERA_CACHE.get(env.CAMERA_CACHE.idFromName("osan-directory"),{locationHint:"apac"})
+      .fetch("https://camera-cache/status"),{cameras:"cameras"}),
+    metric(()=>env.HRFCO_CACHE.get(env.HRFCO_CACHE.idFromName("hrfco-1101645"),{locationHint:"apac"})
+      .fetch("https://gauge.internal/status"),{water:"water"}),
+    read("kma","weather"), read("air","air"), read("clinic","clinic"), read("pharmacy","pharmacy"),
+  ]);
+  return Response.json(Object.assign({},...parts),{headers:{"Cache-Control":"private, no-store"}});
+}
 
 type ReadingsEnv = Env & { PUBLIC_READINGS_CACHE?: DurableObjectNamespace };
 
@@ -361,7 +406,7 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
     }
   }
 
-  if (path === "/its/traffic" || path === "/its/events" || path === "/its/cameras" || path === "/its/status") {
+  if (path === "/its/traffic" || path === "/its/events" || path === "/its/cameras" || path === "/its/status" || path === "/ops/status") {
     const bad = checkParams(url.searchParams, []);
     if (bad) return error(400, bad);
     try {
@@ -372,6 +417,7 @@ async function handle(request: Request, env: Env, ctx: ExecutionContext): Promis
       console.error(JSON.stringify({ message: "rate limiter unavailable" }));
       return error(503, "Rate limiter unavailable");
     }
+    if (path === "/ops/status") return extraStatus(env);
     if (path === "/its/status") {
       const entries = await Promise.all((["traffic", "events"] as const).map(async service => {
         const stub = env.ITS_CACHE.get(env.ITS_CACHE.idFromName("its-" + service));

@@ -163,6 +163,31 @@ function budgetPeriod(now:number){
   };
 }
 
+// Report only the saved directory's usable row count and anonymous counters.
+// attemptedAt is the reservation time. A completion timestamp is not stored.
+function cameraMetric(st:Directory|undefined,now:number){
+  const {month,allowance:allowed,end}=budgetPeriod(now);
+  if(st!==undefined && (!st || !/^\d{4}-\d{2}$/.test(st.month) || st.month>month ||
+      !Number.isSafeInteger(st.calls) || st.calls<0)) return null;
+  const used=st?.month===month ? st.calls : 0;
+  const attemptedAt=st && Number.isSafeInteger(st.attemptedAt) && st.attemptedAt>0 && st.attemptedAt<=now
+    ? st.attemptedAt : null;
+  const groups=st?.groups ?? [];
+  const count=attemptedAt && now<attemptedAt+2*HOUR
+    ? groups.reduce((sum,g)=>sum+(Array.isArray(g.rows) ? g.rows.length : 0),0) : 0;
+  // A directory refresh reserves both road types together. The daily
+  // allowance is cumulative within the Korean month.
+  const limited=used+classes.length>allowed;
+  const midnight=(Math.floor((now+9*HOUR)/(24*HOUR))+1)*24*HOUR-9*HOUR;
+  const next=limited ? (used+classes.length>MAX_CALLS ? end : midnight) : 0;
+  const retryAt=Math.max(next,st && Number.isSafeInteger(st.next) ? st.next : 0);
+  const failed=groups.filter(g=>g.status!=="ok" && (g.retryAt===undefined || g.retryAt>now));
+  const reason=limited || failed.some(g=>g.detail==="quota" || g.status==="http-429") ? "quota"
+    : failed.some(g=>blocked(g) || g.status==="denied" || (!outage(g) && /^http-40[13](?:-|$)/.test(g.status))) ? "denied"
+    : failed.some(g=>g.status==="timeout") ? "timeout" : failed.length ? "unavailable" : null;
+  return {used,limit:MAX_CALLS,allowed,attemptedAt,retryAt:retryAt>now ? retryAt : null,count,reason};
+}
+
 export class TrafficCameraCache {
   private state:DurableObjectState;
   private env:Credential;
@@ -240,7 +265,15 @@ export class TrafficCameraCache {
     return st;
   }
   async fetch(request:Request){
-    if(request.method!=="GET" || new URL(request.url).search)return Response.json({items:[]},{status:400});
+    const url=new URL(request.url);
+    if(request.method==="GET" && url.href==="https://camera-cache/status"){
+      const headers={"Cache-Control":"private, no-store"};
+      try{
+        const saved=await this.state.storage.get<Directory>("osan");
+        return Response.json({cameras:cameraMetric(saved,Date.now())},{headers});
+      }catch{return new Response(null,{status:503,headers});}
+    }
+    if(url.pathname!=="/" || request.method!=="GET" || url.search)return Response.json({items:[]},{status:400});
     const key=this.env.ITS_CCTV_API_KEY?.trim() || this.env.ITS_API_KEY?.trim();
     if(!key)return Response.json({items:[]},{status:503});
     const work=this.pending ??= this.refresh(key).finally(()=>{this.pending=undefined});

@@ -51,11 +51,15 @@ const items=[
 ].map(([id,name,group,state,status,detail,count])=>({
   id,name,group,state,status,detail,count,successAt:id==="academies"?Date.UTC(2026,11,31,14,59):id==="roads"?null:asOf-minute*8,
   attemptedAt:state==="error"?asOf-minute*2:asOf-minute*8,
+  observedAt:id==="weather"?asOf-minute*18:null,
   retryAt:state==="waiting"?asOf+minute*30:null,
 }));
 const budgets=[
   ["버스 도착",48,850,"일"],["차량 위치",78,850,"일"],["대기질",123,1000,"일"],
   ["도로 소통",79,900,"월"],["도로 돌발 상황",60,900,"월"],
+  ["국토부 버스 위치",67,500,"일"],["국토부 버스 노선",21,500,"일"],["교통 CCTV 목록",20,900,"월"],
+  ["기상청 실황",35,504,"일"],["병의원 운영시간",2,16,"일"],["약국 운영시간",2,16,"일"],
+  ["나이스",32,900,"일"],["경기데이터드림",38,240,"일"],["정부24",27,54,"일"],
 ].map(([name,used,limit,period])=>({name,used,limit,period}));
 const changes=[
   {id:"15076764",name:"무인민원발급기",kind:"changed",fields:["설치 위치","발급 시간"]},
@@ -178,7 +182,7 @@ try {
     assert.match(await text("#freshRows"),/돌발 상황[\s\S]*0건/);
     await page.locator('#stateFilter [data-state="waiting"]').click();
     assert.equal(await page.locator("#freshRows li").count(),1);
-    assert.match(await text("#freshRows"),/도로 소통[\s\S]*다음 시도[\s\S]*01\.02 12:48/);
+    assert.match(await text("#freshRows"),/도로 소통[\s\S]*재조회 가능[\s\S]*01\.02 12:48/);
     assert.doesNotMatch(await text("#freshRows"),/자료 수|1970|최근 성공/);
     await page.locator('#stateFilter [data-state="error"]').click();
     assert.match(await text("#freshRows"),/조건에 맞는 항목이 없습니다/);
@@ -186,7 +190,8 @@ try {
     assert.equal(await page.locator("#freshRows li").count(),12);
     await openRail("#limits");
     await openRail("#publicFiles");
-    assert.equal(await page.locator("#budgets li").count(),5);
+    assert.equal(await page.locator("#budgets li").count(),14);
+    assert.match(await text("#freshRows"),/기상 관측[\s\S]*원본 관측[\s\S]*01\.02 12:00/);
     assert.match(await text("#budgets"),/도로 소통[\s\S]*한 달[\s\S]*79회 \/ 900회/);
     assert.equal(await page.locator("#changes a").count(),2);
     assert.equal(await page.locator("#changes a").first().getAttribute("href"),"https://www.data.go.kr/data/15044951/fileData.do");

@@ -140,3 +140,35 @@ test("TAGO 연속 적중과 한도 소진 후 요청은 매번 전체 상태를 
   assert.equal(f.writes.length,before+1);
   assert.equal(f.upstream.mock.callCount(),1);
 });
+
+test("TAGO 상태는 개별 노선·페이지를 읽지 않고 위치 및 노선별 한국 일일 한도를 나눈다",async t=>{
+  const midnight=Date.parse("2027-01-03T00:00:00+09:00");
+  let now=midnight;
+  t.mock.method(Date,"now",()=>now);
+  const upstream=t.mock.method(globalThis,"fetch",assert.fail);
+  const reads=[], put=t.mock.fn(assert.fail);
+  const row=(day,calls,blockedUntil=0)=>Object.freeze({
+    budget:Object.freeze({day,calls,blockedUntil}),
+    get keys(){throw Error("route keys must not be inspected");},
+  });
+  const rows=new Map([["svc:location",row("2027-01-02",8500,midnight+2000)],["svc:routes",row("2027-01-03",10)]]);
+  const cache=new TagoCache({storage:{get:async k=>{reads.push(k);return rows.get(k);},put}},
+    {get DATA_GO_KR_KEY(){throw Error("credential");}});
+  const status=(suffix="",method="GET")=>cache.fetch(new Request("https://tago-cache/status"+suffix,{method}));
+  const res=await status();
+  assert.equal(res.headers.get("cache-control"),"private, no-store");
+  assert.deepEqual(await res.json(),{
+    location:{used:0,limit:8500,allowed:500,retryAt:midnight+2000,reason:"unavailable"},
+    routes:{used:10,limit:40,allowed:10,retryAt:midnight+36*minute,reason:"quota"},
+  });
+  now+=36*minute;
+  rows.set("svc:location",row("2027-01-03","private"));
+  assert.deepEqual(await (await status()).json(),{
+    location:null,routes:{used:10,limit:40,allowed:11,retryAt:null,reason:null},
+  });
+  assert.equal((await status("?service=location&ids="+ids[0])).status,400);
+  assert.equal((await status("","POST")).status,400);
+  assert.deepEqual(reads,["svc:location","svc:routes","svc:location","svc:routes"]);
+  assert.equal(put.mock.callCount(),0);
+  assert.equal(upstream.mock.callCount(),0);
+});

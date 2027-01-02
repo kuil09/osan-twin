@@ -373,8 +373,44 @@ export class HrfcoCache {
     }
   }
 
+  // Do not call read(): it can reserve a gauge attempt and refresh metadata.
+  // Use only the two existing observation records, even on a cold object.
+  private async status() {
+    const [sample, attempt] = await Promise.all([
+      this.state.storage.get<Snapshot>("sample"), this.state.storage.get<Attempt | number>("attempt"),
+    ]);
+    const now = Date.now();
+    const at = typeof attempt === "number" ? attempt : attempt?.at;
+    const attemptedAt = at && Number.isSafeInteger(at) && at > 0 && at <= now ? at : undefined;
+    const stamp = Array.isArray(sample?.series) ? currentTime(sample) : NaN;
+    const successAt = sample && Number.isSafeInteger(sample.fetched) && stamp > 0 ? sample.fetched : undefined;
+    const observedAt = successAt ? stamp : undefined;
+    const count = successAt ? sample?.series.length : undefined;
+    const laterAttempt = attemptedAt && attemptedAt > (successAt ?? 0);
+    const failed = laterAttempt && typeof attempt === "object" ? attempt : undefined;
+    const retry = failed?.retryAt;
+    const next = Math.max(Math.max(attemptedAt ?? 0, successAt ?? 0) + TEN_MINUTES,
+      retry && Number.isSafeInteger(retry) && retry <= now + 86_400_000 ? retry : 0);
+    // A successful update leaves its original pending reservation on disk.
+    // A newer failed attempt must not erase the last valid observation.
+    const reason = !laterAttempt || (failed?.reason === "pending" && now - attemptedAt < PENDING_MS) ? null :
+      failed?.reason === "http-429" ? "quota" :
+      failed?.reason === "http-401" || failed?.reason === "http-403" ? "denied" :
+      failed?.reason === "timeout" ? "timeout" : "unavailable";
+    return { attemptedAt, successAt, observedAt, count, reason, retryAt: next > now ? next : undefined };
+  }
+
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
+    if (url.pathname === "/status") {
+      const headers = { "Cache-Control": "private, no-store" };
+      if (request.method !== "GET" || url.search) return Response.json({}, {status:400, headers});
+      try {
+        return Response.json({water:await this.status()}, {headers});
+      } catch {
+        return Response.json({}, {status:503, headers});
+      }
+    }
     if (request.method !== "GET" || url.pathname !== ENDPOINT || url.search) return errorResponse(400);
     if (!this.env.HRFCO_API_KEY?.trim()) return errorResponse();
     try {

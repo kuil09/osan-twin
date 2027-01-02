@@ -80,6 +80,26 @@ export function allowance(now: number): number {
   return Math.min(DAILY_BUDGET, BURST + Math.floor((DAILY_BUDGET * elapsed) / DAY));
 }
 
+// GBIS and TAGO have the same service-wide budget shape. Never inspect the
+// per-stop/route keys or derive provider timestamps from these counters.
+export function busBudgetMetric(row: Pick<ServiceState, "budget"> | undefined, now: number,
+  limit: number, allowed: number, burst: number) {
+  const today = kstDay(now);
+  const budget = row === undefined ? { day: today, calls: 0, blockedUntil: 0 } : row?.budget;
+  if (!budget || !/^\d{4}-\d{2}-\d{2}$/.test(budget.day) || budget.day > today ||
+      !Number.isSafeInteger(budget.calls) || budget.calls < 0 || !Number.isSafeInteger(budget.blockedUntil)) {
+    return null;
+  }
+  const used = budget.day === today ? budget.calls : 0;
+  const next = used >= limit ? kstDayStart(now) + DAY
+    : used >= allowed ? kstDayStart(now) + Math.ceil((used + 1 - burst) * DAY / limit) : 0;
+  // An HTTP hold can cross midnight. The record does not distinguish a
+  // provider quota from a credential denial, so do not guess which it was.
+  const retryAt = Math.max(next, budget.blockedUntil);
+  return { used, limit, allowed, retryAt: retryAt > now ? retryAt : null,
+    reason: next > now ? "quota" : budget.blockedUntil > now ? "unavailable" : null };
+}
+
 // Per-key refresh interval: spread the daily budget over the keys requested recently.
 export function refreshTtl(service: GbisService, activeKeys: number, now: number): number {
   const base = service === "location" ? LOCATION_MIN_TTL : ARRIVAL_MIN_TTL;
@@ -208,10 +228,23 @@ export class GbisCache {
   }
 
   async fetch(request: Request): Promise<Response> {
-    const q = new URL(request.url).searchParams;
+    const url = new URL(request.url);
+    if (request.method === "GET" && url.href === "https://gbis-cache/status") {
+      const headers = { "Cache-Control": "private, no-store" };
+      try {
+        const [arrival, location] = await Promise.all([
+          this.state.storage.get<ServiceState>("svc:arrival"),
+          this.state.storage.get<ServiceState>("svc:location"),
+        ]);
+        const now = Date.now();
+        const metric = (row?: ServiceState) => busBudgetMetric(row, now, DAILY_BUDGET, allowance(now), BURST);
+        return Response.json({ arrival: metric(arrival), location: metric(location) }, { headers });
+      } catch { return new Response(null, { status: 503, headers }); }
+    }
+    const q = url.searchParams;
     const service = q.get("service");
     const id = q.get("id") ?? "";
-    if (request.method !== "GET" || q.size !== 2 || (service !== "location" && service !== "arrival") ||
+    if (url.pathname !== "/" || request.method !== "GET" || q.size !== 2 || (service !== "location" && service !== "arrival") ||
         !(service === "location" ? GBIS_ROUTES : GBIS_STOPS).has(id)) {
       return Response.json({ error: "bad gbis cache request" }, { status: 400 });
     }

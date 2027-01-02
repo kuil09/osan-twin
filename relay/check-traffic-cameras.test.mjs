@@ -318,3 +318,56 @@ test("자정 이후 새 달 예약 저장에 실패하면 둘째 원본은 호�
   assert.equal((await ctx.read()).refresh.calls,0);
   assert.equal(ctx.io.mock.callCount(),1);
 });
+
+test("CCTV 상태는 목록·주소를 노출하지 않고 월 경계와 두 종류의 예약 한도를 계산한다",async t=>{
+  const feb=Date.parse("2027-02-01T00:00:00+09:00");
+  let now=feb-1, saved;
+  t.mock.method(Date,"now",()=>now);
+  const upstream=t.mock.method(globalThis,"fetch",assert.fail);
+  const reads=[], put=t.mock.fn(assert.fail);
+  const dir=new TrafficCameraCache({storage:{get:async k=>{reads.push(k);return saved;},put}},
+    {get ITS_CCTV_API_KEY(){throw Error("credential");}});
+  const status=(suffix="",method="GET")=>dir.fetch(new Request("https://camera-cache/status"+suffix,{method}));
+  const attempt=feb-60_000;
+  const ok={status:"ok",rows:[camera],reported:17,rejected:{private:16}};
+  const hold={status:"http-401",detail:"quota",retryAt:feb,rows:[]};
+  saved=Object.freeze({month:"2027-01",calls:899,next:feb,attemptedAt:attempt,groups:[ok,hold]});
+  const res=await status();
+  assert.equal(res.headers.get("cache-control"),"private, no-store");
+  assert.deepEqual(await res.json(),{cameras:{
+    used:899,limit:900,allowed:900,retryAt:feb,attemptedAt:attempt,count:1,reason:"quota",
+  }});
+  now=feb;
+  assert.deepEqual(await (await status()).json(),{cameras:{
+    used:0,limit:900,allowed:32,retryAt:null,attemptedAt:attempt,count:1,reason:null,
+  }});
+  now=attempt+2*3600_000;
+  saved={month:"2027-02",calls:31,next:now,attemptedAt:attempt,groups:[ok]};
+  assert.deepEqual(await (await status()).json(),{cameras:{
+    used:31,limit:900,allowed:32,retryAt:feb+24*3600_000,attemptedAt:attempt,count:0,reason:"quota",
+  }});
+  assert.equal((await status("?type=its")).status,400);
+  assert.equal((await status("/")).status,400);
+  assert.equal((await status("","POST")).status,400);
+  assert.deepEqual(reads,["osan","osan","osan"]);
+  assert.equal(put.mock.callCount(),0);
+  assert.equal(upstream.mock.callCount(),0);
+});
+
+test("CCTV 운영 상태는 제공기관 거절과 연계 오류를 구분하고 내부 오류 본문을 내보내지 않는다",async t=>{
+  const now=Date.parse("2027-02-02T12:00:00+09:00");
+  t.mock.method(Date,"now",()=>now);
+  const upstream=t.mock.method(globalThis,"fetch",assert.fail);
+  let saved;
+  const dir=new TrafficCameraCache({storage:{get:async()=>saved}},{});
+  const read=()=>dir.fetch(new Request("https://camera-cache/status")).then(r=>r.json());
+  assert.deepEqual(await read(),{cameras:{used:0,limit:900,allowed:64,attemptedAt:null,retryAt:null,count:0,reason:null}});
+  for(const [status,detail,reason] of [
+    ["http-401-4009","service-not-enabled","denied"],["http-401-4009","cctv-relay","unavailable"],
+    ["http-429",null,"quota"],["timeout",null,"timeout"],[key,key,"unavailable"],
+  ]){
+    saved={month:"2027-02",calls:2,next:now+1000,attemptedAt:now,groups:[{status,detail,rows:[],raw:key}]};
+    assert.deepEqual(await read(),{cameras:{used:2,limit:900,allowed:64,attemptedAt:now,retryAt:now+1000,count:0,reason}});
+  }
+  assert.equal(upstream.mock.callCount(),0);
+});

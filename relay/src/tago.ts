@@ -7,6 +7,7 @@
 // daily upstream-call counters, and decides when an upstream call is allowed.
 
 import { TAGO_ROUTE_CITY } from "./tago-routes";
+import { busBudgetMetric } from "./gbis.ts";
 import { readBounded, retryDeadline } from "./relay-guard.ts";
 
 const MINUTE = 60 * 1000;
@@ -188,13 +189,27 @@ export class TagoCache {
 
   async fetch(request: Request): Promise<Response> {
     const url = new URL(request.url);
+    if (request.method === "GET" && url.href === "https://tago-cache/status") {
+      const headers = { "Cache-Control": "private, no-store" };
+      try {
+        const [location, routes] = await Promise.all([
+          this.state.storage.get<ServiceState>("svc:location"),
+          this.state.storage.get<ServiceState>("svc:routes"),
+        ]);
+        const now = Date.now();
+        return Response.json({
+          location: busBudgetMetric(location, now, LOCATION_BUDGET, tagoAllowance("location", now), LOCATION_BURST),
+          routes: busBudgetMetric(routes, now, ROUTES_BUDGET, tagoAllowance("routes", now), ROUTES_BURST),
+        }, { headers });
+      } catch { return new Response(null, { status: 503, headers }); }
+    }
     const service = url.searchParams.get("service") as TagoService;
     const ids = (url.searchParams.get("ids") ?? "").split(",").filter(Boolean);
     const valid = service === "location"
       ? ids.length > 0 && ids.length <= TAGO_BATCH_MAX && ids.every((id) => TAGO_ROUTE_CITY.has(id))
       : service === "routes" && ids.length === 1 && /^[1-9]\d{0,3}:[1-9]\d{0,2}$/.test(ids[0])
         && Number(ids[0].split(":")[1]) <= 500;
-    if (!valid || request.method !== "GET" || url.searchParams.size !== 2) return Response.json({ error: "bad tago cache request" }, { status: 400 });
+    if (url.pathname !== "/" || !valid || request.method !== "GET" || url.searchParams.size !== 2) return Response.json({ error: "bad tago cache request" }, { status: 400 });
     const deadline = Date.now() + REQUEST_WINDOW;
     const run = this.chain[service].then(() => this.getMany(service, ids, deadline));
     this.chain[service] = run.catch(() => undefined);

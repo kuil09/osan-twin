@@ -14,11 +14,11 @@ const {providerFetch} = await import("../src/lib/live/proxy.ts");
 const origin = "https://osan-twin-data.under-09.workers.dev";
 const paths = [
   "/gbis/arrival", "/gbis/location", "/tago/location", "/tago/locations", "/tago/routes",
-  "/its/traffic", "/its/events", "/its/cameras", "/its/status", "/airkorea", "/hrfco/waterlevel",
+  "/its/traffic", "/its/events", "/its/cameras", "/its/status", "/ops/status", "/airkorea", "/hrfco/waterlevel",
   "/kma/ncst", "/kma/ultrafcst", "/kma/vilage", "/nmc/clinic", "/nmc/pharmacy", "/safekorea/sms",
 ];
 
-test("17개 중계 경로에서 인증 전에 캐시, 호출 제한기, 외부 API를 사용하지 않는다", async t => {
+test("18개 중계 경로에서 인증 전에 캐시, 호출 제한기, 외부 API를 사용하지 않는다", async t => {
   const reads = [];
   const env = new Proxy({OSAN_RELAY_TOKEN:relayToken},{
     get(target, key) {
@@ -101,5 +101,39 @@ test("인증된 상태 조회는 교통·돌발 캐시 통계만 읽고 관측�
   assert.match(res.headers.get("Cache-Control"),/no-store/);
   assert.deepEqual(await res.json(),{traffic:{used:13},events:{used:4}});
   assert.deepEqual(calls,["traffic","events"].map(v=>["its-"+v,"https://its-cache/status?service="+v]));
+  assert.equal(globalThis.fetch.mock.callCount(),0);
+});
+
+test("운영 상태는 정해진 집계만 한 번씩 읽고 장애를 격리하며 조회 인자를 받지 않는다", async t=>{
+  t.mock.method(globalThis,"fetch",()=>assert.fail("provider"));
+  const calls=[];
+  const ns={
+    idFromName:key=>key,
+    get:id=>({fetch:async url=>{
+      calls.push([id,url]);
+      const fields={used:1,limit:12,allowed:4,successAt:-4,observedAt:1e20,count:0,
+        attemptedAt:1234,retryAt:null,reason:relayToken,stationId:relayToken,video:relayToken};
+      if (id==="osan-clinic") throw Error(relayToken);
+      if (id==="osan-air") return new Response(relayToken,{status:503});
+      return Response.json({arrival:fields,location:fields,routes:fields,cameras:fields,
+        weather:fields,water:{reason:"timeout"},pharmacy:fields,secret:relayToken});
+    }}),
+  };
+  const env={OSAN_RELAY_TOKEN:relayToken,RATE_LIMITER:{limit:async()=>({success:true})},
+    GBIS_CACHE:ns,TAGO_CACHE:ns,CAMERA_CACHE:ns,HRFCO_CACHE:ns,PUBLIC_READINGS_CACHE:ns};
+  const invoke=p=>worker.fetch(authorized(origin+"/ops/status"+p),env,{});
+  assert.equal((await invoke("?family=abc")).status,400);
+  assert.equal(calls.length,0);
+  const result=await invoke("");
+  assert.equal(result.status,200);
+  assert.match(result.headers.get("cache-control"),/no-store/);
+  const safe={used:1,limit:12,allowed:4,count:0,attemptedAt:1234};
+  assert.deepEqual(await result.json(),{gbisArrival:safe,gbisLocation:safe,tagoLocation:safe,tagoRoutes:safe,
+    cameras:safe,water:{reason:"timeout"},weather:safe,air:null,clinic:null,pharmacy:safe});
+  assert.deepEqual(calls,[
+    ["gbis","https://gbis-cache/status"],["tago","https://tago-cache/status"],
+    ["osan-directory","https://camera-cache/status"],["hrfco-1101645","https://gauge.internal/status"],
+    ...["kma","air","clinic","pharmacy"].map(x=>["osan-"+x,"https://readings.internal/status?family="+x]),
+  ]);
   assert.equal(globalThis.fetch.mock.callCount(),0);
 });

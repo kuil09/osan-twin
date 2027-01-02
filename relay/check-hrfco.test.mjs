@@ -49,7 +49,19 @@ function fixture(t) {
   const read=(origin="https://icn.invalid",query="")=>hrfcoCachedWaterlevel(
     new URL(origin+path+query),env,state,{"Access-Control-Allow-Origin":"*"});
   const finish=async()=>{while(waiting.length)await Promise.all(waiting.splice(0))};
-  return {read,source,logs,db,targets,waiting,finish,restore:()=>{object=make()}};
+  const status=async()=>{
+    const before=structuredClone(db);
+    const totals=[source.reads,source.metadata,waiting.length];
+    const response=await object.fetch(new Request("https://gauge.internal/status"));
+    assert.equal(response.status,200);
+    assert.match(response.headers.get("Cache-Control"),/no-store/);
+    const payload=await response.json();
+    assert.deepEqual(Object.keys(payload),["water"]);
+    assert.deepEqual(db,before);
+    assert.deepEqual([source.reads,source.metadata,waiting.length],totals);
+    return payload.water;
+  };
+  return {read,status,source,logs,db,targets,waiting,finish,restore:()=>{object=make()}};
 }
 
 test("같은 관측소의 여러 지역·동시 요청은 APAC 한 곳에서 10분간 공유하고 재시작 후에도 보존한다",async t=>{
@@ -309,4 +321,70 @@ test("수위 관측소 설명 요청에 429가 발생해도 수위는 갱신하�
   assert.equal(f.source.metadata,2);
   assert.equal((await (await f.read()).json()).thresholds.attention,2.9);
   assert.equal(JSON.stringify([[...f.db],f.logs]).includes(key),false);
+});
+
+test("수위 진단은 시도와 표본만 읽고 사용량·지점·본문·예외를 전송하지 않는다", async t=>{
+  t.mock.timers.enable({apis:["Date"],now:start});
+  const calls=t.mock.method(globalThis,"fetch",()=>assert.fail("provider call"));
+  const reads=[];
+  const storage={
+    async get(k){reads.push(k);},
+    async put(){assert.fail("write");},
+  };
+  const object=new HrfcoCache({storage,waitUntil(){assert.fail("background task");}},{});
+  const get=(q="",method="GET")=>object.fetch(new Request("https://gauge.internal/status"+q,{method}));
+  assert.equal((await get("?station=other")).status,400);
+  assert.equal((await get("","POST")).status,400);
+  assert.deepEqual(reads,[]);
+  assert.deepEqual(await (await get()).json(),{water:{reason:null}});
+  assert.deepEqual(reads,["sample","attempt"]);
+  storage.get=async()=>{throw Error(key);};
+  const outage=await get();
+  assert.equal(outage.status,503);
+  assert.deepEqual(await outage.json(),{});
+  assert.equal(calls.mock.callCount(),0);
+});
+
+test("이전 수위 표본과 최근 실패·장기 대기를 구별하며 재시작 뒤에도 추가 요청을 보내지 않는다",async t=>{
+  const f=fixture(t);
+  f.source.levels=()=>reply({...point,ymdhm:"202702282340"},{...point,ymdhm:"202702282350"});
+  await f.read();
+  await f.finish();
+  f.restore();
+  const old={successAt:start,observedAt:start-10*minute,count:2};
+  assert.deepEqual(await f.status(),{...old,attemptedAt:start,retryAt:start+10*minute,reason:null});
+  t.mock.timers.tick(10*minute);
+  f.source.levels=()=>new Response(key,{status:429,headers:{"Retry-After":"7200"}});
+  await f.read();
+  await f.finish();
+  f.restore();
+  assert.deepEqual(await f.status(),{...old,attemptedAt:start+10*minute,retryAt:start+130*minute,reason:"quota"});
+  t.mock.timers.tick(120*minute);
+  assert.deepEqual(await f.status(),{...old,attemptedAt:start+10*minute,reason:"quota"});
+  assert.equal(f.source.reads,2);
+  assert.equal(f.source.metadata,1);
+  f.source.levels=()=>reply({...point,ymdhm:"202703010210"});
+  await f.read();
+  await f.finish();
+  const now=Date.now();
+  assert.deepEqual(await f.status(),{attemptedAt:now,successAt:now,observedAt:now,count:1,retryAt:now+10*minute,reason:null});
+});
+
+test("수위 진단은 과거 숫자형 시도·진행 중·중단·실패를 구분하고 허용한 값만 노출한다",async t=>{
+  const f=fixture(t);
+  const times={attemptedAt:start,retryAt:start+10*minute};
+  f.db.set("attempt",start);
+  assert.deepEqual(await f.status(),{...times,reason:"unavailable"});
+  f.db.set("attempt",{at:start,reason:"pending"});
+  assert.deepEqual(await f.status(),{...times,reason:null});
+  t.mock.timers.tick(15_000);
+  assert.deepEqual(await f.status(),{...times,reason:"unavailable"});
+  f.db.set("sample",{code:"other",series:[{observedAt:"2027-03-01T00:00:00+09:00",level:1}],fetched:start});
+  for(const [raw,reason] of [["http-401","denied"],["http-403","denied"],["timeout","timeout"],
+    ["http-5xx","unavailable"],["network","unavailable"],[key,"unavailable"]]){
+    f.db.set("attempt",{at:start,reason:raw,retryAt:key});
+    assert.deepEqual(await f.status(),{...times,reason});
+  }
+  assert.equal(f.source.reads,0);
+  assert.equal(f.source.metadata,0);
 });

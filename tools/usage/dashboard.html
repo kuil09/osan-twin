@@ -299,7 +299,7 @@ footer p+p{margin-top:4px}
     </aside>
   </div>
   <footer>
-    <p>시각은 한국 기준입니다. 다음 시도는 예정 시각이며 실제 갱신은 조회 시점에 따라 달라질 수 있습니다.</p>
+    <p>시각은 한국 기준입니다. 재조회 가능 시각은 호출 제한과 캐시를 고려한 최소 시각입니다. 실제 갱신은 다음 조회나 정기 점검 때 이뤄집니다.</p>
     <p>이 보고서는 자동으로 갱신되지 않습니다. 밑줄 친 파일 이름을 누르면 공공데이터포털이 새 창에서 열립니다.</p>
   </footer>
 </section>
@@ -549,7 +549,7 @@ function prepareFreshness(snapshot){
       box.append(node("dt","",label),dd);
       times.append(box);
     }
-    for(const [key,label] of [["successAt","최근 성공"],["attemptedAt","최근 시도"],["retryAt","다음 시도"]]){
+    for(const [key,label] of [["observedAt","원본 관측"],["successAt","최근 성공"],["attemptedAt","최근 시도"],["retryAt","재조회 가능"]]){
       const ms=item[key];
       if(!Number.isSafeInteger(ms)||ms<0||ms>8_640_000_000_000_000-9*3600000)continue;
       const local=new Date(ms+9*3600000).toISOString();

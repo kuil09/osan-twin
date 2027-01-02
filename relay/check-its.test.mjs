@@ -545,3 +545,31 @@ test("운영 조회는 실제 원본 조회와 구분하며 대기·오류·원�
     assert.doesNotMatch(JSON.stringify(item),/숨긴|upstream|body|https/);
   }
 });
+
+test("월 배정이 단 한 번이면 남은 대기 시간을 활용하되 다음 배정분과 겹치지 않는다",async t=>{
+  const waits=[], ports=[];
+  t.mock.method(AbortSignal,"timeout",ms=>{waits.push(ms);return new AbortController().signal;});
+  const f=fixture(t,url=>{
+    ports.push(new URL(url).port||"443");
+    f.advance(9000);
+    if(ports.length===1) return new Response(null,{status:502});
+    return ok([]);
+  },{calls:29,month:"2027-03",failures:0,nextAttemptAt:0});
+  assert.equal((await f.read("events")).refresh.upstreamCallsThisMonth,30);
+  assert.deepEqual(waits,[11000]);
+  assert.equal(f.calls(),1);
+  f.advance(52*minute);
+  assert.equal((await f.read("events")).stale,false);
+  assert.deepEqual(ports,["9443","443"]);
+  assert.deepEqual(waits,[11000,11000]);
+});
+
+test("두 포트를 쓸 수 있으면 각 6초, 연결 복구 단일 탐색에는 11초만 쓴다",async t=>{
+  const waits=[];
+  t.mock.method(AbortSignal,"timeout",ms=>{waits.push(ms);return new AbortController().signal;});
+  const f=fixture(t,()=>{throw new DOMException("timeout","TimeoutError");});
+  await f.read("events");
+  f.advance(5*minute);
+  await f.read("events");
+  assert.deepEqual(waits,[6000,6000,11000]);
+});

@@ -156,26 +156,39 @@ test("정부24는 9종을 한 번만 조회하고 공개용 필드로 공유하�
   globalThis.sqlSpy=async (text,params)=>(await pg.query(text,params)).rows;
   const fetch=t.mock.method(globalThis,"fetch",async url=>{
     const id=url.searchParams.get("cond[서비스ID::EQ]");
-    if (Date.now()>=now+12*hour && Date.now()<now+16*hour && id==="641000000137") return Response.json({matchCount:0,data:[]});
+    if (Date.now()<now+4*hour) return Response.json({data:[]});
+    if (Date.now()>=now+16*hour && Date.now()<now+20*hour && id==="641000000137") return Response.json({matchCount:0,data:[]});
     return Response.json({matchCount:1,data:[{서비스ID:id,수정일시:day,신청기한:"접수일로부터 1개월",비공개:"never-export"}]});
   });
   const {refreshBenefits,benefitsFeed}=await import("../src/lib/live/benefits.ts");
+  // An entirely rejected group must be reported as a failed attempt. Do
+  // not publish an empty list as a success or a fresh partial directory.
+  await assert.rejects(refreshBenefits(day),/unavailable/);
+  const failure=(await pg.query("select payload::jsonb as p from local_refresh where id='public-directory-v1-benefits'")).rows[0].p;
+  assert.equal(failure.status,"error");
+  assert.equal(failure.successAt,0);
+  assert.equal(failure.partialBody,undefined);
+  assert.equal(failure.retryAt,now+4*hour);
+  t.mock.timers.tick(4*hour-1);
+  assert.deepEqual(await benefitsFeed(),{items:[],checkedAt:null,partial:true});
+  assert.equal(fetch.mock.callCount(),9);
+  t.mock.timers.tick(1);
   const [state,feed]=await Promise.all([refreshBenefits(day),benefitsFeed()]);
   assert.equal(state,"ok");
   assert.equal(feed.items.length,9);
   assert.doesNotMatch(JSON.stringify(feed),/never-export|local-private/);
-  assert.equal(fetch.mock.callCount(),9);
+  assert.equal(fetch.mock.callCount(),18);
   t.mock.timers.tick(12*hour);
   assert.equal(await refreshBenefits(day),"partial");
-  assert.equal(fetch.mock.callCount(),18);
+  assert.equal(fetch.mock.callCount(),27);
   const row=(await pg.query("select payload::jsonb as p from local_refresh where id='public-directory-v1-benefits'")).rows[0].p;
-  assert.equal(row.successAt,now);
+  assert.equal(row.successAt,now+4*hour);
   assert.equal(row.partialCount,8);
   t.mock.timers.tick(4*hour-1);
   assert.equal((await benefitsFeed()).items.length,8);
-  assert.equal(fetch.mock.callCount(),18);
+  assert.equal(fetch.mock.callCount(),27);
   t.mock.timers.tick(1);
   assert.equal((await benefitsFeed()).items.length,9);
-  assert.equal(fetch.mock.callCount(),27);
-  assert.equal((await pg.query("select payload::jsonb->>'used' as n from local_refresh where id='origin-budget-v1-gov24'")).rows[0].n,"27");
+  assert.equal(fetch.mock.callCount(),36);
+  assert.equal((await pg.query("select payload::jsonb->>'used' as n from local_refresh where id='origin-budget-v1-gov24'")).rows[0].n,"36");
 });

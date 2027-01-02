@@ -17,14 +17,14 @@ type State = "ok" | "waiting" | "attention" | "error";
 type Item = {
   id:string; name:string; group:"정기 점검"|"생활 정보"|"교통"|"수동 검토";
   state:State; status:string; detail:string; count?:number;
-  successAt?:number; attemptedAt?:number; retryAt?:number;
+  successAt?:number; attemptedAt?:number; observedAt?:number; retryAt?:number;
 };
 type Change = { id:string; name:string; kind:"changed"|"failed"; fields:string[] };
 type Budget = { name:string; used:number; limit:number; period:"일"|"월" };
 type Directory = "jobs"|"pay"|"academies"|"benefits";
 type Summary = {
   day?:string|number; saved?:number; successAt?:number; attemptedAt?:number; retryAt?:number;
-  startedAt?:number; finishedAt?:number; partial?:boolean; portalSuccessAt?:number;
+  startedAt?:number; finishedAt?:number; partial?:boolean; calendar?:boolean; portalSuccessAt?:number;
   directories?:Partial<Record<Directory,string>>;
   portal?:{total:number; attempted:number; changes:Array<{id:string; kind:string; fields:string[]}>};
   status?:string; count?:number; expires?:number; bodyPresent?:boolean;
@@ -86,7 +86,8 @@ function directoryItem(id:Directory, row:Summary, outcome:string|undefined, day:
   const legacyPartial = old && id==="jobs" && (row.expires??0)-old < 3*HOUR;
   const successAt = time(row.successAt) ?? (old && !legacyPartial ? old : undefined);
   const attemptedAt = time(row.attemptedAt) ?? time(row.saved);
-  const retryAt = (row.retryAt??0)>now ? time(row.retryAt) : undefined;
+  const next = time(row.retryAt) ?? (legacyPartial ? time(row.expires) : undefined);
+  const retryAt = next && next>now ? next : undefined;
   const times = {attemptedAt,successAt,retryAt};
   const extra = fallback(id,day);
   if (outcome==="missing" && !current) return {...base,...times,state:"error",status:"연결 설정 필요",detail:extra};
@@ -118,7 +119,7 @@ function roadItem(id:"traffic"|"events", row:Relay|null|undefined, now:number, b
   budgets.push({name,used:row.used!,limit:row.limit!,period:"월"});
   const observation = time(row.observedAt);
   const valid = observation && observation<=now && now-observation<TRAFFIC_MAX_AGE;
-  const times = {successAt:time(row.successAt),attemptedAt:time(row.attemptedAt),
+  const times = {observedAt:valid?observation:undefined,successAt:time(row.successAt),attemptedAt:time(row.attemptedAt),
     retryAt:(row.retryAt??0)>now ? time(row.retryAt) : undefined};
   const reason = lookup(failure,row.reason);
   const note = row.blocked==="pacing" ? "월 한도를 나눠 현재까지 "+row.allowed+"회만 허용합니다." :
@@ -129,6 +130,68 @@ function roadItem(id:"traffic"|"events", row:Relay|null|undefined, now:number, b
   return {...base,...times,state:hold||reason?"error":"waiting",
     status:hold?"수집 중단":reason?"최근 관측 없음":row.blocked==="pacing"?"다음 배정 대기":"새 관측 대기",
     detail:[reason,note,"10분이 지난 관측은 지도에서 숨깁니다."].filter(Boolean).join(" ")};
+}
+
+const serviceNames = {
+  gbisArrival:"경기버스 도착", gbisLocation:"경기버스 위치", tagoLocation:"국토부 버스 위치", tagoRoutes:"국토부 버스 노선",
+  cameras:"교통 CCTV 목록", weather:"기상청 실황", air:"오산동 대기", water:"탑동대교 수위",
+  clinic:"병의원 운영시간", pharmacy:"약국 운영시간",
+};
+type Service = keyof typeof serviceNames;
+export type ServiceStats = Partial<Record<Service,Relay|null>>;
+const busKeys:Service[] = ["gbisArrival","gbisLocation","tagoLocation","tagoRoutes"];
+function serviceItem(key:Service, row:Relay|null|undefined, now:number, budgets:Budget[]):Item {
+  const name = serviceNames[key];
+  const id = key.replace(/[A-Z]/g,c=>"-"+c.toLowerCase());
+  const bus = busKeys.includes(key);
+  const camera = key==="cameras";
+  const group = bus||camera?"교통" as const:"생활 정보" as const;
+  const base = {id,name,group};
+  const used = count(row?.used), limit = count(row?.limit), allowed = count(row?.allowed);
+  if (!row || (key!=="water" && (used===undefined || limit===undefined)) || ((bus||camera) && allowed===undefined))
+    return {...base,state:"error",status:"중계기 상태 조회 실패",detail:"저장된 집계를 읽지 못했습니다. 이 보고서는 제공기관에 추가로 요청하지 않습니다."};
+  if (key!=="water") budgets.push({name,used:used!,limit:limit!,period:camera?"월":"일"});
+  const retryAt = (row.retryAt??0)>now ? time(row.retryAt) : undefined;
+  const spent = key!=="water" && used!+(camera?2:1)>limit!;
+  const paced = (bus||camera) && !spent && used!+(camera?2:1)>allowed!;
+  const reason = spent ? (camera?"월":"일")+" 한도에 도달했습니다." : paced && row.reason==="quota"
+    ? "다음 배정부터 다시 요청할 수 있습니다." : lookup(problem,row.reason);
+  if (bus) {
+    // The service budgets contain no stop or vehicle history. Calls do not imply success.
+    const blocked = spent || (!!reason && (!paced || row.reason!=="quota"));
+    return {...base,retryAt,state:blocked?"error":paced||!used?"waiting":"ok",
+      status:blocked?"추가 호출 보류":paced?"다음 배정 대기":!used?"오늘 호출 전":"호출량 집계",
+      detail:[reason,"일일 호출량만 집계합니다. 정류장별 도착·운행 여부는 포함하지 않습니다."].filter(Boolean).join(" ")};
+  }
+  const attemptedAt = time(row.attemptedAt);
+  if (camera) {
+    const recent = attemptedAt && attemptedAt<=now && now-attemptedAt<2*HOUR;
+    const available = recent ? count(row.count) : undefined;
+    const blocked = spent || (!!reason && (!paced || row.reason!=="quota"));
+    return {...base,attemptedAt,retryAt,count:available,
+      state:blocked?(available?"attention":"error"):available?"ok":recent?"attention":"waiting",
+      status:available?"재생 후보 있음":blocked?"목록 조회 중단":recent?"재생 후보 없음":paced?"다음 배정 대기":"목록 갱신 대기",
+      detail:[reason,"최근 두 시간 이내에 수신한 후보 수입니다. 영상 재생 여부는 해당 CCTV를 열 때 확인합니다."].filter(Boolean).join(" ")};
+  }
+  const past = (n?:number) => n && n<=now ? time(n) : undefined;
+  const successAt = past(row.successAt);
+  const observedAt = past(row.observedAt);
+  const times = {attemptedAt,successAt,observedAt,retryAt};
+  const medical = key==="clinic" || key==="pharmacy";
+  const age = now-((medical?successAt:observedAt)??0);
+  const ageLimit = (medical?12:key==="weather"?2:key==="air"?3:1)*HOUR;
+  const expired = age>=ageLimit;
+  const late = key==="water" && !expired && (age>=20*60_000 || !successAt || now-successAt>=10*60_000);
+  const detail = medical?"조회 시각과 건수는 오산 주소로 확인한 첫 쪽 기준입니다. 한도는 네 쪽을 합산하고 자료는 12시간 보관합니다.":
+    key==="water"?"관측이 20분 지나면 지연으로 표시하고 1시간 지나면 숨깁니다. 건수는 저장된 수위 표본 수입니다.":
+    key==="weather"?"오산시청 격자 실황을 기준으로 2시간이 지난 관측을 점검합니다. 한도는 예보를 포함한 일곱 격자 합계입니다.":
+    "오산동 측정소에서 미세먼지나 초미세먼지 농도를 제공한 시각입니다. 3시간이 지나면 점검합니다.";
+  const hasStamp = medical?successAt:observedAt;
+  return {...base,...times,count:successAt && (medical||key==="water")?count(row.count):undefined,
+    state:reason?(expired?"error":"attention"):!hasStamp?"waiting":expired?(medical?"waiting":"attention"):late?"attention":"ok",
+    status:reason?(expired?"갱신 실패":"직전 자료 보유"):!hasStamp?(successAt?"관측 시각 대기":"첫 조회 대기"):
+      expired?(medical?"보관 기간 지남":"지난 관측"):late?"수위 갱신 지연":medical?"첫 쪽 확인":"최근 관측",
+    detail:[reason,detail].filter(Boolean).join(" ")};
 }
 
 function reviewItems(day:string):Item[] {
@@ -156,7 +219,7 @@ function reviewItems(day:string):Item[] {
   }];
 }
 
-export function freshnessView(now:number, rows:FreshnessRow[]|null, relay:RelayStats|null) {
+export function freshnessView(now:number, rows:FreshnessRow[]|null, relay:RelayStats|null, services?:ServiceStats|null) {
   const day = seoulDay(new Date(now)).date;
   const start = Date.parse(day+"T00:00:00+09:00");
   const budgets:Budget[] = [], items:Item[] = [];
@@ -173,6 +236,10 @@ export function freshnessView(now:number, rows:FreshnessRow[]|null, relay:RelayS
   const changed = changes.filter(c=>c.kind==="changed").length;
   const failed = changes.length-changed;
   const missed = !rows || !check.portal || check.portal.total!==catalog.items.length;
+  const pending = (Object.keys(directoryNames) as Directory[])
+    .filter(id=>!["ok","reviewed"].includes(check.directories?.[id]??"")).map(id=>directoryNames[id]);
+  if (check.calendar===false) pending.push("학사일정");
+  if (failed || missed) pending.push("공공데이터포털");
   const group = "정기 점검";
   items.push({
     id:"daily",group,name:"매일 오전 5시대 점검",attemptedAt:last,successAt:time(check.successAt),
@@ -180,7 +247,9 @@ export function freshnessView(now:number, rows:FreshnessRow[]|null, relay:RelayS
     state:overdue?"error":!current||running?"waiting":check.partial?"attention":"ok",
     status:!rows?"저장 기록 조회 실패":overdue?running?"완료 기록 없음":"오늘 실행 기록 없음":
       !current?"오늘 점검 대기":running?"진행 중":check.partial?"일부 점검 미완료":"점검 완료",
-    detail:"하루 한 번 네 목록과 학사일정을 점검하고, 포털 배포 정보를 대조합니다. 최근 성공은 해당 순번의 학사일정까지 모두 확인한 시각입니다.",
+    detail:current && !running && check.partial && pending.length ?
+      "점검 당시 "+pending.join(" · ")+" 확인을 마치지 못했습니다. 이후 갱신 여부는 각 항목에서 확인하세요." :
+      "하루 한 번 네 목록과 학사일정을 점검하고, 포털 배포 정보를 대조합니다. 최근 성공은 해당 순번의 학사일정까지 모두 확인한 시각입니다.",
   },{
     id:"releases",group,name:"공공데이터포털 배포 정보",successAt:time(check.portalSuccessAt),attemptedAt:last,
     state:failed||overdue?"error":changed?"attention":missed||running||!current?"waiting":"ok",
@@ -196,13 +265,14 @@ export function freshnessView(now:number, rows:FreshnessRow[]|null, relay:RelayS
     const checked = count(calendar.checked)??0, successful = count(calendar.successful)??0;
     const stamp = time(calendar.saved);
     const elapsed = stamp ? now-stamp : Infinity;
+    const all = checked===4 && successful===4;
     items.push({
       id:"schools",group:"생활 정보",name:"나이스 학사일정",attemptedAt:stamp,
-      successAt:checked>0 && successful===checked ? stamp : undefined,
-      state:elapsed>=48*HOUR || !successful?"error":successful!==checked?"attention":elapsed>=2*HOUR?"waiting":"ok",
-      status:elapsed>=48*HOUR?"유효한 조회 없음":!successful?"조회 실패":successful!==checked?"일부 학교 조회 실패":
+      successAt:all ? stamp : undefined,
+      state:elapsed>=48*HOUR || !successful?"error":!all?"attention":elapsed>=2*HOUR?"waiting":"ok",
+      status:elapsed>=48*HOUR?"유효한 조회 없음":!successful?"조회 실패":!all?"일부 학교 조회 실패":
         elapsed>=2*HOUR?"다음 순번 대기":"최근 순번 확인",
-      detail:"두 시간마다 최대 네 학교를 순서대로 확인합니다. 최근 "+checked+"곳 중 "+successful+"곳을 확인했습니다. 48시간 지난 일정은 숨깁니다.",
+      detail:"두 시간마다 최대 네 학교를 순서대로 확인합니다. 최근 순번 네 곳 중 "+checked+"곳을 조회해 "+successful+"곳을 확인했습니다. 48시간 지난 일정은 숨깁니다.",
     });
     for (const id of Object.keys(policy) as Array<keyof typeof policy>) {
       const row = info("origin-budget-v1-"+id);
@@ -219,6 +289,10 @@ export function freshnessView(now:number, rows:FreshnessRow[]|null, relay:RelayS
     }
   }
   for (const id of ["traffic","events"] as const) items.push(roadItem(id,relay?.[id],now,budgets));
+  if (services!==undefined) {
+    for (const key of Object.keys(serviceNames) as Service[])
+      items.push(serviceItem(key,services?.[key],now,budgets));
+  }
   items.push(...reviewItems(day));
   return {items,budgets,changes};
 }

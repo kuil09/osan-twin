@@ -100,7 +100,36 @@ const fields: Record<Family, RegExp> = {
   clinic: /^(?:hpid|rnum|duty(?:Name|Addr|Div|DivNam|Emcls|EmclsName|Eryn|Tel[13]|Time[1-8][sc])|wgs84(?:Lat|Lon)|postCdn[12])$/,
 };
 
-function publicBody(target: Target, data: unknown, code: string): string | null {
+type Failure = "quota" | "denied" | "timeout" | "unavailable";
+type Reading = { text: string; observedAt?: number; count?: number };
+type Outcome = Reading | { blockedUntil?: number; retryAt?: number; reason?: Failure };
+
+// Mirror the app's representative measurement. A forecast issue, an HTTP
+// timestamp or a row containing only missing values is not an observation.
+function observedAt(target: Target, items: Row[]) {
+  if (target.slot === "/kma/ncst:" + MAIN_GRID) {
+    const temperature = items.reduce<unknown>((previous, row) => row.category === "T1H" ? row.obsrValue : previous, undefined);
+    if (String(temperature ?? "").trim() && Number.isFinite(Number(temperature))) {
+      // The base date and hour were verified against each returned row.
+      const date = target.params.base_date;
+      return Date.UTC(+date.slice(0,4), +date.slice(4,6)-1, +date.slice(6), +target.params.base_time.slice(0,2)) - KST;
+    }
+  }
+  if (target.family === "air") {
+    const present = (v: unknown) => !["", "-"].includes(String(v ?? "").trim());
+    const hour = items.find(r => present(r.pm10Value) || present(r.pm25Value))?.dataTime;
+    if (typeof hour !== "string" || !/^\d{4}-\d\d-\d\d (?:(?:[01]\d|2[0-3]):[0-5]\d|24:00)$/.test(hour)) return;
+    // The final hourly reading may use the previous day's 24:00.
+    // Validate the original date before adding a day, including in February.
+    const date = hour.slice(0, 10);
+    const midnight = Date.parse(date);
+    if (Number.isFinite(midnight) && new Date(midnight).toISOString().slice(0,10) === date) {
+      return midnight - KST + Number(hour.slice(11,13)) * HOUR + Number(hour.slice(14)) * MINUTE;
+    }
+  }
+}
+
+function publicBody(target: Target, data: unknown, code: string): Reading | null {
   const root = obj(data);
   const response = obj(root?.response) ?? root;
   const body = obj(response?.body);
@@ -142,13 +171,12 @@ function publicBody(target: Target, data: unknown, code: string): string | null 
     const v = body?.[field];
     if ((typeof v === "number" || typeof v === "string") && /^\d{1,9}$/.test(String(v))) meta[field] = v;
   }
-  return JSON.stringify({ response: {
+  const text = JSON.stringify({ response: {
     header: { resultCode: code.padStart(2, "0") },
     body: { ...meta, items: air ? items : { item: items } },
   } });
+  return { text, observedAt: observedAt(target, items), count: weather || air ? undefined : items.length };
 }
-
-type Outcome = { text: string } | { blockedUntil?: number; retryAt?: number };
 
 function credential(env: Env, family: Family) {
   if (family === "kma") return env.KMA_AUTHKEY?.replace(/\s/g, "");
@@ -174,7 +202,10 @@ async function upstream(target: Target, key: string): Promise<Outcome> {
     const delay = res.headers.get("Retry-After");
     if (!res.ok) {
       await res.body?.cancel().catch(() => {});
-      if ([401, 403, 429].includes(res.status)) return { blockedUntil: retryDeadline(delay, Date.now(), AUTH_COOLDOWN) };
+      if ([401, 403, 429].includes(res.status)) return {
+        blockedUntil: retryDeadline(delay, Date.now(), AUTH_COOLDOWN),
+        reason: res.status === 429 ? "quota" : "denied",
+      };
       return { retryAt: retryDeadline(delay, Date.now(), MINUTE) };
     }
     const text = await readBounded(res, MAX_BODY);
@@ -183,14 +214,14 @@ async function upstream(target: Target, key: string): Promise<Outcome> {
     const gateway = obj(obj(root?.OpenAPI_ServiceResponse)?.cmmMsgHeader);
     const header = obj((obj(root?.response) ?? root)?.header);
     const code = String(gateway?.returnReasonCode ?? header?.resultCode ?? "");
-    if (code === "22") return { blockedUntil: retryDeadline(delay, Date.now(), AUTH_COOLDOWN) };
+    if (code === "22") return { blockedUntil: retryDeadline(delay, Date.now(), AUTH_COOLDOWN), reason: "quota" };
     if (gateway) return {};
-    const json = publicBody(target, data, code);
-    if (!json || !safe(json, key) || new TextEncoder().encode(json).byteLength > MAX_BODY) return {};
-    return { text: json };
-  } catch {
+    const reading = publicBody(target, data, code);
+    if (!reading || !safe(reading.text, key) || new TextEncoder().encode(reading.text).byteLength > MAX_BODY) return {};
+    return reading;
+  } catch (error) {
     // No second attempt, raw exception, response body or credential in diagnostics.
-    return {};
+    return { reason: obj(error)?.name === "TimeoutError" ? "timeout" : "unavailable" };
   }
 }
 
@@ -199,15 +230,29 @@ type RecordState = {
   retryAt: number;
   expires: number;
   parts: number;
+  // Optional metadata for old manifests. No extra writes or body reads.
+  attemptedAt?: number;
+  successAt?: number;
+  observedAt?: number;
+  count?: number;
+  reason?: Failure;
 };
 type Ledger = {
   day: number;
   calls: Record<string, number>;
   blockedUntil: number;
+  blockedReason?: Failure;
   records: Record<string, RecordState>;
 };
 type Reply = { text: string; cache: "HIT" | "MISS"; expires: number } | { retryAt: number };
 type Reserved = { record: RecordState; work: "read" | "refresh" } | { retryAt: number };
+
+function budgetWait(target: Target, day: number, used: number, now: number) {
+  const start = day * DAY - KST;
+  const allowed = Math.min(target.cap, target.burst + Math.floor(target.cap * (now - start) / DAY));
+  return used < allowed ? 0 : used >= target.cap ? start + DAY :
+    start + Math.ceil((used - target.burst + 1) * DAY / target.cap);
+}
 
 function failed(retryAt: number) {
   return Response.json({ error: "Reading unavailable" }, { status: 503, headers: {
@@ -255,17 +300,15 @@ export class PublicReadingCache {
       if (retryAt > now) return { retryAt };
       const used = data.calls[target.bucket] ?? 0;
       if (!Number.isSafeInteger(used) || used < 0) throw Error("Invalid reading counter");
-      const start = data.day * DAY - KST;
-      const allowed = Math.min(target.cap, target.burst + Math.floor(target.cap * (now - start) / DAY));
-      if (used >= allowed) {
-        return { retryAt: used >= target.cap ? start + DAY :
-          start + Math.ceil((used - target.burst + 1) * DAY / target.cap) };
-      }
+      const wait = budgetWait(target, data.day, used, now);
+      if (wait) return { retryAt: wait };
       // Leave capacity for all three city-hall products even during a
       // simultaneous cold miss across the six other public cells.
       const secondary = target.family === "kma" && target.bucket !== MAIN_GRID;
       if (secondary && this.otherGridRefreshes >= 3) return { retryAt: now + MINUTE };
       data.calls[target.bucket] = used + 1;
+      record.attemptedAt = now;
+      delete record.reason;
       record.expires = 0;
       record.retryAt = now + MINUTE;
       data.records[target.slot] = record;
@@ -310,13 +353,25 @@ export class PublicReadingCache {
       record.expires = target.nextIssue ?? now + target.ttl;
       record.failures = 0;
       record.retryAt = 0;
+      const measured = target.family === "air" || target.slot === "/kma/ncst:" + MAIN_GRID;
+      if (measured && (!result.observedAt || result.observedAt > now)) {
+        record.reason = "unavailable";
+      } else {
+        record.successAt = now;
+        record.observedAt = result.observedAt;
+        record.count = result.count;
+      }
     } else {
+      record.reason = result.reason ?? "unavailable";
       record.failures++;
       record.retryAt = Math.max(result.retryAt ?? 0, now + Math.min(15 * MINUTE, MINUTE * 2 ** (record.failures - 1)));
     }
     return this.queue.run(async (): Promise<Reply> => {
       const data = await this.ledger(Date.now());
-      if (!("text" in result)) data.blockedUntil = Math.max(data.blockedUntil, result.blockedUntil ?? 0);
+      if (!("text" in result) && result.blockedUntil && result.blockedUntil > data.blockedUntil) {
+        data.blockedUntil = result.blockedUntil;
+        data.blockedReason = result.reason;
+      }
       data.records[target.slot] = record;
       await store.put("ledger", data);
       return "text" in result
@@ -325,8 +380,71 @@ export class PublicReadingCache {
     });
   }
 
+  // Only one small manifest read. Do not enter reserve(), reset a KST day,
+  // inspect customer-facing body chunks, or wait for a provider refresh.
+  private async status(family: Family) {
+    const data = await this.state.storage.get<Ledger>("ledger");
+    const now = Date.now();
+    const day = Math.floor((now + KST) / DAY);
+    if (data && (!Number.isSafeInteger(data.day) || data.day > day ||
+        !obj(data.calls) || !obj(data.records) || !Number.isSafeInteger(data.blockedUntil))) {
+      throw Error("Invalid reading status");
+    }
+    const path = family === "kma" ? "/kma/ncst" : family === "air" ? "/airkorea" : "/nmc/" + family;
+    const target = readingTarget(new URL(path, "https://readings.internal"), now);
+    if (!target) throw Error("Invalid reading target");
+    const medical = family === "clinic" || family === "pharmacy";
+    const buckets = medical ? ["1", "2", "3", "4"] : family === "kma" ? [...KMA_GRIDS] : ["osan"];
+    const calls = data?.day === day ? data.calls : {};
+    let used = 0;
+    for (const bucket of buckets) {
+      const n = calls[bucket] ?? 0;
+      if (!Number.isSafeInteger(n) || n < 0 || n > target.cap) throw Error("Invalid reading counter");
+      used += n;
+    }
+    // Budgets cover the whole family, measurements refer only to the city
+    // hall observation, Osan-dong PM reading or filtered first medical page.
+    const record = data?.records[target.slot];
+    const stamp = (n?: number) => n && Number.isSafeInteger(n) && n > 0 && n <= now ? n : undefined;
+    const attemptedAt = stamp(record?.attemptedAt);
+    const legacy = medical && record?.parts && record.expires ? stamp(record.expires - target.ttl) : undefined;
+    const successAt = stamp(record?.successAt) ?? legacy;
+    const observed = stamp(record?.observedAt);
+    const observedAt = !medical && observed && successAt && observed <= successAt ? observed : undefined;
+    const rows = record?.count;
+    const count = medical && successAt && typeof rows === "number" && Number.isSafeInteger(rows) &&
+      rows >= 0 && rows <= Number(target.params.numOfRows) ? rows : undefined;
+    const wait = (n?: number) => n && Number.isSafeInteger(n) && n > now && n <= now + DAY ? n : 0;
+    const blocked = wait(data?.blockedUntil);
+    const spent = calls[target.bucket] ?? 0;
+    const retryAt = Math.max(blocked, wait(record?.retryAt), wait(record?.expires), budgetWait(target,day,spent,now));
+    const interrupted = attemptedAt && attemptedAt > (successAt ?? 0) && now - attemptedAt >= MINUTE;
+    let reason = record?.reason;
+    if (blocked) reason = data?.blockedReason ?? "unavailable";
+    else if (!reason && (record?.failures || interrupted)) reason = "unavailable";
+    else if (!reason && spent >= target.cap && !wait(record?.expires)) reason = "quota";
+    // Even an older, malformed manifest cannot put a stored string on the wire.
+    return { used, limit: target.cap * buckets.length, attemptedAt, successAt, observedAt, count,
+      retryAt: retryAt || undefined, reason: reason === "denied" || reason === "quota" || reason === "timeout"
+        ? reason : reason ? "unavailable" : null };
+  }
+
   async fetch(request: Request) {
-    const target = readingTarget(new URL(request.url), Date.now());
+    const url = new URL(request.url);
+    if (url.pathname === "/status") {
+      const headers = { "Cache-Control": "private, no-store" };
+      const family = url.searchParams.get("family");
+      if (request.method !== "GET" || !only(url.searchParams, ["family"]) ||
+          (family !== "kma" && family !== "air" && family !== "clinic" && family !== "pharmacy")) {
+        return Response.json({}, { status: 400, headers });
+      }
+      try {
+        return Response.json({ [family === "kma" ? "weather" : family]: await this.status(family) }, { headers });
+      } catch {
+        return Response.json({}, { status: 503, headers });
+      }
+    }
+    const target = readingTarget(url, Date.now());
     if (request.method !== "GET" || !target) return Response.json({ error: "Invalid reading" }, { status: 400 });
     try {
       const key = credential(this.env, target.family);

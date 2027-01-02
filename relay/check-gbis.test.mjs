@@ -215,3 +215,39 @@ test("GBIS 연속 적중과 차단된 정류장은 매번 전체 상태를 다�
   f.restart();
   assert.equal((await f.request()).status,200);
 });
+
+test("GBIS 상태는 서비스 예산만 읽고 한국 자정 뒤에도 살아 있는 HTTP 대기를 보존한다", async t => {
+  const midnight = Date.parse("2027-01-03T00:00:00+09:00");
+  let now = midnight - 1;
+  t.mock.method(Date,"now",() => now);
+  const upstream = t.mock.method(globalThis,"fetch",assert.fail);
+  const reads = [], put = t.mock.fn(assert.fail);
+  const row = calls => Object.freeze({
+    budget:Object.freeze({day:"2027-01-02",calls,blockedUntil:calls===850 ? 0 : midnight + 5000}),
+    get keys(){ throw Error("stop data must not be inspected"); },
+  });
+  const rows = new Map([["svc:arrival",row(21)],["svc:location",row(850)]]);
+  const storage = {get:async k => { reads.push(k); return rows.get(k); },put};
+  const cache = new GbisCache({storage},{get DATA_GO_KR_KEY(){ throw Error("credential"); }});
+  const status = (suffix="",method="GET") => cache.fetch(new Request("https://gbis-cache/status"+suffix,{method}));
+  const res = await status();
+  assert.equal(res.headers.get("cache-control"),"private, no-store");
+  assert.deepEqual(await res.json(),{
+    arrival:{used:21,limit:850,allowed:850,retryAt:midnight+5000,reason:"unavailable"},
+    location:{used:850,limit:850,allowed:850,retryAt:midnight,reason:"quota"},
+  });
+  now = midnight;
+  assert.deepEqual(await (await status()).json(),{
+    arrival:{used:0,limit:850,allowed:150,retryAt:midnight+5000,reason:"unavailable"},
+    location:{used:0,limit:850,allowed:150,retryAt:null,reason:null},
+  });
+  assert.equal((await status("?service=arrival&id="+stops[0])).status,400);
+  assert.equal((await status("","POST")).status,400);
+  assert.deepEqual(reads,["svc:arrival","svc:location","svc:arrival","svc:location"]);
+  storage.get = async () => { throw Error("internal storage detail"); };
+  const failed = await status();
+  assert.equal(failed.status,503);
+  assert.equal(await failed.text(),"");
+  assert.equal(put.mock.callCount(),0);
+  assert.equal(upstream.mock.callCount(),0);
+});

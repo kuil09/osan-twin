@@ -26,7 +26,7 @@ private struct Report: Codable {
         struct Item: Codable {
             let id, name, group, state, status, detail: String
             let count: Int?
-            let successAt, attemptedAt, retryAt: Int64?
+            let successAt, attemptedAt, observedAt, retryAt: Int64?
 
             var valid: Bool {
                 id.range(of:#"^[a-z0-9-]{1,40}$"#,options:.regularExpression) != nil &&
@@ -34,7 +34,7 @@ private struct Report: Codable {
                 ["정기 점검","생활 정보","교통","수동 검토"].contains(group) &&
                 ["ok","waiting","attention","error"].contains(state) &&
                 (0...100_000_000).contains(count ?? 0) &&
-                [successAt,attemptedAt,retryAt].compactMap({ $0 }).allSatisfy({ $0 > 0 && $0 < 100_000_000_000_000 })
+                [successAt,attemptedAt,observedAt,retryAt].compactMap({ $0 }).allSatisfy({ $0 > 0 && $0 < 100_000_000_000_000 })
             }
         }
         struct Budget: Codable {
@@ -50,7 +50,7 @@ private struct Report: Codable {
         let changes: [Change]
 
         var valid: Bool {
-            items.count <= 32 && budgets.count <= 12 && changes.count <= 64 &&
+            items.count <= 32 && budgets.count <= 20 && changes.count <= 64 &&
             items.allSatisfy({ $0.valid }) &&
             budgets.allSatisfy({ $0.name.count <= 100 && ["일","월"].contains($0.period) &&
                 (0...100_000_000).contains($0.used) && (0...100_000_000).contains($0.limit) }) &&
@@ -104,7 +104,7 @@ private struct Launcher {
         var request = URLRequest(url:URL(string:"https://osan-twin.vercel.app/api/usage")!)
         request.setValue("Bearer " + token,forHTTPHeaderField:"Authorization")
         request.setValue("application/json",forHTTPHeaderField:"Accept")
-        request.setValue("1",forHTTPHeaderField:"X-Osan-Freshness")
+        request.setValue("2",forHTTPHeaderField:"X-Osan-Freshness")
         let (body,response) = try await session.data(for:request)
         guard let http = response as? HTTPURLResponse else { throw Failure.connection }
         guard http.statusCode != 404 else { throw Failure.missingKey }
